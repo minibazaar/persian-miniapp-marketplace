@@ -1,0 +1,109 @@
+export type SortMode = 'top' | 'new' | 'users';
+export type AppOrigin = 'iran' | 'global';
+
+export interface AppRow {
+  id: number;
+  slug: string;
+  nameFa: string;
+  nameEn: string;
+  username: string;
+  link: string;
+  category: string;
+  shortFa: string;
+  descriptionFa: string;
+  featuresFa: string[];
+  iconEmoji: string;
+  iconColor: string;
+  monthlyUsers: number;
+  rating: number;
+  upvotes: number;
+  verified: boolean;
+  isMiniApp: boolean;
+  featured: boolean;
+  featuredUntil: string | null;
+  supportsPersian: boolean;
+  origin: AppOrigin;
+  languages: string;
+  developer: string;
+  createdAt: string;
+}
+
+export interface AppDetail extends AppRow {
+  similar: AppRow[];
+}
+
+export interface CategorySummary {
+  name: string;
+  slug: string;
+  icon: string;
+  descriptionFa: string;
+  count: number;
+}
+
+export interface SubmissionInput {
+  name: string;
+  username: string;
+  link: string;
+  category: string;
+  description: string;
+  contact: string;
+  origin: AppOrigin;
+  supportsPersian: boolean;
+}
+
+export interface ScamCheckResult {
+  status: 'verified' | 'warning' | 'unknown';
+  messageFa: string;
+  username: string;
+  app?: Pick<AppRow, 'slug' | 'nameFa' | 'username' | 'verified' | 'isMiniApp' | 'supportsPersian' | 'origin'>;
+}
+
+export interface MarketplaceStats {
+  apps: number;
+  categories: number;
+  totalUsers: number;
+  persianApps: number;
+  iranApps: number;
+  globalApps: number;
+}
+
+export type PackageId = 'free' | 'featured' | 'verified';
+export type PaymentMethod = 'stars' | 'ton';
+export type PaymentStatus = 'pending' | 'paid' | 'failed';
+
+export interface PromotionPackage {
+  id: PackageId;
+  nameFa: string;
+  descriptionFa: string;
+  starsAmount: number;
+  tonAmount: number;
+  durationDays: number | null;
+  featuresFa: string[];
+}
+
+export interface PaymentRow {
+  id: number;
+  appSlug: string;
+  packageId: PackageId;
+  method: PaymentMethod;
+  amount: number;
+  currency: 'XTR' | 'TON';
+  memo: string;
+  status: PaymentStatus;
+  demo: boolean;
+  providerRef: string;
+  claimedAt: string | null;
+  paidAt: string | null;
+  createdAt: string;
+}
+
+export interface CreatePaymentInput {
+  appSlug: string;
+  packageId: PackageId;
+  method: PaymentMethod;
+  amount: number;
+  currency: 'XTR' | 'TON';
+  memo: string;
+  demo: boolean;
+  providerRef?: string;
+}

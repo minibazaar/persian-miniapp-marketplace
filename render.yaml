@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: minibazaar-server
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build --workspace=server
+    startCommand: npm run start --workspace=server
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: CORS_ORIGINS
+        sync: false
+      - key: BOT_TOKEN
+        sync: false
+      - key: TON_WALLET_ADDRESS
+        sync: false

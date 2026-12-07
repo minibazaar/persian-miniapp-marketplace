@@ -1,0 +1,382 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { AppCard } from '../components/AppCard';
+import { PricingCards } from '../components/PricingCards';
+import { ErrorState, LoadingState } from '../components/States';
+import {
+  claimPayment,
+  createStarsInvoice,
+  createTonIntent,
+  demoConfirmPayment,
+  fetchApps,
+  fetchPackages,
+  fetchPayment,
+} from '../lib/api';
+import { formatFaNumber, formatStars, formatTon } from '../lib/format';
+import type {
+  MarketplaceApp,
+  PackageId,
+  Payment,
+  PaymentMethod,
+  PaymentModes,
+  PromotionPackage,
+  StarsInvoiceResult,
+  TonIntentResult,
+} from '../types';
+
+function parsePackage(value: string | null): PackageId {
+  return value === 'free' || value === 'verified' ? value : 'featured';
+}
+
+export function PromotePage() {
+  const [searchParams] = useSearchParams();
+  const [apps, setApps] = useState<MarketplaceApp[]>([]);
+  const [packages, setPackages] = useState<PromotionPackage[]>([]);
+  const [paymentModes, setPaymentModes] = useState<PaymentModes>({ starsDemo: true, tonDemo: true });
+  const [selectedAppSlug, setSelectedAppSlug] = useState(searchParams.get('app') ?? '');
+  const [selectedPackage, setSelectedPackage] = useState<PackageId>(parsePackage(searchParams.get('package')));
+  const [method, setMethod] = useState<PaymentMethod>('stars');
+  const [loading, setLoading] = useState(true);
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const [starsResult, setStarsResult] = useState<StarsInvoiceResult | null>(null);
+  const [tonResult, setTonResult] = useState<TonIntentResult | null>(null);
+  const [payment, setPayment] = useState<Payment | null>(null);
+  const [walletConnected, setWalletConnected] = useState(false);
+  const [copied, setCopied] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    Promise.all([fetchApps({ sort: 'top', supportsPersian: true }), fetchPackages()])
+      .then(([appRows, packageData]) => {
+        if (cancelled) return;
+        setApps(appRows);
+        setPackages(packageData.packages);
+        setPaymentModes(packageData.paymentModes);
+        setSelectedAppSlug((current) =>
+          appRows.some((app) => app.slug === current) ? current : (appRows[0]?.slug ?? ''),
+        );
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(err instanceof Error ? err.message : 'صفحه ارتقا بارگذاری نشد.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const selectedApp = useMemo(() => apps.find((app) => app.slug === selectedAppSlug), [apps, selectedAppSlug]);
+  const selectedPkg = useMemo(() => packages.find((pkg) => pkg.id === selectedPackage), [packages, selectedPackage]);
+  const isPaidPackage = selectedPackage !== 'free';
+
+  function resetPaymentState() {
+    setStarsResult(null);
+    setTonResult(null);
+    setPayment(null);
+    setWalletConnected(false);
+    setMessage('');
+    setError('');
+    setCopied('');
+  }
+
+  function chooseApp(slug: string) {
+    setSelectedAppSlug(slug);
+    resetPaymentState();
+  }
+
+  function choosePackage(id: PackageId) {
+    setSelectedPackage(id);
+    resetPaymentState();
+  }
+
+  function chooseMethod(next: PaymentMethod) {
+    setMethod(next);
+    resetPaymentState();
+  }
+
+  async function handleStars() {
+    if (!selectedApp || !isPaidPackage) return;
+    setWorking(true);
+    setError('');
+    setMessage('');
+    try {
+      const result = await createStarsInvoice(selectedApp.slug, selectedPackage);
+      setStarsResult(result);
+      setPayment(result.payment);
+      setMessage(result.messageFa);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ساخت فاکتور استارز انجام نشد.');
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  async function handleTon() {
+    if (!selectedApp || !isPaidPackage) return;
+    setWorking(true);
+    setError('');
+    setMessage('');
+    try {
+      const result = await createTonIntent(selectedApp.slug, selectedPackage);
+      setTonResult(result);
+      setPayment(result.payment);
+      setMessage(result.messageFa);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ساخت درخواست پرداخت TON انجام نشد.');
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  async function handleClaim() {
+    if (!payment) return;
+    setWorking(true);
+    setError('');
+    try {
+      const result = await claimPayment(payment.id);
+      setPayment(result.payment);
+      setMessage(result.messageFa);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ثبت پرداخت انجام نشد.');
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  async function handleDemoConfirm() {
+    if (!payment) return;
+    setWorking(true);
+    setError('');
+    try {
+      const result = await demoConfirmPayment(payment.id);
+      setPayment(result.payment);
+      setMessage(result.messageFa);
+      if (result.app) {
+        setApps((rows) => rows.map((row) => (row.slug === result.app?.slug ? result.app : row)));
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تأیید نمایشی پرداخت انجام نشد.');
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  async function refreshPayment() {
+    if (!payment) return;
+    setWorking(true);
+    try {
+      setPayment(await fetchPayment(payment.id));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'به‌روزرسانی وضعیت پرداخت انجام نشد.');
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  async function copyText(value: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(label);
+    } catch {
+      setCopied('');
+    }
+  }
+
+  if (loading) {
+    return (
+      <main className="container page-main">
+        <LoadingState message="در حال آماده‌سازی صفحه ارتقای اپ…" />
+      </main>
+    );
+  }
+
+  if (error && apps.length === 0) {
+    return (
+      <main className="container page-main">
+        <ErrorState message={error} />
+      </main>
+    );
+  }
+
+  return (
+    <main className="container page-main promote-page">
+      <div className="page-heading narrow">
+        <span className="section-kicker">ارتقای اپ</span>
+        <h1>اپت را با استارز یا TON ارتقا بده</h1>
+        <p>
+          بدون ریال و بدون کارت بانکی: پکیج ویژه یا نشان تأییدشده را با Telegram Stars یا TON بخر.
+          در حالت دمو، پرداخت‌ها فقط به‌صورت intent ثبت می‌شوند و پول واقعی جابه‌جا نمی‌شود.
+        </p>
+      </div>
+
+      <section className="promote-step">
+        <h2>۱. اپ را انتخاب کن</h2>
+        <label className="app-select-label">
+          اپ شما
+          <select value={selectedAppSlug} onChange={(event) => chooseApp(event.target.value)}>
+            {apps.map((app) => (
+              <option key={app.id} value={app.slug}>
+                {app.nameFa} — @{app.username} ({app.origin === 'iran' ? 'ساخته‌شده در ایران' : 'جهانی فارسی‌زبان'})
+              </option>
+            ))}
+          </select>
+        </label>
+        {selectedApp && (
+          <div className="selected-app-preview">
+            <AppCard app={selectedApp} />
+          </div>
+        )}
+      </section>
+
+      <section className="promote-step">
+        <h2>۲. پکیج را انتخاب کن</h2>
+        <PricingCards
+          packages={packages}
+          paymentModes={paymentModes}
+          selectedPackage={selectedPackage}
+          onSelect={choosePackage}
+        />
+      </section>
+
+      <section className="promote-step checkout-panel">
+        <h2>۳. روش پرداخت</h2>
+        {selectedPkg && (
+          <p className="checkout-summary">
+            پکیج «{selectedPkg.nameFa}» برای «{selectedApp?.nameFa}»:
+            {' '}<strong>{formatStars(selectedPkg.starsAmount)}</strong> یا <strong dir="ltr">{formatTon(selectedPkg.tonAmount)}</strong>
+          </p>
+        )}
+
+        {!isPaidPackage ? (
+          <div className="notice success">
+            پکیج رایگان نیازی به پرداخت ندارد. اگر اپ هنوز ثبت نشده است، از صفحه ثبت اپ شروع کنید.
+            {' '}<Link to="/submit">رفتن به ثبت اپ ←</Link>
+          </div>
+        ) : (
+          <>
+            <div className="method-tabs" role="tablist" aria-label="روش پرداخت">
+              <button type="button" className={method === 'stars' ? 'active' : ''} onClick={() => chooseMethod('stars')}>
+                ⭐ پرداخت با استارز
+              </button>
+              <button type="button" className={method === 'ton' ? 'active' : ''} onClick={() => chooseMethod('ton')}>
+                💎 پرداخت با TON
+              </button>
+            </div>
+
+            {error && <div className="notice error" role="alert">{error}</div>}
+            {message && <div className="notice success" role="status">{message}</div>}
+
+            {method === 'stars' && (
+              <div className="payment-box">
+                <h3>پرداخت با Telegram Stars</h3>
+                <p>
+                  مبلغ: <strong>{selectedPkg ? formatStars(selectedPkg.starsAmount) : ''}</strong>
+                  {paymentModes.starsDemo
+                    ? ' — چون BOT_TOKEN تنظیم نشده، فاکتور نمایشی ساخته می‌شود و مبلغ واقعی کسر نمی‌شود.'
+                    : ' — لینک رسمی پرداخت استارز تلگرام ساخته می‌شود.'}
+                </p>
+                {!starsResult && (
+                  <button className="button button-primary" type="button" onClick={handleStars} disabled={working}>
+                    {working ? 'در حال ساخت فاکتور…' : 'ساخت فاکتور استارز'}
+                  </button>
+                )}
+                {starsResult && (
+                  <div className="payment-result">
+                    <p>شماره پرداخت: <strong>{formatFaNumber(starsResult.payment.id)}</strong></p>
+                    {starsResult.demo ? (
+                      <>
+                        <p>مرجع فاکتور نمایشی: <code dir="ltr">{starsResult.invoiceRef}</code></p>
+                        <button className="button button-primary" type="button" onClick={handleDemoConfirm} disabled={working || payment?.status === 'paid'}>
+                          {payment?.status === 'paid' ? '✓ پرداخت نمایشی تأیید شد' : 'تکمیل پرداخت نمایشی'}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <a className="button button-primary" href={starsResult.invoiceLink} target="_blank" rel="noreferrer">
+                          باز کردن پرداخت در تلگرام
+                        </a>
+                        <button className="button button-secondary" type="button" onClick={refreshPayment} disabled={working}>
+                          بررسی وضعیت پرداخت
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {method === 'ton' && (
+              <div className="payment-box">
+                <h3>پرداخت با TON</h3>
+                <p>
+                  مبلغ: <strong dir="ltr">{selectedPkg ? formatTon(selectedPkg.tonAmount) : ''}</strong>
+                  {paymentModes.tonDemo
+                    ? ' — چون TON_WALLET_ADDRESS تنظیم نشده، آدرس نمایشی استفاده می‌شود و نباید پول واقعی ارسال شود.'
+                    : ' — مبلغ دقیق را با یادداشت زیر به آدرس کیف پول مینی‌بازار بفرستید.'}
+                </p>
+                {!tonResult && (
+                  <button className="button button-primary" type="button" onClick={handleTon} disabled={working}>
+                    {working ? 'در حال ساخت درخواست…' : 'ساخت درخواست پرداخت TON'}
+                  </button>
+                )}
+                {tonResult && (
+                  <div className="payment-result">
+                    <div className="payment-field">
+                      <span>آدرس کیف پول</span>
+                      <code dir="ltr">{tonResult.walletAddress}</code>
+                      <button type="button" onClick={() => copyText(tonResult.walletAddress, 'address')}>کپی</button>
+                    </div>
+                    <div className="payment-field">
+                      <span>مبلغ دقیق</span>
+                      <code dir="ltr">{tonResult.amountTon} TON ({tonResult.amountNano} nanoTON)</code>
+                      <button type="button" onClick={() => copyText(String(tonResult.amountTon), 'amount')}>کپی</button>
+                    </div>
+                    <div className="payment-field">
+                      <span>یادداشت پرداخت (memo)</span>
+                      <code dir="ltr">{tonResult.memo}</code>
+                      <button type="button" onClick={() => copyText(tonResult.memo, 'memo')}>کپی</button>
+                    </div>
+                    {copied && <p className="copy-note">کپی شد.</p>}
+
+                    <div className="ton-actions">
+                      <button
+                        className="button button-secondary"
+                        type="button"
+                        onClick={() => setWalletConnected(true)}
+                        disabled={walletConnected}
+                      >
+                        {walletConnected ? '✓ کیف پول نمایشی متصل شد' : 'اتصال کیف پول'}
+                      </button>
+                      <button className="button button-primary" type="button" onClick={handleClaim} disabled={working || payment?.status === 'paid'}>
+                        پرداخت کردم
+                      </button>
+                      {tonResult.demo && (
+                        <button className="button button-outline" type="button" onClick={handleDemoConfirm} disabled={working || payment?.status === 'paid'}>
+                          تأیید نمایشی پرداخت
+                        </button>
+                      )}
+                    </div>
+                    <p className="payment-status">
+                      وضعیت: {payment?.status === 'paid' ? 'پرداخت‌شده' : payment?.claimedAt ? 'در انتظار بررسی' : 'در انتظار پرداخت'}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {payment?.status === 'paid' && selectedApp && (
+              <div className="notice success">
+                اثر پکیج روی اپ اعمال شد. <Link to={`/app/${selectedApp.slug}`}>مشاهده صفحه اپ ←</Link>
+              </div>
+            )}
+          </>
+        )}
+      </section>
+    </main>
+  );
+}
