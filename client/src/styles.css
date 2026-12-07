@@ -608,7 +608,7 @@ img { max-width: 100%; }
     bottom: 10px;
     z-index: 60;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(7, 1fr);
     padding: 7px;
     border: 1px solid rgba(229,224,213,0.95);
     border-radius: 22px;
@@ -792,3 +792,109 @@ button.pricing-card { cursor: pointer; }
   .browse-controls { align-items: stretch; flex-direction: column; width: 100%; }
   .browse-controls label { justify-content: space-between; }
 }
+
+/* Stage 3: screenshots gallery, reviews, developer self-management, rules */
+.app-updated { color: var(--muted); font-size: 0.78rem; font-weight: 700; white-space: nowrap; }
+.detail-english-desc { direction: ltr; text-align: left; color: var(--muted); }
+
+.screenshot-gallery {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  padding: 6px 2px 14px;
+  margin-bottom: 8px;
+  scrollbar-width: thin;
+}
+.screenshot-item { flex: 0 0 auto; }
+.screenshot-item img {
+  height: 280px;
+  width: auto;
+  max-width: 82vw;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+  object-fit: cover;
+  display: block;
+}
+
+.reviews-section { margin-top: 8px; }
+.reviews-summary { color: var(--muted); font-weight: 700; }
+.review-list { list-style: none; margin: 16px 0; padding: 0; display: grid; gap: 12px; }
+.review-item {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+.review-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.review-head small { color: var(--muted); font-weight: 700; }
+.review-item p { margin: 8px 0 0; line-height: 1.9; }
+.review-stars { color: var(--amber); letter-spacing: 1px; }
+
+.review-form {
+  margin-top: 18px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  display: grid;
+  gap: 12px;
+}
+.review-form h3 { margin: 0; }
+.star-picker { display: flex; align-items: center; gap: 4px; }
+.star-button {
+  border: 0;
+  background: transparent;
+  font-size: 1.7rem;
+  line-height: 1;
+  color: #d8d2c2;
+  cursor: pointer;
+  padding: 2px;
+}
+.star-button.active { color: var(--amber); }
+.star-picker span { color: var(--muted); font-weight: 800; margin-inline-start: 6px; }
+
+.notice.pending { background: #fff4db; border: 1px solid #f2d492; color: #7a5a12; }
+
+.dev-apps-list { display: grid; gap: 26px; }
+.dev-app-card {
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+}
+.dev-app-head { display: flex; gap: 16px; align-items: center; margin-bottom: 14px; }
+.dev-app-head h2 { margin: 0; }
+.dev-app-meta { color: var(--muted); font-weight: 700; margin: 6px 0 0; }
+.empty-dev-apps {
+  padding: 26px;
+  border: 1px dashed var(--line);
+  border-radius: 20px;
+  background: #fff;
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+
+.screenshot-fields {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px;
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.screenshot-fields legend { font-weight: 800; padding: 0 6px; }
+
+.rules-sections { display: grid; gap: 22px; max-width: 820px; }
+.rules-sections section {
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+}
+.rules-sections h2 { margin-top: 0; }
+.rules-sections p, .rules-sections li { line-height: 2; }
+.rules-sections ul { margin: 0; padding-inline-start: 20px; }

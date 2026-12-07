@@ -7,3 +7,6 @@
   from = "/*"
   to = "/index.html"
   status = 200
+
+# SPA fallback only: existing static files (prerendered /app/<slug>/ shells,
+# sitemap.xml, robots.txt) are served first because this redirect is not forced.

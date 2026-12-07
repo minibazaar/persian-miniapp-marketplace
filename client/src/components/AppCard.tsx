@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import type { MarketplaceApp } from '../types';
-import { formatCompactUsers, formatRating } from '../lib/format';
+import { formatCompactUsers, formatDateFa, formatRating } from '../lib/format';
 
 export function Stars({ rating }: { rating: number }) {
   const full = Math.round(rating);
@@ -83,6 +83,7 @@ export function AppCard({ app, featured = false }: { app: MarketplaceApp; featur
       <div className="app-card-footer">
         <Stars rating={app.rating} />
         <span className="users-count">👥 {formatCompactUsers(app.monthlyUsers)}</span>
+        <span className="app-updated" title="آخرین به‌روزرسانی">↻ {formatDateFa(app.updatedAt)}</span>
       </div>
     </Link>
   );

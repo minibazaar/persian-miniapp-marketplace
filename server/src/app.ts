@@ -21,6 +21,7 @@ import {
   isValidTelegramUsername,
   scanSubmissionText,
   validateInitData,
+  validateScreenshots,
   verifyBotExists,
 } from './security.js';
 import { normalizeUsername, type MiniBazaarStore } from './store.js';
@@ -28,6 +29,8 @@ import type {
   AppOrigin,
   PackageId,
   PaymentRow,
+  PendingEdit,
+  ReviewStatus,
   SortMode,
   SubmissionInput,
   SubmissionStatus,
@@ -87,7 +90,11 @@ function parsePaymentId(value: string | string[] | undefined): number | null {
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
-function parseSubmission(body: Record<string, unknown>): SubmissionInput | null {
+function parseSubmission(
+  body: Record<string, unknown>,
+  screenshots: string[],
+  submitterTgId: number | null,
+): SubmissionInput | null {
   const name = cleanText(body.name, 120);
   const username = normalizeUsername(cleanText(body.username, 120));
   const link = cleanText(body.link, 300);
@@ -106,7 +113,18 @@ function parseSubmission(body: Record<string, unknown>): SubmissionInput | null 
   if (!isValidBotLink(username, link)) return null;
   if (!CATEGORIES.some((item) => item.name === category)) return null;
 
-  return { name, username, link, category, description, contact, origin, supportsPersian };
+  return {
+    name,
+    username,
+    link,
+    category,
+    description,
+    contact,
+    origin,
+    supportsPersian,
+    screenshots,
+    submitterTgId,
+  };
 }
 
 function secretMatches(provided: string, expected: string): boolean {
@@ -149,7 +167,8 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
     if (
       req.path.startsWith('/api/payments') ||
       req.path.startsWith('/api/telegram') ||
-      req.path.startsWith('/api/admin')
+      req.path.startsWith('/api/admin') ||
+      req.path.startsWith('/api/dev')
     ) {
       res.setHeader('Cache-Control', 'no-store');
     }
@@ -161,6 +180,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
   const paymentRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 10 });
   const upvoteRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 30 });
   const scamCheckRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 60 });
+  const reviewRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 5 });
 
   app.use((req, res, next) => {
     const origin = req.header('origin');
@@ -171,14 +191,58 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       res.setHeader('Access-Control-Allow-Origin', origin ?? '*');
       res.setHeader('Vary', 'Origin');
     }
-    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Telegram-Init-Data, X-Admin-Token');
     if (req.method === 'OPTIONS') {
       res.status(allowed ? 204 : 403).end();
       return;
     }
     next();
   });
+
+  type TelegramUserResolution =
+    | { kind: 'absent' }
+    | { kind: 'invalid' }
+    | { kind: 'ok'; userId: number | null };
+
+  /**
+   * Resolves the Telegram Mini App caller from x-telegram-init-data.
+   * 'absent' = plain web visitor (or demo mode without a bot token, where
+   * initData cannot be verified); 'invalid' = initData was sent but its
+   * HMAC/freshness check failed; 'ok' = verified caller.
+   */
+  function resolveTelegramUser(req: Request): TelegramUserResolution {
+    const initData = req.header('x-telegram-init-data');
+    if (!initData || !config.botToken) return { kind: 'absent' };
+    const validation = validateInitData(initData, config.botToken);
+    if (!validation.valid) return { kind: 'invalid' };
+    return { kind: 'ok', userId: validation.userId ?? null };
+  }
+
+  const INVALID_INIT_DATA = {
+    error: 'invalid_init_data',
+    messageFa: 'اعتبارسنجی ورود تلگرام ناموفق بود. لطفاً مینی‌اپ را دوباره باز کنید.',
+  } as const;
+
+  /**
+   * Guard for developer endpoints: only a verified Telegram caller with a
+   * user id may proceed. Returns the user id, or null after responding.
+   */
+  function requireTelegramUser(req: Request, res: Response): number | null {
+    const resolved = resolveTelegramUser(req);
+    if (resolved.kind === 'invalid') {
+      res.status(403).json(INVALID_INIT_DATA);
+      return null;
+    }
+    if (resolved.kind !== 'ok' || resolved.userId === null) {
+      res.status(401).json({
+        error: 'telegram_auth_required',
+        messageFa: 'برای مدیریت اپ‌هایتان، مینی‌بازار را از داخل تلگرام (ربات @minibazaar_bot) باز کنید.',
+      });
+      return null;
+    }
+    return resolved.userId;
+  }
 
   interface ResolvedPaymentTarget {
     pkg: NonNullable<ReturnType<typeof packageById>>;
@@ -330,12 +394,105 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
     res.json({ categories: store.listCategories(parseBoolean(req.query.supportsPersian ?? req.query.persian)) });
   });
 
+  // ---------------------------------------------------------------------
+  // Text reviews. Approved reviews drive the displayed app rating.
+  // Flagged (soft-pattern) reviews wait for admin approval; hard scam
+  // patterns are rejected outright, exactly like submissions.
+  // ---------------------------------------------------------------------
+  app.get(
+    '/api/apps/:slug/reviews',
+    asyncHandler((req, res) => {
+      const slug = routeParam(req.params.slug);
+      if (!store.getApp(slug)) {
+        res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
+        return;
+      }
+      res.json(store.listAppReviews(slug));
+    }),
+  );
+
+  app.post(
+    '/api/apps/:slug/reviews',
+    reviewRateLimit,
+    asyncHandler((req, res) => {
+      const slug = routeParam(req.params.slug);
+      if (!store.getApp(slug)) {
+        res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
+        return;
+      }
+
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const authorName = cleanText(body.authorName, 60);
+      const text = cleanText(body.text, 500);
+      const rating = Number(body.rating);
+      if (!authorName || !text || !Number.isInteger(rating) || rating < 1 || rating > 5) {
+        res.status(400).json({
+          error: 'invalid_review',
+          messageFa: 'نام، امتیاز (۱ تا ۵ ستاره) و متن نظر (حداکثر ۵۰۰ نویسه) را کامل کنید.',
+        });
+        return;
+      }
+
+      const telegramUser = resolveTelegramUser(req);
+      if (telegramUser.kind === 'invalid') {
+        res.status(403).json(INVALID_INIT_DATA);
+        return;
+      }
+      const tgUserId = telegramUser.kind === 'ok' ? telegramUser.userId : null;
+
+      const scan = scanSubmissionText(authorName, text);
+      if (scan.hard.length > 0) {
+        res.status(400).json({
+          error: 'review_rejected_security',
+          messageFa: 'این نظر به دلیل نشانه‌های کلاهبرداری رد شد.',
+        });
+        return;
+      }
+
+      if (tgUserId !== null && store.hasReviewFromUser(slug, tgUserId)) {
+        res.status(409).json({
+          error: 'duplicate_review',
+          messageFa: 'شما قبلاً برای این اپ نظر ثبت کرده‌اید.',
+        });
+        return;
+      }
+
+      const status: ReviewStatus = scan.soft.length > 0 ? 'pending' : 'approved';
+      const review = store.createReview({ appSlug: slug, tgUserId, authorName, rating, text, status });
+      res.status(201).json({
+        ok: true,
+        review,
+        messageFa:
+          status === 'pending'
+            ? 'نظر شما ثبت شد و پس از بررسی منتشر می‌شود.'
+            : 'نظر شما منتشر شد. ممنون از مشارکتتان!',
+      });
+    }),
+  );
+
   app.post(
     '/api/submit',
     submissionRateLimit,
     asyncHandler(async (req, res) => {
       const body = (req.body ?? {}) as Record<string, unknown>;
-      const submission = parseSubmission(body);
+
+      // Mini App submitters are linked to their Telegram account so the
+      // listing can be self-managed after approval. Forged initData is
+      // rejected; plain web submissions stay anonymous (contact field).
+      const telegramUser = resolveTelegramUser(req);
+      if (telegramUser.kind === 'invalid') {
+        res.status(403).json(INVALID_INIT_DATA);
+        return;
+      }
+      const submitterTgId = telegramUser.kind === 'ok' ? telegramUser.userId : null;
+
+      const screenshotsResult = validateScreenshots(body.screenshots);
+      if (!screenshotsResult.ok) {
+        res.status(400).json({ error: screenshotsResult.error, messageFa: screenshotsResult.messageFa });
+        return;
+      }
+
+      const submission = parseSubmission(body, screenshotsResult.screenshots, submitterTgId);
       if (!submission) {
         res.status(400).json({
           error: 'invalid_submission',
@@ -374,7 +531,11 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
 
       // Optional URL safety (Google Safe Browsing). Skipped silently
       // when no API key is configured or the API errors.
-      const urlsToCheck = [submission.link, ...extractUrls(submission.description)];
+      const urlsToCheck = [
+        submission.link,
+        ...extractUrls(submission.description),
+        ...submission.screenshots.filter((url) => url.startsWith('https://')),
+      ];
       const urlSafety = await checkUrlsSafety(config, urlsToCheck);
       if (urlSafety === 'blocked') {
         res.status(400).json({
@@ -787,6 +948,126 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
   });
 
   // ---------------------------------------------------------------------
+  // Developer self-management. Ownership comes from the Telegram user id
+  // captured at submission time (verified initData only). Clean edits go
+  // live immediately; edits with soft security flags wait for admin
+  // review as a pending edit; hard patterns are rejected outright.
+  // Username and link are immutable here.
+  // ---------------------------------------------------------------------
+  app.get(
+    '/api/dev/apps',
+    asyncHandler((req, res) => {
+      const userId = requireTelegramUser(req, res);
+      if (userId === null) return;
+      res.json({ apps: store.listAppsByOwner(userId) });
+    }),
+  );
+
+  app.patch(
+    '/api/dev/apps/:slug',
+    asyncHandler(async (req, res) => {
+      const userId = requireTelegramUser(req, res);
+      if (userId === null) return;
+
+      const slug = routeParam(req.params.slug);
+      const current = store.getAppOwnerView(slug);
+      if (!current) {
+        res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
+        return;
+      }
+      if (current.ownerTgId !== userId) {
+        res.status(403).json({
+          error: 'not_app_owner',
+          messageFa: 'فقط توسعه‌دهنده‌ای که این اپ را ثبت کرده می‌تواند آن را ویرایش کند.',
+        });
+        return;
+      }
+
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const edit: Omit<PendingEdit, 'reviewReasons' | 'submittedAt'> = {};
+
+      if (body.descriptionFa !== undefined) {
+        const descriptionFa = cleanText(body.descriptionFa, 1200);
+        if (!descriptionFa) {
+          res.status(400).json({ error: 'invalid_edit', messageFa: 'توضیح فارسی اپ نمی‌تواند خالی باشد.' });
+          return;
+        }
+        edit.descriptionFa = descriptionFa;
+      }
+      if (body.descriptionEn !== undefined) {
+        edit.descriptionEn = cleanText(body.descriptionEn, 1200);
+      }
+      if (body.category !== undefined) {
+        const category = cleanText(body.category, 80);
+        if (!CATEGORIES.some((item) => item.name === category)) {
+          res.status(400).json({ error: 'invalid_category', messageFa: 'دسته‌بندی انتخاب‌شده معتبر نیست.' });
+          return;
+        }
+        edit.category = category;
+      }
+      if (body.screenshots !== undefined) {
+        const screenshotsResult = validateScreenshots(body.screenshots);
+        if (!screenshotsResult.ok) {
+          res.status(400).json({ error: screenshotsResult.error, messageFa: screenshotsResult.messageFa });
+          return;
+        }
+        edit.screenshots = screenshotsResult.screenshots;
+      }
+      if (Object.keys(edit).length === 0) {
+        res.status(400).json({ error: 'empty_edit', messageFa: 'هیچ تغییری برای ذخیره ارسال نشده است.' });
+        return;
+      }
+
+      const scan = scanSubmissionText(edit.descriptionFa ?? '', edit.descriptionEn ?? '');
+      if (scan.hard.length > 0) {
+        res.status(400).json({
+          error: 'edit_rejected_security',
+          messageFa: 'این ویرایش به دلیل نشانه‌های کلاهبرداری (مانند درخواست عبارت بازیابی یا وعده سود تضمینی) رد شد.',
+        });
+        return;
+      }
+
+      if (edit.screenshots) {
+        const urlSafety = await checkUrlsSafety(
+          config,
+          edit.screenshots.filter((url) => url.startsWith('https://')),
+        );
+        if (urlSafety === 'blocked') {
+          res.status(400).json({
+            error: 'edit_rejected_url_safety',
+            messageFa: 'یکی از لینک‌های اسکرین‌شات در فهرست لینک‌های خطرناک قرار دارد و ویرایش رد شد.',
+          });
+          return;
+        }
+      }
+
+      if (scan.soft.length > 0) {
+        const pending = store.setPendingEdit(slug, {
+          ...edit,
+          reviewReasons: scan.soft,
+          submittedAt: new Date().toISOString(),
+        });
+        res.json({
+          ok: true,
+          pending: true,
+          app: pending,
+          messageFa:
+            'ویرایش شما ثبت شد و پس از بررسی مدیریت منتشر می‌شود. تا آن زمان نسخه فعلی اپ نمایش داده می‌شود.',
+        });
+        return;
+      }
+
+      const updated = store.applyAppEdit(slug, edit);
+      res.json({
+        ok: true,
+        pending: false,
+        app: updated,
+        messageFa: 'تغییرات اپ شما منتشر شد.',
+      });
+    }),
+  );
+
+  // ---------------------------------------------------------------------
   // Admin review. Guarded by the x-admin-token header; when ADMIN_TOKEN
   // is not configured the whole surface is disabled (503) rather than
   // accidentally open.
@@ -842,6 +1123,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       const blockReasons: string[] = [...scan.hard];
       if (store.isScamBlocked(submission.username)) blockReasons.push('blocklisted');
       if (!isValidBotLink(submission.username, submission.link)) blockReasons.push('invalid_link');
+      if (!validateScreenshots(submission.screenshots).ok) blockReasons.push('invalid_screenshots');
       if (blockReasons.length > 0) {
         res.status(422).json({
           error: 'approve_blocked_security',
@@ -884,6 +1166,142 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
         ok: true,
         submission: rejected,
         messageFa: 'درخواست رد شد.',
+      });
+    }),
+  );
+
+  app.get(
+    '/api/admin/reviews',
+    adminGuard,
+    asyncHandler((req, res) => {
+      const rawStatus = typeof req.query.status === 'string' ? req.query.status : 'pending';
+      const status: ReviewStatus =
+        rawStatus === 'approved' || rawStatus === 'rejected' ? rawStatus : 'pending';
+      res.json({ reviews: store.listReviewsByStatus(status) });
+    }),
+  );
+
+  app.post(
+    '/api/admin/reviews/:id/approve',
+    adminGuard,
+    asyncHandler((req, res) => {
+      const id = parsePaymentId(req.params.id);
+      const review = id ? store.getReview(id) : null;
+      if (!review) {
+        res.status(404).json({ error: 'review_not_found', messageFa: 'این نظر پیدا نشد.' });
+        return;
+      }
+      if (review.status !== 'pending') {
+        res.status(409).json({ error: 'review_not_pending', messageFa: 'این نظر قبلاً بررسی شده است.' });
+        return;
+      }
+      const scan = scanSubmissionText(review.authorName, review.text);
+      if (scan.hard.length > 0) {
+        res.status(422).json({
+          error: 'approve_blocked_security',
+          reasons: scan.hard,
+          messageFa: 'این نظر به دلیل نشانه‌های امنیتی قابل تأیید نیست.',
+        });
+        return;
+      }
+      res.json({
+        ok: true,
+        review: store.setReviewStatus(review.id, 'approved'),
+        messageFa: 'نظر تأیید و منتشر شد.',
+      });
+    }),
+  );
+
+  app.post(
+    '/api/admin/reviews/:id/reject',
+    adminGuard,
+    asyncHandler((req, res) => {
+      const id = parsePaymentId(req.params.id);
+      const review = id ? store.getReview(id) : null;
+      if (!review) {
+        res.status(404).json({ error: 'review_not_found', messageFa: 'این نظر پیدا نشد.' });
+        return;
+      }
+      if (review.status !== 'pending') {
+        res.status(409).json({ error: 'review_not_pending', messageFa: 'این نظر قبلاً بررسی شده است.' });
+        return;
+      }
+      res.json({
+        ok: true,
+        review: store.setReviewStatus(review.id, 'rejected'),
+        messageFa: 'نظر رد شد.',
+      });
+    }),
+  );
+
+  app.get(
+    '/api/admin/apps/pending-edits',
+    adminGuard,
+    asyncHandler((_req, res) => {
+      res.json({ apps: store.listPendingEdits() });
+    }),
+  );
+
+  app.post(
+    '/api/admin/apps/:slug/approve-edit',
+    adminGuard,
+    asyncHandler((req, res) => {
+      const slug = routeParam(req.params.slug);
+      const current = store.getAppOwnerView(slug);
+      if (!current) {
+        res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
+        return;
+      }
+      if (!current.pendingEdit) {
+        res.status(409).json({ error: 'no_pending_edit', messageFa: 'برای این اپ ویرایش در انتظاری وجود ندارد.' });
+        return;
+      }
+
+      // Re-run the hard checks on the pending content before it goes live.
+      const pending = current.pendingEdit;
+      const scan = scanSubmissionText(pending.descriptionFa ?? '', pending.descriptionEn ?? '');
+      const blockReasons: string[] = [...scan.hard];
+      if (pending.category && !CATEGORIES.some((item) => item.name === pending.category)) {
+        blockReasons.push('invalid_category');
+      }
+      if (pending.screenshots && !validateScreenshots(pending.screenshots).ok) {
+        blockReasons.push('invalid_screenshots');
+      }
+      if (blockReasons.length > 0) {
+        res.status(422).json({
+          error: 'approve_edit_blocked_security',
+          reasons: blockReasons,
+          messageFa: 'این ویرایش به دلیل نشانه‌های امنیتی قابل تأیید نیست.',
+        });
+        return;
+      }
+
+      res.json({
+        ok: true,
+        app: store.applyAppEdit(slug, pending),
+        messageFa: 'ویرایش تأیید و منتشر شد.',
+      });
+    }),
+  );
+
+  app.post(
+    '/api/admin/apps/:slug/reject-edit',
+    adminGuard,
+    asyncHandler((req, res) => {
+      const slug = routeParam(req.params.slug);
+      const current = store.getAppOwnerView(slug);
+      if (!current) {
+        res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
+        return;
+      }
+      if (!current.pendingEdit) {
+        res.status(409).json({ error: 'no_pending_edit', messageFa: 'برای این اپ ویرایش در انتظاری وجود ندارد.' });
+        return;
+      }
+      res.json({
+        ok: true,
+        app: store.clearPendingEdit(slug),
+        messageFa: 'ویرایش رد شد؛ نسخه فعلی اپ بدون تغییر می‌ماند.',
       });
     }),
   );

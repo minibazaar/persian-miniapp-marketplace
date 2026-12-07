@@ -7,13 +7,18 @@ import { CATEGORY_TOP_SLOT_LIMIT, HERO_SLOT_LIMIT } from './packages.js';
 import { SEED_APPS, SEED_SCAM_REPORTS } from './seed.js';
 import type {
   AppDetail,
+  AppOwnerView,
   AppRow,
   CategorySummary,
   CreatePaymentInput,
+  CreateReviewInput,
   MarketplaceStats,
   PackageId,
   PaymentRow,
   PaymentStatus,
+  PendingEdit,
+  ReviewRow,
+  ReviewStatus,
   ScamCheckResult,
   SlotAvailability,
   SortMode,
@@ -40,6 +45,7 @@ const SCHEMA = `
     category TEXT NOT NULL,
     short_fa TEXT NOT NULL,
     description_fa TEXT NOT NULL,
+    description_en TEXT NOT NULL DEFAULT '',
     features_fa TEXT NOT NULL DEFAULT '[]',
     icon_emoji TEXT NOT NULL,
     icon_color TEXT NOT NULL,
@@ -56,7 +62,12 @@ const SCHEMA = `
     origin TEXT NOT NULL DEFAULT 'iran',
     languages TEXT NOT NULL DEFAULT 'fa',
     developer TEXT NOT NULL,
-    created_at TEXT NOT NULL
+    screenshots TEXT NOT NULL DEFAULT '[]',
+    owner_tg_id INTEGER,
+    pending_edit TEXT,
+    edit_needs_review INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT ''
   );
 
   CREATE TABLE IF NOT EXISTS submissions (
@@ -73,6 +84,19 @@ const SCHEMA = `
     needs_review INTEGER NOT NULL DEFAULT 0,
     review_reasons TEXT NOT NULL DEFAULT '[]',
     priority INTEGER NOT NULL DEFAULT 0,
+    screenshots TEXT NOT NULL DEFAULT '[]',
+    submitter_tg_id INTEGER,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS reviews (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    app_slug TEXT NOT NULL,
+    tg_user_id INTEGER,
+    author_name TEXT NOT NULL,
+    rating INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'approved',
     created_at TEXT NOT NULL
   );
 
@@ -123,7 +147,7 @@ function number(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
-function parseFeatures(value: unknown): string[] {
+function parseStringArray(value: unknown): string[] {
   if (typeof value !== 'string' || !value) return [];
   try {
     const parsed = JSON.parse(value) as unknown;
@@ -133,7 +157,37 @@ function parseFeatures(value: unknown): string[] {
   }
 }
 
+function parsePendingEdit(value: unknown): PendingEdit | null {
+  if (typeof value !== 'string' || !value) return null;
+  try {
+    const parsed = JSON.parse(value) as Partial<PendingEdit>;
+    if (!parsed || typeof parsed !== 'object') return null;
+    return {
+      ...(typeof parsed.descriptionFa === 'string' ? { descriptionFa: parsed.descriptionFa } : {}),
+      ...(typeof parsed.descriptionEn === 'string' ? { descriptionEn: parsed.descriptionEn } : {}),
+      ...(typeof parsed.category === 'string' ? { category: parsed.category } : {}),
+      ...(Array.isArray(parsed.screenshots)
+        ? { screenshots: parsed.screenshots.filter((item): item is string => typeof item === 'string') }
+        : {}),
+      reviewReasons: Array.isArray(parsed.reviewReasons)
+        ? parsed.reviewReasons.filter((item): item is string => typeof item === 'string')
+        : [],
+      submittedAt: typeof parsed.submittedAt === 'string' ? parsed.submittedAt : '',
+    };
+  } catch {
+    return null;
+  }
+}
+
+function round1(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
 function rowToApp(row: SqlRow): AppRow {
+  const reviewCount = number(row.review_count);
+  const reviewAvgRaw = typeof row.review_avg === 'number' ? row.review_avg : null;
+  const reviewAverage = reviewCount > 0 && reviewAvgRaw !== null ? round1(reviewAvgRaw) : null;
+  const createdAt = text(row.created_at);
   return {
     id: number(row.id),
     slug: text(row.slug),
@@ -144,11 +198,16 @@ function rowToApp(row: SqlRow): AppRow {
     category: text(row.category),
     shortFa: text(row.short_fa),
     descriptionFa: text(row.description_fa),
-    featuresFa: parseFeatures(row.features_fa),
+    descriptionEn: text(row.description_en),
+    featuresFa: parseStringArray(row.features_fa),
     iconEmoji: text(row.icon_emoji),
     iconColor: text(row.icon_color),
     monthlyUsers: number(row.monthly_users),
-    rating: number(row.rating),
+    // Approved text reviews drive the displayed rating; the curated
+    // seed rating is the fallback until the first review is approved.
+    rating: reviewAverage ?? number(row.rating),
+    reviewCount,
+    reviewAverage,
     upvotes: number(row.upvotes),
     verified: bool(row.verified),
     isMiniApp: bool(row.is_miniapp),
@@ -160,6 +219,32 @@ function rowToApp(row: SqlRow): AppRow {
     origin: text(row.origin) === 'global' ? 'global' : 'iran',
     languages: text(row.languages),
     developer: text(row.developer),
+    screenshots: parseStringArray(row.screenshots),
+    createdAt,
+    updatedAt: text(row.updated_at) || createdAt,
+  };
+}
+
+function rowToOwnerView(row: SqlRow): AppOwnerView {
+  const ownerTgId = number(row.owner_tg_id);
+  return {
+    ...rowToApp(row),
+    ownerTgId: ownerTgId > 0 ? ownerTgId : null,
+    pendingEdit: parsePendingEdit(row.pending_edit),
+  };
+}
+
+function rowToReview(row: SqlRow): ReviewRow {
+  const status = text(row.status);
+  const tgUserId = number(row.tg_user_id);
+  return {
+    id: number(row.id),
+    appSlug: text(row.app_slug),
+    tgUserId: tgUserId > 0 ? tgUserId : null,
+    authorName: text(row.author_name),
+    rating: number(row.rating),
+    text: text(row.text),
+    status: status === 'pending' || status === 'rejected' ? status : 'approved',
     createdAt: text(row.created_at),
   };
 }
@@ -197,6 +282,7 @@ function rowToPayment(row: SqlRow): PaymentRow {
 
 function rowToSubmission(row: SqlRow): SubmissionRow {
   const status = text(row.status);
+  const submitterTgId = number(row.submitter_tg_id);
   return {
     id: number(row.id),
     name: text(row.name),
@@ -207,9 +293,11 @@ function rowToSubmission(row: SqlRow): SubmissionRow {
     contact: text(row.contact),
     origin: text(row.origin) === 'global' ? 'global' : 'iran',
     supportsPersian: bool(row.supports_persian),
+    screenshots: parseStringArray(row.screenshots),
+    submitterTgId: submitterTgId > 0 ? submitterTgId : null,
     status: status === 'approved' || status === 'rejected' ? status : 'pending',
     needsReview: bool(row.needs_review),
-    reviewReasons: parseFeatures(row.review_reasons),
+    reviewReasons: parseStringArray(row.review_reasons),
     priority: bool(row.priority),
     createdAt: text(row.created_at),
   };
@@ -257,12 +345,30 @@ export class MiniBazaarStore {
     addColumnIfMissing('apps', 'featured_until', 'TEXT');
     addColumnIfMissing('apps', 'hero_until', 'TEXT');
     addColumnIfMissing('apps', 'category_top_until', 'TEXT');
+    addColumnIfMissing('apps', 'screenshots', "TEXT NOT NULL DEFAULT '[]'");
+    addColumnIfMissing('apps', 'description_en', "TEXT NOT NULL DEFAULT ''");
+    addColumnIfMissing('apps', 'owner_tg_id', 'INTEGER');
+    addColumnIfMissing('apps', 'pending_edit', 'TEXT');
+    addColumnIfMissing('apps', 'edit_needs_review', 'INTEGER NOT NULL DEFAULT 0');
+    addColumnIfMissing('apps', 'updated_at', "TEXT NOT NULL DEFAULT ''");
+    // Rows that predate updated_at count as last edited at creation time.
+    this.db.exec("UPDATE apps SET updated_at = created_at WHERE updated_at = ''");
     addColumnIfMissing('submissions', 'origin', "TEXT NOT NULL DEFAULT 'iran'");
     addColumnIfMissing('submissions', 'supports_persian', 'INTEGER NOT NULL DEFAULT 1');
     addColumnIfMissing('submissions', 'needs_review', 'INTEGER NOT NULL DEFAULT 0');
     addColumnIfMissing('submissions', 'review_reasons', "TEXT NOT NULL DEFAULT '[]'");
     addColumnIfMissing('submissions', 'priority', 'INTEGER NOT NULL DEFAULT 0');
+    addColumnIfMissing('submissions', 'screenshots', "TEXT NOT NULL DEFAULT '[]'");
+    addColumnIfMissing('submissions', 'submitter_tg_id', 'INTEGER');
     addColumnIfMissing('payments', 'submission_id', 'INTEGER');
+
+    // Indexes on columns that may have just been added by the migration
+    // above (or created by SCHEMA on a fresh DB) — safe to run last.
+    this.db.exec(`
+      CREATE INDEX IF NOT EXISTS idx_apps_owner ON apps(owner_tg_id);
+      CREATE INDEX IF NOT EXISTS idx_reviews_app ON reviews(app_slug, status, created_at);
+      CREATE INDEX IF NOT EXISTS idx_reviews_user ON reviews(app_slug, tg_user_id);
+    `);
   }
 
   private seedIfEmpty(): void {
@@ -271,10 +377,10 @@ export class MiniBazaarStore {
       const insert = this.db.prepare(`
         INSERT INTO apps (
           slug, name_fa, name_en, username, link, category, short_fa,
-          description_fa, features_fa, icon_emoji, icon_color,
+          description_fa, description_en, features_fa, icon_emoji, icon_color,
           monthly_users, rating, upvotes, verified, is_miniapp, featured, featured_until,
-          supports_persian, origin, languages, developer, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          supports_persian, origin, languages, developer, screenshots, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `);
 
       this.db.exec('BEGIN');
@@ -289,6 +395,7 @@ export class MiniBazaarStore {
             app.category,
             app.shortFa,
             app.descriptionFa,
+            app.descriptionEn,
             JSON.stringify(app.featuresFa),
             app.iconEmoji,
             app.iconColor,
@@ -303,7 +410,9 @@ export class MiniBazaarStore {
             app.origin,
             app.languages,
             app.developer,
+            JSON.stringify(app.screenshots),
             app.createdAt,
+            app.updatedAt,
           );
         }
         this.db.exec('COMMIT');
@@ -324,9 +433,33 @@ export class MiniBazaarStore {
     }
   }
 
+  /**
+   * App rows joined with their approved-review aggregate, so rowToApp can
+   * derive the displayed rating (review average when reviews exist, the
+   * curated seed rating otherwise).
+   */
+  private static APP_SELECT = `
+    SELECT a.*,
+      COALESCE(r.review_count, 0) AS review_count,
+      r.review_avg AS review_avg
+    FROM apps a
+    LEFT JOIN (
+      SELECT app_slug, COUNT(*) AS review_count, AVG(rating) AS review_avg
+      FROM reviews
+      WHERE status = 'approved'
+      GROUP BY app_slug
+    ) r ON r.app_slug = a.slug
+  `;
+
   private allApps(): AppRow[] {
-    const rows = this.db.prepare('SELECT * FROM apps').all() as SqlRow[];
+    const rows = this.db.prepare(MiniBazaarStore.APP_SELECT).all() as SqlRow[];
     return rows.map(rowToApp);
+  }
+
+  private appRowBySlug(slug: string): SqlRow | undefined {
+    return this.db
+      .prepare(`${MiniBazaarStore.APP_SELECT} WHERE a.slug = ?`)
+      .get(slug) as SqlRow | undefined;
   }
 
   listApps(options: { search?: string; category?: string; sort?: SortMode; supportsPersian?: boolean; origin?: 'iran' | 'global' } = {}): AppRow[] {
@@ -373,7 +506,7 @@ export class MiniBazaarStore {
   }
 
   getApp(slug: string): AppDetail | null {
-    const row = this.db.prepare('SELECT * FROM apps WHERE slug = ?').get(slug) as SqlRow | undefined;
+    const row = this.appRowBySlug(slug);
     if (!row) return null;
     const app = rowToApp(row);
     const similar = this.listApps({ category: app.category, sort: 'top' })
@@ -387,7 +520,7 @@ export class MiniBazaarStore {
       .prepare('UPDATE apps SET upvotes = upvotes + 1 WHERE slug = ?')
       .run(slug);
     if (Number(result.changes) === 0) return null;
-    const row = this.db.prepare('SELECT * FROM apps WHERE slug = ?').get(slug) as SqlRow | undefined;
+    const row = this.appRowBySlug(slug);
     return row ? rowToApp(row) : null;
   }
 
@@ -417,9 +550,10 @@ export class MiniBazaarStore {
       .prepare(`
         INSERT INTO submissions (
           name, username, link, category, description, contact, origin,
-          supports_persian, status, needs_review, review_reasons, created_at
+          supports_persian, status, needs_review, review_reasons, screenshots,
+          submitter_tg_id, created_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)
       `)
       .run(
         input.name,
@@ -432,6 +566,8 @@ export class MiniBazaarStore {
         input.supportsPersian ? 1 : 0,
         review.needsReview ? 1 : 0,
         JSON.stringify(review.reviewReasons),
+        JSON.stringify(input.screenshots),
+        input.submitterTgId,
         new Date().toISOString(),
       );
     return Number(result.lastInsertRowid);
@@ -519,6 +655,7 @@ export class MiniBazaarStore {
 
     this.db.exec('BEGIN');
     try {
+      const now = new Date().toISOString();
       this.db
         .prepare(`
           INSERT INTO apps (
@@ -526,8 +663,8 @@ export class MiniBazaarStore {
             description_fa, features_fa, icon_emoji, icon_color,
             monthly_users, rating, upvotes, verified, is_miniapp, featured,
             featured_until, supports_persian, origin, languages, developer,
-            created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            screenshots, owner_tg_id, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `)
         .run(
           slug,
@@ -552,7 +689,10 @@ export class MiniBazaarStore {
           submission.origin,
           'fa',
           'توسعه‌دهنده مستقل',
-          new Date().toISOString(),
+          JSON.stringify(submission.screenshots),
+          submission.submitterTgId,
+          now,
+          now,
         );
       this.db.prepare("UPDATE submissions SET status = 'approved' WHERE id = ?").run(id);
       this.db.exec('COMMIT');
@@ -825,6 +965,146 @@ export class MiniBazaarStore {
       username,
       messageFa: `برای @${username} در مینی‌بازار سابقه تأیید یا گزارش کلاهبرداری پیدا نشد. ناشناخته بودن به معنی امن بودن نیست؛ پیش از پرداخت، اطلاعات حساس یا اتصال کیف پول، حتماً بیشتر بررسی کنید.`,
     };
+  }
+
+  // -------------------------------------------------------------------
+  // Text reviews
+  // -------------------------------------------------------------------
+
+  createReview(input: CreateReviewInput): ReviewRow {
+    const result = this.db
+      .prepare(`
+        INSERT INTO reviews (app_slug, tg_user_id, author_name, rating, text, status, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `)
+      .run(
+        input.appSlug,
+        input.tgUserId,
+        input.authorName,
+        input.rating,
+        input.text,
+        input.status,
+        new Date().toISOString(),
+      );
+    const review = this.getReview(Number(result.lastInsertRowid));
+    if (!review) throw new Error('Review could not be created');
+    return review;
+  }
+
+  getReview(id: number): ReviewRow | null {
+    const row = this.db.prepare('SELECT * FROM reviews WHERE id = ?').get(id) as
+      | SqlRow
+      | undefined;
+    return row ? rowToReview(row) : null;
+  }
+
+  /** Approved reviews for an app, newest first, with the rating aggregate. */
+  listAppReviews(slug: string): { reviews: ReviewRow[]; count: number; average: number | null } {
+    const rows = this.db
+      .prepare(
+        "SELECT * FROM reviews WHERE app_slug = ? AND status = 'approved' ORDER BY created_at DESC, id DESC",
+      )
+      .all(slug) as SqlRow[];
+    const reviews = rows.map(rowToReview);
+    const average =
+      reviews.length > 0
+        ? round1(reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length)
+        : null;
+    return { reviews, count: reviews.length, average };
+  }
+
+  listReviewsByStatus(status: ReviewStatus): ReviewRow[] {
+    const rows = this.db
+      .prepare('SELECT * FROM reviews WHERE status = ? ORDER BY created_at ASC, id ASC')
+      .all(status) as SqlRow[];
+    return rows.map(rowToReview);
+  }
+
+  /** True when this Telegram user already reviewed the app (any status). */
+  hasReviewFromUser(slug: string, tgUserId: number): boolean {
+    const row = this.db
+      .prepare(
+        "SELECT id FROM reviews WHERE app_slug = ? AND tg_user_id = ? AND status != 'rejected' LIMIT 1",
+      )
+      .get(slug, tgUserId) as SqlRow | undefined;
+    return row !== undefined;
+  }
+
+  setReviewStatus(id: number, status: ReviewStatus): ReviewRow | null {
+    const result = this.db
+      .prepare('UPDATE reviews SET status = ? WHERE id = ?')
+      .run(status, id);
+    if (Number(result.changes) === 0) return null;
+    return this.getReview(id);
+  }
+
+  // -------------------------------------------------------------------
+  // Developer self-management + admin edit review
+  // -------------------------------------------------------------------
+
+  getAppOwnerView(slug: string): AppOwnerView | null {
+    const row = this.appRowBySlug(slug);
+    return row ? rowToOwnerView(row) : null;
+  }
+
+  listAppsByOwner(tgUserId: number): AppOwnerView[] {
+    const rows = this.db
+      .prepare(`${MiniBazaarStore.APP_SELECT} WHERE a.owner_tg_id = ? ORDER BY a.created_at DESC`)
+      .all(tgUserId) as SqlRow[];
+    return rows.map(rowToOwnerView);
+  }
+
+  /** Apps with a developer edit waiting for admin review, oldest first. */
+  listPendingEdits(): AppOwnerView[] {
+    const rows = this.db
+      .prepare(
+        `${MiniBazaarStore.APP_SELECT} WHERE a.pending_edit IS NOT NULL ORDER BY a.updated_at ASC`,
+      )
+      .all() as SqlRow[];
+    return rows.map(rowToOwnerView);
+  }
+
+  /**
+   * Applies a content edit to a live listing and stamps updated_at.
+   * Only the editable fields are touched; username/link never change.
+   */
+  applyAppEdit(slug: string, edit: Omit<PendingEdit, 'reviewReasons' | 'submittedAt'>): AppOwnerView | null {
+    const current = this.getAppOwnerView(slug);
+    if (!current) return null;
+    this.db
+      .prepare(`
+        UPDATE apps
+        SET description_fa = ?, description_en = ?, category = ?, screenshots = ?,
+            pending_edit = NULL, edit_needs_review = 0, updated_at = ?
+        WHERE slug = ?
+      `)
+      .run(
+        edit.descriptionFa ?? current.descriptionFa,
+        edit.descriptionEn ?? current.descriptionEn,
+        edit.category ?? current.category,
+        JSON.stringify(edit.screenshots ?? current.screenshots),
+        new Date().toISOString(),
+        slug,
+      );
+    return this.getAppOwnerView(slug);
+  }
+
+  /** Stores a flagged developer edit without touching the live listing. */
+  setPendingEdit(slug: string, edit: PendingEdit): AppOwnerView | null {
+    const result = this.db
+      .prepare('UPDATE apps SET pending_edit = ?, edit_needs_review = 1 WHERE slug = ?')
+      .run(JSON.stringify(edit), slug);
+    if (Number(result.changes) === 0) return null;
+    return this.getAppOwnerView(slug);
+  }
+
+  /** Discards a pending developer edit; the live listing is unchanged. */
+  clearPendingEdit(slug: string): AppOwnerView | null {
+    const result = this.db
+      .prepare('UPDATE apps SET pending_edit = NULL, edit_needs_review = 0 WHERE slug = ?')
+      .run(slug);
+    if (Number(result.changes) === 0) return null;
+    return this.getAppOwnerView(slug);
   }
 
   stats(): MarketplaceStats {

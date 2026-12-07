@@ -1,1 +1,25 @@
-{"dependencies":{"react":"^19.2.0","react-dom":"^19.2.0","react-router-dom":"^7.9.5"},"description":"MiniBazaar — Persian Telegram Mini App marketplace client","devDependencies":{"@types/react":"^19.2.0","@types/react-dom":"^19.2.0","@vitejs/plugin-react":"^5.0.0","typescript":"~5.9.3","vite":"^7.0.0"},"name":"minibazaar-client","private":true,"scripts":{"build":"tsc -b && vite build","dev":"vite --port 5173","preview":"vite preview --port 5173","typecheck":"tsc --noEmit"},"type":"module","version":"0.1.0"}
+{
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-router-dom": "^7.9.5"
+  },
+  "description": "MiniBazaar — Persian Telegram Mini App marketplace client",
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "typescript": "~5.9.3",
+    "vite": "^7.0.0"
+  },
+  "name": "minibazaar-client",
+  "private": true,
+  "scripts": {
+    "build": "tsc -b && vite build && node scripts/prerender.mjs",
+    "dev": "vite --port 5173",
+    "preview": "vite preview --port 5173",
+    "typecheck": "tsc --noEmit"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}

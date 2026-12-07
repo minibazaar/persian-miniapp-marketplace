@@ -4,6 +4,7 @@ const links = [
   { to: '/', label: 'خانه', icon: '⌂' },
   { to: '/search', label: 'کشف اپ', icon: '⌕' },
   { to: '/submit', label: 'ثبت اپ', icon: '＋' },
+  { to: '/my-apps', label: 'اپ‌های من', icon: '✎' },
   { to: '/promote', label: 'ارتقای اپ', icon: '★' },
   { to: '/scam-check', label: 'بررسی کلاهبرداری', icon: '🛡️' },
   { to: '/about', label: 'درباره', icon: '؟' },

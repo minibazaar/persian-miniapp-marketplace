@@ -22,9 +22,11 @@ export function Footer() {
           <h3>دسترسی سریع</h3>
           <Link to="/search">کشف همه اپ‌ها</Link>
           <Link to="/submit">ثبت اپ جدید</Link>
+          <Link to="/my-apps">اپ‌های من</Link>
           <Link to="/promote">ارتقای اپ با استارز/TON</Link>
           <Link to="/scam-check">بررسی کلاهبرداری</Link>
           <Link to="/about">درباره مینی‌بازار</Link>
+          <Link to="/rules">قوانین و حریم خصوصی</Link>
         </div>
 
         <div>

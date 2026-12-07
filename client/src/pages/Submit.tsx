@@ -12,6 +12,7 @@ import {
   verifyTonPayment,
 } from '../lib/api';
 import { formatFaNumber, formatStars, formatTon } from '../lib/format';
+import { isTelegramMiniApp, openTelegramInvoice } from '../lib/telegram';
 import type {
   AppOrigin,
   CategorySummary,
@@ -35,6 +36,7 @@ const initialForm: SubmitPayload = {
   contact: '',
   origin: 'iran',
   supportsPersian: true,
+  screenshots: ['', '', '', '', ''],
   fastTrack: false,
 };
 
@@ -47,14 +49,7 @@ const FALLBACK_FAST_TRACK: FastTrackPricing = {
 
 /** Opens a Stars invoice inside Telegram when running as a Mini App. */
 function openStarsInvoice(invoiceLink: string): boolean {
-  const webApp = (window as unknown as {
-    Telegram?: { WebApp?: { openInvoice?: (url: string) => void } };
-  }).Telegram?.WebApp;
-  if (webApp?.openInvoice) {
-    webApp.openInvoice(invoiceLink);
-    return true;
-  }
-  return false;
+  return openTelegramInvoice(invoiceLink);
 }
 
 export function SubmitPage() {
@@ -107,6 +102,7 @@ export function SubmitPage() {
       contact: form.contact.trim(),
       origin: form.origin,
       supportsPersian: form.supportsPersian,
+      screenshots: (form.screenshots ?? []).map((url) => url.trim()).filter(Boolean),
       fastTrack: form.fastTrack === true,
     };
 
@@ -303,6 +299,31 @@ export function SubmitPage() {
             <input value={form.contact} onChange={(e) => update('contact', e.target.value)} placeholder="نام کاربری تلگرام یا ایمیل" required />
           </label>
 
+          <fieldset className="screenshot-fields">
+            <legend>لینک اسکرین‌شات‌های اپ (اختیاری، حداکثر ۵ لینک https)</legend>
+            {(form.screenshots ?? []).map((url, index) => (
+              <input
+                key={index}
+                dir="ltr"
+                value={url}
+                onChange={(e) =>
+                  setForm((current) => ({
+                    ...current,
+                    screenshots: (current.screenshots ?? []).map((item, i) => (i === index ? e.target.value : item)),
+                  }))
+                }
+                placeholder={`https://example.com/screenshot-${index + 1}.png`}
+              />
+            ))}
+            <p className="form-note">لینک مستقیم تصویر (https) بدهید؛ لینک‌های کوتاه‌شده پذیرفته نمی‌شوند. اسکرین‌شات‌ها در صفحه اپ نمایش داده می‌شوند.</p>
+          </fieldset>
+
+          {isTelegramMiniApp() && (
+            <p className="notice success" role="status">
+              ✓ شما از داخل تلگرام ثبت می‌کنید؛ بعد از تأیید، این اپ به حساب تلگرامتان متصل می‌شود و می‌توانید آن را از بخش «اپ‌های من» ویرایش کنید.
+            </p>
+          )}
+
           <label className="checkbox-field fasttrack-field">
             <input
               type="checkbox"
@@ -318,7 +339,10 @@ export function SubmitPage() {
           <button className="button button-primary button-block" type="submit" disabled={submitting}>
             {submitting ? 'در حال ارسال…' : 'ارسال درخواست ثبت'}
           </button>
-          <p className="form-note">با ارسال فرم، درخواست شما با وضعیت «در انتظار بررسی» ذخیره می‌شود. انتشار نهایی پس از بررسی لینک، توضیحات و امنیت اپ انجام می‌شود.</p>
+          <p className="form-note">
+            با ارسال فرم، درخواست شما با وضعیت «در انتظار بررسی» ذخیره می‌شود. انتشار نهایی پس از بررسی لینک،
+            توضیحات و امنیت اپ انجام می‌شود. قوانین ثبت و حریم خصوصی را در <Link to="/rules">این صفحه</Link> بخوانید.
+          </p>
         </form>
 
         <aside className="form-side">

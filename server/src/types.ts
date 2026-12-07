@@ -11,11 +11,21 @@ export interface AppRow {
   category: string;
   shortFa: string;
   descriptionFa: string;
+  /** Optional English description (developer-editable); '' when unset. */
+  descriptionEn: string;
   featuresFa: string[];
   iconEmoji: string;
   iconColor: string;
   monthlyUsers: number;
+  /**
+   * Display rating: the approved-review average (1 decimal) when the app
+   * has approved reviews, otherwise the curated seed rating.
+   */
   rating: number;
+  /** Number of approved text reviews. */
+  reviewCount: number;
+  /** Average of approved review ratings (1 decimal), null when none. */
+  reviewAverage: number | null;
   upvotes: number;
   verified: boolean;
   isMiniApp: boolean;
@@ -29,11 +39,55 @@ export interface AppRow {
   origin: AppOrigin;
   languages: string;
   developer: string;
+  /** Screenshot image URLs (max 5), shown as a gallery on the app page. */
+  screenshots: string[];
   createdAt: string;
+  /** Last content edit (admin/dev). Package purchases do not move this. */
+  updatedAt: string;
 }
 
 export interface AppDetail extends AppRow {
   similar: AppRow[];
+}
+
+/** Content fields a developer may edit on their own listing. */
+export interface PendingEdit {
+  descriptionFa?: string;
+  descriptionEn?: string;
+  category?: string;
+  screenshots?: string[];
+  /** Soft security flag codes that sent this edit to admin review. */
+  reviewReasons: string[];
+  submittedAt: string;
+}
+
+/** App view for the owner (dev API) and admin: adds ownership + pending edit. */
+export interface AppOwnerView extends AppRow {
+  ownerTgId: number | null;
+  pendingEdit: PendingEdit | null;
+}
+
+export type ReviewStatus = 'approved' | 'pending' | 'rejected';
+
+export interface ReviewRow {
+  id: number;
+  appSlug: string;
+  /** Telegram user id when the review came from the Mini App; null on web. */
+  tgUserId: number | null;
+  authorName: string;
+  rating: number;
+  text: string;
+  status: ReviewStatus;
+  createdAt: string;
+}
+
+export interface CreateReviewInput {
+  appSlug: string;
+  tgUserId: number | null;
+  authorName: string;
+  rating: number;
+  text: string;
+  status: ReviewStatus;
 }
 
 export interface CategorySummary {
@@ -53,6 +107,10 @@ export interface SubmissionInput {
   contact: string;
   origin: AppOrigin;
   supportsPersian: boolean;
+  /** Screenshot image URLs (max 5), validated before storage. */
+  screenshots: string[];
+  /** Telegram user id of the submitter (Mini App initData); null on web. */
+  submitterTgId: number | null;
 }
 
 export type SubmissionStatus = 'pending' | 'approved' | 'rejected';

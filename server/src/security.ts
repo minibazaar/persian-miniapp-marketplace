@@ -49,6 +49,100 @@ export function isValidBotLink(username: string, link: string): boolean {
 }
 
 // ---------------------------------------------------------------------------
+// Screenshot URL validation
+// ---------------------------------------------------------------------------
+
+/** Well-known URL shorteners: rejected so screenshot links stay auditable. */
+const SHORTENER_HOSTS = new Set([
+  'bit.ly',
+  't.co',
+  'tinyurl.com',
+  'goo.gl',
+  'rb.gy',
+  'cutt.ly',
+  'is.gd',
+  'v.gd',
+  's.id',
+  'rebrand.ly',
+  'shorturl.at',
+  'tiny.cc',
+  'ow.ly',
+  'buff.ly',
+  'short.io',
+  'bl.ink',
+  't.ly',
+]);
+
+export const MAX_SCREENSHOTS = 5;
+export const MAX_SCREENSHOT_URL_LENGTH = 500;
+
+/**
+ * A screenshot reference is valid when it is either one of MiniBazaar's
+ * own static assets (/screenshots/<file>) or an https URL on a
+ * non-shortener host. Plain http is rejected so galleries never load
+ * mixed content.
+ */
+export function isValidScreenshotUrl(value: string): boolean {
+  if (!value || value.length > MAX_SCREENSHOT_URL_LENGTH) return false;
+  if (/^\/screenshots\/[a-zA-Z0-9._-]+$/.test(value)) return true;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'https:') return false;
+  if (!url.hostname.includes('.')) return false;
+  if (SHORTENER_HOSTS.has(url.hostname.toLowerCase())) return false;
+  return true;
+}
+
+export type ScreenshotValidation =
+  | { ok: true; screenshots: string[] }
+  | { ok: false; error: string; messageFa: string };
+
+/** Validates a screenshots payload (array of URL strings, max 5). */
+export function validateScreenshots(input: unknown): ScreenshotValidation {
+  if (input === undefined || input === null) return { ok: true, screenshots: [] };
+  if (!Array.isArray(input)) {
+    return {
+      ok: false,
+      error: 'invalid_screenshots',
+      messageFa: 'لینک اسکرین‌شات‌ها معتبر نیست.',
+    };
+  }
+  const cleaned = input
+    .filter((item): item is string => typeof item === 'string')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  if (cleaned.length !== input.filter((item) => typeof item === 'string' && item.trim()).length) {
+    return {
+      ok: false,
+      error: 'invalid_screenshots',
+      messageFa: 'لینک اسکرین‌شات‌ها معتبر نیست.',
+    };
+  }
+  if (cleaned.length > MAX_SCREENSHOTS) {
+    return {
+      ok: false,
+      error: 'too_many_screenshots',
+      messageFa: `حداکثر ${MAX_SCREENSHOTS} اسکرین‌شات می‌توانید اضافه کنید.`,
+    };
+  }
+  for (const url of cleaned) {
+    if (!isValidScreenshotUrl(url)) {
+      return {
+        ok: false,
+        error: 'invalid_screenshot_url',
+        messageFa:
+          'لینک اسکرین‌شات باید یک نشانی https معتبر باشد؛ لینک‌های کوتاه‌شده و http پذیرفته نمی‌شوند.',
+      };
+    }
+  }
+  return { ok: true, screenshots: [...new Set(cleaned)] };
+}
+
+// ---------------------------------------------------------------------------
 // Scam-pattern scanning
 // ---------------------------------------------------------------------------
 

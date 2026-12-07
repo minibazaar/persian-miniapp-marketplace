@@ -11,11 +11,14 @@ export interface MarketplaceApp {
   category: string;
   shortFa: string;
   descriptionFa: string;
+  descriptionEn: string;
   featuresFa: string[];
   iconEmoji: string;
   iconColor: string;
   monthlyUsers: number;
   rating: number;
+  reviewCount: number;
+  reviewAverage: number | null;
   upvotes: number;
   verified: boolean;
   isMiniApp: boolean;
@@ -27,11 +30,73 @@ export interface MarketplaceApp {
   origin: AppOrigin;
   languages: string;
   developer: string;
+  screenshots: string[];
   createdAt: string;
+  updatedAt: string;
 }
 
 export interface AppDetail extends MarketplaceApp {
   similar: MarketplaceApp[];
+}
+
+export type ReviewStatus = 'approved' | 'pending' | 'rejected';
+
+export interface AppReview {
+  id: number;
+  appSlug: string;
+  tgUserId: number | null;
+  authorName: string;
+  rating: number;
+  text: string;
+  status: ReviewStatus;
+  createdAt: string;
+}
+
+export interface ReviewsResult {
+  reviews: AppReview[];
+  count: number;
+  average: number | null;
+}
+
+export interface ReviewPayload {
+  authorName: string;
+  rating: number;
+  text: string;
+}
+
+export interface ReviewSubmitResult {
+  ok: boolean;
+  review: AppReview;
+  messageFa: string;
+}
+
+export interface PendingEdit {
+  descriptionFa?: string;
+  descriptionEn?: string;
+  category?: string;
+  screenshots?: string[];
+  reviewReasons: string[];
+  submittedAt: string;
+}
+
+/** Owner view of an app (developer API): adds ownership + pending edit. */
+export interface DevApp extends MarketplaceApp {
+  ownerTgId: number | null;
+  pendingEdit: PendingEdit | null;
+}
+
+export interface DevEditPayload {
+  descriptionFa?: string;
+  descriptionEn?: string;
+  category?: string;
+  screenshots?: string[];
+}
+
+export interface DevEditResult {
+  ok: boolean;
+  pending: boolean;
+  app: DevApp;
+  messageFa: string;
 }
 
 export interface CategorySummary {
@@ -60,6 +125,7 @@ export interface SubmitPayload {
   contact: string;
   origin: AppOrigin;
   supportsPersian: boolean;
+  screenshots?: string[];
   fastTrack?: boolean;
 }
 

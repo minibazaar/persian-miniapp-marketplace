@@ -2,9 +2,31 @@ import type { AppRow } from './types.js';
 
 export type SeedApp = Omit<
   AppRow,
-  'id' | 'origin' | 'supportsPersian' | 'featuredUntil' | 'heroUntil' | 'categoryTopUntil'
+  | 'id'
+  | 'origin'
+  | 'supportsPersian'
+  | 'featuredUntil'
+  | 'heroUntil'
+  | 'categoryTopUntil'
+  | 'reviewCount'
+  | 'reviewAverage'
+  | 'screenshots'
+  | 'updatedAt'
+  | 'descriptionEn'
 > &
-  Partial<Pick<AppRow, 'origin' | 'supportsPersian' | 'featuredUntil' | 'heroUntil' | 'categoryTopUntil'>>;
+  Partial<
+    Pick<
+      AppRow,
+      | 'origin'
+      | 'supportsPersian'
+      | 'featuredUntil'
+      | 'heroUntil'
+      | 'categoryTopUntil'
+      | 'screenshots'
+      | 'updatedAt'
+      | 'descriptionEn'
+    >
+  >;
 
 /**
  * Starter catalogue for the MVP. Monthly-user figures are rounded,
@@ -32,6 +54,7 @@ const PERSIAN_MADE_SEED_APPS: SeedApp[] = [
     featured: true,
     languages: 'fa,en,ar,tr,es',
     developer: 'نیما مدرس',
+    screenshots: ['/screenshots/kalameh-1.png', '/screenshots/kalameh-2.png'],
     createdAt: '2026-12-04T10:00:00.000Z',
   },
   {
@@ -54,6 +77,11 @@ const PERSIAN_MADE_SEED_APPS: SeedApp[] = [
     featured: true,
     languages: 'fa,en,ar,tr,es,ru,zh,hi',
     developer: 'نیما مدرس',
+    screenshots: [
+      '/screenshots/admin-tools-1.png',
+      '/screenshots/admin-tools-2.png',
+      '/screenshots/admin-tools-3.png',
+    ],
     createdAt: '2026-12-05T10:00:00.000Z',
   },
   {
@@ -546,6 +574,11 @@ export const SEED_APPS: Array<Omit<AppRow, 'id'>> = [
     categoryTopUntil: app.categoryTopUntil ?? null,
     supportsPersian: app.supportsPersian ?? true,
     origin: app.origin ?? 'iran',
+    descriptionEn: app.descriptionEn ?? '',
+    screenshots: app.screenshots ?? [],
+    updatedAt: app.updatedAt ?? app.createdAt,
+    reviewCount: 0,
+    reviewAverage: null,
   })),
   ...GLOBAL_PERSIAN_SEED_APPS.map((app) => ({
     ...app,
@@ -554,6 +587,11 @@ export const SEED_APPS: Array<Omit<AppRow, 'id'>> = [
     categoryTopUntil: app.categoryTopUntil ?? null,
     supportsPersian: app.supportsPersian ?? true,
     origin: app.origin ?? 'global',
+    descriptionEn: app.descriptionEn ?? '',
+    screenshots: app.screenshots ?? [],
+    updatedAt: app.updatedAt ?? app.createdAt,
+    reviewCount: 0,
+    reviewAverage: null,
   })),
 ];
 

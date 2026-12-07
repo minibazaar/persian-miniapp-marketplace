@@ -2,6 +2,9 @@ import type {
   AppDetail,
   AppOrigin,
   CategorySummary,
+  DevApp,
+  DevEditPayload,
+  DevEditResult,
   FastTrackPricing,
   MarketplaceApp,
   MarketplaceStats,
@@ -10,6 +13,9 @@ import type {
   PaymentModes,
   PaymentTarget,
   PromotionPackage,
+  ReviewPayload,
+  ReviewsResult,
+  ReviewSubmitResult,
   ScamCheckResult,
   SlotsInfo,
   SortMode,
@@ -18,6 +24,7 @@ import type {
   SubmitResult,
   TonIntentResult,
 } from '../types';
+import { getTelegramInitData } from './telegram';
 
 const API_BASE = ((import.meta.env.VITE_API_URL as string | undefined) ?? '').replace(/\/$/, '');
 
@@ -33,11 +40,15 @@ export class ApiError extends Error {
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
+  // Inside Telegram, every API call carries the signed initData so the
+  // server can attribute reviews/submissions and authorize dev edits.
+  const initData = getTelegramInitData();
   try {
     response = await fetch(`${API_BASE}${path}`, {
       ...init,
       headers: {
         'Content-Type': 'application/json',
+        ...(initData ? { 'x-telegram-init-data': initData } : {}),
         ...(init?.headers ?? {}),
       },
     });
@@ -150,4 +161,27 @@ export async function demoConfirmPayment(id: number): Promise<PaymentConfirmResu
 
 export async function verifyTonPayment(id: number): Promise<PaymentConfirmResult> {
   return request<PaymentConfirmResult>(`/api/payments/${id}/verify-ton`, { method: 'POST' });
+}
+
+export async function fetchReviews(slug: string): Promise<ReviewsResult> {
+  return request<ReviewsResult>(`/api/apps/${encodeURIComponent(slug)}/reviews`);
+}
+
+export async function postReview(slug: string, payload: ReviewPayload): Promise<ReviewSubmitResult> {
+  return request<ReviewSubmitResult>(`/api/apps/${encodeURIComponent(slug)}/reviews`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchDevApps(): Promise<DevApp[]> {
+  const data = await request<{ apps: DevApp[] }>('/api/dev/apps');
+  return data.apps;
+}
+
+export async function patchDevApp(slug: string, payload: DevEditPayload): Promise<DevEditResult> {
+  return request<DevEditResult>(`/api/dev/apps/${encodeURIComponent(slug)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
 }

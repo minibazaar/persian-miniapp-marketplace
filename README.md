@@ -161,12 +161,34 @@ npm run build --workspace=server
 | `GET /api/payments/:id` | وضعیت پرداخت |
 | `POST /api/payments/:id/claim` | ثبت ادعای پرداخت TON توسط توسعه‌دهنده |
 | `POST /api/payments/:id/demo-confirm` | تأیید نمایشی پرداخت و اعمال اثر پکیج |
+| `GET /api/apps/:slug/reviews` | نظرهای تأییدشده + تعداد و میانگین امتیاز |
+| `POST /api/apps/:slug/reviews` | ثبت نظر (بررسی امنیتی؛ نظر مشکوک در صف بررسی می‌ماند) |
+| `GET /api/dev/apps` | اپ‌های توسعه‌دهنده (نیازمند ورود تلگرام) |
+| `PATCH /api/dev/apps/:slug` | ویرایش اپ توسط صاحب آن (ویرایش مشکوک در صف بررسی مدیریت) |
+| `GET /api/admin/reviews?status=pending` | صف بررسی نظرها (توکن مدیریت) |
+| `POST /api/admin/reviews/:id/approve` \| `reject` | تأیید/رد نظر |
+| `GET /api/admin/apps/pending-edits` | ویرایش‌های در انتظار بررسی |
+| `POST /api/admin/apps/:slug/approve-edit` \| `reject-edit` | تأیید/رد ویرایش توسعه‌دهنده |
+
+## سئو و پیش‌رندر (Prerender)
+
+بعد از `vite build` اسکریپت `client/scripts/prerender.mjs` برای هر اپ یک پوسته HTML ایستا در
+`dist/app/<slug>/index.html` با عنوان، توضیح متا و تگ‌های Open Graph می‌سازد و `sitemap.xml` و
+`robots.txt` را تولید می‌کند. داده این اسکریپت از `client/prerender-data.json` خوانده می‌شود؛ این
+فایل یک عکس (snapshot) از داده seed سرور (`server/src/seed.ts`) است. هر وقت اپ‌های seed تغییر
+کردند، snapshot را با دستور زیر بازتولید و دوباره build کنید تا اپ‌های جدید هم پوسته سئو بگیرند:
+
+```bash
+npm run build:server
+node --input-type=module -e "import { MiniBazaarStore } from './server/dist/store.js'; import { CATEGORIES } from './server/dist/categories.js'; import { writeFileSync } from 'node:fs'; const s = new MiniBazaarStore(); const apps = s.listApps({}).map(a => ({ slug: a.slug, nameFa: a.nameFa, nameEn: a.nameEn, shortFa: a.shortFa, descriptionFa: a.descriptionFa, category: a.category, iconEmoji: a.iconEmoji })); writeFileSync('client/prerender-data.json', JSON.stringify({ apps, categories: CATEGORIES.map(c => c.name) }, null, 2) + '\n'); s.close();"
+npm run build:client
+```
 
 ## قدم‌های بعدی پیشنهادی
 
-1. افزودن اسکرین‌شات واقعی برای هر اپ و گالری در صفحه جزئیات.
+1. افزودن اسکرین‌شات واقعی برای بقیه اپ‌های کاتالوگ (گالری و اعتبارسنجی لینک آماده است).
 2. ساخت پنل مدیریت برای تأیید/رد درخواست‌های ثبت، ویرایش کاتالوگ و بررسی پرداخت‌ها.
 3. افزودن webhook پرداخت موفق Telegram Stars و راستی‌آزمایی خودکار تراکنش‌های TON با memo.
-4. افزودن نظر کاربران و سیستم گزارش کلاهبرداری عمومی با صف بررسی.
+4. سیستم گزارش کلاهبرداری عمومی با صف بررسی (نظر کاربران و صف بررسی آن پیاده‌سازی شده است).
 5. اتصال آمار واقعی کاربران ماهانه از منابع قابل بررسی و به‌روزرسانی دوره‌ای.
 6. بررسی حقوقی تحریم‌ها و مدل درآمدی پیش از انتشار عمومی برای کاربران داخل ایران.

@@ -6,7 +6,9 @@ import { AboutPage } from './pages/About';
 import { AppDetailPage } from './pages/AppDetail';
 import { BrowsePage } from './pages/Browse';
 import { HomePage } from './pages/Home';
+import { MyAppsPage } from './pages/MyApps';
 import { PromotePage } from './pages/Promote';
+import { RulesPage } from './pages/Rules';
 import { ScamCheckPage } from './pages/ScamCheck';
 import { SubmitPage } from './pages/Submit';
 
@@ -29,6 +31,8 @@ export default function App() {
         <Route path="/category/:slug" element={<BrowsePage />} />
         <Route path="/app/:slug" element={<AppDetailPage />} />
         <Route path="/submit" element={<SubmitPage />} />
+        <Route path="/my-apps" element={<MyAppsPage />} />
+        <Route path="/rules" element={<RulesPage />} />
         <Route path="/promote" element={<PromotePage />} />
         <Route path="/scam-check" element={<ScamCheckPage />} />
         <Route path="/about" element={<AboutPage />} />
