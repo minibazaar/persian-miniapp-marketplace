@@ -6,8 +6,34 @@
       "nameEn": "Admin Tools",
       "shortFa": "مجموعه کامل مدیریت گروه تلگرام: قرعه‌کشی، نظرسنجی، رویداد، ضداسپم و آمار.",
       "descriptionFa": "ابزارهای مدیریت یک مینی‌اپ فارسی‌محور برای مدیران گروه‌های تلگرام است. قرعه‌کشی شفاف و قابل بررسی، نظرسنجی و آزمون، ثبت‌نام رویداد با ظرفیت و لیست انتظار، ضداسپم و مدیریت خودکار، پیام خوشامد، پاسخ خودکار، آمار گروه و عضویت پولی با استارز را در یک داشبورد ساده کنار هم قرار می‌دهد.",
+      "descriptionEn": "",
+      "featuresFa": [
+        "قرعه‌کشی شفاف با نتیجه قابل بررسی",
+        "نظرسنجی، آزمون و جدول برترین‌ها",
+        "رویداد با ظرفیت، لیست انتظار و یادآوری",
+        "ضداسپم، کلمات ممنوعه و قفل ضدحمله",
+        "آمار گروه و اطلاعیه زمان‌بندی‌شده"
+      ],
       "category": "ابزار مدیریت",
-      "iconEmoji": "🛠️"
+      "iconEmoji": "🛠️",
+      "link": "https://t.me/grouptoolkitbot/admintools",
+      "username": "grouptoolkitbot",
+      "developer": "نیما مدرس",
+      "verified": true,
+      "isMiniApp": true,
+      "supportsPersian": true,
+      "languages": "fa,en,ar,tr,es,ru,zh,hi",
+      "monthlyUsers": 42000,
+      "upvotes": 980,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [
+        "/screenshots/admin-tools-1.png",
+        "/screenshots/admin-tools-2.png",
+        "/screenshots/admin-tools-3.png"
+      ],
+      "featured": true,
+      "updatedAt": "2026-12-05T10:00:00.000Z"
     },
     {
       "slug": "kalameh",
@@ -15,8 +41,32 @@
       "nameEn": "Kalameh",
       "shortFa": "بازی روزانه حدس کلمه فارسی؛ هر روز یک چالش تازه و شش فرصت برای پیدا کردن کلمه.",
       "descriptionFa": "کلمه یک بازی مینی‌اپ فارسی برای عاشقان واژه‌هاست. هر روز کلمه‌ای تازه انتخاب می‌شود و با شش حدس باید آن را پیدا کنید؛ رنگ هر خانه نشان می‌دهد حرف درست، جای درست یا حرف اشتباه را انتخاب کرده‌اید. نتیجه را با دوستانتان به اشتراک بگذارید و زنجیره بردهای روزانه‌تان را حفظ کنید.",
+      "descriptionEn": "",
+      "featuresFa": [
+        "کلمه تازه در هر روز",
+        "شش فرصت حدس با راهنمای رنگی",
+        "کیبورد فارسی و تجربه راست‌چین",
+        "اشتراک‌گذاری نتیجه و حفظ زنجیره روزانه"
+      ],
       "category": "بازی",
-      "iconEmoji": "🔤"
+      "iconEmoji": "🔤",
+      "link": "https://t.me/kalameh_game_bot/kalameh",
+      "username": "kalameh_game_bot",
+      "developer": "نیما مدرس",
+      "verified": true,
+      "isMiniApp": true,
+      "supportsPersian": true,
+      "languages": "fa,en,ar,tr,es",
+      "monthlyUsers": 85000,
+      "upvotes": 1240,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [
+        "/screenshots/kalameh-1.png",
+        "/screenshots/kalameh-2.png"
+      ],
+      "featured": true,
+      "updatedAt": "2026-12-04T10:00:00.000Z"
     },
     {
       "slug": "telegram-wallet",
@@ -24,8 +74,29 @@
       "nameEn": "Telegram Wallet",
       "shortFa": "کیف پول رسمی داخل تلگرام برای نگهداری و انتقال دارایی‌های دیجیتال، با پشتیبانی فارسی.",
       "descriptionFa": "کیف پول تلگرام یکی از شناخته‌شده‌ترین مینی‌اپ‌های جهانی تلگرام است و برای کاربران ایرانی به دلیل پشتیبانی فارسی در کاتالوگ مینی‌بازار آمده است. پیش از هر تراکنش، کارمزد، شبکه انتقال و ریسک دارایی دیجیتال را با دقت بررسی کنید و هرگز عبارت بازیابی را با کسی به اشتراک نگذارید.",
+      "descriptionEn": "",
+      "featuresFa": [
+        "رابط فارسی برای کاربران ایرانی",
+        "مدیریت دارایی دیجیتال داخل تلگرام",
+        "انتقال و دریافت در محیط تلگرام",
+        "دسترسی سریع بدون نصب برنامه جدا"
+      ],
       "category": "مالی",
-      "iconEmoji": "👛"
+      "iconEmoji": "👛",
+      "link": "https://t.me/wallet",
+      "username": "wallet",
+      "developer": "Telegram Wallet",
+      "verified": false,
+      "isMiniApp": true,
+      "supportsPersian": true,
+      "languages": "fa,en,ru,es,ar,tr",
+      "monthlyUsers": 3000000,
+      "upvotes": 5200,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": true,
+      "updatedAt": "2026-12-06T09:00:00.000Z"
     },
     {
       "slug": "fale-hafez",
@@ -33,8 +104,29 @@
       "nameEn": "Fale Hafez",
       "shortFa": "نیت کن و فال حافظ بگیر؛ غزل و تفسیر آن را همان لحظه بخوان.",
       "descriptionFa": "فال حافظ برای لحظه‌هایی است که دلتان یک غزل و یک نشانه می‌خواهد. نیت کنید، فال بگیرید و متن غزل را همراه با تفسیر ساده آن بخوانید و برای دوستانتان بفرستید.",
+      "descriptionEn": "",
+      "featuresFa": [
+        "فال حافظ با غزل کامل",
+        "تفسیر ساده و خوانا",
+        "اشتراک‌گذاری آسان",
+        "تجربه‌ای سبک و شاعرانه"
+      ],
       "category": "سرگرمی",
-      "iconEmoji": "📜"
+      "iconEmoji": "📜",
+      "link": "https://t.me/FaleHafezBot",
+      "username": "FaleHafezBot",
+      "developer": "توسعه‌دهنده مستقل",
+      "verified": false,
+      "isMiniApp": false,
+      "supportsPersian": true,
+      "languages": "fa",
+      "monthlyUsers": 120000,
+      "upvotes": 1500,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "updatedAt": "2026-10-12T09:00:00.000Z"
     },
     {
       "slug": "melobit",
@@ -42,8 +134,29 @@
       "nameEn": "Melobit",
       "shortFa": "موسیقی فارسی را پیدا کن، گوش بده و برای دوستانت بفرست.",
       "descriptionFa": "ملوبیت دسترسی به موسیقی و آهنگ‌های تازه را داخل تلگرام ساده می‌کند. نام خواننده یا آهنگ را جستجو کنید، نتیجه را بشنوید و فایل یا لینک آن را با دیگران به اشتراک بگذارید.",
+      "descriptionEn": "",
+      "featuresFa": [
+        "جستجوی آهنگ و خواننده",
+        "دسترسی سریع به موسیقی تازه",
+        "اشتراک‌گذاری آسان",
+        "مناسب علاقه‌مندان موسیقی فارسی"
+      ],
       "category": "موسیقی",
-      "iconEmoji": "🎵"
+      "iconEmoji": "🎵",
+      "link": "https://t.me/melobot",
+      "username": "melobot",
+      "developer": "ملوبیت",
+      "verified": false,
+      "isMiniApp": false,
+      "supportsPersian": true,
+      "languages": "fa",
+      "monthlyUsers": 180000,
+      "upvotes": 1320,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "updatedAt": "2026-10-22T09:00:00.000Z"
     },
     {
       "slug": "blur-game",
@@ -51,8 +164,29 @@
       "nameEn": "Blur Challenge",
       "shortFa": "عکس تار را حدس بزن؛ هرچه سریع‌تر جواب بدهی امتیاز بیشتری می‌گیری.",
       "descriptionFa": "در چالش عکس تار باید از روی تصویر محو حدس بزنید موضوع عکس چیست. تصویر کم‌کم واضح‌تر می‌شود و سرعت حدس شما روی امتیازتان اثر می‌گذارد؛ یک بازی کوتاه و اعتیادآور برای رقابت با دوستان.",
+      "descriptionEn": "",
+      "featuresFa": [
+        "حدس تصویر و کلمه",
+        "امتیاز بر اساس سرعت",
+        "مرحله‌های کوتاه و متنوع",
+        "مناسب بازی با دوستان"
+      ],
       "category": "بازی",
-      "iconEmoji": "🖼️"
+      "iconEmoji": "🖼️",
+      "link": "https://t.me/blurgamebot",
+      "username": "blurgamebot",
+      "developer": "تله‌ران",
+      "verified": false,
+      "isMiniApp": true,
+      "supportsPersian": true,
+      "languages": "fa",
+      "monthlyUsers": 54000,
+      "upvotes": 640,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "updatedAt": "2026-11-24T09:00:00.000Z"
     },
     {
       "slug": "persian-flash",
@@ -60,8 +194,29 @@
       "nameEn": "Persian Flash",
       "shortFa": "یادگیری و مرور لغات با فلش‌کارت‌های ساده و حس دفترچه یادداشت.",
       "descriptionFa": "فلش فارسی برای یادگیری واژگان و مرور منظم لغات ساخته شده است. کارت‌ها را ورق بزنید، معنی را حدس بزنید و لغت‌هایی را که بلد نیستید بیشتر تمرین کنید تا حافظه‌تان قدم‌به‌قدم قوی‌تر شود.",
+      "descriptionEn": "",
+      "featuresFa": [
+        "فلش‌کارت تعاملی",
+        "مرور هدفمند لغات دشوار",
+        "مناسب یادگیری زبان",
+        "رابط ساده و سریع داخل تلگرام"
+      ],
       "category": "آموزش",
-      "iconEmoji": "🃏"
+      "iconEmoji": "🃏",
+      "link": "https://t.me/persianflashbot",
+      "username": "persianflashbot",
+      "developer": "تله‌ران",
+      "verified": false,
+      "isMiniApp": true,
+      "supportsPersian": true,
+      "languages": "fa,en",
+      "monthlyUsers": 28000,
+      "upvotes": 430,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "updatedAt": "2026-11-18T09:00:00.000Z"
     },
     {
       "slug": "currency-gold-price",
@@ -69,8 +224,29 @@
       "nameEn": "Currency & Gold Price",
       "shortFa": "قیمت لحظه‌ای دلار، طلا، سکه و ارزهای مهم را سریع ببین.",
       "descriptionFa": "این ربات قیمت‌های مهم بازار ایران را در تلگرام نشان می‌دهد؛ دلار، طلا، سکه و ارزهای پرکاربرد را سریع بررسی کنید و تغییرات بازار را بدون باز کردن چند سایت دنبال کنید.",
+      "descriptionEn": "",
+      "featuresFa": [
+        "قیمت دلار و ارزهای مهم",
+        "قیمت طلا و سکه",
+        "دسترسی سریع در تلگرام",
+        "مناسب پیگیری روزانه بازار"
+      ],
       "category": "مالی",
-      "iconEmoji": "💹"
+      "iconEmoji": "💹",
+      "link": "https://t.me/TGJUbot",
+      "username": "TGJUbot",
+      "developer": "توسعه‌دهنده مستقل",
+      "verified": false,
+      "isMiniApp": false,
+      "supportsPersian": true,
+      "languages": "fa",
+      "monthlyUsers": 260000,
+      "upvotes": 1760,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "updatedAt": "2026-10-28T09:00:00.000Z"
     },
     {
       "slug": "emad-khan",
@@ -78,8 +254,29 @@
       "nameEn": "Emad Khan",
       "shortFa": "دستیار همه‌کاره روزانه: تاریخ و ساعت ایران، نرخ ارز، شعر، فال و پیشنهاد غذا.",
       "descriptionFa": "عماد خان یک دستیار فارسی همه‌کاره در تلگرام است؛ از تاریخ و ساعت ایران و نرخ ارز گرفته تا بیت شعر، فال حافظ، پیشنهاد غذا و ابزارهای کوچک متنی. برای کارهای سریع روزانه لازم نیست از تلگرام بیرون بروید.",
+      "descriptionEn": "",
+      "featuresFa": [
+        "تاریخ و ساعت ایران",
+        "نرخ ارز و اطلاعات روزانه",
+        "شعر، فال و پیشنهاد غذا",
+        "ابزارهای کوچک متنی"
+      ],
       "category": "دستیار",
-      "iconEmoji": "🧑‍💼"
+      "iconEmoji": "🧑‍💼",
+      "link": "https://t.me/EmadBot",
+      "username": "EmadBot",
+      "developer": "عماد قاسمی",
+      "verified": false,
+      "isMiniApp": false,
+      "supportsPersian": true,
+      "languages": "fa",
+      "monthlyUsers": 98000,
+      "upvotes": 890,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "updatedAt": "2026-10-15T09:00:00.000Z"
     },
     {
       "slug": "puzzle-baza",
@@ -87,8 +284,29 @@
       "nameEn": "Puzzle Baza",
       "shortFa": "بازی پازل آنلاین و رقابتی؛ سرعت و دقتت را با بازیکنان دیگر بسنج.",
       "descriptionFa": "پازل بازا یک بازی فکری رقابتی در تلگرام است. بدون نصب برنامه جدا وارد مسابقه شوید، قطعه‌ها را سریع کنار هم بچینید و با بازیکنان دیگر برای امتیاز بیشتر رقابت کنید.",
+      "descriptionEn": "",
+      "featuresFa": [
+        "رقابت آنلاین با بازیکنان دیگر",
+        "تمرکز بر سرعت و دقت",
+        "بدون نیاز به نصب برنامه",
+        "مناسب مسابقه‌های کوتاه"
+      ],
       "category": "بازی",
-      "iconEmoji": "🧩"
+      "iconEmoji": "🧩",
+      "link": "https://t.me/puzzlebazabot",
+      "username": "puzzlebazabot",
+      "developer": "تله‌ران",
+      "verified": false,
+      "isMiniApp": true,
+      "supportsPersian": true,
+      "languages": "fa",
+      "monthlyUsers": 61000,
+      "upvotes": 720,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "updatedAt": "2026-11-20T09:00:00.000Z"
     },
     {
       "slug": "notcoin",
@@ -96,8 +314,29 @@
       "nameEn": "Notcoin",
       "shortFa": "بازی جهانی تپ‌کردن در تلگرام با پشتیبانی فارسی؛ ساده، رقابتی و اجتماعی.",
       "descriptionFa": "نات‌کوین از مشهورترین بازی‌های مینی‌اپ تلگرام است و به دلیل پشتیبانی فارسی برای کاربران ایرانی در مینی‌بازار فهرست شده است. گیم‌پلی آن بر تپ‌کردن، مأموریت و رقابت اجتماعی بنا شده؛ هرگونه پاداش یا توکن را قطعی فرض نکنید و پیش از اتصال کیف پول، شرایط را بررسی کنید.",
+      "descriptionEn": "",
+      "featuresFa": [
+        "پشتیبانی فارسی در کاتالوگ مینی‌بازار",
+        "گیم‌پلی ساده تپ‌کردن",
+        "مأموریت و رقابت اجتماعی",
+        "اجرای مستقیم داخل تلگرام"
+      ],
       "category": "بازی",
-      "iconEmoji": "🪙"
+      "iconEmoji": "🪙",
+      "link": "https://t.me/notcoin_bot",
+      "username": "notcoin_bot",
+      "developer": "Notcoin",
+      "verified": false,
+      "isMiniApp": true,
+      "supportsPersian": true,
+      "languages": "fa,en,ru,es,tr",
+      "monthlyUsers": 450000,
+      "upvotes": 3100,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "updatedAt": "2026-12-06T10:00:00.000Z"
     },
     {
       "slug": "nabard-darya",
@@ -105,8 +344,29 @@
       "nameEn": "Sea Battle",
       "shortFa": "نسخه تلگرامی بازی کلاسیک کشتی جنگی؛ ناوگانت را بچین و شلیک کن.",
       "descriptionFa": "نبرد دریا بازی کلاسیک Battleship را به تلگرام آورده است. کشتی‌ها را روی صفحه بچینید، جای ناوهای حریف را حدس بزنید و پیش از آنکه ناوگان شما غرق شود، برنده شوید.",
+      "descriptionEn": "",
+      "featuresFa": [
+        "گیم‌پلی کلاسیک کشتی جنگی",
+        "اجرای مستقیم در مینی‌اپ",
+        "رقابت نوبتی و هیجانی",
+        "رابط فارسی و ساده"
+      ],
       "category": "بازی",
-      "iconEmoji": "⚓"
+      "iconEmoji": "⚓",
+      "link": "https://t.me/nabardedaryabot",
+      "username": "nabardedaryabot",
+      "developer": "تله‌ران",
+      "verified": false,
+      "isMiniApp": true,
+      "supportsPersian": true,
+      "languages": "fa",
+      "monthlyUsers": 47000,
+      "upvotes": 510,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "updatedAt": "2026-11-21T09:00:00.000Z"
     },
     {
       "slug": "persian-quote",
@@ -114,8 +374,29 @@
       "nameEn": "Persian Quote",
       "shortFa": "آرشیوی از سخن بزرگان، شعر و داستان‌های کوتاه فارسی.",
       "descriptionFa": "نقل‌قول فارسی مجموعه‌ای از سخنان بزرگان ایران و جهان، شعرهای ماندگار و داستان‌های کوتاه را در تلگرام در دسترس می‌گذارد؛ برای خواندن روزانه و اشتراک‌گذاری جمله‌هایی که به دل می‌نشینند.",
+      "descriptionEn": "",
+      "featuresFa": [
+        "نقل‌قول بزرگان",
+        "شعر فارسی",
+        "داستان کوتاه",
+        "مناسب اشتراک‌گذاری روزانه"
+      ],
       "category": "سرگرمی",
-      "iconEmoji": "✒️"
+      "iconEmoji": "✒️",
+      "link": "https://t.me/PersianQuoteBot",
+      "username": "PersianQuoteBot",
+      "developer": "توسعه‌دهنده مستقل",
+      "verified": false,
+      "isMiniApp": false,
+      "supportsPersian": true,
+      "languages": "fa",
+      "monthlyUsers": 44000,
+      "upvotes": 410,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "updatedAt": "2026-10-20T09:00:00.000Z"
     },
     {
       "slug": "khabar-fori",
@@ -123,8 +404,29 @@
       "nameEn": "Khabar Fori",
       "shortFa": "مهم‌ترین خبرهای روز را سریع و خلاصه در تلگرام دنبال کن.",
       "descriptionFa": "خبرفوری برای دنبال کردن سریع خبرهای مهم ایران و جهان در تلگرام است. خبرهای داغ و به‌روزرسانی‌های مهم را بدون جستجوی طولانی در سایت‌های مختلف دریافت کنید.",
+      "descriptionEn": "",
+      "featuresFa": [
+        "خبرهای مهم و فوری",
+        "به‌روزرسانی سریع",
+        "خلاصه و قابل مرور",
+        "مناسب دنبال کردن رویدادهای روز"
+      ],
       "category": "اخبار",
-      "iconEmoji": "📰"
+      "iconEmoji": "📰",
+      "link": "https://t.me/khabarfoori",
+      "username": "khabarfoori",
+      "developer": "رسانه خبری مستقل",
+      "verified": false,
+      "isMiniApp": false,
+      "supportsPersian": true,
+      "languages": "fa",
+      "monthlyUsers": 350000,
+      "upvotes": 2100,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "updatedAt": "2026-10-25T09:00:00.000Z"
     },
     {
       "slug": "catizen",
@@ -132,8 +434,29 @@
       "nameEn": "Catizen",
       "shortFa": "بازی گربه‌ای جهانی تلگرام با پشتیبانی فارسی؛ گربه‌ها را ترکیب کن و کافه‌ات را بزرگ کن.",
       "descriptionFa": "کتیزن یک بازی مینی‌اپ جهانی با فضای گربه‌ای و گیم‌پلی ترکیب‌کردن است که برای کاربران ایرانی به دلیل پشتیبانی فارسی در مینی‌بازار آمده است. گربه‌ها را ترکیب کنید، کافه را توسعه دهید و مأموریت‌ها را انجام دهید؛ هر پاداش احتمالی را قطعی فرض نکنید.",
+      "descriptionEn": "",
+      "featuresFa": [
+        "پشتیبانی فارسی در کاتالوگ مینی‌بازار",
+        "گیم‌پلی ترکیب گربه‌ها",
+        "مأموریت و پیشرفت کافه",
+        "فضای رنگی و مناسب موبایل"
+      ],
       "category": "بازی",
-      "iconEmoji": "🐱"
+      "iconEmoji": "🐱",
+      "link": "https://t.me/CatizenBot",
+      "username": "CatizenBot",
+      "developer": "Catizen",
+      "verified": false,
+      "isMiniApp": true,
+      "supportsPersian": true,
+      "languages": "fa,en,ru,es,tr,zh",
+      "monthlyUsers": 300000,
+      "upvotes": 2100,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "updatedAt": "2026-12-06T13:00:00.000Z"
     },
     {
       "slug": "study-yar",
@@ -141,8 +464,29 @@
       "nameEn": "Study Yar",
       "shortFa": "برنامه‌ریز درسی و مدیر کارهای شخصی برای مطالعه منظم‌تر.",
       "descriptionFa": "همیار آموزشی به دانش‌آموزان و دانشجویان کمک می‌کند برنامه مطالعه، کارها و هدف‌هایشان را مرتب کنند. کارهای امروز را مشخص کنید، پیشرفت را ببینید و عادت مطالعه روزانه بسازید.",
+      "descriptionEn": "",
+      "featuresFa": [
+        "برنامه‌ریزی مطالعه",
+        "مدیریت کارها و هدف‌ها",
+        "پیگیری پیشرفت روزانه",
+        "مناسب دانش‌آموز و دانشجو"
+      ],
       "category": "آموزش",
-      "iconEmoji": "📚"
+      "iconEmoji": "📚",
+      "link": "https://t.me/studyyarbot",
+      "username": "studyyarbot",
+      "developer": "تله‌ران",
+      "verified": false,
+      "isMiniApp": true,
+      "supportsPersian": true,
+      "languages": "fa",
+      "monthlyUsers": 19000,
+      "upvotes": 260,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "updatedAt": "2026-11-22T09:00:00.000Z"
     },
     {
       "slug": "hamster-kombat",
@@ -150,8 +494,29 @@
       "nameEn": "Hamster Kombat",
       "shortFa": "بازی مدیریتی جهانی تلگرام با پشتیبانی فارسی؛ صرافی خیالی‌ات را بزرگ کن.",
       "descriptionFa": "همستر کامبت یک بازی مینی‌اپ جهانی با میلیون‌ها کاربر در دوره اوج خود بود و برای کاربران ایرانی به دلیل پشتیبانی فارسی در این کاتالوگ قرار گرفته است. در بازی، یک صرافی خیالی را مدیریت می‌کنید و کارت‌ها و ارتقاها را جمع می‌کنید؛ پاداش‌های احتمالی را تضمین‌شده در نظر نگیرید.",
+      "descriptionEn": "",
+      "featuresFa": [
+        "پشتیبانی فارسی در کاتالوگ مینی‌بازار",
+        "مدیریت صرافی خیالی",
+        "کارت، ارتقا و مأموریت روزانه",
+        "رقابت و لیگ بازیکنان"
+      ],
       "category": "بازی",
-      "iconEmoji": "🐹"
+      "iconEmoji": "🐹",
+      "link": "https://t.me/hamster_kombat_bot",
+      "username": "hamster_kombat_bot",
+      "developer": "Hamster Kombat",
+      "verified": false,
+      "isMiniApp": true,
+      "supportsPersian": true,
+      "languages": "fa,en,ru,es,tr,ar",
+      "monthlyUsers": 1200000,
+      "upvotes": 3900,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "updatedAt": "2026-12-06T11:00:00.000Z"
     },
     {
       "slug": "iran-weather",
@@ -159,8 +524,29 @@
       "nameEn": "Iran Weather",
       "shortFa": "هوای شهرهای ایران و پیش‌بینی چند روز آینده را سریع بررسی کن.",
       "descriptionFa": "آب‌وهوای ایران وضعیت فعلی و پیش‌بینی شهرهای ایران را در تلگرام نشان می‌دهد. پیش از سفر یا برنامه روزانه، دما و شرایط هوا را سریع ببینید و آماده‌تر تصمیم بگیرید.",
+      "descriptionEn": "",
+      "featuresFa": [
+        "وضعیت فعلی هوا",
+        "پیش‌بینی چند روز آینده",
+        "پوشش شهرهای ایران",
+        "مناسب برنامه‌ریزی سفر و روزمره"
+      ],
       "category": "دستیار",
-      "iconEmoji": "🌤️"
+      "iconEmoji": "🌤️",
+      "link": "https://t.me/IranWeatherBot",
+      "username": "IranWeatherBot",
+      "developer": "توسعه‌دهنده مستقل",
+      "verified": false,
+      "isMiniApp": false,
+      "supportsPersian": true,
+      "languages": "fa",
+      "monthlyUsers": 57000,
+      "upvotes": 470,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "updatedAt": "2026-11-05T09:00:00.000Z"
     },
     {
       "slug": "qr-code",
@@ -168,8 +554,29 @@
       "nameEn": "QR Code Maker",
       "shortFa": "از متن یا لینک در چند ثانیه QR کد بساز و به اشتراک بگذار.",
       "descriptionFa": "این ابزار ساده متن، لینک یا اطلاعات تماس شما را به QR کد تبدیل می‌کند. برای اشتراک‌گذاری سریع لینک کانال، سایت، وای‌فای یا هر متن دیگری کافی است آن را ارسال کنید و تصویر آماده را تحویل بگیرید.",
+      "descriptionEn": "",
+      "featuresFa": [
+        "ساخت سریع QR از متن و لینک",
+        "مناسب اشتراک‌گذاری کانال و سایت",
+        "بدون نیاز به ثبت‌نام",
+        "خروجی تصویری آماده ارسال"
+      ],
       "category": "ابزار",
-      "iconEmoji": "🔳"
+      "iconEmoji": "🔳",
+      "link": "https://t.me/irqrcodebot",
+      "username": "irqrcodebot",
+      "developer": "تله‌ران",
+      "verified": false,
+      "isMiniApp": true,
+      "supportsPersian": true,
+      "languages": "fa,en",
+      "monthlyUsers": 33000,
+      "upvotes": 310,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "updatedAt": "2026-11-23T09:00:00.000Z"
     },
     {
       "slug": "blum",
@@ -177,8 +584,29 @@
       "nameEn": "Blum",
       "shortFa": "مینی‌اپ جهانی بازی و ابزار کریپتو با پشتیبانی فارسی در کاتالوگ مینی‌بازار.",
       "descriptionFa": "بلوم یک مینی‌اپ جهانی تلگرام با بخش‌های بازی و ابزارهای کریپتو است و برای کاربران ایرانی به دلیل پشتیبانی فارسی فهرست شده است. پیش از هر خرید، اتصال کیف پول یا شرکت در فعالیت‌های مالی، ریسک و شرایط را مستقل بررسی کنید؛ مینی‌بازار هیچ سود یا پاداشی را تضمین نمی‌کند.",
+      "descriptionEn": "",
+      "featuresFa": [
+        "پشتیبانی فارسی در کاتالوگ مینی‌بازار",
+        "بازی و فعالیت روزانه",
+        "ابزارهای کریپتو داخل تلگرام",
+        "رابط موبایل‌محور و سریع"
+      ],
       "category": "مالی",
-      "iconEmoji": "🌸"
+      "iconEmoji": "🌸",
+      "link": "https://t.me/BlumCryptoBot",
+      "username": "BlumCryptoBot",
+      "developer": "Blum",
+      "verified": false,
+      "isMiniApp": true,
+      "supportsPersian": true,
+      "languages": "fa,en,ru,es,tr",
+      "monthlyUsers": 270000,
+      "upvotes": 1800,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "updatedAt": "2026-12-06T12:00:00.000Z"
     },
     {
       "slug": "file-tools",
@@ -186,8 +614,29 @@
       "nameEn": "File Tools",
       "shortFa": "فایل‌ها را تبدیل، فشرده و آماده ارسال کن؛ مستقیم در تلگرام.",
       "descriptionFa": "ابزار فایل کارهای رایج روی فایل‌ها را ساده می‌کند: تبدیل قالب، فشرده‌سازی و آماده‌سازی فایل برای ارسال. برای وقتی که لپ‌تاپ دم دست نیست و باید سریع فایل را در تلگرام مدیریت کنید.",
+      "descriptionEn": "",
+      "featuresFa": [
+        "تبدیل قالب فایل",
+        "فشرده‌سازی سریع",
+        "آماده‌سازی برای ارسال",
+        "بدون نصب برنامه جدا"
+      ],
       "category": "ابزار",
-      "iconEmoji": "🗂️"
+      "iconEmoji": "🗂️",
+      "link": "https://t.me/FileToolsBot",
+      "username": "FileToolsBot",
+      "developer": "توسعه‌دهنده مستقل",
+      "verified": false,
+      "isMiniApp": false,
+      "supportsPersian": true,
+      "languages": "fa,en",
+      "monthlyUsers": 39000,
+      "upvotes": 340,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "updatedAt": "2026-11-02T09:00:00.000Z"
     },
     {
       "slug": "reminder",
@@ -195,8 +644,29 @@
       "nameEn": "Reminder Bot",
       "shortFa": "پیام‌ها و کارهای مهم را با تقویم فارسی سر وقت به خودت یادآوری کن.",
       "descriptionFa": "ربات یادآور کمک می‌کند کارها، قرارها و پیام‌های مهم را فراموش نکنید. زمان یادآوری را با تقویم فارسی تنظیم کنید تا ربات درست سر وقت به شما خبر بدهد.",
+      "descriptionEn": "",
+      "featuresFa": [
+        "یادآوری پیام و کار",
+        "تقویم فارسی",
+        "مناسب قرارها و سررسیدها",
+        "استفاده ساده در چت تلگرام"
+      ],
       "category": "ابزار",
-      "iconEmoji": "⏰"
+      "iconEmoji": "⏰",
+      "link": "https://t.me/botyadbot",
+      "username": "botyadbot",
+      "developer": "تله‌ران",
+      "verified": false,
+      "isMiniApp": true,
+      "supportsPersian": true,
+      "languages": "fa",
+      "monthlyUsers": 22000,
+      "upvotes": 230,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "updatedAt": "2026-11-25T09:00:00.000Z"
     },
     {
       "slug": "joke-bot",
@@ -204,19 +674,86 @@
       "nameEn": "Joke Bot",
       "shortFa": "هر وقت حوصله‌ات سر رفت، یک جوک تازه بگیر و بخند.",
       "descriptionFa": "ربات جوک برای خنده‌های سریع ساخته شده است. هر بار که بخواهید یک جوک تازه می‌گیرید و می‌توانید آن را برای دوستان یا گروهتان بفرستید؛ ساده، سبک و همیشه در دسترس.",
+      "descriptionEn": "",
+      "featuresFa": [
+        "جوک تازه در هر درخواست",
+        "اشتراک‌گذاری سریع در گروه",
+        "بدون نیاز به عضویت در کانال",
+        "مناسب سرگرمی کوتاه"
+      ],
       "category": "سرگرمی",
-      "iconEmoji": "😂"
+      "iconEmoji": "😂",
+      "link": "https://t.me/jokobot",
+      "username": "jokobot",
+      "developer": "توسعه‌دهنده مستقل",
+      "verified": false,
+      "isMiniApp": false,
+      "supportsPersian": true,
+      "languages": "fa",
+      "monthlyUsers": 76000,
+      "upvotes": 520,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "updatedAt": "2026-10-18T09:00:00.000Z"
     }
   ],
   "categories": [
-    "بازی",
-    "ابزار",
-    "آموزش",
-    "ابزار مدیریت",
-    "سرگرمی",
-    "دستیار",
-    "موسیقی",
-    "اخبار",
-    "مالی"
-  ]
+    {
+      "name": "بازی",
+      "slug": "games",
+      "icon": "🎮",
+      "descriptionFa": "بازی‌های رقابتی، کلمه‌ای و سرگرم‌کننده داخل تلگرام"
+    },
+    {
+      "name": "ابزار",
+      "slug": "tools",
+      "icon": "🧰",
+      "descriptionFa": "ابزارهای سریع برای کارهای روزانه، فایل و یادآوری"
+    },
+    {
+      "name": "آموزش",
+      "slug": "education",
+      "icon": "📚",
+      "descriptionFa": "یادگیری زبان، مطالعه و برنامه‌ریزی درسی"
+    },
+    {
+      "name": "ابزار مدیریت",
+      "slug": "admin-tools",
+      "icon": "🛡️",
+      "descriptionFa": "مدیریت گروه، قرعه‌کشی، نظرسنجی و ضداسپم"
+    },
+    {
+      "name": "سرگرمی",
+      "slug": "entertainment",
+      "icon": "✨",
+      "descriptionFa": "فال، جوک، شعر و محتوای سبک برای اوقات فراغت"
+    },
+    {
+      "name": "دستیار",
+      "slug": "assistants",
+      "icon": "🤖",
+      "descriptionFa": "دستیارهای روزانه برای آب‌وهوا، تقویم و کارهای شخصی"
+    },
+    {
+      "name": "موسیقی",
+      "slug": "music",
+      "icon": "🎵",
+      "descriptionFa": "پیدا کردن و گوش دادن به موسیقی در تلگرام"
+    },
+    {
+      "name": "اخبار",
+      "slug": "news",
+      "icon": "📰",
+      "descriptionFa": "خبرها و اطلاع‌رسانی سریع فارسی"
+    },
+    {
+      "name": "مالی",
+      "slug": "finance",
+      "icon": "💹",
+      "descriptionFa": "قیمت ارز، طلا و داده‌های مالی لحظه‌ای"
+    }
+  ],
+  "refreshedAt": "2026-12-07T16:27:25.391Z"
 }

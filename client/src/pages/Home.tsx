@@ -4,6 +4,7 @@ import { AppCard } from '../components/AppCard';
 import { ErrorState, LoadingState } from '../components/States';
 import { fetchApps, fetchCategories, fetchStats } from '../lib/api';
 import { formatFaNumber, formatMonthlyUsers } from '../lib/format';
+import seoFaq from '../lib/seo-faq.json';
 import type { CategorySummary, MarketplaceApp, MarketplaceStats } from '../types';
 
 export function HomePage() {
@@ -232,6 +233,60 @@ export function HomePage() {
                 <p>صفحه اختصاصی، دسته‌بندی فارسی، امتیاز کاربران و لینک رسمی تلگرام؛ بدون هزینه ثبت و بدون نیاز به اشتراک‌گذاری توکن ربات.</p>
               </div>
               <Link className="button button-primary" to="/submit">ثبت اپ در مینی‌بازار</Link>
+            </section>
+
+            <section className="section-block seo-content" aria-labelledby="about-minibazaar-title">
+              <div className="section-heading">
+                <div>
+                  <span className="section-kicker">درباره بازار</span>
+                  <h2 id="about-minibazaar-title">مینی‌بازار؛ بازار مینی‌اپ‌های فارسی تلگرام</h2>
+                </div>
+              </div>
+              <p>
+                مینی‌بازار جایی است برای پیدا کردن مینی‌اپ‌ها و ربات‌های فارسی تلگرام: اپ‌های
+                ساخته‌شده در ایران و مینی‌اپ‌های جهانیِ دارای پشتیبانی فارسی، همه در یک بازار
+                فارسی. هر مینی‌اپ صفحه اختصاصی با توضیح فارسی، قابلیت‌ها، اسکرین‌شات، امتیاز و
+                نظر کاربران و نشان تأیید دارد تا پیش از باز کردن یا پرداخت، انتخاب آگاهانه‌تری
+                داشته باشید.
+              </p>
+              <p>
+                تلگرام پر از مینی‌اپ و ربات است، اما پیدا کردن نمونه‌های فارسیِ سالم میان انبوه
+                ربات‌های جعلی آسان نیست. همه اپ‌های مینی‌بازار پیش از انتشار از بررسی امنیتی
+                عبور می‌کنند تا ربات‌های کلاهبردار و درینرها به بازار نرسند. اگر دنبال بهترین
+                مینی‌اپ‌های تلگرام به زبان فارسی هستید، از دسته‌بندی‌ها شروع کنید:
+              </p>
+              <ul className="seo-category-links">
+                {categories.map((category) => (
+                  <li key={category.slug}>
+                    <Link to={`/category/${category.slug}`}>
+                      مینی‌اپ‌های {category.name} تلگرام
+                    </Link>
+                    {' — '}
+                    {category.descriptionFa} ({formatFaNumber(category.count)} اپ)
+                  </li>
+                ))}
+              </ul>
+              <p>
+                پیش از پرداخت یا وصل کردن کیف پول در هر مینی‌اپی، نام کاربری ربات را در{' '}
+                <Link to="/scam-check">بررسی کلاهبرداری مینی‌بازار</Link> چک کنید. توسعه‌دهندگان
+                هم می‌توانند مینی‌اپ یا رباتشان را <Link to="/submit">رایگان ثبت</Link> کنند و
+                با استارز یا TON <Link to="/promote">جایگاهشان را ارتقا</Link> دهند.
+              </p>
+            </section>
+
+            <section className="section-block seo-faq" aria-labelledby="faq-title">
+              <div className="section-heading">
+                <div>
+                  <span className="section-kicker">پرسش و پاسخ</span>
+                  <h2 id="faq-title">پرسش‌های پرتکرار درباره مینی‌اپ‌های فارسی تلگرام</h2>
+                </div>
+              </div>
+              {seoFaq.faqs.map((item) => (
+                <details className="faq-item" key={item.q}>
+                  <summary>{item.q}</summary>
+                  <p>{item.a}</p>
+                </details>
+              ))}
             </section>
           </>
         )}
