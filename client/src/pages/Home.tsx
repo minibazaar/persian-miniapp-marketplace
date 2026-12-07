@@ -47,6 +47,10 @@ export function HomePage() {
     () => apps.filter((app) => app.featured && (!app.featuredUntil || Date.parse(app.featuredUntil) > Date.now())),
     [apps],
   );
+  const heroSlotApps = useMemo(
+    () => apps.filter((app) => app.heroUntil && Date.parse(app.heroUntil) > Date.now()),
+    [apps],
+  );
   const topRated = useMemo(() => [...apps].sort((a, b) => b.rating - a.rating || b.upvotes - a.upvotes).slice(0, 6), [apps]);
   const latest = useMemo(
     () => [...apps].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id).slice(0, 6),
@@ -156,6 +160,21 @@ export function HomePage() {
                 ))}
               </div>
             </section>
+
+            {heroSlotApps.length > 0 && (
+              <section className="section-block hero-slot-section" aria-labelledby="hero-slot-title">
+                <div className="section-heading">
+                  <div>
+                    <span className="section-kicker">اسلات صفحه اصلی</span>
+                    <h2 id="hero-slot-title">👑 ویترین اصلی</h2>
+                  </div>
+                  <Link to="/promote?package=hero">رزرو این جایگاه ←</Link>
+                </div>
+                <div className="featured-grid">
+                  {heroSlotApps.map((app) => <AppCard key={app.id} app={app} featured />)}
+                </div>
+              </section>
+            )}
 
             {featured.length > 0 && (
               <section className="section-block featured-section" aria-labelledby="featured-title">

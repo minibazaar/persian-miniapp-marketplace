@@ -653,6 +653,24 @@ img { max-width: 100%; }
 .persian-badge { color: #065f46; background: #d1fae5; border: 1px solid #a7f3d0; }
 .origin-badge.iran { color: #7c2d12; background: #ffedd5; border: 1px solid #fed7aa; }
 .origin-badge.global { color: #3730a3; background: #e0e7ff; border: 1px solid #c7d2fe; }
+.slot-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 900;
+}
+.slot-badge.hero-slot { color: #713f12; background: linear-gradient(135deg, #fde68a, #f59e0b); border: 1px solid #d97706; }
+.slot-badge.category-slot { color: #581c87; background: #f3e8ff; border: 1px solid #d8b4fe; }
+.hero-slot-section .featured-card { border-color: #f59e0b; box-shadow: 0 10px 30px rgba(245, 158, 11, 0.18); }
+.pricing-popular.hero-popular { color: #713f12; background: linear-gradient(135deg, #fde68a, #f59e0b); }
+.pricing-slots { margin: 6px 0 0; font-size: 0.85rem; font-weight: 800; color: #065f46; }
+.pricing-slots.full { color: #b91c1c; }
+.pricing-card:disabled { opacity: 0.55; cursor: not-allowed; }
+.fasttrack-field { padding: 12px; border: 1px dashed #f59e0b; border-radius: var(--radius-md); background: #fffbeb; }
+.fasttrack-panel { margin-top: 28px; padding: 22px; border: 1px solid #fcd34d; border-radius: var(--radius-lg, 18px); background: #fffdf5; }
+.fasttrack-panel h2 { margin-top: 0; font-weight: 900; }
 .persian-toggle {
   display: inline-flex;
   align-items: center;

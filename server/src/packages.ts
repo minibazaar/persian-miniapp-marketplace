@@ -28,12 +28,61 @@ export const PROMOTION_PACKAGES: PromotionPackage[] = [
     durationDays: null,
     featuresFa: ['نشان تأییدشده روی کارت و صفحه اپ', 'اعتماد بیشتر در ابزار بررسی کلاهبرداری', 'اولویت در بررسی و به‌روزرسانی صفحه'],
   },
+  {
+    id: 'hero',
+    nameFa: 'اسلات صفحه اصلی',
+    descriptionFa: 'نمایش در ویترین اصلی صفحه خانه مینی‌بازار به مدت ۷ روز؛ فقط ۳ جایگاه هم‌زمان.',
+    starsAmount: 1000,
+    tonAmount: 6,
+    durationDays: 7,
+    featuresFa: ['جایگاه در ویترین صفحه اصلی', 'اولویت بالاتر از پکیج ویژه', 'نشان «ویترین» روی کارت اپ', 'فعال به مدت ۷ روز'],
+  },
+  {
+    id: 'category-top',
+    nameFa: 'اسلات بالای دسته‌بندی',
+    descriptionFa: 'نمایش در بالای فهرست دسته‌بندی اپ به مدت ۷ روز؛ فقط ۲ جایگاه در هر دسته‌بندی.',
+    starsAmount: 600,
+    tonAmount: 3.5,
+    durationDays: 7,
+    featuresFa: ['رتبه اول دسته‌بندی اپ شما', 'نشان «اسلات ویژه» روی کارت اپ', 'فعال به مدت ۷ روز'],
+  },
 ];
 
+/** Premium slot inventory limits (concurrently active placements). */
+export const HERO_SLOT_LIMIT = 3;
+export const CATEGORY_TOP_SLOT_LIMIT = 2;
+
+/**
+ * Fast-track review: paid priority in the admin queue. Sold per
+ * submission (not per listed app), so it is kept out of
+ * PROMOTION_PACKAGES; payment endpoints accept it with a submissionId.
+ */
+export const FAST_TRACK_PACKAGE: PromotionPackage = {
+  id: 'fast-track',
+  nameFa: 'بررسی سریع',
+  descriptionFa: 'درخواست ثبت اپ شما جلوتر از صف عادی بررسی می‌شود؛ تأیید نهایی همچنان پس از بررسی امنیتی انجام می‌شود.',
+  starsAmount: 100,
+  tonAmount: 0.6,
+  durationDays: null,
+  featuresFa: ['اولویت در صف بررسی', 'بدون تأیید خودکار؛ بررسی امنیتی همچنان انجام می‌شود'],
+};
+
 export function packageById(id: string): PromotionPackage | undefined {
+  if (id === FAST_TRACK_PACKAGE.id) return FAST_TRACK_PACKAGE;
   return PROMOTION_PACKAGES.find((item) => item.id === id);
 }
 
 export function isPackageId(value: unknown): value is PackageId {
-  return value === 'free' || value === 'featured' || value === 'verified';
+  return (
+    value === 'free' ||
+    value === 'featured' ||
+    value === 'verified' ||
+    value === 'hero' ||
+    value === 'category-top' ||
+    value === 'fast-track'
+  );
+}
+
+export function isSlotPackage(id: PackageId): id is 'hero' | 'category-top' {
+  return id === 'hero' || id === 'category-top';
 }

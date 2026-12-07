@@ -11,6 +11,7 @@ import {
   fetchApps,
   fetchPackages,
   fetchPayment,
+  fetchSlots,
 } from '../lib/api';
 import { formatFaNumber, formatStars, formatTon } from '../lib/format';
 import type {
@@ -20,18 +21,22 @@ import type {
   PaymentMethod,
   PaymentModes,
   PromotionPackage,
+  SlotsInfo,
   StarsInvoiceResult,
   TonIntentResult,
 } from '../types';
 
 function parsePackage(value: string | null): PackageId {
-  return value === 'free' || value === 'verified' ? value : 'featured';
+  return value === 'free' || value === 'verified' || value === 'hero' || value === 'category-top'
+    ? value
+    : 'featured';
 }
 
 export function PromotePage() {
   const [searchParams] = useSearchParams();
   const [apps, setApps] = useState<MarketplaceApp[]>([]);
   const [packages, setPackages] = useState<PromotionPackage[]>([]);
+  const [slots, setSlots] = useState<SlotsInfo | null>(null);
   const [paymentModes, setPaymentModes] = useState<PaymentModes>({ starsDemo: true, tonDemo: true });
   const [selectedAppSlug, setSelectedAppSlug] = useState(searchParams.get('app') ?? '');
   const [selectedPackage, setSelectedPackage] = useState<PackageId>(parsePackage(searchParams.get('package')));
@@ -49,11 +54,12 @@ export function PromotePage() {
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    Promise.all([fetchApps({ sort: 'top', supportsPersian: true }), fetchPackages()])
-      .then(([appRows, packageData]) => {
+    Promise.all([fetchApps({ sort: 'top', supportsPersian: true }), fetchPackages(), fetchSlots().catch(() => null)])
+      .then(([appRows, packageData, slotData]) => {
         if (cancelled) return;
         setApps(appRows);
         setPackages(packageData.packages);
+        setSlots(slotData);
         setPaymentModes(packageData.paymentModes);
         setSelectedAppSlug((current) =>
           appRows.some((app) => app.slug === current) ? current : (appRows[0]?.slug ?? ''),
@@ -73,6 +79,25 @@ export function PromotePage() {
   const selectedApp = useMemo(() => apps.find((app) => app.slug === selectedAppSlug), [apps, selectedAppSlug]);
   const selectedPkg = useMemo(() => packages.find((pkg) => pkg.id === selectedPackage), [packages, selectedPackage]);
   const isPaidPackage = selectedPackage !== 'free';
+
+  const slotNotes = useMemo(() => {
+    if (!slots) return undefined;
+    const categoryEntry = slots.categoryTop.byCategory.find(
+      (entry) => entry.category === selectedApp?.category,
+    );
+    return {
+      hero: { remaining: slots.hero.remaining, limit: slots.hero.limit },
+      'category-top': categoryEntry
+        ? { remaining: categoryEntry.remaining, limit: slots.categoryTop.limit }
+        : undefined,
+    };
+  }, [slots, selectedApp?.category]);
+
+  const selectedSlotFull =
+    (selectedPackage === 'hero' && !!slots && slots.hero.remaining <= 0) ||
+    (selectedPackage === 'category-top' &&
+      !!slotNotes?.['category-top'] &&
+      slotNotes['category-top'].remaining <= 0);
 
   function resetPaymentState() {
     setStarsResult(null);
@@ -105,7 +130,7 @@ export function PromotePage() {
     setError('');
     setMessage('');
     try {
-      const result = await createStarsInvoice(selectedApp.slug, selectedPackage);
+      const result = await createStarsInvoice({ appSlug: selectedApp.slug, packageId: selectedPackage });
       setStarsResult(result);
       setPayment(result.payment);
       setMessage(result.messageFa);
@@ -122,7 +147,7 @@ export function PromotePage() {
     setError('');
     setMessage('');
     try {
-      const result = await createTonIntent(selectedApp.slug, selectedPackage);
+      const result = await createTonIntent({ appSlug: selectedApp.slug, packageId: selectedPackage });
       setTonResult(result);
       setPayment(result.payment);
       setMessage(result.messageFa);
@@ -159,6 +184,7 @@ export function PromotePage() {
       if (result.app) {
         setApps((rows) => rows.map((row) => (row.slug === result.app?.slug ? result.app : row)));
       }
+      fetchSlots().then(setSlots).catch(() => undefined);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تأیید نمایشی پرداخت انجام نشد.');
     } finally {
@@ -240,6 +266,7 @@ export function PromotePage() {
           paymentModes={paymentModes}
           selectedPackage={selectedPackage}
           onSelect={choosePackage}
+          slotNotes={slotNotes}
         />
       </section>
 
@@ -256,6 +283,10 @@ export function PromotePage() {
           <div className="notice success">
             پکیج رایگان نیازی به پرداخت ندارد. اگر اپ هنوز ثبت نشده است، از صفحه ثبت اپ شروع کنید.
             {' '}<Link to="/submit">رفتن به ثبت اپ ←</Link>
+          </div>
+        ) : selectedSlotFull ? (
+          <div className="notice error" role="alert">
+            ظرفیت این اسلات تکمیل است. پس از پایان دوره نمایش فعلی، دوباره برای خرید تلاش کنید.
           </div>
         ) : (
           <>

@@ -1,7 +1,10 @@
 import type { AppRow } from './types.js';
 
-export type SeedApp = Omit<AppRow, 'id' | 'origin' | 'supportsPersian' | 'featuredUntil'> &
-  Partial<Pick<AppRow, 'origin' | 'supportsPersian' | 'featuredUntil'>>;
+export type SeedApp = Omit<
+  AppRow,
+  'id' | 'origin' | 'supportsPersian' | 'featuredUntil' | 'heroUntil' | 'categoryTopUntil'
+> &
+  Partial<Pick<AppRow, 'origin' | 'supportsPersian' | 'featuredUntil' | 'heroUntil' | 'categoryTopUntil'>>;
 
 /**
  * Starter catalogue for the MVP. Monthly-user figures are rounded,
@@ -539,12 +542,16 @@ export const SEED_APPS: Array<Omit<AppRow, 'id'>> = [
   ...PERSIAN_MADE_SEED_APPS.map((app) => ({
     ...app,
     featuredUntil: app.featuredUntil ?? null,
+    heroUntil: app.heroUntil ?? null,
+    categoryTopUntil: app.categoryTopUntil ?? null,
     supportsPersian: app.supportsPersian ?? true,
     origin: app.origin ?? 'iran',
   })),
   ...GLOBAL_PERSIAN_SEED_APPS.map((app) => ({
     ...app,
     featuredUntil: app.featuredUntil ?? null,
+    heroUntil: app.heroUntil ?? null,
+    categoryTopUntil: app.categoryTopUntil ?? null,
     supportsPersian: app.supportsPersian ?? true,
     origin: app.origin ?? 'global',
   })),

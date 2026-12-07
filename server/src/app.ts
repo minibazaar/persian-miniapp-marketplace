@@ -1,16 +1,37 @@
+import { timingSafeEqual } from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { CATEGORIES } from './categories.js';
 import type { Config } from './config.js';
-import { isPackageId, packageById, PROMOTION_PACKAGES } from './packages.js';
+import { FAST_TRACK_PACKAGE, isPackageId, isSlotPackage, packageById, PROMOTION_PACKAGES } from './packages.js';
 import {
+  answerPreCheckoutQuery,
   buildStarsInvoicePayload,
+  buildStarsInvoicePayloadFor,
   createRealStarsInvoiceLink,
   makePaymentMemo,
   tonAmountNano,
   tonWalletForConfig,
+  verifyTonPayment,
 } from './payments.js';
+import {
+  checkUrlsSafety,
+  createRateLimiter,
+  extractUrls,
+  isValidBotLink,
+  isValidTelegramUsername,
+  scanSubmissionText,
+  validateInitData,
+  verifyBotExists,
+} from './security.js';
 import { normalizeUsername, type MiniBazaarStore } from './store.js';
-import type { AppOrigin, PackageId, SortMode, SubmissionInput } from './types.js';
+import type {
+  AppOrigin,
+  PackageId,
+  PaymentRow,
+  SortMode,
+  SubmissionInput,
+  SubmissionStatus,
+} from './types.js';
 
 function asyncHandler(
   handler: (req: Request, res: Response) => Promise<void> | void,
@@ -40,24 +61,30 @@ function parseOrigin(value: unknown): AppOrigin | undefined {
   return value === 'iran' || value === 'global' ? value : undefined;
 }
 
-function parsePaymentBody(body: Record<string, unknown>): { appSlug: string; packageId: PackageId } | null {
+type PaymentTarget =
+  | { kind: 'app'; appSlug: string; packageId: PackageId }
+  | { kind: 'submission'; submissionId: number; packageId: 'fast-track' };
+
+/**
+ * Payment creation accepts either an app promotion ({appSlug, packageId})
+ * or a fast-track review payment ({submissionId, packageId:'fast-track'}).
+ */
+function parsePaymentBody(body: Record<string, unknown>): PaymentTarget | null {
+  const submissionIdRaw = body.submissionId;
+  if (submissionIdRaw !== undefined && submissionIdRaw !== null && submissionIdRaw !== '') {
+    const submissionId = Number(submissionIdRaw);
+    if (!Number.isInteger(submissionId) || submissionId <= 0) return null;
+    if (body.packageId !== undefined && body.packageId !== 'fast-track') return null;
+    return { kind: 'submission', submissionId, packageId: 'fast-track' };
+  }
   const appSlug = cleanText(body.appSlug, 160);
-  if (!appSlug || !isPackageId(body.packageId)) return null;
-  return { appSlug, packageId: body.packageId };
+  if (!appSlug || !isPackageId(body.packageId) || body.packageId === 'fast-track') return null;
+  return { kind: 'app', appSlug, packageId: body.packageId };
 }
 
 function parsePaymentId(value: string | string[] | undefined): number | null {
   const id = Number.parseInt(routeParam(value), 10);
   return Number.isInteger(id) && id > 0 ? id : null;
-}
-
-function isValidTelegramLink(link: string): boolean {
-  try {
-    const url = new URL(link);
-    return url.protocol === 'https:' && (url.hostname === 't.me' || url.hostname === 'telegram.me');
-  } catch {
-    return false;
-  }
 }
 
 function parseSubmission(body: Record<string, unknown>): SubmissionInput | null {
@@ -72,17 +99,68 @@ function parseSubmission(body: Record<string, unknown>): SubmissionInput | null 
 
   if (!name || !username || !link || !category || !description || !contact) return null;
   if (!supportsPersian) return null;
-  if (!/^[a-z0-9_]{3,64}$/.test(username)) return null;
-  if (!isValidTelegramLink(link)) return null;
+  // Telegram usernames are 5–32 chars; the listing link must be an https
+  // t.me URL for exactly this username (rejects shorteners and links to
+  // a different bot than the one claimed).
+  if (!isValidTelegramUsername(username)) return null;
+  if (!isValidBotLink(username, link)) return null;
   if (!CATEGORIES.some((item) => item.name === category)) return null;
 
   return { name, username, link, category, description, contact, origin, supportsPersian };
 }
 
+function secretMatches(provided: string, expected: string): boolean {
+  const providedBuffer = Buffer.from(provided);
+  const expectedBuffer = Buffer.from(expected);
+  return (
+    providedBuffer.length === expectedBuffer.length &&
+    timingSafeEqual(providedBuffer, expectedBuffer)
+  );
+}
+
+interface TelegramPreCheckoutQuery {
+  id?: string;
+  currency?: string;
+  total_amount?: number;
+  invoice_payload?: string;
+}
+
+interface TelegramSuccessfulPayment {
+  currency?: string;
+  total_amount?: number;
+  invoice_payload?: string;
+  telegram_payment_charge_id?: string;
+}
+
 export function createApp(config: Config, store: MiniBazaarStore): express.Express {
   const app = express();
   app.disable('x-powered-by');
+  // Behind Render/Netlify-style proxies the first X-Forwarded-For hop is
+  // the client; rate limiting keys on req.ip, so trust exactly one hop.
+  app.set('trust proxy', 1);
   app.use(express.json({ limit: '256kb' }));
+
+  // Baseline security headers for the JSON API. Payment, webhook and
+  // admin responses additionally opt out of caching entirely.
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    if (
+      req.path.startsWith('/api/payments') ||
+      req.path.startsWith('/api/telegram') ||
+      req.path.startsWith('/api/admin')
+    ) {
+      res.setHeader('Cache-Control', 'no-store');
+    }
+    next();
+  });
+
+  const HOUR_MS = 60 * 60 * 1000;
+  const submissionRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 3 });
+  const paymentRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 10 });
+  const upvoteRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 30 });
+  const scamCheckRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 60 });
 
   app.use((req, res, next) => {
     const origin = req.header('origin');
@@ -101,6 +179,92 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
     }
     next();
   });
+
+  interface ResolvedPaymentTarget {
+    pkg: NonNullable<ReturnType<typeof packageById>>;
+    appSlug: string | null;
+    submissionId: number | null;
+    memoSubject: string;
+    displayName: string;
+  }
+
+  /**
+   * Validates a payment-creation target: app promotions (with premium
+   * slot inventory enforced) or fast-track review for a pending
+   * submission. Returns an error descriptor instead of throwing so both
+   * payment endpoints share identical responses.
+   */
+  function resolvePaymentTarget(
+    target: PaymentTarget,
+  ): { ok: true; resolved: ResolvedPaymentTarget } | { ok: false; status: number; error: string; messageFa: string } {
+    if (target.kind === 'submission') {
+      const submission = store.getSubmission(target.submissionId);
+      if (!submission) {
+        return { ok: false, status: 404, error: 'submission_not_found', messageFa: 'این درخواست ثبت پیدا نشد.' };
+      }
+      if (submission.status !== 'pending') {
+        return { ok: false, status: 409, error: 'submission_not_pending', messageFa: 'این درخواست قبلاً بررسی شده و بررسی سریع برای آن ممکن نیست.' };
+      }
+      if (submission.priority) {
+        return { ok: false, status: 409, error: 'already_fast_tracked', messageFa: 'بررسی سریع برای این درخواست قبلاً فعال شده است.' };
+      }
+      return {
+        ok: true,
+        resolved: {
+          pkg: FAST_TRACK_PACKAGE,
+          appSlug: null,
+          submissionId: submission.id,
+          memoSubject: `sub${submission.id}`,
+          displayName: submission.name,
+        },
+      };
+    }
+
+    const appDetail = store.getApp(target.appSlug);
+    const pkg = packageById(target.packageId);
+    if (!appDetail || !pkg) {
+      return { ok: false, status: 404, error: 'app_not_found', messageFa: 'اپ یا پکیج پیدا نشد.' };
+    }
+    if (pkg.id === 'free') {
+      return { ok: false, status: 400, error: 'free_package', messageFa: 'پکیج رایگان نیازی به پرداخت ندارد.' };
+    }
+    if (isSlotPackage(pkg.id) && store.slotFullFor(pkg.id, appDetail)) {
+      return {
+        ok: false,
+        status: 409,
+        error: 'slot_full',
+        messageFa: 'ظرفیت این اسلات تکمیل است. پس از پایان دوره نمایش فعلی دوباره تلاش کنید.',
+      };
+    }
+    return {
+      ok: true,
+      resolved: {
+        pkg,
+        appSlug: appDetail.slug,
+        submissionId: null,
+        memoSubject: appDetail.slug,
+        displayName: appDetail.nameFa,
+      },
+    };
+  }
+
+  /**
+   * Best-effort on-chain check for a pending real TON payment: confirms and
+   * applies the package when a matching transfer is found. Returns the
+   * freshest payment row. Throws on Toncenter errors so the explicit
+   * verify endpoint can report them; passive callers swallow errors.
+   */
+  async function verifyPendingTonPayment(payment: PaymentRow): Promise<PaymentRow> {
+    if (payment.method !== 'ton' || payment.demo || payment.status !== 'pending') {
+      return payment;
+    }
+    const pkg = packageById(payment.packageId);
+    if (!pkg) return payment;
+    const result = await verifyTonPayment(config, payment, pkg);
+    if (!result.verified) return payment;
+    const confirmed = store.confirmPaidPayment(payment.id, result.txHash);
+    return confirmed?.payment ?? store.getPayment(payment.id) ?? payment;
+  }
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, service: 'minibazaar' });
@@ -134,7 +298,25 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
 
   app.post(
     '/api/apps/:slug/upvote',
+    upvoteRateLimit,
     asyncHandler((req, res) => {
+      // Telegram Mini App clients send initData in x-telegram-init-data.
+      // When present and a bot token is configured, it must validate
+      // (HMAC + freshness) or the vote is rejected. Plain web visitors
+      // send no initData and are allowed through, bounded by the rate
+      // limiter above. Without a bot token the server cannot verify
+      // initData, so demo mode also falls back to rate limiting only.
+      const initData = req.header('x-telegram-init-data');
+      if (initData && config.botToken) {
+        const validation = validateInitData(initData, config.botToken);
+        if (!validation.valid) {
+          res.status(403).json({
+            error: 'invalid_init_data',
+            messageFa: 'اعتبارسنجی ورود تلگرام ناموفق بود. لطفاً مینی‌اپ را دوباره باز کنید.',
+          });
+          return;
+        }
+      }
       const appRow = store.upvoteApp(routeParam(req.params.slug));
       if (!appRow) {
         res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
@@ -150,21 +332,100 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
 
   app.post(
     '/api/submit',
-    asyncHandler((req, res) => {
+    submissionRateLimit,
+    asyncHandler(async (req, res) => {
       const body = (req.body ?? {}) as Record<string, unknown>;
       const submission = parseSubmission(body);
       if (!submission) {
         res.status(400).json({
           error: 'invalid_submission',
-          messageFa: 'لطفاً همه فیلدها را کامل کنید؛ اپ باید فارسی یا دارای پشتیبانی فارسی باشد و نام کاربری، لینک تلگرام و دسته‌بندی باید معتبر باشند.',
+          messageFa: 'لطفاً همه فیلدها را کامل کنید؛ اپ باید فارسی یا دارای پشتیبانی فارسی باشد و نام کاربری، لینک تلگرام و دسته‌بندی باید معتبر باشند. لینک باید دقیقاً به همین نام کاربری در t.me اشاره کند.',
         });
         return;
       }
-      const id = store.createSubmission(submission);
+
+      // Hard scam-pattern scan: drainer phrasing is rejected outright.
+      const scan = scanSubmissionText(submission.name, submission.description);
+      if (scan.hard.length > 0) {
+        res.status(400).json({
+          error: 'submission_rejected_security',
+          messageFa: 'این درخواست به دلیل نشانه‌های کلاهبرداری (مانند درخواست عبارت بازیابی، وعده سود تضمینی یا دو برابر کردن پول) رد شد.',
+        });
+        return;
+      }
+
+      // Blocklist: usernames with scam reports can never be listed.
+      if (store.isScamBlocked(submission.username)) {
+        res.status(400).json({
+          error: 'submission_blocklisted',
+          messageFa: 'برای این نام کاربری گزارش کلاهبرداری ثبت شده است و امکان ثبت آن در مینی‌بازار وجود ندارد.',
+        });
+        return;
+      }
+
+      // One listing per bot: reject duplicates of listed/pending apps.
+      if (store.usernameTaken(submission.username)) {
+        res.status(409).json({
+          error: 'duplicate_username',
+          messageFa: 'این اپ قبلاً در مینی‌بازار ثبت شده یا در حال بررسی است.',
+        });
+        return;
+      }
+
+      // Optional URL safety (Google Safe Browsing). Skipped silently
+      // when no API key is configured or the API errors.
+      const urlsToCheck = [submission.link, ...extractUrls(submission.description)];
+      const urlSafety = await checkUrlsSafety(config, urlsToCheck);
+      if (urlSafety === 'blocked') {
+        res.status(400).json({
+          error: 'submission_rejected_url_safety',
+          messageFa: 'لینک ارسال‌شده در فهرست لینک‌های خطرناک (بدافزار یا فیشینگ) قرار دارد و درخواست رد شد.',
+        });
+        return;
+      }
+
+      // Optional bot-existence verification. A definite "not found" or
+      // "not a bot" rejects; an API outage only flags for review so
+      // legitimate submissions are never blocked by our downtime.
+      const reviewReasons = [...scan.soft];
+      if (config.botToken) {
+        const botCheck = await verifyBotExists(config, submission.username);
+        if (botCheck === 'not-found' || botCheck === 'not-bot') {
+          res.status(400).json({
+            error: 'bot_not_found',
+            messageFa: 'رباتی با این نام کاربری در تلگرام پیدا نشد. نام کاربری و لینک را بررسی کنید.',
+          });
+          return;
+        }
+        if (botCheck === 'unknown') reviewReasons.push('bot_unverified');
+      }
+
+      const id = store.createSubmission(submission, {
+        needsReview: reviewReasons.length > 0,
+        reviewReasons,
+      });
+
+      // Fast-track is an optional paid queue jump: the submission is
+      // stored as pending either way, and priority flips only after the
+      // fast-track payment settles. It never auto-approves.
+      const fastTrackRequested = body.fastTrack === true;
       res.status(201).json({
         ok: true,
         id,
         status: 'pending',
+        needsReview: reviewReasons.length > 0,
+        ...(fastTrackRequested
+          ? {
+              fastTrack: {
+                submissionId: id,
+                packageId: FAST_TRACK_PACKAGE.id,
+                starsAmount: FAST_TRACK_PACKAGE.starsAmount,
+                tonAmount: FAST_TRACK_PACKAGE.tonAmount,
+                messageFa:
+                  'برای بررسی سریع، پرداخت را با استارز یا TON کامل کنید تا درخواست شما در ابتدای صف بررسی قرار بگیرد. تأیید نهایی همچنان پس از بررسی امنیتی انجام می‌شود.',
+              },
+            }
+          : {}),
         messageFa: 'درخواست ثبت اپ شما دریافت شد و پس از بررسی در مینی‌بازار منتشر می‌شود.',
       });
     }),
@@ -173,6 +434,12 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
   app.get('/api/packages', (_req, res) => {
     res.json({
       packages: PROMOTION_PACKAGES,
+      fastTrack: {
+        packageId: FAST_TRACK_PACKAGE.id,
+        nameFa: FAST_TRACK_PACKAGE.nameFa,
+        starsAmount: FAST_TRACK_PACKAGE.starsAmount,
+        tonAmount: FAST_TRACK_PACKAGE.tonAmount,
+      },
       paymentModes: {
         starsDemo: !config.botToken,
         tonDemo: !config.tonWalletAddress,
@@ -180,30 +447,32 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
     });
   });
 
+  app.get('/api/slots', (_req, res) => {
+    res.json({ ok: true, ...store.slotAvailability() });
+  });
+
   app.post(
     '/api/payments/stars-invoice',
+    paymentRateLimit,
     asyncHandler(async (req, res) => {
       const parsed = parsePaymentBody((req.body ?? {}) as Record<string, unknown>);
       if (!parsed) {
         res.status(400).json({ error: 'invalid_payment', messageFa: 'اپ و پکیج معتبر را انتخاب کنید.' });
         return;
       }
-      const appDetail = store.getApp(parsed.appSlug);
-      const pkg = packageById(parsed.packageId);
-      if (!appDetail || !pkg) {
-        res.status(404).json({ error: 'app_not_found', messageFa: 'اپ یا پکیج پیدا نشد.' });
+      const resolution = resolvePaymentTarget(parsed);
+      if (!resolution.ok) {
+        res.status(resolution.status).json({ error: resolution.error, messageFa: resolution.messageFa });
         return;
       }
-      if (pkg.id === 'free') {
-        res.status(400).json({ error: 'free_package', messageFa: 'پکیج رایگان نیازی به پرداخت ندارد.' });
-        return;
-      }
+      const { pkg, appSlug, submissionId, memoSubject, displayName } = resolution.resolved;
 
       const demo = !config.botToken;
-      const memo = makePaymentMemo(appDetail.slug, pkg.id, 'stars');
-      const invoicePayload = buildStarsInvoicePayload(appDetail, pkg, memo);
+      const memo = makePaymentMemo(memoSubject, pkg.id, 'stars');
+      const invoicePayload = buildStarsInvoicePayloadFor(displayName, pkg, memo);
       let payment = store.createPayment({
-        appSlug: appDetail.slug,
+        appSlug,
+        submissionId,
         packageId: pkg.id,
         method: 'stars',
         amount: pkg.starsAmount,
@@ -250,27 +519,25 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
 
   app.post(
     '/api/payments/ton-intent',
+    paymentRateLimit,
     asyncHandler((req, res) => {
       const parsed = parsePaymentBody((req.body ?? {}) as Record<string, unknown>);
       if (!parsed) {
         res.status(400).json({ error: 'invalid_payment', messageFa: 'اپ و پکیج معتبر را انتخاب کنید.' });
         return;
       }
-      const appDetail = store.getApp(parsed.appSlug);
-      const pkg = packageById(parsed.packageId);
-      if (!appDetail || !pkg) {
-        res.status(404).json({ error: 'app_not_found', messageFa: 'اپ یا پکیج پیدا نشد.' });
+      const resolution = resolvePaymentTarget(parsed);
+      if (!resolution.ok) {
+        res.status(resolution.status).json({ error: resolution.error, messageFa: resolution.messageFa });
         return;
       }
-      if (pkg.id === 'free') {
-        res.status(400).json({ error: 'free_package', messageFa: 'پکیج رایگان نیازی به پرداخت ندارد.' });
-        return;
-      }
+      const { pkg, appSlug, submissionId, memoSubject } = resolution.resolved;
 
       const wallet = tonWalletForConfig(config);
-      const memo = makePaymentMemo(appDetail.slug, pkg.id, 'ton');
+      const memo = makePaymentMemo(memoSubject, pkg.id, 'ton');
       const payment = store.createPayment({
-        appSlug: appDetail.slug,
+        appSlug,
+        submissionId,
         packageId: pkg.id,
         method: 'ton',
         amount: pkg.tonAmount,
@@ -297,12 +564,20 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
 
   app.get(
     '/api/payments/:id',
-    asyncHandler((req, res) => {
+    asyncHandler(async (req, res) => {
       const id = parsePaymentId(req.params.id);
-      const payment = id ? store.getPayment(id) : null;
+      let payment = id ? store.getPayment(id) : null;
       if (!payment) {
         res.status(404).json({ error: 'payment_not_found', messageFa: 'این پرداخت پیدا نشد.' });
         return;
+      }
+      // Passive TON settlement: a pending real TON payment is checked
+      // on-chain whenever its status is read. Errors are ignored here;
+      // the explicit verify endpoint reports them.
+      try {
+        payment = await verifyPendingTonPayment(payment);
+      } catch {
+        // Keep the stored payment state.
       }
       res.json({ payment });
     }),
@@ -352,13 +627,151 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
         ok: true,
         payment: confirmed.payment,
         app: confirmed.app,
-        messageFa: 'پرداخت نمایشی تأیید شد و اثر پکیج روی اپ اعمال شد.',
+        submission: confirmed.submission,
+        messageFa: confirmed.submission
+          ? 'پرداخت بررسی سریع تأیید شد؛ درخواست شما در ابتدای صف بررسی قرار گرفت.'
+          : 'پرداخت نمایشی تأیید شد و اثر پکیج روی اپ اعمال شد.',
       });
+    }),
+  );
+
+  app.post(
+    '/api/payments/:id/verify-ton',
+    asyncHandler(async (req, res) => {
+      const id = parsePaymentId(req.params.id);
+      const payment = id ? store.getPayment(id) : null;
+      if (!payment) {
+        res.status(404).json({ error: 'payment_not_found', messageFa: 'این پرداخت پیدا نشد.' });
+        return;
+      }
+      if (payment.method !== 'ton') {
+        res.status(400).json({ error: 'verify_not_supported', messageFa: 'بررسی روی شبکه فقط برای پرداخت‌های TON است.' });
+        return;
+      }
+      if (payment.demo) {
+        res.status(403).json({ error: 'verify_unavailable_demo', messageFa: 'بررسی واقعی TON فقط برای پرداخت‌های غیردمو فعال است.' });
+        return;
+      }
+      if (payment.status === 'paid') {
+        res.json({
+          ok: true,
+          verified: true,
+          payment,
+          app: payment.appSlug ? store.getApp(payment.appSlug) : null,
+          submission:
+            payment.submissionId !== null ? store.getSubmission(payment.submissionId) : null,
+          messageFa: 'این پرداخت قبلاً تأیید شده است.',
+        });
+        return;
+      }
+      if (payment.status === 'failed') {
+        res.status(409).json({ error: 'payment_failed', messageFa: 'این پرداخت ناموفق ثبت شده و قابل بررسی نیست.' });
+        return;
+      }
+
+      try {
+        const updated = await verifyPendingTonPayment(payment);
+        if (updated.status === 'paid') {
+          res.json({
+            ok: true,
+            verified: true,
+            payment: updated,
+            app: updated.appSlug ? store.getApp(updated.appSlug) : null,
+            submission:
+              updated.submissionId !== null
+                ? store.getSubmission(updated.submissionId)
+                : null,
+            messageFa:
+              updated.submissionId !== null
+                ? 'پرداخت TON تأیید شد؛ درخواست شما در ابتدای صف بررسی قرار گرفت.'
+                : 'پرداخت TON روی شبکه تأیید شد و اثر پکیج روی اپ اعمال شد.',
+          });
+          return;
+        }
+        res.json({
+          ok: true,
+          verified: false,
+          payment: updated,
+          messageFa:
+            'پرداخت TON هنوز روی شبکه پیدا نشد. اگر پرداخت را انجام داده‌اید، چند دقیقه صبر کنید و دوباره بررسی کنید؛ مبلغ و یادداشت پرداخت باید دقیقاً مطابق درخواست باشد.',
+        });
+      } catch (error) {
+        console.error('[minibazaar] TON verification failed:', error instanceof Error ? error.message : error);
+        res.status(502).json({
+          error: 'ton_verify_failed',
+          messageFa: 'بررسی پرداخت TON در حال حاضر ممکن نیست. لطفاً کمی بعد دوباره تلاش کنید.',
+        });
+      }
+    }),
+  );
+
+  app.post(
+    '/api/telegram/webhook',
+    asyncHandler(async (req, res) => {
+      if (config.webhookSecret) {
+        const provided = req.header('x-telegram-bot-api-secret-token') ?? '';
+        if (!secretMatches(provided, config.webhookSecret)) {
+          res.status(403).json({ ok: false });
+          return;
+        }
+      }
+
+      const update = (req.body ?? {}) as Record<string, unknown>;
+      try {
+        const preCheckout = update.pre_checkout_query as TelegramPreCheckoutQuery | undefined;
+        if (preCheckout?.id) {
+          const payment = preCheckout.invoice_payload
+            ? store.getPaymentByMemo(preCheckout.invoice_payload)
+            : null;
+          const ok =
+            payment !== null &&
+            payment.method === 'stars' &&
+            payment.status === 'pending' &&
+            preCheckout.currency === 'XTR' &&
+            Number(preCheckout.total_amount) === payment.amount;
+          await answerPreCheckoutQuery(
+            config,
+            preCheckout.id,
+            ok,
+            ok ? undefined : 'این پرداخت در مینی‌بازار پیدا نشد یا مبلغ آن معتبر نیست.',
+          );
+        }
+
+        const message = update.message as
+          | { successful_payment?: TelegramSuccessfulPayment }
+          | undefined;
+        const successfulPayment = message?.successful_payment;
+        if (successfulPayment?.invoice_payload) {
+          const payment = store.getPaymentByMemo(successfulPayment.invoice_payload);
+          if (
+            payment &&
+            payment.method === 'stars' &&
+            payment.status === 'pending' &&
+            successfulPayment.currency === 'XTR' &&
+            Number(successfulPayment.total_amount) === payment.amount
+          ) {
+            store.confirmPaidPayment(
+              payment.id,
+              successfulPayment.telegram_payment_charge_id,
+            );
+          }
+        }
+      } catch (error) {
+        // Telegram retries non-200 responses; settlement problems are
+        // logged and the update is still acknowledged to avoid retry loops.
+        console.error(
+          '[minibazaar] telegram webhook handling failed:',
+          error instanceof Error ? error.message : error,
+        );
+      }
+
+      res.json({ ok: true });
     }),
   );
 
   app.get(
     '/api/scam-check',
+    scamCheckRateLimit,
     asyncHandler((req, res) => {
       const username = typeof req.query.username === 'string' ? req.query.username : '';
       if (!normalizeUsername(username)) {
@@ -372,6 +785,108 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
   app.get('/api/stats', (_req, res) => {
     res.json(store.stats());
   });
+
+  // ---------------------------------------------------------------------
+  // Admin review. Guarded by the x-admin-token header; when ADMIN_TOKEN
+  // is not configured the whole surface is disabled (503) rather than
+  // accidentally open.
+  // ---------------------------------------------------------------------
+  const adminGuard = (req: Request, res: Response, next: NextFunction): void => {
+    if (!config.adminToken) {
+      res.status(503).json({
+        error: 'admin_disabled',
+        messageFa: 'بخش مدیریت در این سرور فعال نیست.',
+      });
+      return;
+    }
+    const provided = req.header('x-admin-token') ?? '';
+    if (!secretMatches(provided, config.adminToken)) {
+      res.status(401).json({
+        error: 'unauthorized',
+        messageFa: 'دسترسی مدیریت معتبر نیست.',
+      });
+      return;
+    }
+    next();
+  };
+
+  app.get(
+    '/api/admin/submissions',
+    adminGuard,
+    asyncHandler((req, res) => {
+      const rawStatus = typeof req.query.status === 'string' ? req.query.status : 'pending';
+      const status: SubmissionStatus =
+        rawStatus === 'approved' || rawStatus === 'rejected' ? rawStatus : 'pending';
+      res.json({ submissions: store.listSubmissions(status) });
+    }),
+  );
+
+  app.post(
+    '/api/admin/submissions/:id/approve',
+    adminGuard,
+    asyncHandler((req, res) => {
+      const id = parsePaymentId(req.params.id);
+      const submission = id ? store.getSubmission(id) : null;
+      if (!submission) {
+        res.status(404).json({ error: 'submission_not_found', messageFa: 'این درخواست پیدا نشد.' });
+        return;
+      }
+      if (submission.status !== 'pending') {
+        res.status(409).json({ error: 'submission_not_pending', messageFa: 'این درخواست قبلاً بررسی شده است.' });
+        return;
+      }
+
+      // Re-run the hard checks at approval time: a username may have
+      // been blocklisted, or text edited, after the original submission.
+      const scan = scanSubmissionText(submission.name, submission.description);
+      const blockReasons: string[] = [...scan.hard];
+      if (store.isScamBlocked(submission.username)) blockReasons.push('blocklisted');
+      if (!isValidBotLink(submission.username, submission.link)) blockReasons.push('invalid_link');
+      if (blockReasons.length > 0) {
+        res.status(422).json({
+          error: 'approve_blocked_security',
+          reasons: blockReasons,
+          messageFa: 'این درخواست به دلیل نشانه‌های امنیتی قابل تأیید نیست.',
+        });
+        return;
+      }
+
+      const approved = store.approveSubmission(submission.id);
+      if (!approved) {
+        res.status(409).json({ error: 'submission_not_pending', messageFa: 'این درخواست قبلاً بررسی شده است.' });
+        return;
+      }
+      res.json({
+        ok: true,
+        submission: approved.submission,
+        app: approved.app,
+        messageFa: 'اپ تأیید و در مینی‌بازار منتشر شد.',
+      });
+    }),
+  );
+
+  app.post(
+    '/api/admin/submissions/:id/reject',
+    adminGuard,
+    asyncHandler((req, res) => {
+      const id = parsePaymentId(req.params.id);
+      const submission = id ? store.getSubmission(id) : null;
+      if (!submission) {
+        res.status(404).json({ error: 'submission_not_found', messageFa: 'این درخواست پیدا نشد.' });
+        return;
+      }
+      if (submission.status !== 'pending') {
+        res.status(409).json({ error: 'submission_not_pending', messageFa: 'این درخواست قبلاً بررسی شده است.' });
+        return;
+      }
+      const rejected = store.setSubmissionStatus(submission.id, 'rejected');
+      res.json({
+        ok: true,
+        submission: rejected,
+        messageFa: 'درخواست رد شد.',
+      });
+    }),
+  );
 
   app.use('/api', (_req, res) => {
     res.status(404).json({ error: 'not_found', messageFa: 'مسیر درخواستی پیدا نشد.' });

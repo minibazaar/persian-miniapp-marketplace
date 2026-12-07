@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Config } from './config.js';
-import type { AppRow, PromotionPackage } from './types.js';
+import type { AppRow, PaymentRow, PromotionPackage } from './types.js';
 
 export const DEMO_TON_WALLET_ADDRESS = 'DEMO_TON_WALLET_ADDRESS_NOT_FOR_PAYMENT';
 
@@ -22,13 +22,22 @@ export interface StarsInvoicePayload {
 }
 
 export function buildStarsInvoicePayload(app: AppRow, pkg: PromotionPackage, memo: string): StarsInvoicePayload {
+  return buildStarsInvoicePayloadFor(app.nameFa, pkg, memo);
+}
+
+/** Stars invoice payload for a named target (app promotion or fast-track review). */
+export function buildStarsInvoicePayloadFor(
+  displayName: string,
+  pkg: PromotionPackage,
+  memo: string,
+): StarsInvoicePayload {
   return {
     title: `MiniBazaar ${pkg.id}`.slice(0, 32),
-    description: `${pkg.nameFa} برای «${app.nameFa}» در مینی‌بازار`.slice(0, 255),
+    description: `${pkg.nameFa} برای «${displayName}» در مینی‌بازار`.slice(0, 255),
     payload: memo.slice(0, 128),
     provider_token: '',
     currency: 'XTR',
-    prices: [{ label: `${pkg.nameFa} — ${app.nameFa}`.slice(0, 64), amount: pkg.starsAmount }],
+    prices: [{ label: `${pkg.nameFa} — ${displayName}`.slice(0, 64), amount: pkg.starsAmount }],
   };
 }
 
@@ -56,4 +65,121 @@ export function tonWalletForConfig(config: Config): { address: string; demo: boo
   return config.tonWalletAddress
     ? { address: config.tonWalletAddress, demo: false }
     : { address: DEMO_TON_WALLET_ADDRESS, demo: true };
+}
+
+/**
+ * Answers a Telegram pre_checkout_query. Must be called within 10 seconds
+ * of the query or Telegram cancels the checkout. No-op without a bot token.
+ */
+export async function answerPreCheckoutQuery(
+  config: Config,
+  queryId: string,
+  ok: boolean,
+  errorMessage?: string,
+): Promise<void> {
+  if (!config.botToken) return;
+  const response = await fetch(`https://api.telegram.org/bot${config.botToken}/answerPreCheckoutQuery`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(
+      ok
+        ? { pre_checkout_query_id: queryId, ok: true }
+        : {
+            pre_checkout_query_id: queryId,
+            ok: false,
+            error_message: errorMessage ?? 'این پرداخت در مینی‌بازار معتبر نیست.',
+          },
+    ),
+    signal: AbortSignal.timeout(8000),
+  });
+  const data = (await response.json().catch(() => ({}))) as {
+    ok?: boolean;
+    description?: string;
+  };
+  if (!response.ok || !data.ok) {
+    throw new Error(data.description ?? 'answerPreCheckoutQuery failed');
+  }
+}
+
+/**
+ * Registers the Telegram webhook for Stars settlement updates. Throws on
+ * failure; callers log and continue (the server must never crash on this).
+ */
+export async function setTelegramWebhook(config: Config): Promise<void> {
+  const response = await fetch(`https://api.telegram.org/bot${config.botToken}/setWebhook`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      url: `${config.publicUrl}/api/telegram/webhook`,
+      ...(config.webhookSecret ? { secret_token: config.webhookSecret } : {}),
+      allowed_updates: ['pre_checkout_query', 'message'],
+    }),
+    signal: AbortSignal.timeout(10000),
+  });
+  const data = (await response.json().catch(() => ({}))) as {
+    ok?: boolean;
+    description?: string;
+  };
+  if (!response.ok || !data.ok) {
+    throw new Error(data.description ?? 'setWebhook failed');
+  }
+}
+
+interface ToncenterInMsg {
+  value?: string;
+  decoded_body?: { type?: string; comment?: string };
+  message_content?: { decoded?: { type?: string; comment?: string } };
+}
+
+interface ToncenterTransaction {
+  hash?: string;
+  in_msg?: ToncenterInMsg;
+}
+
+function tonInMsgComment(inMsg: ToncenterInMsg): string {
+  const comment =
+    inMsg.decoded_body?.comment ?? inMsg.message_content?.decoded?.comment ?? '';
+  return typeof comment === 'string' ? comment.trim() : '';
+}
+
+export interface TonVerificationResult {
+  verified: boolean;
+  txHash?: string;
+}
+
+/**
+ * Looks for an incoming TON transfer to the configured wallet whose text
+ * comment equals the payment memo and whose value covers the package
+ * price. Throws on Toncenter API/network errors so callers can surface a
+ * retryable failure instead of a false "not paid".
+ */
+export async function verifyTonPayment(
+  config: Config,
+  payment: PaymentRow,
+  pkg: PromotionPackage,
+): Promise<TonVerificationResult> {
+  const expectedNano = BigInt(tonAmountNano(pkg.tonAmount));
+  const url =
+    `https://toncenter.com/api/v3/transactions?account=${encodeURIComponent(config.tonWalletAddress)}` +
+    '&limit=50&sort=desc';
+  const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
+  if (!response.ok) {
+    throw new Error(`Toncenter request failed with status ${response.status}`);
+  }
+  const data = (await response.json()) as { transactions?: ToncenterTransaction[] };
+  for (const tx of data.transactions ?? []) {
+    const inMsg = tx.in_msg;
+    if (!inMsg) continue;
+    if (tonInMsgComment(inMsg) !== payment.memo) continue;
+    let value: bigint;
+    try {
+      value = BigInt(inMsg.value ?? '0');
+    } catch {
+      continue;
+    }
+    if (value >= expectedNano) {
+      return { verified: true, txHash: tx.hash };
+    }
+  }
+  return { verified: false };
 }

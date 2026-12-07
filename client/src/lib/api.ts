@@ -2,17 +2,20 @@ import type {
   AppDetail,
   AppOrigin,
   CategorySummary,
+  FastTrackPricing,
   MarketplaceApp,
   MarketplaceStats,
-  PackageId,
   Payment,
   PaymentConfirmResult,
   PaymentModes,
+  PaymentTarget,
   PromotionPackage,
   ScamCheckResult,
+  SlotsInfo,
   SortMode,
   StarsInvoiceResult,
   SubmitPayload,
+  SubmitResult,
   TonIntentResult,
 } from '../types';
 
@@ -90,8 +93,8 @@ export async function fetchStats(): Promise<MarketplaceStats> {
   return request<MarketplaceStats>('/api/stats');
 }
 
-export async function submitApp(payload: SubmitPayload): Promise<{ messageFa: string }> {
-  return request<{ messageFa: string }>('/api/submit', {
+export async function submitApp(payload: SubmitPayload): Promise<SubmitResult> {
+  return request<SubmitResult>('/api/submit', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
@@ -101,21 +104,34 @@ export async function checkScam(username: string): Promise<ScamCheckResult> {
   return request<ScamCheckResult>(`/api/scam-check?username=${encodeURIComponent(username)}`);
 }
 
-export async function fetchPackages(): Promise<{ packages: PromotionPackage[]; paymentModes: PaymentModes }> {
-  return request<{ packages: PromotionPackage[]; paymentModes: PaymentModes }>('/api/packages');
+export async function fetchPackages(): Promise<{
+  packages: PromotionPackage[];
+  fastTrack: FastTrackPricing;
+  paymentModes: PaymentModes;
+}> {
+  return request<{
+    packages: PromotionPackage[];
+    fastTrack: FastTrackPricing;
+    paymentModes: PaymentModes;
+  }>('/api/packages');
 }
 
-export async function createStarsInvoice(appSlug: string, packageId: PackageId): Promise<StarsInvoiceResult> {
+export async function fetchSlots(): Promise<SlotsInfo> {
+  const data = await request<{ ok: boolean } & SlotsInfo>('/api/slots');
+  return { hero: data.hero, categoryTop: data.categoryTop };
+}
+
+export async function createStarsInvoice(target: PaymentTarget): Promise<StarsInvoiceResult> {
   return request<StarsInvoiceResult>('/api/payments/stars-invoice', {
     method: 'POST',
-    body: JSON.stringify({ appSlug, packageId }),
+    body: JSON.stringify(target),
   });
 }
 
-export async function createTonIntent(appSlug: string, packageId: PackageId): Promise<TonIntentResult> {
+export async function createTonIntent(target: PaymentTarget): Promise<TonIntentResult> {
   return request<TonIntentResult>('/api/payments/ton-intent', {
     method: 'POST',
-    body: JSON.stringify({ appSlug, packageId }),
+    body: JSON.stringify(target),
   });
 }
 
@@ -130,4 +146,8 @@ export async function claimPayment(id: number): Promise<PaymentConfirmResult> {
 
 export async function demoConfirmPayment(id: number): Promise<PaymentConfirmResult> {
   return request<PaymentConfirmResult>(`/api/payments/${id}/demo-confirm`, { method: 'POST' });
+}
+
+export async function verifyTonPayment(id: number): Promise<PaymentConfirmResult> {
+  return request<PaymentConfirmResult>(`/api/payments/${id}/verify-ton`, { method: 'POST' });
 }

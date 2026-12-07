@@ -28,6 +28,21 @@ export function OriginBadge({ origin }: { origin: MarketplaceApp['origin'] }) {
   return origin === 'iran' ? <span className="origin-badge iran">ساخته‌شده در ایران</span> : <span className="origin-badge global">جهانی</span>;
 }
 
+function isSlotActive(until: string | null): boolean {
+  return !!until && Date.parse(until) > Date.now();
+}
+
+/** Premium-slot badge: home-page hero slot or category-top slot. */
+export function SlotBadge({ app }: { app: MarketplaceApp }) {
+  if (isSlotActive(app.heroUntil)) {
+    return <span className="slot-badge hero-slot">👑 ویترین صفحه اصلی</span>;
+  }
+  if (isSlotActive(app.categoryTopUntil)) {
+    return <span className="slot-badge category-slot">اسلات ویژه</span>;
+  }
+  return null;
+}
+
 export function AppIcon({ app, size = 'md' }: { app: MarketplaceApp; size?: 'md' | 'lg' | 'xl' }) {
   return (
     <span
@@ -58,6 +73,7 @@ export function AppCard({ app, featured = false }: { app: MarketplaceApp; featur
       <p className="app-short">{app.shortFa}</p>
 
       <div className="app-card-meta">
+        <SlotBadge app={app} />
         <span className="chip">{app.category}</span>
         <span className="chip chip-soft">{app.isMiniApp ? 'مینی‌اپ' : 'ربات'}</span>
         {app.supportsPersian && <PersianBadge />}

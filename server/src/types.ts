@@ -21,6 +21,10 @@ export interface AppRow {
   isMiniApp: boolean;
   featured: boolean;
   featuredUntil: string | null;
+  /** Premium home-page slot expiry (hero package). Null = never bought. */
+  heroUntil: string | null;
+  /** Premium category-top slot expiry. Null = never bought. */
+  categoryTopUntil: string | null;
   supportsPersian: boolean;
   origin: AppOrigin;
   languages: string;
@@ -51,6 +55,20 @@ export interface SubmissionInput {
   supportsPersian: boolean;
 }
 
+export type SubmissionStatus = 'pending' | 'approved' | 'rejected';
+
+export interface SubmissionRow extends SubmissionInput {
+  id: number;
+  status: SubmissionStatus;
+  /** True when soft security checks flagged this submission for closer review. */
+  needsReview: boolean;
+  /** Machine-readable flag codes (e.g. 'airdrop', 'bot_unverified'). */
+  reviewReasons: string[];
+  /** Fast-track paid: reviewed ahead of the normal queue. Never auto-approves. */
+  priority: boolean;
+  createdAt: string;
+}
+
 export interface ScamCheckResult {
   status: 'verified' | 'warning' | 'unknown';
   messageFa: string;
@@ -67,7 +85,7 @@ export interface MarketplaceStats {
   globalApps: number;
 }
 
-export type PackageId = 'free' | 'featured' | 'verified';
+export type PackageId = 'free' | 'featured' | 'verified' | 'hero' | 'category-top' | 'fast-track';
 export type PaymentMethod = 'stars' | 'ton';
 export type PaymentStatus = 'pending' | 'paid' | 'failed';
 
@@ -83,7 +101,10 @@ export interface PromotionPackage {
 
 export interface PaymentRow {
   id: number;
-  appSlug: string;
+  /** Target app for promotion payments; null for fast-track payments. */
+  appSlug: string | null;
+  /** Target submission for fast-track payments; null otherwise. */
+  submissionId: number | null;
   packageId: PackageId;
   method: PaymentMethod;
   amount: number;
@@ -98,7 +119,8 @@ export interface PaymentRow {
 }
 
 export interface CreatePaymentInput {
-  appSlug: string;
+  appSlug: string | null;
+  submissionId?: number | null;
   packageId: PackageId;
   method: PaymentMethod;
   amount: number;
@@ -106,4 +128,13 @@ export interface CreatePaymentInput {
   memo: string;
   demo: boolean;
   providerRef?: string;
+}
+
+/** Remaining premium-slot inventory, returned by GET /api/slots. */
+export interface SlotAvailability {
+  hero: { limit: number; active: number; remaining: number };
+  categoryTop: {
+    limit: number;
+    byCategory: Array<{ category: string; active: number; remaining: number }>;
+  };
 }

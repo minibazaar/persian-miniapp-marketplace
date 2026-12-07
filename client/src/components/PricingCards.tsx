@@ -1,6 +1,20 @@
 import { Link } from 'react-router-dom';
-import { formatStars, formatTon } from '../lib/format';
-import type { PaymentModes, PromotionPackage } from '../types';
+import { formatFaNumber, formatStars, formatTon } from '../lib/format';
+import type { PackageId, PaymentModes, PromotionPackage } from '../types';
+
+export interface SlotNote {
+  remaining: number;
+  limit: number;
+}
+
+const PACKAGE_ICONS: Record<PackageId, string> = {
+  free: '○',
+  featured: '★',
+  verified: '✓',
+  hero: '👑',
+  'category-top': '▲',
+  'fast-track': '⚡',
+};
 
 export function PricingCards({
   packages,
@@ -8,26 +22,32 @@ export function PricingCards({
   selectedPackage,
   onSelect,
   compact = false,
+  slotNotes,
 }: {
   packages: PromotionPackage[];
   paymentModes?: PaymentModes;
   selectedPackage?: string;
   onSelect?: (id: PromotionPackage['id']) => void;
   compact?: boolean;
+  /** Remaining premium-slot inventory per package, when known. */
+  slotNotes?: Partial<Record<PackageId, SlotNote>>;
 }) {
   return (
     <div className={compact ? 'pricing-grid compact' : 'pricing-grid'}>
       {packages.map((pkg) => {
         const selected = selectedPackage === pkg.id;
+        const slot = slotNotes?.[pkg.id];
+        const slotFull = !!slot && slot.remaining <= 0;
         const content = (
           <>
             <div className="pricing-head">
-              <span className="pricing-icon" aria-hidden="true">{pkg.id === 'free' ? '○' : pkg.id === 'featured' ? '★' : '✓'}</span>
+              <span className="pricing-icon" aria-hidden="true">{PACKAGE_ICONS[pkg.id]}</span>
               <div>
                 <h3>{pkg.nameFa}</h3>
                 <p>{pkg.descriptionFa}</p>
               </div>
               {pkg.id === 'featured' && <span className="pricing-popular">پیشنهادی</span>}
+              {pkg.id === 'hero' && <span className="pricing-popular hero-popular">ویترین</span>}
             </div>
             <div className="pricing-prices">
               <strong>{formatStars(pkg.starsAmount)}</strong>
@@ -35,6 +55,13 @@ export function PricingCards({
               <strong dir="ltr">{formatTon(pkg.tonAmount)}</strong>
             </div>
             {pkg.durationDays && <p className="pricing-duration">مدت نمایش: {pkg.durationDays} روز</p>}
+            {slot && (
+              <p className={slotFull ? 'pricing-slots full' : 'pricing-slots'}>
+                {slotFull
+                  ? 'ظرفیت این اسلات تکمیل است'
+                  : `ظرفیت باقی‌مانده: ${formatFaNumber(slot.remaining)} از ${formatFaNumber(slot.limit)}`}
+              </p>
+            )}
             <ul>
               {pkg.featuresFa.map((feature) => <li key={feature}>✓ {feature}</li>)}
             </ul>
@@ -48,6 +75,7 @@ export function PricingCards({
             className={selected ? 'pricing-card selected' : 'pricing-card'}
             onClick={() => onSelect(pkg.id)}
             aria-pressed={selected}
+            disabled={slotFull && !selected}
           >
             {content}
           </button>

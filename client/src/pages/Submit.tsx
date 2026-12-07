@@ -1,8 +1,30 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { PricingCards } from '../components/PricingCards';
-import { fetchCategories, fetchPackages, submitApp } from '../lib/api';
-import type { AppOrigin, CategorySummary, PaymentModes, PromotionPackage, SubmitPayload } from '../types';
+import {
+  createStarsInvoice,
+  createTonIntent,
+  demoConfirmPayment,
+  fetchCategories,
+  fetchPackages,
+  fetchPayment,
+  submitApp,
+  verifyTonPayment,
+} from '../lib/api';
+import { formatFaNumber, formatStars, formatTon } from '../lib/format';
+import type {
+  AppOrigin,
+  CategorySummary,
+  FastTrackOffer,
+  FastTrackPricing,
+  Payment,
+  PaymentMethod,
+  PaymentModes,
+  PromotionPackage,
+  StarsInvoiceResult,
+  SubmitPayload,
+  TonIntentResult,
+} from '../types';
 
 const initialForm: SubmitPayload = {
   name: '',
@@ -13,16 +35,46 @@ const initialForm: SubmitPayload = {
   contact: '',
   origin: 'iran',
   supportsPersian: true,
+  fastTrack: false,
 };
+
+const FALLBACK_FAST_TRACK: FastTrackPricing = {
+  packageId: 'fast-track',
+  nameFa: 'بررسی سریع',
+  starsAmount: 100,
+  tonAmount: 0.6,
+};
+
+/** Opens a Stars invoice inside Telegram when running as a Mini App. */
+function openStarsInvoice(invoiceLink: string): boolean {
+  const webApp = (window as unknown as {
+    Telegram?: { WebApp?: { openInvoice?: (url: string) => void } };
+  }).Telegram?.WebApp;
+  if (webApp?.openInvoice) {
+    webApp.openInvoice(invoiceLink);
+    return true;
+  }
+  return false;
+}
 
 export function SubmitPage() {
   const [categories, setCategories] = useState<CategorySummary[]>([]);
   const [packages, setPackages] = useState<PromotionPackage[]>([]);
   const [paymentModes, setPaymentModes] = useState<PaymentModes | undefined>();
+  const [fastTrackPricing, setFastTrackPricing] = useState<FastTrackPricing>(FALLBACK_FAST_TRACK);
   const [form, setForm] = useState<SubmitPayload>(initialForm);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [fastTrackOffer, setFastTrackOffer] = useState<FastTrackOffer | null>(null);
+  const [ftMethod, setFtMethod] = useState<PaymentMethod>('stars');
+  const [ftWorking, setFtWorking] = useState(false);
+  const [ftError, setFtError] = useState('');
+  const [ftMessage, setFtMessage] = useState('');
+  const [ftStarsResult, setFtStarsResult] = useState<StarsInvoiceResult | null>(null);
+  const [ftTonResult, setFtTonResult] = useState<TonIntentResult | null>(null);
+  const [ftPayment, setFtPayment] = useState<Payment | null>(null);
+  const [copied, setCopied] = useState('');
 
   useEffect(() => {
     fetchCategories()
@@ -32,6 +84,7 @@ export function SubmitPage() {
       .then((data) => {
         setPackages(data.packages);
         setPaymentModes(data.paymentModes);
+        if (data.fastTrack) setFastTrackPricing(data.fastTrack);
       })
       .catch(() => setPackages([]));
   }, []);
@@ -54,6 +107,7 @@ export function SubmitPage() {
       contact: form.contact.trim(),
       origin: form.origin,
       supportsPersian: form.supportsPersian,
+      fastTrack: form.fastTrack === true,
     };
 
     if (!payload.name || !payload.username || !payload.link || !payload.description || !payload.contact) {
@@ -73,11 +127,107 @@ export function SubmitPage() {
     try {
       const result = await submitApp(payload);
       setSuccess(result.messageFa);
+      setFastTrackOffer(result.fastTrack ?? null);
+      setFtStarsResult(null);
+      setFtTonResult(null);
+      setFtPayment(null);
+      setFtError('');
+      setFtMessage('');
       setForm(initialForm);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'ثبت اپ انجام نشد. لطفاً دوباره تلاش کنید.');
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleFastTrackStars() {
+    if (!fastTrackOffer) return;
+    setFtWorking(true);
+    setFtError('');
+    try {
+      const result = await createStarsInvoice({
+        submissionId: fastTrackOffer.submissionId,
+        packageId: 'fast-track',
+      });
+      setFtStarsResult(result);
+      setFtPayment(result.payment);
+      setFtMessage(result.messageFa);
+      if (!result.demo && result.invoiceLink) openStarsInvoice(result.invoiceLink);
+    } catch (err) {
+      setFtError(err instanceof Error ? err.message : 'ساخت فاکتور استارز انجام نشد.');
+    } finally {
+      setFtWorking(false);
+    }
+  }
+
+  async function handleFastTrackTon() {
+    if (!fastTrackOffer) return;
+    setFtWorking(true);
+    setFtError('');
+    try {
+      const result = await createTonIntent({
+        submissionId: fastTrackOffer.submissionId,
+        packageId: 'fast-track',
+      });
+      setFtTonResult(result);
+      setFtPayment(result.payment);
+      setFtMessage(result.messageFa);
+    } catch (err) {
+      setFtError(err instanceof Error ? err.message : 'ساخت درخواست پرداخت TON انجام نشد.');
+    } finally {
+      setFtWorking(false);
+    }
+  }
+
+  async function handleFastTrackDemoConfirm() {
+    if (!ftPayment) return;
+    setFtWorking(true);
+    setFtError('');
+    try {
+      const result = await demoConfirmPayment(ftPayment.id);
+      setFtPayment(result.payment);
+      setFtMessage(result.messageFa);
+    } catch (err) {
+      setFtError(err instanceof Error ? err.message : 'تأیید نمایشی پرداخت انجام نشد.');
+    } finally {
+      setFtWorking(false);
+    }
+  }
+
+  async function handleFastTrackVerifyTon() {
+    if (!ftPayment) return;
+    setFtWorking(true);
+    setFtError('');
+    try {
+      const result = await verifyTonPayment(ftPayment.id);
+      setFtPayment(result.payment);
+      setFtMessage(result.messageFa);
+    } catch (err) {
+      setFtError(err instanceof Error ? err.message : 'بررسی پرداخت TON انجام نشد.');
+    } finally {
+      setFtWorking(false);
+    }
+  }
+
+  async function handleFastTrackRefresh() {
+    if (!ftPayment) return;
+    setFtWorking(true);
+    try {
+      setFtPayment(await fetchPayment(ftPayment.id));
+    } catch (err) {
+      setFtError(err instanceof Error ? err.message : 'به‌روزرسانی وضعیت پرداخت انجام نشد.');
+    } finally {
+      setFtWorking(false);
+    }
+  }
+
+  async function copyText(value: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(label);
+    } catch {
+      setCopied('');
     }
   }
 
@@ -153,6 +303,18 @@ export function SubmitPage() {
             <input value={form.contact} onChange={(e) => update('contact', e.target.value)} placeholder="نام کاربری تلگرام یا ایمیل" required />
           </label>
 
+          <label className="checkbox-field fasttrack-field">
+            <input
+              type="checkbox"
+              checked={form.fastTrack === true}
+              onChange={(e) => update('fastTrack', e.target.checked)}
+            />
+            <span>
+              ⚡ بررسی سریع — درخواست جلوتر از صف عادی بررسی می‌شود (
+              {formatStars(fastTrackPricing.starsAmount)} یا <span dir="ltr">{formatTon(fastTrackPricing.tonAmount)}</span>)
+            </span>
+          </label>
+
           <button className="button button-primary button-block" type="submit" disabled={submitting}>
             {submitting ? 'در حال ارسال…' : 'ارسال درخواست ثبت'}
           </button>
@@ -173,6 +335,113 @@ export function SubmitPage() {
           <Link to="/scam-check">ابزار بررسی کلاهبرداری را ببین ←</Link>
         </aside>
       </div>
+
+      {fastTrackOffer && (
+        <section className="fasttrack-panel" aria-labelledby="fasttrack-title">
+          <h2 id="fasttrack-title">⚡ پرداخت بررسی سریع</h2>
+          <p>{fastTrackOffer.messageFa}</p>
+          <p className="checkout-summary">
+            مبلغ بررسی سریع: <strong>{formatStars(fastTrackOffer.starsAmount)}</strong> یا{' '}
+            <strong dir="ltr">{formatTon(fastTrackOffer.tonAmount)}</strong>
+            {' '}— شماره درخواست: {formatFaNumber(fastTrackOffer.submissionId)}
+          </p>
+
+          {ftError && <div className="notice error" role="alert">{ftError}</div>}
+          {ftMessage && <div className="notice success" role="status">{ftMessage}</div>}
+
+          {ftPayment?.status === 'paid' ? (
+            <div className="notice success">
+              ✓ بررسی سریع فعال شد؛ درخواست شما در ابتدای صف بررسی قرار گرفت. تأیید نهایی پس از بررسی امنیتی انجام می‌شود.
+            </div>
+          ) : (
+            <>
+              <div className="method-tabs" role="tablist" aria-label="روش پرداخت بررسی سریع">
+                <button type="button" className={ftMethod === 'stars' ? 'active' : ''} onClick={() => setFtMethod('stars')}>
+                  ⭐ پرداخت با استارز
+                </button>
+                <button type="button" className={ftMethod === 'ton' ? 'active' : ''} onClick={() => setFtMethod('ton')}>
+                  💎 پرداخت با TON
+                </button>
+              </div>
+
+              {ftMethod === 'stars' && (
+                <div className="payment-box">
+                  <h3>پرداخت با Telegram Stars</h3>
+                  {!ftStarsResult && (
+                    <button className="button button-primary" type="button" onClick={handleFastTrackStars} disabled={ftWorking}>
+                      {ftWorking ? 'در حال ساخت فاکتور…' : 'ساخت فاکتور استارز'}
+                    </button>
+                  )}
+                  {ftStarsResult && (
+                    <div className="payment-result">
+                      <p>شماره پرداخت: <strong>{formatFaNumber(ftStarsResult.payment.id)}</strong></p>
+                      {ftStarsResult.demo ? (
+                        <>
+                          <p>مرجع فاکتور نمایشی: <code dir="ltr">{ftStarsResult.invoiceRef}</code></p>
+                          <button className="button button-primary" type="button" onClick={handleFastTrackDemoConfirm} disabled={ftWorking}>
+                            تکمیل پرداخت نمایشی
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <a className="button button-primary" href={ftStarsResult.invoiceLink} target="_blank" rel="noreferrer">
+                            باز کردن پرداخت در تلگرام
+                          </a>
+                          <button className="button button-secondary" type="button" onClick={handleFastTrackRefresh} disabled={ftWorking}>
+                            بررسی وضعیت پرداخت
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {ftMethod === 'ton' && (
+                <div className="payment-box">
+                  <h3>پرداخت با TON</h3>
+                  {!ftTonResult && (
+                    <button className="button button-primary" type="button" onClick={handleFastTrackTon} disabled={ftWorking}>
+                      {ftWorking ? 'در حال ساخت درخواست…' : 'ساخت درخواست پرداخت TON'}
+                    </button>
+                  )}
+                  {ftTonResult && (
+                    <div className="payment-result">
+                      <div className="payment-field">
+                        <span>آدرس کیف پول</span>
+                        <code dir="ltr">{ftTonResult.walletAddress}</code>
+                        <button type="button" onClick={() => copyText(ftTonResult.walletAddress, 'address')}>کپی</button>
+                      </div>
+                      <div className="payment-field">
+                        <span>مبلغ دقیق</span>
+                        <code dir="ltr">{ftTonResult.amountTon} TON ({ftTonResult.amountNano} nanoTON)</code>
+                        <button type="button" onClick={() => copyText(String(ftTonResult.amountTon), 'amount')}>کپی</button>
+                      </div>
+                      <div className="payment-field">
+                        <span>یادداشت پرداخت (memo)</span>
+                        <code dir="ltr">{ftTonResult.memo}</code>
+                        <button type="button" onClick={() => copyText(ftTonResult.memo, 'memo')}>کپی</button>
+                      </div>
+                      {copied && <p className="copy-note">کپی شد.</p>}
+                      <div className="ton-actions">
+                        {ftTonResult.demo ? (
+                          <button className="button button-primary" type="button" onClick={handleFastTrackDemoConfirm} disabled={ftWorking}>
+                            تأیید نمایشی پرداخت
+                          </button>
+                        ) : (
+                          <button className="button button-primary" type="button" onClick={handleFastTrackVerifyTon} disabled={ftWorking}>
+                            پرداخت کردم؛ بررسی کن
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      )}
 
       <section className="pricing-section" aria-labelledby="pricing-title">
         <div className="section-heading">

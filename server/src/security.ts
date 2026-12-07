@@ -1,0 +1,338 @@
+/**
+ * Submission security layer for MiniBazaar.
+ *
+ * MiniBazaar is a directory: it never hosts third-party app code. The
+ * threat model is malicious *listings* — scam, phishing and wallet-drainer
+ * bots that try to get listed so users trust them. This module provides:
+ *
+ * - strict Telegram username/link validation,
+ * - scam-pattern scanning over submission text (hard rejects + soft flags),
+ * - optional Google Safe Browsing URL checks,
+ * - optional Telegram bot-existence verification via the Bot API,
+ * - Telegram Mini App initData validation (HMAC-SHA256),
+ * - an in-memory per-IP rate limiter.
+ *
+ * Nothing in this module logs tokens or secrets.
+ */
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import type { NextFunction, Request, Response } from 'express';
+import type { Config } from './config.js';
+
+// ---------------------------------------------------------------------------
+// Telegram username / link validation
+// ---------------------------------------------------------------------------
+
+/** Telegram usernames: 5–32 chars, letters, digits and underscores. */
+export const TELEGRAM_USERNAME_PATTERN = /^[a-zA-Z0-9_]{5,32}$/;
+
+export function isValidTelegramUsername(username: string): boolean {
+  return TELEGRAM_USERNAME_PATTERN.test(username);
+}
+
+/**
+ * The listing link must be an https t.me URL whose first path segment is
+ * exactly the submitted username (a Mini App path such as
+ * https://t.me/<username>/<app> is allowed). This rejects URL shorteners,
+ * look-alike hosts and links pointing at a different bot than claimed.
+ */
+export function isValidBotLink(username: string, link: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(link);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'https:') return false;
+  if (url.hostname !== 't.me' && url.hostname !== 'telegram.me') return false;
+  const firstSegment = url.pathname.split('/').filter(Boolean)[0] ?? '';
+  return firstSegment.toLowerCase() === username.toLowerCase();
+}
+
+// ---------------------------------------------------------------------------
+// Scam-pattern scanning
+// ---------------------------------------------------------------------------
+
+interface ScamPattern {
+  code: string;
+  pattern: RegExp;
+}
+
+/**
+ * Hard patterns: unambiguous drainer/scam phrasing. A match rejects the
+ * submission outright — no legitimate listing asks for a seed phrase,
+ * promises to double sent funds, or "verifies" a wallet.
+ */
+const HARD_PATTERNS: ScamPattern[] = [
+  { code: 'seed_phrase_request', pattern: /seed\s*phrase/i },
+  { code: 'seed_phrase_request', pattern: /recovery\s*phrase/i },
+  { code: 'seed_phrase_request', pattern: /\bmnemonic\b/i },
+  { code: 'seed_phrase_request', pattern: /private\s*key/i },
+  { code: 'seed_phrase_request', pattern: /عبارت\s*بازیابی/ },
+  { code: 'seed_phrase_request', pattern: /کلمات\s*بازیابی/ },
+  { code: 'seed_phrase_request', pattern: /کلید\s*خصوصی/ },
+  {
+    code: 'fund_doubling',
+    pattern: /\bsend\b[^.!?\n]{0,60}\b(get|receive)\b[^.!?\n]{0,60}\b(double|2x|twice)\b/i,
+  },
+  { code: 'fund_doubling', pattern: /دو\s*برابر/ },
+  { code: 'fund_doubling', pattern: /(ارسال|بفرست)[^.!?\n]{0,60}(2x|دو\s*برابر|دوبل)/i },
+  { code: 'fake_wallet_verification', pattern: /verify\s+(your\s+)?wallet/i },
+  { code: 'fake_wallet_verification', pattern: /validate\s+(your\s+)?wallet/i },
+  { code: 'fake_wallet_verification', pattern: /wallet\s+verification/i },
+  { code: 'fake_wallet_verification', pattern: /تأیید\s*کیف\s*پول/ },
+  { code: 'fake_wallet_verification', pattern: /تایید\s*کیف\s*پول/ },
+  { code: 'fake_wallet_verification', pattern: /احراز\s*هویت\s*کیف\s*پول/ },
+  { code: 'guaranteed_profit', pattern: /guaranteed\s+(profit|returns?|income)/i },
+  { code: 'guaranteed_profit', pattern: /سود\s*تضمینی/ },
+  { code: 'guaranteed_profit', pattern: /سود\s*قطعی/ },
+  { code: 'guaranteed_profit', pattern: /درآمد\s*تضمینی/ },
+];
+
+/**
+ * Soft patterns: terms that appear in scams but also in legitimate apps
+ * (airdrops, giveaways, wallet connections). A match never rejects; it
+ * flags the submission for closer admin review.
+ */
+const SOFT_PATTERNS: ScamPattern[] = [
+  { code: 'airdrop', pattern: /airdrop/i },
+  { code: 'airdrop', pattern: /ایردراپ/ },
+  { code: 'giveaway', pattern: /giveaway/i },
+  { code: 'giveaway', pattern: /جایزه/ },
+  { code: 'giveaway', pattern: /قرعه‌کشی/ },
+  { code: 'giveaway', pattern: /قرعه کشی/ },
+  { code: 'wallet_connect', pattern: /connect\s+(your\s+)?wallet/i },
+  { code: 'wallet_connect', pattern: /اتصال\s*کیف\s*پول/ },
+  { code: 'wallet_connect', pattern: /وصل\s*کردن\s*کیف\s*پول/ },
+  { code: 'earn_claim', pattern: /earn\s+(money|crypto|ton|usdt)/i },
+  { code: 'earn_claim', pattern: /کسب\s*درآمد/ },
+  { code: 'earn_claim', pattern: /درآمد\s*روزانه/ },
+  { code: 'bonus_claim', pattern: /\bbonus\b/i },
+  { code: 'bonus_claim', pattern: /پاداش/ },
+  { code: 'risk_free_claim', pattern: /risk[-\s]?free/i },
+  { code: 'risk_free_claim', pattern: /بدون\s*ریسک/ },
+  { code: 'free_crypto_claim', pattern: /free\s+(crypto|ton|usdt|bitcoin)/i },
+  { code: 'free_crypto_claim', pattern: /ارز\s*رایگان/ },
+  { code: 'claim_now', pattern: /claim\s+now/i },
+  { code: 'claim_now', pattern: /همین\s*حالا\s*دریافت/ },
+];
+
+export interface ScamScanResult {
+  /** Reason codes for hard (reject) matches. */
+  hard: string[];
+  /** Reason codes for soft (flag for review) matches. */
+  soft: string[];
+}
+
+function matchCodes(patterns: ScamPattern[], text: string): string[] {
+  const codes: string[] = [];
+  for (const { code, pattern } of patterns) {
+    if (pattern.test(text) && !codes.includes(code)) codes.push(code);
+  }
+  return codes;
+}
+
+/** Scans submission name + description text for scam phrasing. */
+export function scanSubmissionText(...texts: string[]): ScamScanResult {
+  const combined = texts.join('\n');
+  return {
+    hard: matchCodes(HARD_PATTERNS, combined),
+    soft: matchCodes(SOFT_PATTERNS, combined),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Google Safe Browsing (optional)
+// ---------------------------------------------------------------------------
+
+export type UrlSafetyResult = 'safe' | 'blocked' | 'skipped';
+
+/**
+ * Checks URLs against Google Safe Browsing (MALWARE / SOCIAL_ENGINEERING).
+ * Returns 'skipped' when no API key is configured or the API errors —
+ * URL safety is defense-in-depth and must never block submissions because
+ * of our own outage or missing key.
+ */
+export async function checkUrlsSafety(config: Config, urls: string[]): Promise<UrlSafetyResult> {
+  if (!config.googleSafeBrowsingKey || urls.length === 0) return 'skipped';
+  try {
+    const response = await fetch(
+      `https://safebrowsing.googleapis.com/v4/threatMatches:find?key=${encodeURIComponent(config.googleSafeBrowsingKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          client: { clientId: 'minibazaar', clientVersion: '1.0' },
+          threatInfo: {
+            threatTypes: ['MALWARE', 'SOCIAL_ENGINEERING'],
+            platformTypes: ['ANY_PLATFORM'],
+            threatEntryTypes: ['URL'],
+            threatEntries: urls.map((url) => ({ url })),
+          },
+        }),
+        signal: AbortSignal.timeout(8000),
+      },
+    );
+    if (!response.ok) return 'skipped';
+    const data = (await response.json()) as { matches?: unknown[] };
+    return Array.isArray(data.matches) && data.matches.length > 0 ? 'blocked' : 'safe';
+  } catch {
+    return 'skipped';
+  }
+}
+
+/** Extracts up to `max` http(s) URLs from free text. */
+export function extractUrls(text: string, max = 3): string[] {
+  const matches = text.match(/https?:\/\/[^\s<>"')]+/gi) ?? [];
+  return [...new Set(matches.map((url) => url.replace(/[.,;:]+$/, '')))].slice(0, max);
+}
+
+// ---------------------------------------------------------------------------
+// Telegram bot existence check (optional, needs BOT_TOKEN)
+// ---------------------------------------------------------------------------
+
+export type BotExistenceResult = 'bot' | 'not-found' | 'not-bot' | 'unknown';
+
+/**
+ * Verifies via Bot API getChat that @username exists and is a bot.
+ * 'unknown' covers network/API failures: callers accept-but-flag so a
+ * Telegram outage never blocks legitimate submissions.
+ */
+export async function verifyBotExists(
+  config: Config,
+  username: string,
+): Promise<BotExistenceResult> {
+  if (!config.botToken) return 'unknown';
+  try {
+    const response = await fetch(
+      `https://api.telegram.org/bot${config.botToken}/getChat?chat_id=${encodeURIComponent('@' + username)}`,
+      { signal: AbortSignal.timeout(8000) },
+    );
+    const data = (await response.json().catch(() => ({}))) as {
+      ok?: boolean;
+      result?: { type?: string };
+      description?: string;
+    };
+    if (data.ok && data.result) {
+      return data.result.type === 'bot' ? 'bot' : 'not-bot';
+    }
+    if ((data.description ?? '').toLowerCase().includes('chat not found')) {
+      return 'not-found';
+    }
+    return 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Telegram Mini App initData validation
+// ---------------------------------------------------------------------------
+
+export interface InitDataValidation {
+  valid: boolean;
+  userId?: number;
+  reason?: string;
+}
+
+const INIT_DATA_MAX_AGE_SECONDS = 24 * 60 * 60;
+const INIT_DATA_FUTURE_SKEW_SECONDS = 5 * 60;
+
+/**
+ * Validates Telegram Mini App initData per the official algorithm:
+ * secret = HMAC_SHA256(key="WebAppData", message=botToken); the hash field
+ * must equal HMAC_SHA256(secret, data-check-string), where the check
+ * string is the remaining fields sorted as `key=value` lines. auth_date
+ * must be fresh (≤ 24h, small future skew allowed).
+ */
+export function validateInitData(
+  initData: string,
+  botToken: string,
+  nowSeconds: number = Math.floor(Date.now() / 1000),
+): InitDataValidation {
+  if (!botToken) return { valid: false, reason: 'no_bot_token' };
+  let params: URLSearchParams;
+  try {
+    params = new URLSearchParams(initData);
+  } catch {
+    return { valid: false, reason: 'unparseable' };
+  }
+
+  const hash = params.get('hash');
+  if (!hash) return { valid: false, reason: 'missing_hash' };
+
+  const pairs: string[] = [];
+  params.forEach((value, key) => {
+    if (key !== 'hash') pairs.push(`${key}=${value}`);
+  });
+  pairs.sort();
+  const dataCheckString = pairs.join('\n');
+
+  const secret = createHmac('sha256', 'WebAppData').update(botToken).digest();
+  const expected = createHmac('sha256', secret).update(dataCheckString).digest('hex');
+
+  const providedBuffer = Buffer.from(hash.toLowerCase());
+  const expectedBuffer = Buffer.from(expected);
+  if (
+    providedBuffer.length !== expectedBuffer.length ||
+    !timingSafeEqual(providedBuffer, expectedBuffer)
+  ) {
+    return { valid: false, reason: 'hash_mismatch' };
+  }
+
+  const authDate = Number.parseInt(params.get('auth_date') ?? '', 10);
+  if (!Number.isFinite(authDate)) return { valid: false, reason: 'missing_auth_date' };
+  if (nowSeconds - authDate > INIT_DATA_MAX_AGE_SECONDS) {
+    return { valid: false, reason: 'expired' };
+  }
+  if (authDate - nowSeconds > INIT_DATA_FUTURE_SKEW_SECONDS) {
+    return { valid: false, reason: 'future_auth_date' };
+  }
+
+  let userId: number | undefined;
+  const userRaw = params.get('user');
+  if (userRaw) {
+    try {
+      const user = JSON.parse(userRaw) as { id?: number };
+      if (typeof user.id === 'number') userId = user.id;
+    } catch {
+      // A malformed user field does not invalidate a correct hash.
+    }
+  }
+  return { valid: true, userId };
+}
+
+// ---------------------------------------------------------------------------
+// In-memory per-IP rate limiting
+// ---------------------------------------------------------------------------
+
+export interface RateLimitOptions {
+  windowMs: number;
+  max: number;
+}
+
+/**
+ * Fixed-window-ish sliding limiter: keeps request timestamps per IP and
+ * rejects with 429 once `max` requests fall inside `windowMs`. In-memory
+ * only — adequate for a single-instance directory API; a shared store
+ * would be needed if the server ever scales horizontally.
+ */
+export function createRateLimiter(options: RateLimitOptions) {
+  const hits = new Map<string, number[]>();
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const key = req.ip ?? req.socket.remoteAddress ?? 'unknown';
+    const now = Date.now();
+    const windowStart = now - options.windowMs;
+    const recent = (hits.get(key) ?? []).filter((ts) => ts > windowStart);
+    if (recent.length >= options.max) {
+      hits.set(key, recent);
+      res.status(429).json({
+        error: 'rate_limited',
+        messageFa: 'درخواست‌های شما بیش از حد مجاز است. لطفاً کمی بعد دوباره تلاش کنید.',
+      });
+      return;
+    }
+    recent.push(now);
+    hits.set(key, recent);
+    next();
+  };
+}

@@ -21,6 +21,8 @@ export interface MarketplaceApp {
   isMiniApp: boolean;
   featured: boolean;
   featuredUntil: string | null;
+  heroUntil: string | null;
+  categoryTopUntil: string | null;
   supportsPersian: boolean;
   origin: AppOrigin;
   languages: string;
@@ -58,6 +60,39 @@ export interface SubmitPayload {
   contact: string;
   origin: AppOrigin;
   supportsPersian: boolean;
+  fastTrack?: boolean;
+}
+
+export interface FastTrackOffer {
+  submissionId: number;
+  packageId: 'fast-track';
+  starsAmount: number;
+  tonAmount: number;
+  messageFa: string;
+}
+
+export interface SubmitResult {
+  ok: boolean;
+  id: number;
+  status: 'pending';
+  needsReview: boolean;
+  fastTrack?: FastTrackOffer;
+  messageFa: string;
+}
+
+export interface FastTrackPricing {
+  packageId: 'fast-track';
+  nameFa: string;
+  starsAmount: number;
+  tonAmount: number;
+}
+
+export interface SlotsInfo {
+  hero: { limit: number; active: number; remaining: number };
+  categoryTop: {
+    limit: number;
+    byCategory: Array<{ category: string; active: number; remaining: number }>;
+  };
 }
 
 export interface ScamCheckResult {
@@ -67,7 +102,7 @@ export interface ScamCheckResult {
   app?: Pick<MarketplaceApp, 'slug' | 'nameFa' | 'username' | 'verified' | 'isMiniApp' | 'supportsPersian' | 'origin'>;
 }
 
-export type PackageId = 'free' | 'featured' | 'verified';
+export type PackageId = 'free' | 'featured' | 'verified' | 'hero' | 'category-top' | 'fast-track';
 export type PaymentMethod = 'stars' | 'ton';
 export type PaymentStatus = 'pending' | 'paid' | 'failed';
 
@@ -88,7 +123,8 @@ export interface PaymentModes {
 
 export interface Payment {
   id: number;
-  appSlug: string;
+  appSlug: string | null;
+  submissionId: number | null;
   packageId: PackageId;
   method: PaymentMethod;
   amount: number;
@@ -101,6 +137,11 @@ export interface Payment {
   paidAt: string | null;
   createdAt: string;
 }
+
+/** Payment target: an app promotion or a fast-track review payment. */
+export type PaymentTarget =
+  | { appSlug: string; packageId: PackageId }
+  | { submissionId: number; packageId: 'fast-track' };
 
 export interface StarsInvoiceResult {
   ok: boolean;
@@ -124,7 +165,9 @@ export interface TonIntentResult {
 
 export interface PaymentConfirmResult {
   ok: boolean;
+  verified?: boolean;
   payment: Payment;
-  app?: MarketplaceApp;
+  app?: MarketplaceApp | null;
+  submission?: { id: number; priority: boolean; status: string } | null;
   messageFa: string;
 }
