@@ -32,7 +32,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CLIENT_DIR = join(HERE, '..');
 const DIST_DIR = join(CLIENT_DIR, 'dist');
-const SITE = 'https://minibazaar.netlify.app';
+const SITE = 'https://minibazaar.pages.dev';
 const OG_IMAGE = `${SITE}/screenshots/minibazaar-640x360.png`;
 const INDEXNOW_KEY = 'b7e2c9a41f6d48e3a5c0d9f27b813e6a';
 const BUILD_DATE = new Date().toISOString().slice(0, 10);
