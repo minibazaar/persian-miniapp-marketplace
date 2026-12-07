@@ -138,7 +138,7 @@ npm run build --workspace=server
 - Start command: `npm run start --workspace=server`
 - Environment variables:
   - `PORT` توسط Render تنظیم می‌شود.
-  - `CORS_ORIGINS=https://your-netlify-site.netlify.app` (اختیاری)
+  - `CORS_ORIGINS=https://minibazaar.pages.dev` (اختیاری)
   - `BOT_TOKEN` برای فاکتور واقعی استارز (اختیاری؛ بدون آن دمو)
   - `TON_WALLET_ADDRESS` برای دریافت واقعی TON (اختیاری؛ بدون آن دمو)
 
