@@ -27,6 +27,7 @@ export function Footer() {
           <Link to="/scam-check">بررسی کلاهبرداری</Link>
           <Link to="/about">درباره مینی‌بازار</Link>
           <Link to="/rules">قوانین و حریم خصوصی</Link>
+          <a href="https://ko-fi.com/madirax" target="_blank" rel="noopener noreferrer">حمایت در Ko-fi</a>
         </div>
 
         <div>
