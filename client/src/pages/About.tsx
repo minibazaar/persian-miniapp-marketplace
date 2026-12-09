@@ -46,6 +46,16 @@ export function AboutPage() {
         </p>
       </section>
 
+      <section className="about-story" id="supporters">
+        <h2>حامیان مینی‌بازار</h2>
+        <p>
+          مینی‌بازار رایگان است و با حمایت داوطلبانه کاربرانش آنلاین می‌ماند. از همه کسانی که از
+          طریق <a href="https://ko-fi.com/madirax" target="_blank" rel="noopener noreferrer">Ko-fi</a> از
+          ما حمایت می‌کنند صمیمانه سپاسگزاریم؛ نام حامیان با اجازه خودشان در همین بخش منتشر می‌شود.
+        </p>
+        <p>هنوز نامی ثبت نشده است — اولین حامی مینی‌بازار شما باشید.</p>
+      </section>
+
       <section className="developer-panel">
         <div>
           <span className="section-kicker">همین حالا شروع کن</span>

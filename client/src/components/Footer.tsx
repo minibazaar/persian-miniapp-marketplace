@@ -28,6 +28,7 @@ export function Footer() {
           <Link to="/about">درباره مینی‌بازار</Link>
           <Link to="/rules">قوانین و حریم خصوصی</Link>
           <a href="https://ko-fi.com/madirax" target="_blank" rel="noopener noreferrer">حمایت در Ko-fi</a>
+          <Link to="/about#supporters">حامیان مینی‌بازار</Link>
         </div>
 
         <div>
