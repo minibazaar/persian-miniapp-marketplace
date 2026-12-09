@@ -38,6 +38,8 @@ export const fa = {
   'footer.madeFor': 'ساخته‌شده برای کاربران ایرانی و عربی تلگرام',
   'footer.safety': 'همیشه پیش از پرداخت، لینک رسمی و نشان تأیید را بررسی کنید.',
   'state.loading': 'در حال بارگذاری…',
+  'state.connecting': 'در حال اتصال به سرور…',
+  'state.connectingHint': 'سرور در حال آماده‌شدن است؛ چند لحظه صبر کنید.',
   'state.errorTitle': 'مشکلی پیش آمد',
   'state.retry': 'تلاش دوباره',
   'common.verified': 'تأییدشده',

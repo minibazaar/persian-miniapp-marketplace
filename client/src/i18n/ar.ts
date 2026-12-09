@@ -40,6 +40,8 @@ export const ar: Record<MessageKey, string> = {
   'footer.madeFor': 'صُنع لمستخدمي تيليغرام العرب والإيرانيين',
   'footer.safety': 'تحقّق دائمًا من الرابط الرسمي وشارة التوثيق قبل الدفع.',
   'state.loading': 'جارٍ التحميل…',
+  'state.connecting': 'جارٍ الاتصال بالخادم…',
+  'state.connectingHint': 'الخادم يستعد الآن؛ انتظر لحظات.',
   'state.errorTitle': 'حدث خطأ ما',
   'state.retry': 'حاول مجددًا',
   'common.verified': 'موثّق',

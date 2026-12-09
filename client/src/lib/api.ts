@@ -42,33 +42,125 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  let response: Response;
-  // Inside Telegram, every API call carries the signed initData so the
-  // server can attribute reviews/submissions and authorize dev edits.
-  const initData = getTelegramInitData();
+// The API runs on Render's free tier, which sleeps after ~15 min idle; the
+// first call then takes ~10s while the server wakes. GETs therefore retry
+// with a generous per-attempt timeout, and the UI shows a friendly
+// "connecting" state (via the waking signal below) instead of an error.
+// Mutations (POST/PATCH) get the same long timeout but no auto-retry, so a
+// submission can never be duplicated by a silent resend.
+const ATTEMPT_TIMEOUT_MS = 25_000;
+const GET_MAX_ATTEMPTS = 3;
+const RETRY_BACKOFF_MS = [2_000, 5_000];
+const RETRYABLE_STATUSES = new Set([502, 503, 504]);
+const WAKING_AFTER_MS = 3_000;
+
+// --- Server-waking signal -------------------------------------------------
+// True while at least one request has been pending long enough (or is being
+// retried) that the server is probably waking up. UI subscribes via
+// useSyncExternalStore to swap loading copy / show a connecting banner.
+let wakingContributors = 0;
+let serverWaking = false;
+const wakingListeners = new Set<() => void>();
+
+function setServerWaking(value: boolean) {
+  if (serverWaking === value) return;
+  serverWaking = value;
+  wakingListeners.forEach((listener) => listener());
+}
+
+export function subscribeServerWaking(listener: () => void): () => void {
+  wakingListeners.add(listener);
+  return () => {
+    wakingListeners.delete(listener);
+  };
+}
+
+export function isServerWaking(): boolean {
+  return serverWaking;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchOnce(path: string, init: RequestInit | undefined, initData: string | null): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ATTEMPT_TIMEOUT_MS);
   try {
-    response = await fetch(`${API_BASE}${path}`, {
+    return await fetch(`${API_BASE}${path}`, {
       ...init,
+      signal: controller.signal,
       headers: {
         'Content-Type': 'application/json',
         ...(initData ? { 'x-telegram-init-data': initData } : {}),
         ...(init?.headers ?? {}),
       },
     });
-  } catch {
-    throw new ApiError('اتصال به سرور مینی‌بازار برقرار نشد. لطفاً دوباره تلاش کنید.', 0);
+  } finally {
+    clearTimeout(timer);
   }
+}
 
-  const payload = (await response.json().catch(() => ({}))) as { messageFa?: string; error?: string };
-  if (!response.ok) {
-    throw new ApiError(
-      payload.messageFa ?? 'درخواست انجام نشد. لطفاً دوباره تلاش کنید.',
-      response.status,
-      payload.error,
-    );
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  // Inside Telegram, every API call carries the signed initData so the
+  // server can attribute reviews/submissions and authorize dev edits.
+  const initData = getTelegramInitData();
+  const method = (init?.method ?? 'GET').toUpperCase();
+  const maxAttempts = method === 'GET' ? GET_MAX_ATTEMPTS : 1;
+
+  let countedAsWaking = false;
+  const markWaking = () => {
+    if (countedAsWaking) return;
+    countedAsWaking = true;
+    wakingContributors += 1;
+    setServerWaking(true);
+  };
+  const wakingTimer = setTimeout(markWaking, WAKING_AFTER_MS);
+
+  try {
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      let response: Response;
+      try {
+        response = await fetchOnce(path, init, initData);
+      } catch {
+        // Network failure or our 25s timeout: the server may still be
+        // waking. Retry GETs; mutations fail once, as before.
+        if (attempt < maxAttempts) {
+          markWaking();
+          await sleep(RETRY_BACKOFF_MS[attempt - 1] ?? 5_000);
+          continue;
+        }
+        throw new ApiError('اتصال به سرور مینی‌بازار برقرار نشد. لطفاً دوباره تلاش کنید.', 0);
+      }
+
+      if (RETRYABLE_STATUSES.has(response.status) && attempt < maxAttempts) {
+        markWaking();
+        await sleep(RETRY_BACKOFF_MS[attempt - 1] ?? 5_000);
+        continue;
+      }
+
+      const payload = (await response.json().catch(() => ({}))) as { messageFa?: string; error?: string };
+      if (!response.ok) {
+        throw new ApiError(
+          payload.messageFa ?? 'درخواست انجام نشد. لطفاً دوباره تلاش کنید.',
+          response.status,
+          payload.error,
+        );
+      }
+      return payload as T;
+    }
+    // Unreachable: the loop always returns or throws.
+    throw new ApiError('اتصال به سرور مینی‌بازار برقرار نشد. لطفاً دوباره تلاش کنید.', 0);
+  } finally {
+    clearTimeout(wakingTimer);
+    if (countedAsWaking) {
+      wakingContributors -= 1;
+      if (wakingContributors <= 0) {
+        wakingContributors = 0;
+        setServerWaking(false);
+      }
+    }
   }
-  return payload as T;
 }
 
 export async function fetchApps(options: {

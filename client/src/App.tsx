@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
+import { WakingBanner } from './components/States';
 import { I18nProvider } from './i18n';
 import { AboutPage } from './pages/About';
 import { AppDetailPage } from './pages/AppDetail';
@@ -52,6 +53,7 @@ export default function App() {
           <Route path="/*" element={<AppRoutes />} />
         </Routes>
         <Footer />
+        <WakingBanner />
       </div>
     </I18nProvider>
   );
