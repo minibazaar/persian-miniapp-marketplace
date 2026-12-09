@@ -660,7 +660,7 @@ img { max-width: 100%; }
 }
 
 @media (max-width: 760px) {
-  body { padding-bottom: 76px; }
+  body { padding-bottom: 0; }
   .container { width: min(100% - 24px, 1180px); }
   .header-inner { min-height: 66px; }
   .desktop-nav, .header-cta { display: none; }
@@ -673,7 +673,7 @@ img { max-width: 100%; }
   .mobile-nav {
     position: fixed;
     inset-inline: 10px;
-    bottom: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
     z-index: 60;
     display: grid;
     grid-template-columns: repeat(7, 1fr);
@@ -684,9 +684,9 @@ img { max-width: 100%; }
     box-shadow: 0 18px 44px rgba(23,32,51,0.18);
     backdrop-filter: blur(16px);
   }
-  .mobile-nav-link { display: grid; place-items: center; gap: 1px; padding: 6px 2px; border-radius: 16px; color: var(--muted); line-height: 1.25; }
-  .mobile-nav-link span { font-size: 1.05rem; font-weight: 900; }
-  .mobile-nav-link small { font-size: 0.68rem; font-weight: 800; }
+  .mobile-nav-link { display: grid; place-items: center; align-content: center; gap: 2px; min-width: 0; min-height: 54px; padding: 5px 1px; border-radius: 16px; color: var(--muted); line-height: 1.2; }
+  .mobile-nav-link span { font-size: 1.15rem; line-height: 1; font-weight: 900; }
+  .mobile-nav-link small { max-width: 100%; font-size: 0.63rem; line-height: 1.2; font-weight: 800; text-align: center; }
   .mobile-nav-link.active { color: var(--teal-dark); background: #e6f4f1; }
   .page-main { padding-block: 24px 54px; }
   .hero-search, .browse-search { border-radius: 22px; }
@@ -702,7 +702,7 @@ img { max-width: 100%; }
   .form-row { grid-template-columns: 1fr; }
   .scam-input-row { flex-direction: column; }
   .browse-toolbar { align-items: flex-start; flex-direction: column; }
-  .footer-bottom { flex-direction: column; }
+  .footer-bottom { flex-direction: column; padding-bottom: calc(24px + 86px + env(safe-area-inset-bottom, 0px)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -852,7 +852,7 @@ button.pricing-card { cursor: pointer; }
 }
 
 @media (max-width: 760px) {
-  .mobile-nav { grid-template-columns: repeat(6, 1fr); }
+  .mobile-nav { grid-template-columns: repeat(7, 1fr); }
   .mobile-nav-link small { font-size: 0.62rem; }
   .promote-step { padding: 20px; }
   .method-tabs { grid-template-columns: 1fr; }
