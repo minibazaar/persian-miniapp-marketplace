@@ -21,6 +21,7 @@ import type {
   SortMode,
   StarsInvoiceResult,
   StripeCheckoutResult,
+  SubscriptionStatusView,
   SubmitPayload,
   SubmitResult,
   TonIntentResult,
@@ -256,6 +257,34 @@ export async function createStripeCheckout(target: PaymentTarget): Promise<Strip
     method: 'POST',
     body: JSON.stringify(target),
   });
+}
+
+export async function createStripeSubscriptionCheckout(
+  target: PaymentTarget,
+): Promise<StripeCheckoutResult> {
+  return request<StripeCheckoutResult>('/api/payments/stripe-subscription-checkout', {
+    method: 'POST',
+    body: JSON.stringify(target),
+  });
+}
+
+export async function fetchSubscriptions(appSlug: string): Promise<SubscriptionStatusView[]> {
+  const data = await request<{ subscriptions: SubscriptionStatusView[] }>(
+    `/api/payments/subscriptions?appSlug=${encodeURIComponent(appSlug)}`,
+  );
+  return data.subscriptions;
+}
+
+export async function createStripePortal(input: {
+  appSlug: string;
+  packageId: string;
+  memo: string;
+}): Promise<string> {
+  const data = await request<{ url: string }>('/api/payments/stripe-portal', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+  return data.url;
 }
 
 export async function fetchPayment(id: number): Promise<Payment> {

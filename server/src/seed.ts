@@ -8,6 +8,7 @@ export type SeedApp = Omit<
   | 'featuredUntil'
   | 'heroUntil'
   | 'categoryTopUntil'
+  | 'verifiedUntil'
   | 'reviewCount'
   | 'reviewAverage'
   | 'screenshots'
@@ -22,6 +23,7 @@ export type SeedApp = Omit<
       | 'featuredUntil'
       | 'heroUntil'
       | 'categoryTopUntil'
+      | 'verifiedUntil'
       | 'screenshots'
       | 'updatedAt'
       | 'descriptionEn'
@@ -572,6 +574,7 @@ export const SEED_APPS: Array<Omit<AppRow, 'id'>> = [
     featuredUntil: app.featuredUntil ?? null,
     heroUntil: app.heroUntil ?? null,
     categoryTopUntil: app.categoryTopUntil ?? null,
+    verifiedUntil: app.verifiedUntil ?? null,
     supportsPersian: app.supportsPersian ?? true,
     origin: app.origin ?? 'iran',
     descriptionEn: app.descriptionEn ?? '',
@@ -585,6 +588,7 @@ export const SEED_APPS: Array<Omit<AppRow, 'id'>> = [
     featuredUntil: app.featuredUntil ?? null,
     heroUntil: app.heroUntil ?? null,
     categoryTopUntil: app.categoryTopUntil ?? null,
+    verifiedUntil: app.verifiedUntil ?? null,
     supportsPersian: app.supportsPersian ?? true,
     origin: app.origin ?? 'global',
     descriptionEn: app.descriptionEn ?? '',

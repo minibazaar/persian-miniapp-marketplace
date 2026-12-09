@@ -28,6 +28,11 @@ export interface AppRow {
   reviewAverage: number | null;
   upvotes: number;
   verified: boolean;
+  /**
+   * Expiry of a subscription-bought verified badge. Null with
+   * verified=true means a permanent (one-off) verified badge.
+   */
+  verifiedUntil: string | null;
   isMiniApp: boolean;
   featured: boolean;
   featuredUntil: string | null;
@@ -155,8 +160,44 @@ export interface PromotionPackage {
   tonAmount: number;
   /** Card price in EUR cents (Stripe Checkout unit_amount). 0 = free. */
   eurAmount: number;
+  /**
+   * Monthly subscription price in EUR cents (Stripe Billing, tax
+   * inclusive). 0 = package is not sold as a subscription.
+   */
+  monthlyEurAmount: number;
   durationDays: number | null;
   featuresFa: string[];
+}
+
+export type BillingKind = 'one_off' | 'subscription';
+
+export type SubscriptionStatus = 'active' | 'past_due' | 'canceled' | 'incomplete';
+
+/** A recurring Stripe subscription that keeps a promotion alive. */
+export interface SubscriptionRow {
+  id: number;
+  /** Initial checkout payment that created this subscription. */
+  paymentId: number;
+  appSlug: string;
+  packageId: PackageId;
+  stripeSubscriptionId: string;
+  stripeCustomerId: string;
+  status: SubscriptionStatus;
+  /** End of the current paid period (ISO). Promotion expires then. */
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+  /** Last invoice already applied (renewal idempotency guard). */
+  lastInvoiceId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Public subscription status view (no Stripe ids beyond what's needed). */
+export interface SubscriptionStatusView {
+  packageId: PackageId;
+  status: SubscriptionStatus;
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
 }
 
 export interface PaymentRow {
@@ -167,6 +208,8 @@ export interface PaymentRow {
   submissionId: number | null;
   packageId: PackageId;
   method: PaymentMethod;
+  /** 'subscription' for the initial payment of a Stripe subscription. */
+  billing: BillingKind;
   amount: number;
   currency: 'XTR' | 'TON' | 'EUR';
   memo: string;
@@ -183,6 +226,7 @@ export interface CreatePaymentInput {
   submissionId?: number | null;
   packageId: PackageId;
   method: PaymentMethod;
+  billing?: BillingKind;
   amount: number;
   currency: 'XTR' | 'TON' | 'EUR';
   memo: string;

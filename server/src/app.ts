@@ -2,7 +2,15 @@ import { timingSafeEqual } from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { CATEGORIES } from './categories.js';
 import { stripeEnabled, type Config } from './config.js';
-import { FAST_TRACK_PACKAGE, isPackageId, isSlotPackage, packageById, PROMOTION_PACKAGES } from './packages.js';
+import {
+  FAST_TRACK_PACKAGE,
+  isPackageId,
+  isSlotPackage,
+  isSubscriptionPackage,
+  packageById,
+  PROMOTION_PACKAGES,
+  SUBSCRIPTION_PERIOD_DAYS,
+} from './packages.js';
 import {
   answerPreCheckoutQuery,
   buildStarsInvoicePayload,
@@ -10,6 +18,8 @@ import {
   constructStripeEvent,
   createRealStarsInvoiceLink,
   createStripeCheckoutSession,
+  createStripePortalSession,
+  createStripeSubscriptionCheckoutSession,
   makePaymentMemo,
   tonAmountNano,
   tonWalletForConfig,
@@ -150,6 +160,47 @@ interface TelegramSuccessfulPayment {
   total_amount?: number;
   invoice_payload?: string;
   telegram_payment_charge_id?: string;
+}
+
+/** Stripe ids arrive either as strings or as expanded objects. */
+function stripeIdOf(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (value && typeof value === 'object' && typeof (value as { id?: unknown }).id === 'string') {
+    return (value as { id: string }).id;
+  }
+  return '';
+}
+
+interface StripeInvoiceLike {
+  id?: string;
+  currency?: string;
+  amount_paid?: number;
+  billing_reason?: string;
+  subscription?: unknown;
+  parent?: {
+    subscription_details?: { subscription?: unknown; metadata?: Record<string, string> };
+  };
+  lines?: { data?: Array<{ period?: { end?: number } }> };
+}
+
+function invoiceSubscriptionId(invoice: StripeInvoiceLike): string {
+  return (
+    stripeIdOf(invoice.subscription) ||
+    stripeIdOf(invoice.parent?.subscription_details?.subscription)
+  );
+}
+
+function invoiceMetadata(invoice: StripeInvoiceLike): Record<string, string> {
+  return invoice.parent?.subscription_details?.metadata ?? {};
+}
+
+function invoicePeriodEndIso(invoice: StripeInvoiceLike): string | null {
+  const end = invoice.lines?.data?.[0]?.period?.end;
+  return typeof end === 'number' && end > 0 ? new Date(end * 1000).toISOString() : null;
+}
+
+function unixToIso(value: unknown): string | null {
+  return typeof value === 'number' && value > 0 ? new Date(value * 1000).toISOString() : null;
 }
 
 export function createApp(config: Config, store: MiniBazaarStore): express.Express {
@@ -613,6 +664,9 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
         starsDemo: !config.botToken,
         tonDemo: !config.tonWalletAddress,
         stripeEnabled: stripeEnabled(config),
+        // Older clients ignore this; newer clients gate the monthly
+        // billing toggle on it so a not-yet-deployed server hides it.
+        stripeSubscriptions: stripeEnabled(config),
       },
     });
   });
@@ -793,6 +847,147 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
           payment,
           messageFa: 'ساخت صفحه پرداخت کارت انجام نشد. لطفاً کمی بعد دوباره تلاش کنید.',
         });
+      }
+    }),
+  );
+
+  app.post(
+    '/api/payments/stripe-subscription-checkout',
+    paymentRateLimit,
+    asyncHandler(async (req, res) => {
+      if (!stripeEnabled(config)) {
+        res.status(503).json({
+          error: 'stripe_not_configured',
+          messageFa: 'پرداخت با کارت هنوز فعال نشده است. با استارز یا TON پرداخت کنید.',
+        });
+        return;
+      }
+      const parsed = parsePaymentBody((req.body ?? {}) as Record<string, unknown>);
+      if (!parsed) {
+        res.status(400).json({ error: 'invalid_payment', messageFa: 'اپ و پکیج معتبر را انتخاب کنید.' });
+        return;
+      }
+      // Subscriptions are app promotions only: fast-track stays one-off.
+      if (parsed.kind !== 'app' || !isSubscriptionPackage(parsed.packageId)) {
+        res.status(400).json({
+          error: 'subscription_not_available',
+          messageFa: 'این پکیج اشتراک ماهانه ندارد.',
+        });
+        return;
+      }
+      const resolution = resolvePaymentTarget(parsed);
+      if (!resolution.ok) {
+        res.status(resolution.status).json({ error: resolution.error, messageFa: resolution.messageFa });
+        return;
+      }
+      const { pkg, appSlug, memoSubject, displayName } = resolution.resolved;
+      if (!appSlug) {
+        res.status(400).json({ error: 'invalid_payment', messageFa: 'اپ و پکیج معتبر را انتخاب کنید.' });
+        return;
+      }
+      if (store.activeSubscriptionFor(appSlug, pkg.id)) {
+        res.status(409).json({
+          error: 'already_subscribed',
+          messageFa: 'اشتراک ماهانه این پکیج برای این اپ فعال است.',
+        });
+        return;
+      }
+
+      const memo = makePaymentMemo(memoSubject, pkg.id, 'stripe');
+      let payment = store.createPayment({
+        appSlug,
+        submissionId: null,
+        packageId: pkg.id,
+        method: 'stripe',
+        billing: 'subscription',
+        amount: pkg.monthlyEurAmount,
+        currency: 'EUR',
+        memo,
+        demo: false,
+      });
+
+      try {
+        const session = await createStripeSubscriptionCheckoutSession(config, {
+          pkg,
+          displayName,
+          memo,
+          paymentId: payment.id,
+          appSlug,
+          submissionId: null,
+        });
+        if (!session.url) throw new Error('Stripe Checkout session has no URL');
+        payment = store.updatePayment(payment.id, { providerRef: session.id }) ?? payment;
+        res.status(201).json({
+          ok: true,
+          demo: false,
+          payment,
+          checkoutUrl: session.url,
+          messageFa: 'صفحه پرداخت اشتراک ماهانه ساخته شد. پس از پرداخت، اشتراک فعال و هر ماه به‌صورت خودکار تمدید می‌شود.',
+        });
+      } catch (error) {
+        payment = store.updatePayment(payment.id, { status: 'failed' }) ?? payment;
+        console.error('[minibazaar] Stripe subscription checkout creation failed:', error instanceof Error ? error.message : error);
+        res.status(502).json({
+          error: 'stripe_checkout_failed',
+          payment,
+          messageFa: 'ساخت صفحه پرداخت اشتراک انجام نشد. لطفاً کمی بعد دوباره تلاش کنید.',
+        });
+      }
+    }),
+  );
+
+  app.get(
+    '/api/payments/subscriptions',
+    asyncHandler((req, res) => {
+      const appSlug = cleanText(typeof req.query.appSlug === 'string' ? req.query.appSlug : '', 160);
+      if (!appSlug || !store.getApp(appSlug)) {
+        res.status(404).json({ error: 'app_not_found', messageFa: 'اپ پیدا نشد.' });
+        return;
+      }
+      res.json({ ok: true, subscriptions: store.subscriptionStatusesForApp(appSlug) });
+    }),
+  );
+
+  app.post(
+    '/api/payments/stripe-portal',
+    paymentRateLimit,
+    asyncHandler(async (req, res) => {
+      if (!stripeEnabled(config)) {
+        res.status(503).json({
+          error: 'stripe_not_configured',
+          messageFa: 'پرداخت با کارت هنوز فعال نشده است.',
+        });
+        return;
+      }
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const appSlug = cleanText(body.appSlug, 160);
+      const memo = cleanText(body.memo, 160);
+      if (!appSlug || !isPackageId(body.packageId) || !memo) {
+        res.status(400).json({ error: 'invalid_request', messageFa: 'درخواست معتبر نیست.' });
+        return;
+      }
+      const subscription = store.activeSubscriptionFor(appSlug, body.packageId);
+      if (!subscription) {
+        res.status(404).json({ error: 'subscription_not_found', messageFa: 'اشتراک فعالی برای این اپ پیدا نشد.' });
+        return;
+      }
+      // The checkout memo is the subscriber's proof of purchase; it is
+      // handed back only in the post-checkout redirect to their browser.
+      const payment = store.getPayment(subscription.paymentId);
+      if (!payment || payment.memo !== memo) {
+        res.status(403).json({ error: 'memo_mismatch', messageFa: 'این اشتراک با اطلاعات پرداخت شما مطابقت ندارد.' });
+        return;
+      }
+      if (!subscription.stripeCustomerId) {
+        res.status(409).json({ error: 'portal_unavailable', messageFa: 'مدیریت اشتراک در حال حاضر ممکن نیست.' });
+        return;
+      }
+      try {
+        const session = await createStripePortalSession(config, subscription.stripeCustomerId);
+        res.json({ ok: true, url: session.url });
+      } catch (error) {
+        console.error('[minibazaar] Stripe portal creation failed:', error instanceof Error ? error.message : error);
+        res.status(502).json({ error: 'portal_failed', messageFa: 'ساخت صفحه مدیریت اشتراک انجام نشد. لطفاً کمی بعد دوباره تلاش کنید.' });
       }
     }),
   );
@@ -1004,6 +1199,173 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
     }),
   );
 
+  /**
+   * Applies one verified Stripe event. One-off checkouts settle via
+   * confirmPaidPayment; subscriptions additionally record the Stripe
+   * subscription/customer and then live off invoice events:
+   * invoice.paid extends the promotion, invoice.payment_failed only
+   * flags past_due (Stripe retries; the promotion lapses at period
+   * end on its own), customer.subscription.deleted clamps the
+   * promotion to the paid period end. Every branch is idempotent
+   * (payment status, last-invoice guard, processed-event table).
+   */
+  function handleStripeEvent(event: { type: string; data: { object: unknown } }): void {
+    if (event.type === 'checkout.session.completed') {
+      const session = event.data.object as {
+        id: string;
+        mode?: string;
+        client_reference_id?: string | null;
+        currency?: string;
+        amount_total?: number;
+        payment_intent?: unknown;
+        subscription?: unknown;
+        customer?: unknown;
+      };
+      const memo = session.client_reference_id ?? '';
+      const payment = memo ? store.getPaymentByMemo(memo) : null;
+      if (
+        !payment ||
+        payment.method !== 'stripe' ||
+        payment.status !== 'pending' ||
+        session.currency !== 'eur' ||
+        Number(session.amount_total) !== payment.amount
+      ) {
+        return;
+      }
+      if (session.mode === 'subscription' && payment.billing === 'subscription') {
+        const stripeSubscriptionId = stripeIdOf(session.subscription);
+        const confirmed = store.confirmPaidPayment(
+          payment.id,
+          stripeSubscriptionId || session.id,
+          { durationDays: SUBSCRIPTION_PERIOD_DAYS },
+        );
+        if (confirmed && stripeSubscriptionId && payment.appSlug) {
+          const app = confirmed.app;
+          const periodEnd =
+            payment.packageId === 'featured'
+              ? app?.featuredUntil
+              : payment.packageId === 'hero'
+                ? app?.heroUntil
+                : payment.packageId === 'category-top'
+                  ? app?.categoryTopUntil
+                  : payment.packageId === 'verified'
+                    ? app?.verifiedUntil
+                    : null;
+          store.createSubscriptionRecord({
+            paymentId: payment.id,
+            appSlug: payment.appSlug,
+            packageId: payment.packageId,
+            stripeSubscriptionId,
+            stripeCustomerId: stripeIdOf(session.customer),
+            status: 'active',
+            currentPeriodEnd: periodEnd ?? null,
+          });
+        }
+        return;
+      }
+      const paymentIntent = stripeIdOf(session.payment_intent) || session.id;
+      store.confirmPaidPayment(payment.id, paymentIntent);
+      return;
+    }
+
+    if (event.type === 'invoice.paid') {
+      const invoice = event.data.object as StripeInvoiceLike;
+      const stripeSubscriptionId = invoiceSubscriptionId(invoice);
+      if (!stripeSubscriptionId || invoice.currency !== 'eur' || !(Number(invoice.amount_paid) > 0)) {
+        return;
+      }
+      let subscription = store.getSubscriptionByStripeId(stripeSubscriptionId);
+      if (!subscription) {
+        // Checkout event was missed: rebuild from subscription metadata.
+        const memo = invoiceMetadata(invoice).memo ?? '';
+        const payment = memo ? store.getPaymentByMemo(memo) : null;
+        if (!payment || payment.method !== 'stripe' || payment.billing !== 'subscription' || !payment.appSlug) {
+          return;
+        }
+        if (payment.status === 'pending') {
+          store.confirmPaidPayment(payment.id, stripeSubscriptionId, {
+            durationDays: SUBSCRIPTION_PERIOD_DAYS,
+          });
+        }
+        subscription = store.createSubscriptionRecord({
+          paymentId: payment.id,
+          appSlug: payment.appSlug,
+          packageId: payment.packageId,
+          stripeSubscriptionId,
+          stripeCustomerId: '',
+          status: 'active',
+          currentPeriodEnd: null,
+        });
+        // The creating invoice is already covered by the confirmation
+        // above; record it so it is never applied twice.
+        store.updateSubscription(subscription.id, {
+          lastInvoiceId: invoice.id ?? '',
+          currentPeriodEnd: invoicePeriodEndIso(invoice),
+        });
+        return;
+      }
+      if (invoice.billing_reason === 'subscription_create') {
+        // First period was granted by checkout confirmation.
+        store.updateSubscription(subscription.id, {
+          status: 'active',
+          lastInvoiceId: invoice.id ?? subscription.lastInvoiceId,
+          currentPeriodEnd: invoicePeriodEndIso(invoice) ?? subscription.currentPeriodEnd,
+        });
+        return;
+      }
+      store.applySubscriptionRenewal(subscription, invoice.id ?? '', invoicePeriodEndIso(invoice));
+      return;
+    }
+
+    if (event.type === 'invoice.payment_failed') {
+      const invoice = event.data.object as StripeInvoiceLike;
+      const subscription = store.getSubscriptionByStripeId(invoiceSubscriptionId(invoice));
+      if (subscription && subscription.status === 'active') {
+        // Do not cut the promotion: Stripe retries the charge and the
+        // promotion lapses at current_period_end if retries fail.
+        store.updateSubscription(subscription.id, { status: 'past_due' });
+      }
+      return;
+    }
+
+    if (event.type === 'customer.subscription.updated') {
+      const stripeSub = event.data.object as {
+        id: string;
+        status?: string;
+        current_period_end?: number;
+        cancel_at_period_end?: boolean;
+        customer?: unknown;
+      };
+      const subscription = store.getSubscriptionByStripeId(stripeSub.id);
+      if (!subscription) return;
+      const status =
+        stripeSub.status === 'active' || stripeSub.status === 'trialing'
+          ? 'active'
+          : stripeSub.status === 'past_due'
+            ? 'past_due'
+            : stripeSub.status === 'canceled' || stripeSub.status === 'unpaid' || stripeSub.status === 'incomplete_expired'
+              ? 'canceled'
+              : subscription.status;
+      store.updateSubscription(subscription.id, {
+        status,
+        currentPeriodEnd: unixToIso(stripeSub.current_period_end) ?? subscription.currentPeriodEnd,
+        cancelAtPeriodEnd: stripeSub.cancel_at_period_end === true,
+        ...(stripeIdOf(stripeSub.customer)
+          ? { stripeCustomerId: stripeIdOf(stripeSub.customer) }
+          : {}),
+      });
+      return;
+    }
+
+    if (event.type === 'customer.subscription.deleted') {
+      const stripeSub = event.data.object as { id: string; current_period_end?: number };
+      const subscription = store.getSubscriptionByStripeId(stripeSub.id);
+      if (subscription) {
+        store.endSubscription(subscription, unixToIso(stripeSub.current_period_end));
+      }
+    }
+  }
+
   // Stripe settlement webhook. The raw body was preserved by the
   // express.raw parser registered for this path; signature verification
   // happens before any state change. Settlement reuses
@@ -1029,21 +1391,9 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
     }
 
     try {
-      if (event.type === 'checkout.session.completed') {
-        const session = event.data.object;
-        const memo = session.client_reference_id ?? '';
-        const payment = memo ? store.getPaymentByMemo(memo) : null;
-        if (
-          payment &&
-          payment.method === 'stripe' &&
-          payment.status === 'pending' &&
-          session.currency === 'eur' &&
-          Number(session.amount_total) === payment.amount
-        ) {
-          const paymentIntent =
-            typeof session.payment_intent === 'string' ? session.payment_intent : session.id;
-          store.confirmPaidPayment(payment.id, paymentIntent);
-        }
+      if (!store.isStripeEventProcessed(event.id)) {
+        handleStripeEvent(event);
+        store.markStripeEventProcessed(event.id, event.type);
       }
     } catch (error) {
       // Stripe retries non-200 responses; settlement problems are

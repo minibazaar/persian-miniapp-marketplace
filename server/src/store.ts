@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CATEGORIES } from './categories.js';
-import { CATEGORY_TOP_SLOT_LIMIT, HERO_SLOT_LIMIT } from './packages.js';
+import { CATEGORY_TOP_SLOT_LIMIT, HERO_SLOT_LIMIT, SUBSCRIPTION_PERIOD_DAYS } from './packages.js';
 import { SEED_APPS, SEED_SCAM_REPORTS } from './seed.js';
 import type {
   AppDetail,
@@ -23,6 +23,9 @@ import type {
   SlotAvailability,
   SortMode,
   SubmissionInput,
+  SubscriptionRow,
+  SubscriptionStatus,
+  SubscriptionStatusView,
   SubmissionRow,
   SubmissionStatus,
 } from './types.js';
@@ -121,6 +124,28 @@ const SCHEMA = `
     provider_ref TEXT NOT NULL DEFAULT '',
     claimed_at TEXT,
     paid_at TEXT,
+    created_at TEXT NOT NULL,
+    billing TEXT NOT NULL DEFAULT 'one_off'
+  );
+
+  CREATE TABLE IF NOT EXISTS subscriptions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    payment_id INTEGER NOT NULL,
+    app_slug TEXT NOT NULL,
+    package TEXT NOT NULL,
+    stripe_subscription_id TEXT NOT NULL UNIQUE,
+    stripe_customer_id TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'incomplete',
+    current_period_end TEXT,
+    cancel_at_period_end INTEGER NOT NULL DEFAULT 0,
+    last_invoice_id TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS stripe_events (
+    event_id TEXT PRIMARY KEY,
+    type TEXT NOT NULL,
     created_at TEXT NOT NULL
   );
 
@@ -209,7 +234,12 @@ function rowToApp(row: SqlRow): AppRow {
     reviewCount,
     reviewAverage,
     upvotes: number(row.upvotes),
-    verified: bool(row.verified),
+    // A subscription-bought badge lapses at verified_until; a null
+    // verified_until with verified=1 is a permanent one-off badge.
+    verified:
+      bool(row.verified) &&
+      (!text(row.verified_until) || Date.parse(text(row.verified_until)) > Date.now()),
+    verifiedUntil: text(row.verified_until) || null,
     isMiniApp: bool(row.is_miniapp),
     featured: bool(row.featured),
     featuredUntil: text(row.featured_until) || null,
@@ -268,6 +298,7 @@ function rowToPayment(row: SqlRow): PaymentRow {
         ? pkg
         : 'featured',
     method: method === 'ton' ? 'ton' : method === 'stripe' ? 'stripe' : 'stars',
+    billing: text(row.billing) === 'subscription' ? 'subscription' : 'one_off',
     amount: number(row.amount),
     currency:
       text(row.currency) === 'TON' ? 'TON' : text(row.currency) === 'EUR' ? 'EUR' : 'XTR',
@@ -279,6 +310,35 @@ function rowToPayment(row: SqlRow): PaymentRow {
     paidAt: text(row.paid_at) || null,
     createdAt: text(row.created_at),
   };
+}
+
+function rowToSubscription(row: SqlRow): SubscriptionRow {
+  const status = text(row.status);
+  const pkg = text(row.package);
+  return {
+    id: number(row.id),
+    paymentId: number(row.payment_id),
+    appSlug: text(row.app_slug),
+    packageId:
+      pkg === 'verified' || pkg === 'hero' || pkg === 'category-top' || pkg === 'free' || pkg === 'fast-track'
+        ? pkg
+        : 'featured',
+    stripeSubscriptionId: text(row.stripe_subscription_id),
+    stripeCustomerId: text(row.stripe_customer_id),
+    status:
+      status === 'active' || status === 'past_due' || status === 'canceled' ? status : 'incomplete',
+    currentPeriodEnd: text(row.current_period_end) || null,
+    cancelAtPeriodEnd: bool(row.cancel_at_period_end),
+    lastInvoiceId: text(row.last_invoice_id),
+    createdAt: text(row.created_at),
+    updatedAt: text(row.updated_at),
+  };
+}
+
+/** Extends an ISO expiry by `days` from max(now, current expiry). */
+function extendExpiryIso(current: string | null, days: number): string {
+  const base = Math.max(Date.now(), current ? Date.parse(current) || 0 : 0);
+  return new Date(base + days * 24 * 60 * 60 * 1000).toISOString();
 }
 
 function rowToSubmission(row: SqlRow): SubmissionRow {
@@ -364,6 +424,8 @@ export class MiniBazaarStore {
     addColumnIfMissing('submissions', 'screenshots', "TEXT NOT NULL DEFAULT '[]'");
     addColumnIfMissing('submissions', 'submitter_tg_id', 'INTEGER');
     addColumnIfMissing('payments', 'submission_id', 'INTEGER');
+    addColumnIfMissing('payments', 'billing', "TEXT NOT NULL DEFAULT 'one_off'");
+    addColumnIfMissing('apps', 'verified_until', 'TEXT');
 
     // Indexes on columns that may have just been added by the migration
     // above (or created by SCHEMA on a fresh DB) — safe to run last.
@@ -371,6 +433,7 @@ export class MiniBazaarStore {
       CREATE INDEX IF NOT EXISTS idx_apps_owner ON apps(owner_tg_id);
       CREATE INDEX IF NOT EXISTS idx_reviews_app ON reviews(app_slug, status, created_at);
       CREATE INDEX IF NOT EXISTS idx_reviews_user ON reviews(app_slug, tg_user_id);
+      CREATE INDEX IF NOT EXISTS idx_subscriptions_app ON subscriptions(app_slug, package);
     `);
   }
 
@@ -713,14 +776,15 @@ export class MiniBazaarStore {
   createPayment(input: CreatePaymentInput): PaymentRow {
     const result = this.db
       .prepare(`
-        INSERT INTO payments (app_slug, submission_id, package, method, amount, currency, memo, status, demo, provider_ref, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)
+        INSERT INTO payments (app_slug, submission_id, package, method, billing, amount, currency, memo, status, demo, provider_ref, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)
       `)
       .run(
         input.appSlug ?? '',
         input.submissionId ?? null,
         input.packageId,
         input.method,
+        input.billing ?? 'one_off',
         input.amount,
         input.currency,
         input.memo,
@@ -768,7 +832,10 @@ export class MiniBazaarStore {
     return this.updatePayment(id, { claimedAt: new Date().toISOString() });
   }
 
-  private applyPaidPackage(payment: PaymentRow): {
+  private applyPaidPackage(
+    payment: PaymentRow,
+    durationDays?: number,
+  ): {
     app: AppRow | null;
     submission: SubmissionRow | null;
   } {
@@ -782,18 +849,39 @@ export class MiniBazaarStore {
     }
 
     const appSlug = payment.appSlug ?? '';
+    const days = durationDays ?? 7;
+    const subscription = payment.billing === 'subscription';
+    // Subscriptions extend from the current expiry so prepaid time is
+    // never lost; one-offs keep the historical reset-to-now behavior.
+    const expiryFor = (current: string | null): string =>
+      subscription
+        ? extendExpiryIso(current, days)
+        : new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
     if (payment.packageId === 'featured') {
-      const until = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      const until = expiryFor(this.getApp(appSlug)?.featuredUntil ?? null);
       this.db
         .prepare('UPDATE apps SET featured = 1, featured_until = ? WHERE slug = ?')
         .run(until, appSlug);
     } else if (payment.packageId === 'verified') {
-      this.db.prepare('UPDATE apps SET verified = 1 WHERE slug = ?').run(appSlug);
+      if (subscription) {
+        const app = this.getApp(appSlug);
+        // Never downgrade a permanent one-off badge to a lapsing one.
+        if (!(app?.verified && app.verifiedUntil === null)) {
+          const until = extendExpiryIso(app?.verifiedUntil ?? null, days);
+          this.db
+            .prepare('UPDATE apps SET verified = 1, verified_until = ? WHERE slug = ?')
+            .run(until, appSlug);
+        }
+      } else {
+        this.db
+          .prepare('UPDATE apps SET verified = 1, verified_until = NULL WHERE slug = ?')
+          .run(appSlug);
+      }
     } else if (payment.packageId === 'hero') {
-      const until = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      const until = expiryFor(this.getApp(appSlug)?.heroUntil ?? null);
       this.db.prepare('UPDATE apps SET hero_until = ? WHERE slug = ?').run(until, appSlug);
     } else if (payment.packageId === 'category-top') {
-      const until = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      const until = expiryFor(this.getApp(appSlug)?.categoryTopUntil ?? null);
       this.db
         .prepare('UPDATE apps SET category_top_until = ? WHERE slug = ?')
         .run(until, appSlug);
@@ -871,6 +959,7 @@ export class MiniBazaarStore {
   confirmPaidPayment(
     id: number,
     providerRef?: string,
+    options?: { durationDays?: number },
   ): { payment: PaymentRow; app: AppRow | null; submission: SubmissionRow | null } | null {
     const payment = this.getPayment(id);
     if (!payment || payment.status === 'failed') return null;
@@ -891,7 +980,7 @@ export class MiniBazaarStore {
         ...(providerRef ? { providerRef } : {}),
       });
       if (!paid) throw new Error('Payment disappeared during confirmation');
-      const applied = this.applyPaidPackage(paid);
+      const applied = this.applyPaidPackage(paid, options?.durationDays);
       if (paid.submissionId !== null && !applied.submission) {
         throw new Error('Submission disappeared during payment confirmation');
       }
@@ -912,6 +1001,223 @@ export class MiniBazaarStore {
     const payment = this.getPayment(id);
     if (!payment || !payment.demo) return null;
     return this.confirmPaidPayment(id);
+  }
+
+  // ---------------------------------------------------------------------
+  // Stripe subscriptions. A subscription keeps a promotion alive across
+  // monthly renewals: invoice.paid extends the app expiry, and the
+  // promotion lapses naturally at current_period_end when payments stop
+  // (the same expiry fields one-off packages use, so slot inventory and
+  // ranking need no subscription awareness).
+  // ---------------------------------------------------------------------
+
+  /** True when this Stripe event was already fully handled. */
+  isStripeEventProcessed(eventId: string): boolean {
+    const row = this.db
+      .prepare('SELECT event_id FROM stripe_events WHERE event_id = ?')
+      .get(eventId) as SqlRow | undefined;
+    return !!row;
+  }
+
+  markStripeEventProcessed(eventId: string, type: string): void {
+    this.db
+      .prepare('INSERT OR IGNORE INTO stripe_events (event_id, type, created_at) VALUES (?, ?, ?)')
+      .run(eventId, type, new Date().toISOString());
+  }
+
+  createSubscriptionRecord(input: {
+    paymentId: number;
+    appSlug: string;
+    packageId: PackageId;
+    stripeSubscriptionId: string;
+    stripeCustomerId: string;
+    status: SubscriptionStatus;
+    currentPeriodEnd: string | null;
+  }): SubscriptionRow {
+    const existing = this.getSubscriptionByStripeId(input.stripeSubscriptionId);
+    if (existing) return existing;
+    const now = new Date().toISOString();
+    const result = this.db
+      .prepare(`
+        INSERT INTO subscriptions (payment_id, app_slug, package, stripe_subscription_id, stripe_customer_id, status, current_period_end, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `)
+      .run(
+        input.paymentId,
+        input.appSlug,
+        input.packageId,
+        input.stripeSubscriptionId,
+        input.stripeCustomerId,
+        input.status,
+        input.currentPeriodEnd,
+        now,
+        now,
+      );
+    const created = this.getSubscriptionByStripeId(input.stripeSubscriptionId);
+    if (!created) throw new Error(`Subscription ${result.lastInsertRowid} could not be created`);
+    return created;
+  }
+
+  getSubscriptionByStripeId(stripeSubscriptionId: string): SubscriptionRow | null {
+    const row = this.db
+      .prepare('SELECT * FROM subscriptions WHERE stripe_subscription_id = ?')
+      .get(stripeSubscriptionId) as SqlRow | undefined;
+    return row ? rowToSubscription(row) : null;
+  }
+
+  /** Latest subscription for an app+package in a live state, if any. */
+  activeSubscriptionFor(appSlug: string, packageId: PackageId): SubscriptionRow | null {
+    const row = this.db
+      .prepare(
+        "SELECT * FROM subscriptions WHERE app_slug = ? AND package = ? AND status IN ('active', 'past_due') ORDER BY id DESC LIMIT 1",
+      )
+      .get(appSlug, packageId) as SqlRow | undefined;
+    return row ? rowToSubscription(row) : null;
+  }
+
+  /** Public status views for every subscription an app ever bought. */
+  subscriptionStatusesForApp(appSlug: string): SubscriptionStatusView[] {
+    const rows = this.db
+      .prepare('SELECT * FROM subscriptions WHERE app_slug = ? ORDER BY id DESC')
+      .all(appSlug) as SqlRow[];
+    const seen = new Set<string>();
+    const views: SubscriptionStatusView[] = [];
+    for (const row of rows) {
+      const sub = rowToSubscription(row);
+      if (seen.has(sub.packageId)) continue;
+      seen.add(sub.packageId);
+      views.push({
+        packageId: sub.packageId,
+        status: sub.status,
+        currentPeriodEnd: sub.currentPeriodEnd,
+        cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
+      });
+    }
+    return views;
+  }
+
+  updateSubscription(
+    id: number,
+    patch: Partial<
+      Pick<
+        SubscriptionRow,
+        'status' | 'currentPeriodEnd' | 'cancelAtPeriodEnd' | 'lastInvoiceId' | 'stripeCustomerId'
+      >
+    >,
+  ): SubscriptionRow | null {
+    const row = this.db.prepare('SELECT * FROM subscriptions WHERE id = ?').get(id) as
+      | SqlRow
+      | undefined;
+    if (!row) return null;
+    const next: SubscriptionRow = { ...rowToSubscription(row), ...patch };
+    this.db
+      .prepare(`
+        UPDATE subscriptions
+        SET status = ?, current_period_end = ?, cancel_at_period_end = ?, last_invoice_id = ?, stripe_customer_id = ?, updated_at = ?
+        WHERE id = ?
+      `)
+      .run(
+        next.status,
+        next.currentPeriodEnd,
+        next.cancelAtPeriodEnd ? 1 : 0,
+        next.lastInvoiceId,
+        next.stripeCustomerId,
+        new Date().toISOString(),
+        id,
+      );
+    const updated = this.db.prepare('SELECT * FROM subscriptions WHERE id = ?').get(id) as SqlRow;
+    return rowToSubscription(updated);
+  }
+
+  /** Current promotion expiry for a subscription's package, ISO or null. */
+  private subscriptionExpiryFor(sub: SubscriptionRow): string | null {
+    const app = this.getApp(sub.appSlug);
+    if (!app) return null;
+    if (sub.packageId === 'featured') return app.featuredUntil;
+    if (sub.packageId === 'hero') return app.heroUntil;
+    if (sub.packageId === 'category-top') return app.categoryTopUntil;
+    if (sub.packageId === 'verified') return app.verifiedUntil;
+    return null;
+  }
+
+  private setSubscriptionExpiry(sub: SubscriptionRow, untilIso: string): void {
+    if (sub.packageId === 'featured') {
+      this.db
+        .prepare('UPDATE apps SET featured = 1, featured_until = ? WHERE slug = ?')
+        .run(untilIso, sub.appSlug);
+    } else if (sub.packageId === 'hero') {
+      this.db.prepare('UPDATE apps SET hero_until = ? WHERE slug = ?').run(untilIso, sub.appSlug);
+    } else if (sub.packageId === 'category-top') {
+      this.db
+        .prepare('UPDATE apps SET category_top_until = ? WHERE slug = ?')
+        .run(untilIso, sub.appSlug);
+    } else if (sub.packageId === 'verified') {
+      const app = this.getApp(sub.appSlug);
+      if (app?.verified && app.verifiedUntil === null) return; // permanent badge
+      this.db
+        .prepare('UPDATE apps SET verified = 1, verified_until = ? WHERE slug = ?')
+        .run(untilIso, sub.appSlug);
+    }
+  }
+
+  /**
+   * Applies a paid renewal invoice: extends the promotion to the
+   * invoice period end when known (never backwards), otherwise by one
+   * period from max(now, current expiry). Idempotent per invoice id.
+   * Returns false when the invoice was already applied.
+   */
+  applySubscriptionRenewal(
+    sub: SubscriptionRow,
+    invoiceId: string,
+    periodEndIso: string | null,
+  ): boolean {
+    if (invoiceId && sub.lastInvoiceId === invoiceId) return false;
+    const current = this.subscriptionExpiryFor(sub);
+    const until =
+      periodEndIso && (!current || Date.parse(periodEndIso) > Date.parse(current))
+        ? periodEndIso
+        : extendExpiryIso(current, SUBSCRIPTION_PERIOD_DAYS);
+    this.db.exec('BEGIN');
+    try {
+      this.setSubscriptionExpiry(sub, until);
+      this.updateSubscription(sub.id, {
+        status: 'active',
+        currentPeriodEnd: until,
+        lastInvoiceId: invoiceId || sub.lastInvoiceId,
+      });
+      this.db.exec('COMMIT');
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
+    return true;
+  }
+
+  /**
+   * Ends a subscription: status canceled and the promotion clamped to
+   * the paid period end (it then lapses on its own; slots free up via
+   * the existing expiry checks).
+   */
+  endSubscription(sub: SubscriptionRow, periodEndIso: string | null): void {
+    const periodEnd = periodEndIso ?? sub.currentPeriodEnd;
+    this.db.exec('BEGIN');
+    try {
+      if (periodEnd) {
+        const current = this.subscriptionExpiryFor(sub);
+        if (current && Date.parse(current) > Date.parse(periodEnd)) {
+          this.setSubscriptionExpiry(sub, periodEnd);
+        }
+      }
+      this.updateSubscription(sub.id, {
+        status: 'canceled',
+        cancelAtPeriodEnd: false,
+        currentPeriodEnd: periodEnd,
+      });
+      this.db.exec('COMMIT');
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
   }
 
   checkScam(rawUsername: string): ScamCheckResult {

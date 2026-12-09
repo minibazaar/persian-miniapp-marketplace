@@ -8,6 +8,7 @@ export const PROMOTION_PACKAGES: PromotionPackage[] = [
     starsAmount: 0,
     tonAmount: 0,
     eurAmount: 0,
+    monthlyEurAmount: 0,
     durationDays: null,
     featuresFa: ['صفحه اختصاصی اپ', 'نمایش در دسته‌بندی و جستجو', 'امتیاز و رأی کاربران'],
   },
@@ -18,6 +19,7 @@ export const PROMOTION_PACKAGES: PromotionPackage[] = [
     starsAmount: 250,
     tonAmount: 1.5,
     eurAmount: 500,
+    monthlyEurAmount: 400,
     durationDays: 7,
     featuresFa: ['جایگاه ویژه در صفحه اصلی', 'اولویت نمایش در دسته‌بندی', 'نشان «ویژه» روی کارت اپ', 'فعال به مدت ۷ روز'],
   },
@@ -28,6 +30,7 @@ export const PROMOTION_PACKAGES: PromotionPackage[] = [
     starsAmount: 500,
     tonAmount: 3,
     eurAmount: 900,
+    monthlyEurAmount: 700,
     durationDays: null,
     featuresFa: ['نشان تأییدشده روی کارت و صفحه اپ', 'اعتماد بیشتر در ابزار بررسی کلاهبرداری', 'اولویت در بررسی و به‌روزرسانی صفحه'],
   },
@@ -38,6 +41,7 @@ export const PROMOTION_PACKAGES: PromotionPackage[] = [
     starsAmount: 1000,
     tonAmount: 6,
     eurAmount: 1900,
+    monthlyEurAmount: 1500,
     durationDays: 7,
     featuresFa: ['جایگاه در ویترین صفحه اصلی', 'اولویت بالاتر از پکیج ویژه', 'نشان «ویترین» روی کارت اپ', 'فعال به مدت ۷ روز'],
   },
@@ -48,6 +52,7 @@ export const PROMOTION_PACKAGES: PromotionPackage[] = [
     starsAmount: 600,
     tonAmount: 3.5,
     eurAmount: 1100,
+    monthlyEurAmount: 900,
     durationDays: 7,
     featuresFa: ['رتبه اول دسته‌بندی اپ شما', 'نشان «اسلات ویژه» روی کارت اپ', 'فعال به مدت ۷ روز'],
   },
@@ -69,6 +74,7 @@ export const FAST_TRACK_PACKAGE: PromotionPackage = {
   starsAmount: 100,
   tonAmount: 0.6,
   eurAmount: 200,
+  monthlyEurAmount: 0,
   durationDays: null,
   featuresFa: ['اولویت در صف بررسی', 'بدون تأیید خودکار؛ بررسی امنیتی همچنان انجام می‌شود'],
 };
@@ -91,4 +97,13 @@ export function isPackageId(value: unknown): value is PackageId {
 
 export function isSlotPackage(id: PackageId): id is 'hero' | 'category-top' {
   return id === 'hero' || id === 'category-top';
+}
+
+/** Days of promotion granted per paid subscription period. */
+export const SUBSCRIPTION_PERIOD_DAYS = 30;
+
+/** True when the package can be bought as a monthly subscription. */
+export function isSubscriptionPackage(id: PackageId): boolean {
+  const pkg = packageById(id);
+  return !!pkg && pkg.monthlyEurAmount > 0;
 }

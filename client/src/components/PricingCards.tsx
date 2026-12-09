@@ -24,6 +24,7 @@ export function PricingCards({
   onSelect,
   compact = false,
   slotNotes,
+  billing = 'one_off',
 }: {
   packages: PromotionPackage[];
   paymentModes?: PaymentModes;
@@ -32,6 +33,8 @@ export function PricingCards({
   compact?: boolean;
   /** Remaining premium-slot inventory per package, when known. */
   slotNotes?: Partial<Record<PackageId, SlotNote>>;
+  /** 'monthly' shows Stripe subscription prices (card only). */
+  billing?: 'one_off' | 'monthly';
 }) {
   const { locale, t, lp, packageName, packageDesc, packageFeatures } = useI18n();
   return (
@@ -51,18 +54,32 @@ export function PricingCards({
               {pkg.id === 'featured' && <span className="pricing-popular">{t('pkg.recommended')}</span>}
               {pkg.id === 'hero' && <span className="pricing-popular hero-popular">{t('pkg.heroBadge')}</span>}
             </div>
-            <div className="pricing-prices">
-              <strong>{formatStarsLocale(locale, pkg.starsAmount, t('common.free'))}</strong>
-              <span>{t('common.or')}</span>
-              <strong dir="ltr">{formatTonLocale(locale, pkg.tonAmount, t('common.free'))}</strong>
-              {paymentModes?.stripeEnabled && pkg.eurAmount > 0 && (
-                <>
+            {billing === 'monthly' && paymentModes?.stripeSubscriptions && (pkg.monthlyEurAmount ?? 0) > 0 ? (
+              <>
+                <div className="pricing-prices">
+                  <strong dir="ltr">
+                    {formatEurLocale(locale, pkg.monthlyEurAmount ?? 0, t('common.free'))}
+                    {t('pkg.perMonth')}
+                  </strong>
+                </div>
+                <p className="pricing-duration">{t('pkg.monthlyNote')}</p>
+              </>
+            ) : (
+              <>
+                <div className="pricing-prices">
+                  <strong>{formatStarsLocale(locale, pkg.starsAmount, t('common.free'))}</strong>
                   <span>{t('common.or')}</span>
-                  <strong dir="ltr">{formatEurLocale(locale, pkg.eurAmount, t('common.free'))}</strong>
-                </>
-              )}
-            </div>
-            {pkg.durationDays && <p className="pricing-duration">{t('pkg.duration', { days: pkg.durationDays })}</p>}
+                  <strong dir="ltr">{formatTonLocale(locale, pkg.tonAmount, t('common.free'))}</strong>
+                  {paymentModes?.stripeEnabled && pkg.eurAmount > 0 && (
+                    <>
+                      <span>{t('common.or')}</span>
+                      <strong dir="ltr">{formatEurLocale(locale, pkg.eurAmount, t('common.free'))}</strong>
+                    </>
+                  )}
+                </div>
+                {pkg.durationDays && <p className="pricing-duration">{t('pkg.duration', { days: pkg.durationDays })}</p>}
+              </>
+            )}
             {slot && (
               <p className={slotFull ? 'pricing-slots full' : 'pricing-slots'}>
                 {slotFull

@@ -182,6 +182,8 @@ export interface PromotionPackage {
   tonAmount: number;
   /** Card price in EUR cents. 0 = free. */
   eurAmount: number;
+  /** Monthly subscription price in EUR cents. 0/absent = not sold monthly. */
+  monthlyEurAmount?: number;
   durationDays: number | null;
   featuresFa: string[];
 }
@@ -190,6 +192,17 @@ export interface PaymentModes {
   starsDemo: boolean;
   tonDemo: boolean;
   stripeEnabled: boolean;
+  /** Server supports Stripe subscription promotions (absent on old builds). */
+  stripeSubscriptions?: boolean;
+}
+
+export type SubscriptionStatus = 'active' | 'past_due' | 'canceled' | 'incomplete';
+
+export interface SubscriptionStatusView {
+  packageId: PackageId;
+  status: SubscriptionStatus;
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
 }
 
 export interface Payment {
@@ -198,6 +211,7 @@ export interface Payment {
   submissionId: number | null;
   packageId: PackageId;
   method: PaymentMethod;
+  billing?: 'one_off' | 'subscription';
   amount: number;
   currency: 'XTR' | 'TON' | 'EUR';
   memo: string;

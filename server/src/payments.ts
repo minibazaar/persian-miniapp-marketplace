@@ -253,6 +253,73 @@ export async function createStripeCheckoutSession(
 }
 
 /**
+ * Creates a Stripe Checkout Session (mode=subscription, EUR monthly,
+ * tax-inclusive inline price) for a package subscription. The memo
+ * rides in client_reference_id and in subscription metadata so both
+ * checkout.session.completed and later invoice events can find the
+ * local payment/subscription rows. No dashboard product setup needed:
+ * the recurring price is defined inline via price_data.
+ */
+export async function createStripeSubscriptionCheckoutSession(
+  config: Config,
+  input: StripeCheckoutInput,
+): Promise<Stripe.Checkout.Session> {
+  const stripe = stripeForConfig(config);
+  return stripe.checkout.sessions.create({
+    mode: 'subscription',
+    line_items: [
+      {
+        quantity: 1,
+        price_data: {
+          currency: 'eur',
+          unit_amount: input.pkg.monthlyEurAmount,
+          tax_behavior: 'inclusive',
+          recurring: { interval: 'month' },
+          product_data: {
+            name: `MiniBazaar — ${input.pkg.nameFa} (ماهانه)`,
+            description: `اشتراک ماهانه ${input.pkg.nameFa} برای «${input.displayName}» در مینی‌بازار`,
+          },
+        },
+      },
+    ],
+    subscription_data: {
+      metadata: {
+        paymentId: String(input.paymentId),
+        packageId: input.pkg.id,
+        memo: input.memo,
+        ...(input.appSlug ? { appSlug: input.appSlug } : {}),
+      },
+    },
+    success_url: `${config.siteUrl}/promote?stripe=success&billing=subscription&memo=${encodeURIComponent(input.memo)}`,
+    cancel_url: `${config.siteUrl}/promote?stripe=cancel&billing=subscription`,
+    client_reference_id: input.memo,
+    metadata: {
+      paymentId: String(input.paymentId),
+      packageId: input.pkg.id,
+      memo: input.memo,
+      billing: 'subscription',
+      ...(input.appSlug ? { appSlug: input.appSlug } : {}),
+    },
+  });
+}
+
+/**
+ * Creates a Stripe Billing Portal session so a subscriber can manage
+ * or cancel their subscription. Requires the customer id recorded at
+ * subscription creation.
+ */
+export async function createStripePortalSession(
+  config: Config,
+  customerId: string,
+): Promise<Stripe.BillingPortal.Session> {
+  const stripe = stripeForConfig(config);
+  return stripe.billingPortal.sessions.create({
+    customer: customerId,
+    return_url: `${config.siteUrl}/promote`,
+  });
+}
+
+/**
  * Verifies a Stripe webhook signature against the raw request body and
  * returns the parsed event. Throws on any signature/payload problem.
  */
