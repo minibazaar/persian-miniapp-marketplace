@@ -10,7 +10,7 @@ export function Footer() {
           <Link className="brand footer-brand" to={lp('/')}>
             <span className="brand-mark" aria-hidden="true">{t('brand.mark')}</span>
             <span className="brand-text">
-              <strong>{t('brand.name')}</strong>
+              <strong className="brand-names"><span>{t('brand.name')}</span><span className="brand-name-alt" aria-hidden="true">{t('brand.nameAlt')}</span></strong>
               <small>{t('footer.tagline')}</small>
             </span>
           </Link>

@@ -117,7 +117,7 @@ export function HomePage() {
           <div className="hero-visual" aria-hidden="true">
             <div className="hero-phone">
               <div className="phone-top"><span /> <span /> <span /></div>
-              <div className="phone-brand">{t('brand.name')}</div>
+              <div className="phone-brand">{t('brand.name')} <span className="phone-brand-alt">{t('brand.nameAlt')}</span></div>
               <div className="phone-search">{t('home.phoneSearch')}</div>
               <div className="phone-icons">
                 {heroIcons.map((app) => (

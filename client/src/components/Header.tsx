@@ -44,7 +44,7 @@ export function Header() {
           <Link className="brand" to={lp('/')} aria-label={t('brand.homeAria')}>
             <span className="brand-mark" aria-hidden="true">{t('brand.mark')}</span>
             <span className="brand-text">
-              <strong>{t('brand.name')}</strong>
+              <strong className="brand-names"><span>{t('brand.name')}</span><span className="brand-name-alt" aria-hidden="true">{t('brand.nameAlt')}</span></strong>
               <small>{t('brand.tagline')}</small>
             </span>
           </Link>
