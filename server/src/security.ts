@@ -310,9 +310,43 @@ export async function verifyBotExists(
       return data.result.type === 'bot' ? 'bot' : 'not-bot';
     }
     if ((data.description ?? '').toLowerCase().includes('chat not found')) {
-      return 'not-found';
+      // Bot API quirk: getChat by @username answers "chat not found" for
+      // bots the calling bot has never interacted with, even when the
+      // bot exists. Confirm via the public t.me page before concluding.
+      return verifyBotExistsViaPublicPage(username);
     }
     return 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
+/**
+ * Fallback existence/type check via the public t.me page. An existing
+ * bot's page carries its profile block and a "Send Message" action;
+ * channels/groups show join/preview actions instead, and a nonexistent
+ * username gets Telegram's generic contact page with no profile.
+ * Telegram requires bot usernames to end in "bot".
+ */
+export async function verifyBotExistsViaPublicPage(
+  username: string,
+): Promise<BotExistenceResult> {
+  try {
+    const response = await fetch(`https://t.me/${encodeURIComponent(username)}`, {
+      headers: { 'user-agent': 'Mozilla/5.0 (compatible; MiniBazaarBotCheck/1.0)' },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) return 'unknown';
+    const html = await response.text();
+    // Existing public entities carry an og:title profile meta; a
+    // nonexistent username gets the generic contact page without one.
+    // A public profile whose username ends in "bot" is a bot —
+    // Telegram reserves that suffix for bot accounts.
+    const hasProfile = html.includes('property="og:title"');
+    if (!hasProfile) {
+      return html.includes('you can contact') ? 'not-found' : 'unknown';
+    }
+    return /bot$/i.test(username) ? 'bot' : 'not-bot';
   } catch {
     return 'unknown';
   }

@@ -19,8 +19,10 @@ const server = app.listen(config.port, () => {
   if (config.botToken) {
     void (async () => {
       let verified = 0;
+      const tally: Record<string, number> = {};
       for (const username of store.listAppUsernames()) {
         const result = await verifyBotExists(config, username);
+        tally[result] = (tally[result] ?? 0) + 1;
         if (result === 'bot') {
           store.setBotVerified(username, true);
           verified += 1;
@@ -29,7 +31,9 @@ const server = app.listen(config.port, () => {
         }
         await new Promise((resolve) => setTimeout(resolve, 350));
       }
-      console.log(`[minibazaar] bot re-verification sweep done: ${verified} bots confirmed`);
+      console.log(
+        `[minibazaar] bot re-verification sweep done: ${verified} bots confirmed (${JSON.stringify(tally)})`,
+      );
     })().catch((error: unknown) => {
       console.error(
         '[minibazaar] bot re-verification sweep failed:',
