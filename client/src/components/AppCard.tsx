@@ -73,7 +73,7 @@ export function AppCard({ app, featured = false }: { app: MarketplaceApp; featur
         <AppIcon app={app} size={featured ? 'lg' : 'md'} />
         <div className="app-card-heading">
           <div className="app-name-row">
-            <h3>{app.nameFa}</h3>
+            <h3>{locale === 'en' ? app.nameEn || app.nameFa : app.nameFa}</h3>
             {app.verified && <span className="verified-dot" title={t('common.verified')} aria-label={t('common.verified')}>✓</span>}
           </div>
           <span className="app-username" dir="ltr">@{app.username}</span>

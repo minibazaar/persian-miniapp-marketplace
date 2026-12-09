@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AppCard } from '../components/AppCard';
 import { ErrorState, LoadingState } from '../components/States';
-import { useI18n } from '../i18n';
+import { localePath, useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/fa';
 import { fetchApps, fetchCategories } from '../lib/api';
 import type { CategorySummary, MarketplaceApp } from '../types';
@@ -132,6 +132,28 @@ function GuideBreadcrumb({ currentKey }: { currentKey: MessageKey }) {
   );
 }
 
+/**
+ * English guide pages show English UI plus a note linking to the
+ * Persian/Arabic editions; article bodies are not translated yet.
+ */
+function EnGuideNote({ path, best = false }: { path: string; best?: boolean }) {
+  const { t } = useI18n();
+  return (
+    <section className="guide-section guide-en-note" aria-labelledby="guide-en-note-title">
+      <h2 id="guide-en-note-title">{t('guides.common.enNoteTitle')}</h2>
+      <p>{t(best ? 'guides.common.enNoteBestText' : 'guides.common.enNoteText')}</p>
+      <div className="guide-cta-actions">
+        <Link className="button button-primary" to={localePath('fa', path)}>
+          {t('guides.common.readInFa')}
+        </Link>
+        <Link className="button button-secondary" to={localePath('ar', path)}>
+          {t('guides.common.readInAr')}
+        </Link>
+      </div>
+    </section>
+  );
+}
+
 function GuideFaq({ slug, count }: { slug: GuideSlug; count: number }) {
   const { t } = useI18n();
   return (
@@ -185,9 +207,24 @@ function GuideCta({ def }: { def: GuideDef }) {
 }
 
 export function GuideArticlePage({ slug }: { slug: 'build' | 'stars' | 'safe' }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const def = GUIDE_DEFS.find((guide) => guide.slug === slug) as GuideDef;
   usePageMeta(gk(slug, 'metaTitle'), gk(slug, 'metaDesc'));
+  if (locale === 'en') {
+    return (
+      <main className="container page-main guide-page">
+        <GuideBreadcrumb currentKey={gk(slug, 'short')} />
+        <div className="page-heading narrow">
+          <span className="section-kicker">{t(gk(slug, 'kicker'))}</span>
+          <h1>{t(gk(slug, 'title'))}</h1>
+          <p>{t(gk(slug, 'subtitle'))}</p>
+        </div>
+        <EnGuideNote path={def.path} />
+        <RelatedGuides current={slug} />
+        <GuideCta def={def} />
+      </main>
+    );
+  }
   return (
     <main className="container page-main guide-page">
       <GuideBreadcrumb currentKey={gk(slug, 'short')} />
@@ -274,7 +311,7 @@ function isPaid(app: MarketplaceApp): boolean {
 }
 
 export function BestMiniAppsPage() {
-  const { t, lp, categoryName, errorMessage } = useI18n();
+  const { t, lp, locale, categoryName, errorMessage } = useI18n();
   usePageMeta('guides.best.metaTitle', 'guides.best.metaDesc');
   const [apps, setApps] = useState<MarketplaceApp[]>([]);
   const [categories, setCategories] = useState<CategorySummary[]>([]);
@@ -316,14 +353,18 @@ export function BestMiniAppsPage() {
         <p>{t('guides.best.subtitle')}</p>
       </div>
 
-      <article className="guide-article">
-        <p>{t('guides.best.intro1')}</p>
-        <p>{t('guides.best.intro2')}</p>
-        <section className="guide-section" aria-labelledby="best-method-title">
-          <h2 id="best-method-title">{t('guides.best.methodTitle')}</h2>
-          <p>{t('guides.best.methodP')}</p>
-        </section>
-      </article>
+      {locale === 'en' ? (
+        <EnGuideNote path={BEST_DEF.path} best />
+      ) : (
+        <article className="guide-article">
+          <p>{t('guides.best.intro1')}</p>
+          <p>{t('guides.best.intro2')}</p>
+          <section className="guide-section" aria-labelledby="best-method-title">
+            <h2 id="best-method-title">{t('guides.best.methodTitle')}</h2>
+            <p>{t('guides.best.methodP')}</p>
+          </section>
+        </article>
+      )}
 
       {loading && <LoadingState message={t('home.loading')} />}
       {!loading && error && <ErrorState message={error} onRetry={() => setReloadKey((key) => key + 1)} />}
@@ -377,19 +418,23 @@ export function BestMiniAppsPage() {
         </>
       )}
 
-      <article className="guide-article">
-        <section className="guide-section" aria-labelledby="best-picks-title">
-          <h2 id="best-picks-title">{t('guides.best.picksTitle')}</h2>
-          <p>{t('guides.best.picksP1')}</p>
-          <p>{t('guides.best.picksP2')}</p>
-        </section>
-        <section className="guide-section" aria-labelledby="best-choose-title">
-          <h2 id="best-choose-title">{t('guides.best.chooseTitle')}</h2>
-          <p>{t('guides.best.chooseP')}</p>
-        </section>
-      </article>
+      {locale !== 'en' && (
+        <>
+          <article className="guide-article">
+            <section className="guide-section" aria-labelledby="best-picks-title">
+              <h2 id="best-picks-title">{t('guides.best.picksTitle')}</h2>
+              <p>{t('guides.best.picksP1')}</p>
+              <p>{t('guides.best.picksP2')}</p>
+            </section>
+            <section className="guide-section" aria-labelledby="best-choose-title">
+              <h2 id="best-choose-title">{t('guides.best.chooseTitle')}</h2>
+              <p>{t('guides.best.chooseP')}</p>
+            </section>
+          </article>
 
-      <GuideFaq slug="best" count={BEST_DEF.faqCount} />
+          <GuideFaq slug="best" count={BEST_DEF.faqCount} />
+        </>
+      )}
       <RelatedGuides current="best" />
       <GuideCta def={BEST_DEF} />
     </main>

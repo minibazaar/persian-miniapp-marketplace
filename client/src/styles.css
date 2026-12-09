@@ -1162,3 +1162,17 @@ button.pricing-card { cursor: pointer; }
 .scam-audit-promo { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
 .scam-audit-promo h3 { margin: 0 0 8px; }
 .scam-audit-promo p { margin: 0 0 10px; line-height: 2; }
+
+/* English (LTR) adjustments: mirror the few physical alignments. */
+[dir="ltr"] .app-username { text-align: left; }
+[dir="ltr"] .detail-english { text-align: left; }
+[dir="ltr"] .info-table dd { text-align: right; }
+[dir="ltr"] .pricing-card { text-align: left; }
+[dir="ltr"] .guide-en-note .guide-cta-actions { margin-top: 14px; }
+
+/* Three-language header: keep brand + switcher inside narrow viewports. */
+@media (max-width: 560px) {
+  .header-inner { gap: 10px; }
+  .brand-name-alt { display: none; }
+  .lang-option { padding: 6px 9px; font-size: 0.8rem; }
+}

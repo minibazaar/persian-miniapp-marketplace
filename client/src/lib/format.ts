@@ -19,11 +19,11 @@ const arDecimal = new Intl.NumberFormat('en-US', {
 });
 
 export function formatNumber(locale: Locale, value: number): string {
-  return (locale === 'ar' ? arNumber : faNumber).format(value);
+  return (locale === 'fa' ? faNumber : arNumber).format(value);
 }
 
 export function formatDecimal(locale: Locale, value: number): string {
-  return (locale === 'ar' ? arDecimal : faDecimal).format(value);
+  return (locale === 'fa' ? faDecimal : arDecimal).format(value);
 }
 
 export function formatFaNumber(value: number): string {
@@ -53,7 +53,7 @@ export function formatTon(value: number): string {
 
 export function formatTonLocale(locale: Locale, value: number, freeLabel: string): string {
   if (value === 0) return freeLabel;
-  const tag = locale === 'ar' ? 'en-US' : 'fa-IR';
+  const tag = locale === 'fa' ? 'fa-IR' : 'en-US';
   return `${new Intl.NumberFormat(tag, { maximumFractionDigits: 3 }).format(value)} TON`;
 }
 
@@ -64,7 +64,7 @@ export function formatEur(cents: number): string {
 
 export function formatEurLocale(locale: Locale, cents: number, freeLabel: string): string {
   if (cents === 0) return freeLabel;
-  const tag = locale === 'ar' ? 'en-US' : 'fa-IR';
+  const tag = locale === 'fa' ? 'fa-IR' : 'en-US';
   return `${new Intl.NumberFormat(tag, { maximumFractionDigits: 2 }).format(cents / 100)} €`;
 }
 
@@ -115,7 +115,7 @@ export function formatDateFa(iso: string): string {
 export function formatDateLocale(locale: Locale, iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-ca-gregory-nu-latn' : 'fa-IR', {
+  return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-ca-gregory-nu-latn' : locale === 'en' ? 'en-US' : 'fa-IR', {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
@@ -143,6 +143,16 @@ const LANGUAGE_LABELS: Record<Locale, Record<string, string>> = {
     zh: 'الصينية',
     hi: 'الهندية',
   },
+  en: {
+    fa: 'Persian',
+    en: 'English',
+    ar: 'Arabic',
+    tr: 'Turkish',
+    es: 'Spanish',
+    ru: 'Russian',
+    zh: 'Chinese',
+    hi: 'Hindi',
+  },
 };
 
 export function languageLabel(languages: string): string {
@@ -154,5 +164,5 @@ export function languageLabelLocale(locale: Locale, languages: string): string {
   return languages
     .split(',')
     .map((code) => labels[code.trim()] ?? code.trim())
-    .join('، ');
+    .join(locale === 'en' ? ', ' : '، ');
 }

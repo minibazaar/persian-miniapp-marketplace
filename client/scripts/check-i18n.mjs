@@ -1,5 +1,6 @@
-// Verifies the fa/ar dictionaries have identical key sets and no empty
-// values. Parses the TS sources directly (they are plain object literals).
+// Verifies the fa/ar/en dictionaries have identical key sets and no
+// empty values. Parses the TS sources directly (they are plain object
+// literals).
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,23 +19,29 @@ function parseDict(file) {
   return entries;
 }
 
-const fa = parseDict('fa.ts');
-const ar = parseDict('ar.ts');
+const dicts = [
+  ['fa', parseDict('fa.ts')],
+  ['ar', parseDict('ar.ts')],
+  ['en', parseDict('en.ts')],
+];
+const fa = dicts[0][1];
 
 let failed = false;
-for (const key of fa.keys()) {
-  if (!ar.has(key)) {
-    console.error(`missing in ar: ${key}`);
-    failed = true;
+for (const [name, dict] of dicts.slice(1)) {
+  for (const key of fa.keys()) {
+    if (!dict.has(key)) {
+      console.error(`missing in ${name}: ${key}`);
+      failed = true;
+    }
+  }
+  for (const key of dict.keys()) {
+    if (!fa.has(key)) {
+      console.error(`missing in fa (extra in ${name}): ${key}`);
+      failed = true;
+    }
   }
 }
-for (const key of ar.keys()) {
-  if (!fa.has(key)) {
-    console.error(`missing in fa: ${key}`);
-    failed = true;
-  }
-}
-for (const [name, dict] of [['fa', fa], ['ar', ar]]) {
+for (const [name, dict] of dicts) {
   for (const [key, value] of dict) {
     if (!value.trim()) {
       console.error(`empty value in ${name}: ${key}`);
@@ -46,4 +53,4 @@ for (const [name, dict] of [['fa', fa], ['ar', ar]]) {
 if (failed) {
   process.exit(1);
 }
-console.log(`i18n check passed: ${fa.size} keys in fa and ar, identical sets, no empty values.`);
+console.log(`i18n check passed: ${fa.size} keys in fa, ar and en, identical sets, no empty values.`);

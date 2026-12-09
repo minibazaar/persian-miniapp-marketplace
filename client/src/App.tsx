@@ -24,7 +24,7 @@ function ScrollToTop() {
   return null;
 }
 
-/** Route tree shared by the fa (unprefixed) and ar (/ar) locales. */
+/** Route tree shared by the fa (unprefixed), ar (/ar) and en (/en) locales. */
 function AppRoutes() {
   return (
     <Routes>
@@ -59,6 +59,7 @@ export default function App() {
         <Header />
         <Routes>
           <Route path="/ar/*" element={<AppRoutes />} />
+          <Route path="/en/*" element={<AppRoutes />} />
           <Route path="/*" element={<AppRoutes />} />
         </Routes>
         <Footer />

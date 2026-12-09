@@ -160,8 +160,8 @@ export function AppDetailPage() {
             <OriginBadge origin={app.origin} />
             {app.verified && <VerifiedBadge />}
           </div>
-          <h1>{app.nameFa}</h1>
-          <p className="detail-english" dir="ltr">{app.nameEn} · @{app.username}</p>
+          <h1>{locale === 'en' ? app.nameEn || app.nameFa : app.nameFa}</h1>
+          <p className="detail-english" dir="ltr">{locale === 'en' ? app.nameFa : app.nameEn} · @{app.username}</p>
           <p className="detail-short">{app.shortFa}</p>
           <div className="detail-metrics">
             <Stars rating={app.rating} />
@@ -193,9 +193,15 @@ export function AppDetailPage() {
         <article className="detail-content">
           <section>
             <h2>{t('detail.aboutApp')}</h2>
-            <p>{app.descriptionFa}</p>
-            {app.descriptionEn && (
-              <p className="detail-english-desc" dir="ltr">{app.descriptionEn}</p>
+            {locale === 'en' ? (
+              <p>{app.descriptionEn || app.descriptionFa}</p>
+            ) : (
+              <>
+                <p>{app.descriptionFa}</p>
+                {app.descriptionEn && (
+                  <p className="detail-english-desc" dir="ltr">{app.descriptionEn}</p>
+                )}
+              </>
             )}
           </section>
 

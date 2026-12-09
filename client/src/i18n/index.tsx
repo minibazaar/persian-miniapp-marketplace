@@ -1,11 +1,12 @@
 /**
  * MiniBazaar i18n layer.
  *
- * Locales: `fa` (default, unprefixed URLs) and `ar` (URLs under /ar).
- * Resolution order: /ar path prefix → ?lang= → localStorage →
- * Telegram language_code → fa. Switching language rewrites the path
- * prefix and persists the choice, so shared links stay stable and
- * crawlers see one canonical URL per locale (see prerender.mjs).
+ * Locales: `fa` (default, unprefixed URLs), `ar` (URLs under /ar)
+ * and `en` (URLs under /en). Resolution order: path prefix →
+ * ?lang= → localStorage → Telegram language_code → fa. Switching
+ * language rewrites the path prefix and persists the choice, so
+ * shared links stay stable and crawlers see one canonical URL per
+ * locale (see prerender.mjs).
  */
 import {
   createContext,
@@ -19,40 +20,43 @@ import {
 import { useLocation, useNavigate } from 'react-router-dom';
 import { getTelegramLanguageCode } from '../lib/telegram';
 import { ar } from './ar';
+import { en } from './en';
 import { fa, type MessageKey } from './fa';
 
-export type Locale = 'fa' | 'ar';
+export type Locale = 'fa' | 'ar' | 'en';
 
-export const LOCALES: Locale[] = ['fa', 'ar'];
+export const LOCALES: Locale[] = ['fa', 'ar', 'en'];
 const STORAGE_KEY = 'minibazaar-locale';
-const DICTS: Record<Locale, Record<MessageKey, string>> = { fa, ar };
+const DICTS: Record<Locale, Record<MessageKey, string>> = { fa, ar, en };
 
 export function isLocale(value: string | null | undefined): value is Locale {
-  return value === 'fa' || value === 'ar';
+  return value === 'fa' || value === 'ar' || value === 'en';
 }
 
-/** Locale implied by a pathname (/ar or /ar/... → ar). */
+/** Locale implied by a pathname (/ar/... → ar, /en/... → en). */
 export function localeFromPath(pathname: string): Locale {
-  return pathname === '/ar' || pathname.startsWith('/ar/') ? 'ar' : 'fa';
+  if (pathname === '/ar' || pathname.startsWith('/ar/')) return 'ar';
+  if (pathname === '/en' || pathname.startsWith('/en/')) return 'en';
+  return 'fa';
 }
 
-/** Strip the /ar prefix, returning the canonical fa path. */
+/** Strip the /ar or /en prefix, returning the canonical fa path. */
 export function stripLocalePrefix(pathname: string): string {
-  if (pathname === '/ar') return '/';
-  if (pathname.startsWith('/ar/')) return pathname.slice(3);
+  if (pathname === '/ar' || pathname === '/en') return '/';
+  if (pathname.startsWith('/ar/') || pathname.startsWith('/en/')) return pathname.slice(3);
   return pathname;
 }
 
 /** Prefix an internal path for a locale (fa paths stay unprefixed). */
 export function localePath(locale: Locale, path: string): string {
   if (locale === 'fa') return path;
-  if (path === '/') return '/ar';
-  return `/ar${path.startsWith('/') ? path : `/${path}`}`;
+  if (path === '/') return `/${locale}`;
+  return `/${locale}${path.startsWith('/') ? path : `/${path}`}`;
 }
 
 function detectInitialLocale(pathname: string, search: string): Locale {
   const fromPath = localeFromPath(pathname);
-  if (fromPath === 'ar') return 'ar';
+  if (fromPath !== 'fa') return fromPath;
   const params = new URLSearchParams(search);
   const langParam = params.get('lang');
   if (isLocale(langParam)) return langParam;
@@ -64,6 +68,7 @@ function detectInitialLocale(pathname: string, search: string): Locale {
   }
   const tgLang = getTelegramLanguageCode();
   if (tgLang && tgLang.toLowerCase().startsWith('ar')) return 'ar';
+  if (tgLang && tgLang.toLowerCase().startsWith('en')) return 'en';
   return 'fa';
 }
 
@@ -190,27 +195,28 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     detectInitialLocale(location.pathname, location.search),
   );
 
-  // The /ar prefix is authoritative; ?lang=ar on an unprefixed URL
-  // upgrades the URL to its /ar form once, then behaves like a switch.
+  // The /ar and /en prefixes are authoritative; ?lang=ar|en on an
+  // unprefixed URL upgrades the URL to its prefixed form once, then
+  // behaves like a switch.
   useEffect(() => {
     const pathLocale = localeFromPath(location.pathname);
     const langParam = new URLSearchParams(location.search).get('lang');
-    if (pathLocale === 'ar') {
-      if (locale !== 'ar') setLocaleState('ar');
+    if (pathLocale !== 'fa') {
+      if (locale !== pathLocale) setLocaleState(pathLocale);
       return;
     }
     if (isLocale(langParam) && langParam !== locale) {
       setLocaleState(langParam);
       return;
     }
-    // Keep URL and locale consistent: an Arabic session (from storage,
-    // Telegram, or ?lang=ar) on an unprefixed URL moves to its /ar form.
-    if (locale === 'ar') {
+    // Keep URL and locale consistent: an ar/en session (from storage,
+    // Telegram, or ?lang=) on an unprefixed URL moves to its prefixed form.
+    if (locale !== 'fa') {
       const params = new URLSearchParams(location.search);
       params.delete('lang');
       const query = params.toString();
       navigate(
-        `${localePath('ar', location.pathname)}${query ? `?${query}` : ''}${location.hash}`,
+        `${localePath(locale, location.pathname)}${query ? `?${query}` : ''}${location.hash}`,
         { replace: true },
       );
     }
@@ -219,7 +225,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = locale;
-    document.documentElement.dir = 'rtl'; // fa and ar are both RTL
+    document.documentElement.dir = locale === 'en' ? 'ltr' : 'rtl'; // fa/ar RTL, en LTR
     document.title = translate(locale, 'meta.homeTitle');
     const meta = document.querySelector('meta[name="description"]');
     if (meta) meta.setAttribute('content', translate(locale, 'meta.homeDesc'));

@@ -152,7 +152,7 @@ export function HomePage() {
                   ))}
                 {!loading &&
                   heroTopApps.map((app) => (
-                    <Link key={app.id} className="phone-app-tile" to={lp(`/app/${app.slug}`)} aria-label={app.nameFa}>
+                    <Link key={app.id} className="phone-app-tile" to={lp(`/app/${app.slug}`)} aria-label={locale === 'en' ? app.nameEn || app.nameFa : app.nameFa}>
                       <span
                         className="phone-app-icon"
                         style={{ background: `linear-gradient(145deg, ${app.iconColor}, ${app.iconColor}bb)` }}
@@ -160,7 +160,7 @@ export function HomePage() {
                       >
                         {app.iconEmoji}
                       </span>
-                      <span className="phone-app-name">{app.nameFa}</span>
+                      <span className="phone-app-name">{locale === 'en' ? app.nameEn || app.nameFa : app.nameFa}</span>
                     </Link>
                   ))}
                 {!loading &&
@@ -189,7 +189,7 @@ export function HomePage() {
                     {heroFeaturedApp.iconEmoji}
                   </span>
                   <span className="phone-featured-copy">
-                    <strong>{heroFeaturedApp.nameFa}</strong>
+                    <strong>{locale === 'en' ? heroFeaturedApp.nameEn || heroFeaturedApp.nameFa : heroFeaturedApp.nameFa}</strong>
                     <small>{heroFeaturedApp.shortFa}</small>
                   </span>
                   <span className="phone-featured-users">👥 {formatCompactUsersLocale(locale, heroFeaturedApp.monthlyUsers)}</span>
@@ -377,7 +377,7 @@ export function HomePage() {
                   <h2 id="faq-title">{t('home.faqTitle')}</h2>
                 </div>
               </div>
-              {(locale === 'ar' ? seoFaq.faqsAr : seoFaq.faqs).map((item) => (
+              {(locale === 'ar' ? seoFaq.faqsAr : locale === 'en' ? seoFaq.faqsEn : seoFaq.faqs).map((item) => (
                 <details className="faq-item" key={item.q}>
                   <summary>{item.q}</summary>
                   <p>{item.a}</p>

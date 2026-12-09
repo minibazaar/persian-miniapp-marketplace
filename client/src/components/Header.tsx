@@ -18,6 +18,7 @@ function LanguageSwitcher() {
   const options: Array<{ value: Locale; labelKey: MessageKey }> = [
     { value: 'fa', labelKey: 'lang.fa' },
     { value: 'ar', labelKey: 'lang.ar' },
+    { value: 'en', labelKey: 'lang.en' },
   ];
   return (
     <div className="lang-switcher" role="group" aria-label={t('lang.switcher')}>
