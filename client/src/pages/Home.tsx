@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AppCard } from '../components/AppCard';
+import { Logo } from '../components/Logo';
 import { ErrorState, LoadingState } from '../components/States';
 import { useI18n } from '../i18n';
 import { fetchApps, fetchCategories, fetchStats } from '../lib/api';
@@ -117,7 +118,7 @@ export function HomePage() {
           <div className="hero-visual" aria-hidden="true">
             <div className="hero-phone">
               <div className="phone-top"><span /> <span /> <span /></div>
-              <div className="phone-brand">{t('brand.name')} <span className="phone-brand-alt">{t('brand.nameAlt')}</span></div>
+              <div className="phone-brand"><Logo size={38} className="phone-logo" /><span>{t('brand.name')} <span className="phone-brand-alt">{t('brand.nameAlt')}</span></span></div>
               <div className="phone-search">{t('home.phoneSearch')}</div>
               <div className="phone-icons">
                 {heroIcons.map((app) => (

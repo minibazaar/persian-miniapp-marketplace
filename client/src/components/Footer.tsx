@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { Logo } from './Logo';
 import { useI18n } from '../i18n';
 
 export function Footer() {
@@ -8,7 +9,7 @@ export function Footer() {
       <div className="container footer-grid">
         <div>
           <Link className="brand footer-brand" to={lp('/')}>
-            <span className="brand-mark" aria-hidden="true">{t('brand.mark')}</span>
+            <Logo className="brand-logo" />
             <span className="brand-text">
               <strong className="brand-names"><span>{t('brand.name')}</span><span className="brand-name-alt" aria-hidden="true">{t('brand.nameAlt')}</span></strong>
               <small>{t('footer.tagline')}</small>

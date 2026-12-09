@@ -107,16 +107,11 @@ img { max-width: 100%; }
 }
 .header-inner { min-height: 74px; display: flex; align-items: center; gap: 28px; }
 .brand { display: inline-flex; align-items: center; gap: 11px; flex-shrink: 0; }
-.brand-mark {
+.brand-logo {
   width: 44px;
   height: 44px;
-  display: grid;
-  place-items: center;
+  flex: none;
   border-radius: 15px;
-  color: #fff;
-  background: linear-gradient(145deg, var(--teal), var(--violet));
-  font-size: 1.45rem;
-  font-weight: 900;
   box-shadow: 0 10px 24px rgba(15, 118, 110, 0.25);
 }
 .brand-text { display: grid; line-height: 1.25; }
@@ -330,7 +325,8 @@ img { max-width: 100%; }
 }
 .phone-top { display: flex; justify-content: center; gap: 6px; margin-bottom: 18px; }
 .phone-top span { width: 7px; height: 7px; border-radius: 50%; background: #cbd5e1; }
-.phone-brand { font-size: 1.5rem; font-weight: 900; color: var(--teal-dark); }
+.phone-brand { display: flex; align-items: center; gap: 10px; font-size: 1.5rem; font-weight: 900; color: var(--teal-dark); }
+.phone-logo { width: 38px; height: 38px; flex: none; border-radius: 12px; box-shadow: 0 8px 18px rgba(15, 118, 110, 0.22); }
 .phone-brand-alt { font-size: 0.95rem; font-weight: 700; color: var(--muted); }
 .phone-brand-alt::before { content: '·'; margin-inline-end: 6px; opacity: 0.7; }
 .phone-search { margin-top: 12px; padding: 10px 14px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }

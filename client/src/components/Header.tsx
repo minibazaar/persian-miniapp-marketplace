@@ -1,4 +1,5 @@
 import { Link, NavLink } from 'react-router-dom';
+import { Logo } from './Logo';
 import { useI18n, type Locale } from '../i18n';
 import type { MessageKey } from '../i18n/fa';
 
@@ -42,7 +43,7 @@ export function Header() {
       <header className="site-header">
         <div className="container header-inner">
           <Link className="brand" to={lp('/')} aria-label={t('brand.homeAria')}>
-            <span className="brand-mark" aria-hidden="true">{t('brand.mark')}</span>
+            <Logo className="brand-logo" />
             <span className="brand-text">
               <strong className="brand-names"><span>{t('brand.name')}</span><span className="brand-name-alt" aria-hidden="true">{t('brand.nameAlt')}</span></strong>
               <small>{t('brand.tagline')}</small>
