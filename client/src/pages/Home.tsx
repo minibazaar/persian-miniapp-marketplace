@@ -232,7 +232,10 @@ export function HomePage() {
                 <h2>{t('home.devTitle')}</h2>
                 <p>{t('home.devText')}</p>
               </div>
-              <Link className="button button-primary" to={lp('/submit')}>{t('home.devCta')}</Link>
+              <div className="developer-panel-actions">
+                <Link className="button button-primary" to={lp('/submit')}>{t('home.devCta')}</Link>
+                <Link className="button button-secondary" to={lp('/audit')}>{t('audit.homeLink')}</Link>
+              </div>
             </section>
 
             <section className="section-block seo-content" aria-labelledby="about-minibazaar-title">

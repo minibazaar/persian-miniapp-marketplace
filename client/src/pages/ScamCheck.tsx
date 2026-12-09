@@ -126,6 +126,11 @@ export function ScamCheckPage() {
             <li>{t('scam.tip5')}</li>
           </ul>
           <p>{t('scam.unknownNote')}</p>
+          <div className="scam-audit-promo">
+            <h3>{t('audit.scamTitle')}</h3>
+            <p>{t('audit.scamText')}</p>
+            <Link to={lp('/audit')}>{t('audit.scamCta')}</Link>
+          </div>
         </aside>
       </div>
     </main>

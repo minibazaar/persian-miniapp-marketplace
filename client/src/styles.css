@@ -980,3 +980,63 @@ button.pricing-card { cursor: pointer; }
 }
 .seo-faq .faq-item summary { font-weight: 800; cursor: pointer; line-height: 1.9; }
 .seo-faq .faq-item p { line-height: 2; margin: 10px 0 4px; }
+
+/* Mini App Audit service pages */
+.audit-page { display: grid; gap: 34px; }
+.audit-hero-card {
+  padding: 26px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+.audit-hero-card h2 { margin: 0; }
+.audit-hero-card p { margin: 0; line-height: 2; }
+.audit-price { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.audit-price strong { font-size: 2rem; font-weight: 900; color: var(--teal-dark); }
+.audit-price span { color: var(--muted); font-weight: 700; }
+.audit-facts { margin: 0; padding-inline-start: 20px; line-height: 2; color: #3f4a5d; }
+.audit-cta-row { display: grid; gap: 10px; justify-items: start; }
+.audit-cta-row p { color: var(--muted); }
+.audit-section h2 { margin: 0 0 16px; }
+.audit-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.audit-check-card {
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+}
+.audit-check-card h3 { margin: 0 0 8px; }
+.audit-check-card p { margin: 0; line-height: 2; color: #3f4a5d; }
+.audit-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
+.audit-steps li { display: flex; gap: 14px; align-items: flex-start; }
+.audit-steps h3 { margin: 2px 0 6px; }
+.audit-steps p { margin: 0; line-height: 2; color: #3f4a5d; }
+.audit-step-num {
+  flex: 0 0 auto;
+  width: 34px; height: 34px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: #e9f5f2;
+  border: 1px solid #cce8e1;
+  color: var(--teal-dark);
+  font-weight: 900;
+}
+.audit-badge-card {
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+}
+.audit-badge-card p { margin: 0; line-height: 2; }
+.audit-final-cta { justify-items: center; text-align: center; }
+.audit-final-cta p { max-width: 560px; }
+.developer-panel-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.scam-audit-promo { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.scam-audit-promo h3 { margin: 0 0 8px; }
+.scam-audit-promo p { margin: 0 0 10px; line-height: 2; }

@@ -5,6 +5,7 @@ import { Header } from './components/Header';
 import { WakingBanner } from './components/States';
 import { I18nProvider } from './i18n';
 import { AboutPage } from './pages/About';
+import { AuditPage, AuditThanksPage } from './pages/Audit';
 import { AppDetailPage } from './pages/AppDetail';
 import { BrowsePage } from './pages/Browse';
 import { HomePage } from './pages/Home';
@@ -37,6 +38,8 @@ function AppRoutes() {
       <Route path="promote" element={<PromotePage />} />
       <Route path="scam-check" element={<ScamCheckPage />} />
       <Route path="about" element={<AboutPage />} />
+      <Route path="audit" element={<AuditPage />} />
+      <Route path="audit/thanks" element={<AuditThanksPage />} />
       <Route path="*" element={<Navigate to=".." replace />} />
     </Routes>
   );
