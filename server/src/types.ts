@@ -132,11 +132,53 @@ export interface SubmissionRow extends SubmissionInput {
   createdAt: string;
 }
 
+export type ScamRiskLevel = 'safe' | 'low' | 'medium' | 'high' | 'confirmed-scam';
+
+/** One explainable component of a scam-risk score. `key` is localized
+ * by the client (`scam.factor.<key>`); `data` carries interpolations. */
+export interface ScamRiskFactor {
+  key: string;
+  points: number;
+  data?: Record<string, string | number>;
+}
+
 export interface ScamCheckResult {
   status: 'verified' | 'warning' | 'unknown';
   messageFa: string;
   username: string;
   app?: Pick<AppRow, 'slug' | 'nameFa' | 'username' | 'verified' | 'isMiniApp' | 'supportsPersian' | 'origin'>;
+  /** Risk score 0–100, higher = riskier. */
+  score: number;
+  level: ScamRiskLevel;
+  factors: ScamRiskFactor[];
+  /** Number of confirmed (admin-approved) scam reports. */
+  reportCount: number;
+  /** Set when the name closely imitates a catalog app or known brand. */
+  impersonation?: { target: string; distance: number; isBrand: boolean };
+}
+
+/** A confirmed blocklist entry shown on the public warnings wall. */
+export interface ScamWarning {
+  username: string;
+  category: string;
+  reason: string;
+  createdAt: string;
+  reportCount: number;
+}
+
+export type ScamReportStatus = 'pending' | 'approved' | 'rejected';
+
+/** A public scam report awaiting (or past) admin review. */
+export interface ScamReportSubmission {
+  id: number;
+  username: string;
+  category: string;
+  description: string;
+  evidenceUrl: string;
+  reporterContact: string;
+  status: ScamReportStatus;
+  createdAt: string;
+  reviewedAt: string | null;
 }
 
 export interface MarketplaceStats {

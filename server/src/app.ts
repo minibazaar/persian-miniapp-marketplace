@@ -37,12 +37,14 @@ import {
   verifyBotExists,
 } from './security.js';
 import { normalizeUsername, type MiniBazaarStore } from './store.js';
+import { parseTelegramUsername, SCAM_REPORT_CATEGORIES } from './scam-risk.js';
 import type {
   AppOrigin,
   PackageId,
   PaymentRow,
   PendingEdit,
   ReviewStatus,
+  ScamReportStatus,
   SortMode,
   SubmissionInput,
   SubmissionStatus,
@@ -236,6 +238,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
   const paymentRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 10 });
   const upvoteRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 30 });
   const scamCheckRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 60 });
+  const scamReportRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 5 });
   const reviewRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 5 });
 
   app.use((req, res, next) => {
@@ -1412,12 +1415,87 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
     '/api/scam-check',
     scamCheckRateLimit,
     asyncHandler((req, res) => {
-      const username = typeof req.query.username === 'string' ? req.query.username : '';
-      if (!normalizeUsername(username)) {
-        res.status(400).json({ error: 'username_required', messageFa: 'نام کاربری تلگرام را وارد کنید.' });
+      const raw = typeof req.query.username === 'string' ? req.query.username : '';
+      const parsed = parseTelegramUsername(raw);
+      if (!parsed.ok) {
+        if (parsed.error === 'not_telegram_link') {
+          res.status(400).json({
+            error: 'not_telegram_link',
+            messageFa: 'این لینک تلگرامی نیست. نام کاربری یا لینک t.me را وارد کنید.',
+          });
+          return;
+        }
+        res.status(400).json({
+          error: parsed.error === 'empty' ? 'username_required' : 'invalid_username',
+          messageFa: 'نام کاربری تلگرام را وارد کنید.',
+        });
         return;
       }
-      res.json(store.checkScam(username));
+      res.json(store.checkScam(parsed.username));
+    }),
+  );
+
+  // Public warnings wall: confirmed (admin-approved) blocklist entries.
+  app.get('/api/scam-warnings', (_req, res) => {
+    res.json({ warnings: store.listScamWarnings() });
+  });
+
+  // Public scam-report submission. Reports are never auto-published:
+  // they wait in a pending queue for admin review. The description is
+  // pattern-scanned so the report form itself can't be used to spread
+  // drainer phrasing.
+  app.post(
+    '/api/scam-reports',
+    scamReportRateLimit,
+    asyncHandler((req, res) => {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const parsed = parseTelegramUsername(cleanText(body.username, 200));
+      if (!parsed.ok) {
+        res.status(400).json({
+          error: parsed.error === 'not_telegram_link' ? 'not_telegram_link' : 'invalid_username',
+          messageFa: 'نام کاربری یا لینک t.me معتبر وارد کنید.',
+        });
+        return;
+      }
+      const category = cleanText(body.category, 40);
+      if (!(SCAM_REPORT_CATEGORIES as readonly string[]).includes(category)) {
+        res.status(400).json({ error: 'invalid_category', messageFa: 'دسته گزارش را انتخاب کنید.' });
+        return;
+      }
+      const description = cleanText(body.description, 1000);
+      if (description.length < 10) {
+        res.status(400).json({
+          error: 'description_too_short',
+          messageFa: 'توضیح گزارش را کامل‌تر بنویسید (حداقل ۱۰ نویسه).',
+        });
+        return;
+      }
+      const scan = scanSubmissionText(description);
+      if (scan.hard.length > 0) {
+        res.status(422).json({
+          error: 'report_blocked_security',
+          reasons: scan.hard,
+          messageFa: 'متن گزارش حاوی عبارت‌های خطرناک است؛ لطفاً بدون بازنشر متن کلاهبرداری، رفتار را توصیف کنید.',
+        });
+        return;
+      }
+      const evidenceUrl = cleanText(body.evidenceUrl, 500);
+      if (evidenceUrl && !/^https?:\/\/\S+$/i.test(evidenceUrl)) {
+        res.status(400).json({ error: 'invalid_evidence_url', messageFa: 'لینک مدرک معتبر نیست.' });
+        return;
+      }
+      const submission = store.createScamReportSubmission({
+        username: parsed.username,
+        category,
+        description,
+        evidenceUrl,
+        reporterContact: cleanText(body.reporterContact, 200),
+      });
+      res.status(201).json({
+        ok: true,
+        id: submission.id,
+        messageFa: 'گزارش شما ثبت شد و پس از بررسی مدیریت، در صورت تأیید منتشر می‌شود.',
+      });
     }),
   );
 
@@ -1708,6 +1786,70 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
         ok: true,
         review: store.setReviewStatus(review.id, 'rejected'),
         messageFa: 'نظر رد شد.',
+      });
+    }),
+  );
+
+  app.get(
+    '/api/admin/scam-reports',
+    adminGuard,
+    asyncHandler((req, res) => {
+      const rawStatus = typeof req.query.status === 'string' ? req.query.status : 'pending';
+      const status: ScamReportStatus =
+        rawStatus === 'approved' || rawStatus === 'rejected' ? rawStatus : 'pending';
+      res.json({ reports: store.listScamReportSubmissions(status) });
+    }),
+  );
+
+  app.post(
+    '/api/admin/scam-reports/:id/approve',
+    adminGuard,
+    asyncHandler((req, res) => {
+      const id = parsePaymentId(req.params.id);
+      const existing = id ? store.getScamReportSubmission(id) : null;
+      if (!existing) {
+        res.status(404).json({ error: 'scam_report_not_found', messageFa: 'این گزارش پیدا نشد.' });
+        return;
+      }
+      if (existing.status !== 'pending') {
+        res.status(409).json({ error: 'scam_report_not_pending', messageFa: 'این گزارش قبلاً بررسی شده است.' });
+        return;
+      }
+      const scan = scanSubmissionText(existing.description);
+      if (scan.hard.length > 0) {
+        res.status(422).json({
+          error: 'approve_blocked_security',
+          reasons: scan.hard,
+          messageFa: 'این گزارش به دلیل نشانه‌های امنیتی قابل تأیید نیست.',
+        });
+        return;
+      }
+      res.json({
+        ok: true,
+        report: store.approveScamReportSubmission(existing.id),
+        messageFa: 'گزارش تأیید و به فهرست هشدارها اضافه شد.',
+      });
+    }),
+  );
+
+  app.post(
+    '/api/admin/scam-reports/:id/reject',
+    adminGuard,
+    asyncHandler((req, res) => {
+      const id = parsePaymentId(req.params.id);
+      const existing = id ? store.getScamReportSubmission(id) : null;
+      if (!existing) {
+        res.status(404).json({ error: 'scam_report_not_found', messageFa: 'این گزارش پیدا نشد.' });
+        return;
+      }
+      if (existing.status !== 'pending') {
+        res.status(409).json({ error: 'scam_report_not_pending', messageFa: 'این گزارش قبلاً بررسی شده است.' });
+        return;
+      }
+      res.json({
+        ok: true,
+        report: store.rejectScamReportSubmission(existing.id),
+        messageFa: 'گزارش رد شد.',
       });
     }),
   );

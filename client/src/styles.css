@@ -631,6 +631,56 @@ img { max-width: 100%; }
 .sample-checks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 18px; color: var(--muted); }
 .sample-checks button { border: 1px solid var(--line); border-radius: 999px; padding: 6px 11px; background: #fff; color: var(--teal-dark); font-weight: 800; }
 
+/* Scam check v2: risk score, factors, report form, warnings wall */
+.scam-input-hint { margin: 8px 0 0; color: var(--muted); font-size: 0.85rem; }
+.scam-result-v2 { margin-top: 20px; padding: 20px; border-radius: var(--radius-md); border: 1px solid var(--line); background: #fff; }
+.scam-score-row { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+.scam-gauge { width: 128px; height: 128px; flex-shrink: 0; }
+.scam-gauge-score { font-size: 2rem; font-weight: 900; }
+.scam-gauge-max { font-size: 0.8rem; fill: var(--muted); }
+.scam-score-meta { flex: 1; min-width: 240px; }
+.scam-score-meta h2 { margin: 2px 0 4px; font-size: 1.4rem; font-weight: 900; }
+.scam-score-meta p { margin: 4px 0; color: #3f4a5d; }
+.scam-score-meta a { color: var(--teal-dark); font-weight: 900; }
+.scam-score-label { color: var(--muted); font-weight: 800; font-size: 0.85rem; }
+.scam-username-line { font-weight: 900; color: var(--ink); }
+.scam-impersonation { margin-top: 16px; padding: 14px 16px; border-radius: var(--radius-md); background: #fff7ed; border: 1px solid #fed7aa; color: #7c2d12; }
+.scam-impersonation p { margin: 4px 0 0; }
+.scam-result-v2 h3 { margin: 20px 0 8px; font-weight: 900; }
+.scam-factors { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.scam-factors li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-md); background: #f8fafc; color: #3f4a5d; }
+.scam-factor-points { flex-shrink: 0; min-width: 44px; text-align: center; padding: 2px 8px; border-radius: 999px; font-weight: 900; font-size: 0.85rem; }
+.scam-factor-points.risk { background: #fee2e2; color: #991b1b; }
+.scam-factor-points.safe { background: #dcfce7; color: #166534; }
+.scam-factor-points.neutral { background: #e2e8f0; color: #475569; }
+.scam-next { margin-top: 6px; padding: 14px 16px; border-radius: var(--radius-md); background: #f0fdf9; border: 1px solid #99f6e4; }
+.scam-next h3 { margin-top: 0; }
+.scam-next p { margin: 0; color: #3f4a5d; }
+.scam-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 16px; }
+.button-ghost { background: #fff; border: 1px solid var(--line); color: var(--teal-dark); }
+.button-danger-ghost { background: #fff; border: 1px solid #fecaca; color: #b91c1c; }
+.scam-report-form { margin-top: 18px; padding: 18px; border: 1px solid var(--line); border-radius: var(--radius-md); background: #fcfcfd; display: grid; gap: 8px; }
+.scam-report-form h3 { margin: 0; }
+.scam-report-form p { margin: 0; color: #3f4a5d; }
+.scam-report-form label { font-weight: 900; margin-top: 6px; }
+.scam-report-form input, .scam-report-form textarea, .scam-report-form select {
+  width: 100%; padding: 11px 13px; border: 1px solid var(--line); border-radius: 12px; font: inherit; background: #fff;
+}
+.scam-warnings, .scam-how, .scam-faq { margin-top: 26px; }
+.scam-warnings h2, .scam-how h2, .scam-faq h2 { font-weight: 900; margin: 0 0 10px; }
+.scam-warnings ul, .admin-report-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.scam-warnings li, .admin-report-list li { padding: 14px 16px; border: 1px solid #fecaca; border-radius: var(--radius-md); background: #fff7f7; }
+.scam-warning-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-weight: 900; }
+.scam-warning-cat { padding: 2px 9px; border-radius: 999px; background: #fee2e2; color: #991b1b; font-size: 0.8rem; }
+.scam-warnings p, .admin-report-list p { margin: 6px 0; color: #3f4a5d; }
+.scam-warnings small, .admin-report-list small { color: var(--muted); }
+.scam-warnings-note { color: var(--muted); font-size: 0.9rem; }
+.scam-how ul { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; color: #3f4a5d; }
+.scam-faq h3 { margin: 14px 0 4px; font-weight: 900; }
+.scam-faq p { margin: 0; color: #3f4a5d; }
+.admin-card { max-width: 760px; }
+.admin-card h2 { font-weight: 900; margin: 22px 0 10px; }
+
 /* About */
 .about-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .about-grid section { padding: 24px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: #fff; box-shadow: var(--shadow-sm); }

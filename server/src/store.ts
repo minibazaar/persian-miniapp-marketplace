@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { CATEGORIES } from './categories.js';
 import { CATEGORY_TOP_SLOT_LIMIT, HERO_SLOT_LIMIT, SUBSCRIPTION_PERIOD_DAYS } from './packages.js';
 import { SEED_APPS, SEED_SCAM_REPORTS } from './seed.js';
+import { DEMO_SCAM_USERNAMES, scoreScamRisk } from './scam-risk.js';
 import type {
   AppDetail,
   AppOwnerView,
@@ -20,6 +21,9 @@ import type {
   ReviewRow,
   ReviewStatus,
   ScamCheckResult,
+  ScamReportStatus,
+  ScamReportSubmission,
+  ScamWarning,
   SlotAvailability,
   SortMode,
   SubmissionInput,
@@ -107,7 +111,20 @@ const SCHEMA = `
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     username TEXT NOT NULL,
     reason TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'other',
     created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS scam_report_submissions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL,
+    category TEXT NOT NULL,
+    description TEXT NOT NULL,
+    evidence_url TEXT NOT NULL DEFAULT '',
+    reporter_contact TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending',
+    created_at TEXT NOT NULL,
+    reviewed_at TEXT
   );
 
   CREATE TABLE IF NOT EXISTS payments (
@@ -206,6 +223,21 @@ function parsePendingEdit(value: unknown): PendingEdit | null {
 
 function round1(value: number): number {
   return Math.round(value * 10) / 10;
+}
+
+function rowToScamReportSubmission(row: SqlRow): ScamReportSubmission {
+  const status = text(row.status);
+  return {
+    id: number(row.id),
+    username: text(row.username),
+    category: text(row.category),
+    description: text(row.description),
+    evidenceUrl: text(row.evidence_url),
+    reporterContact: text(row.reporter_contact),
+    status: status === 'approved' || status === 'rejected' ? status : 'pending',
+    createdAt: text(row.created_at),
+    reviewedAt: text(row.reviewed_at) || null,
+  };
 }
 
 function rowToApp(row: SqlRow): AppRow {
@@ -423,6 +455,7 @@ export class MiniBazaarStore {
     addColumnIfMissing('submissions', 'priority', 'INTEGER NOT NULL DEFAULT 0');
     addColumnIfMissing('submissions', 'screenshots', "TEXT NOT NULL DEFAULT '[]'");
     addColumnIfMissing('submissions', 'submitter_tg_id', 'INTEGER');
+    addColumnIfMissing('scam_reports', 'category', "TEXT NOT NULL DEFAULT 'other'");
     addColumnIfMissing('payments', 'submission_id', 'INTEGER');
     addColumnIfMissing('payments', 'billing', "TEXT NOT NULL DEFAULT 'one_off'");
     addColumnIfMissing('apps', 'verified_until', 'TEXT');
@@ -1222,12 +1255,19 @@ export class MiniBazaarStore {
 
   checkScam(rawUsername: string): ScamCheckResult {
     const username = normalizeUsername(rawUsername);
-    const report = this.db
-      .prepare('SELECT reason FROM scam_reports WHERE lower(username) = ? ORDER BY created_at DESC LIMIT 1')
-      .get(username) as SqlRow | undefined;
+    const reportRows = this.db
+      .prepare(
+        'SELECT reason, category, created_at FROM scam_reports WHERE lower(username) = ? ORDER BY created_at DESC',
+      )
+      .all(username) as SqlRow[];
+    const reports = reportRows.map((row) => ({
+      reason: text(row.reason),
+      category: text(row.category) || 'other',
+      createdAt: text(row.created_at),
+    }));
 
     const appRow = this.db
-      .prepare('SELECT * FROM apps WHERE lower(username) = ? LIMIT 1')
+      .prepare(`${MiniBazaarStore.APP_SELECT} WHERE lower(a.username) = ? LIMIT 1`)
       .get(username) as SqlRow | undefined;
     const app = appRow ? rowToApp(appRow) : undefined;
     const appSummary = app
@@ -1242,38 +1282,184 @@ export class MiniBazaarStore {
         }
       : undefined;
 
-    if (report) {
+    const catalogUsernames = (
+      this.db.prepare('SELECT username FROM apps').all() as SqlRow[]
+    ).map((row) => text(row.username).toLowerCase());
+
+    const risk = scoreScamRisk({
+      username,
+      reports,
+      app: app
+        ? {
+            verified: app.verified,
+            rating: app.rating,
+            reviewCount: app.reviewCount,
+            reviewAverage: app.reviewAverage,
+            monthlyUsers: app.monthlyUsers,
+            createdAt: app.createdAt,
+          }
+        : null,
+      catalogUsernames,
+    });
+
+    const base: Omit<ScamCheckResult, 'status' | 'messageFa'> = {
+      username,
+      app: appSummary,
+      score: risk.score,
+      level: risk.level,
+      factors: risk.factors,
+      reportCount: reports.length,
+      impersonation: risk.impersonation
+        ? {
+            target: risk.impersonation.target,
+            distance: risk.impersonation.distance,
+            isBrand: risk.impersonation.isBrand,
+          }
+        : undefined,
+    };
+
+    if (reports.length > 0) {
       return {
+        ...base,
         status: 'warning',
-        username,
-        app: appSummary,
-        messageFa: `برای @${username} گزارش هشدار ثبت شده است: ${text(report.reason)} پیش از پرداخت یا وارد کردن اطلاعات حساس، با احتیاط کامل بررسی کنید.`,
+        messageFa: `برای @${username} گزارش هشدار ثبت شده است: ${reports[0].reason} پیش از پرداخت یا وارد کردن اطلاعات حساس، با احتیاط کامل بررسی کنید.`,
       };
     }
 
     if (app?.verified) {
       return {
+        ...base,
         status: 'verified',
-        username,
-        app: appSummary,
         messageFa: `@${username} در مینی‌بازار به‌عنوان «${app.nameFa}» تأیید شده است. با این حال، همیشه لینک رسمی را از صفحه اپ در مینی‌بازار باز کنید.`,
       };
     }
 
     if (app) {
       return {
+        ...base,
         status: 'warning',
-        username,
-        app: appSummary,
         messageFa: `@${username} با نام «${app.nameFa}» در مینی‌بازار فهرست شده، اما هنوز نشان تأیید ندارد. پیش از پرداخت یا اعتماد کامل، هویت توسعه‌دهنده و لینک رسمی را بررسی کنید.`,
       };
     }
 
     return {
+      ...base,
       status: 'unknown',
-      username,
       messageFa: `برای @${username} در مینی‌بازار سابقه تأیید یا گزارش کلاهبرداری پیدا نشد. ناشناخته بودن به معنی امن بودن نیست؛ پیش از پرداخت، اطلاعات حساس یا اتصال کیف پول، حتماً بیشتر بررسی کنید.`,
     };
+  }
+
+  // -------------------------------------------------------------------
+  // Public scam reports + warnings wall
+  // -------------------------------------------------------------------
+
+  createScamReportSubmission(input: {
+    username: string;
+    category: string;
+    description: string;
+    evidenceUrl: string;
+    reporterContact: string;
+  }): ScamReportSubmission {
+    const result = this.db
+      .prepare(
+        `INSERT INTO scam_report_submissions
+          (username, category, description, evidence_url, reporter_contact, status, created_at)
+         VALUES (?, ?, ?, ?, ?, 'pending', ?)`,
+      )
+      .run(
+        normalizeUsername(input.username),
+        input.category,
+        input.description,
+        input.evidenceUrl,
+        input.reporterContact,
+        new Date().toISOString(),
+      );
+    const created = this.getScamReportSubmission(Number(result.lastInsertRowid));
+    if (!created) throw new Error('Scam report could not be created');
+    return created;
+  }
+
+  getScamReportSubmission(id: number): ScamReportSubmission | null {
+    const row = this.db
+      .prepare('SELECT * FROM scam_report_submissions WHERE id = ?')
+      .get(id) as SqlRow | undefined;
+    return row ? rowToScamReportSubmission(row) : null;
+  }
+
+  listScamReportSubmissions(status: ScamReportStatus): ScamReportSubmission[] {
+    const rows = this.db
+      .prepare(
+        'SELECT * FROM scam_report_submissions WHERE status = ? ORDER BY created_at DESC LIMIT 200',
+      )
+      .all(status) as SqlRow[];
+    return rows.map(rowToScamReportSubmission);
+  }
+
+  /**
+   * Approving a report publishes it to the blocklist (scam_reports) so
+   * scam-check and the warnings wall pick it up immediately. The
+   * blocklist reason is the report description, trimmed for display.
+   */
+  approveScamReportSubmission(id: number): ScamReportSubmission | null {
+    const submission = this.getScamReportSubmission(id);
+    if (!submission || submission.status !== 'pending') return null;
+    const now = new Date().toISOString();
+    this.db.exec('BEGIN');
+    try {
+      this.db
+        .prepare('INSERT INTO scam_reports (username, reason, category, created_at) VALUES (?, ?, ?, ?)')
+        .run(submission.username, submission.description.slice(0, 300), submission.category, now);
+      this.db
+        .prepare("UPDATE scam_report_submissions SET status = 'approved', reviewed_at = ? WHERE id = ?")
+        .run(now, id);
+      this.db.exec('COMMIT');
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
+    return this.getScamReportSubmission(id);
+  }
+
+  rejectScamReportSubmission(id: number): ScamReportSubmission | null {
+    const submission = this.getScamReportSubmission(id);
+    if (!submission || submission.status !== 'pending') return null;
+    this.db
+      .prepare("UPDATE scam_report_submissions SET status = 'rejected', reviewed_at = ? WHERE id = ?")
+      .run(new Date().toISOString(), id);
+    return this.getScamReportSubmission(id);
+  }
+
+  /**
+   * Confirmed blocklist entries for the public warnings wall, newest
+   * first, one row per username with its total report count. Seeded
+   * demo entries are excluded — they exist only as check examples.
+   */
+  listScamWarnings(limit = 30): ScamWarning[] {
+    const rows = this.db
+      .prepare(
+        `SELECT username, category, reason, created_at,
+                (SELECT COUNT(*) FROM scam_reports s2 WHERE lower(s2.username) = lower(s.username)) AS report_count
+         FROM scam_reports s
+         ORDER BY created_at DESC
+         LIMIT 200`,
+      )
+      .all() as SqlRow[];
+    const seen = new Set<string>();
+    const warnings: ScamWarning[] = [];
+    for (const row of rows) {
+      const username = text(row.username).toLowerCase();
+      if (DEMO_SCAM_USERNAMES.has(username) || seen.has(username)) continue;
+      seen.add(username);
+      warnings.push({
+        username,
+        category: text(row.category) || 'other',
+        reason: text(row.reason),
+        createdAt: text(row.created_at),
+        reportCount: number(row.report_count),
+      });
+      if (warnings.length >= limit) break;
+    }
+    return warnings;
   }
 
   // -------------------------------------------------------------------

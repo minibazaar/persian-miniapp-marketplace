@@ -17,6 +17,9 @@ import type {
   ReviewsResult,
   ReviewSubmitResult,
   ScamCheckResult,
+  ScamReportPayload,
+  ScamReportSubmission,
+  ScamWarning,
   SlotsInfo,
   SortMode,
   StarsInvoiceResult,
@@ -219,6 +222,38 @@ export async function submitApp(payload: SubmitPayload): Promise<SubmitResult> {
 
 export async function checkScam(username: string): Promise<ScamCheckResult> {
   return request<ScamCheckResult>(`/api/scam-check?username=${encodeURIComponent(username)}`);
+}
+
+export async function fetchScamWarnings(): Promise<ScamWarning[]> {
+  const data = await request<{ warnings: ScamWarning[] }>('/api/scam-warnings');
+  return data.warnings;
+}
+
+export async function submitScamReport(payload: ScamReportPayload): Promise<{ ok: boolean; id: number }> {
+  return request<{ ok: boolean; id: number }>('/api/scam-reports', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+// Admin review queue (x-admin-token guarded on the server).
+export async function fetchPendingScamReports(token: string): Promise<ScamReportSubmission[]> {
+  const data = await request<{ reports: ScamReportSubmission[] }>('/api/admin/scam-reports?status=pending', {
+    headers: { 'x-admin-token': token },
+  });
+  return data.reports;
+}
+
+export async function reviewScamReport(
+  token: string,
+  id: number,
+  action: 'approve' | 'reject',
+): Promise<ScamReportSubmission> {
+  const data = await request<{ ok: boolean; report: ScamReportSubmission }>(
+    `/api/admin/scam-reports/${id}/${action}`,
+    { method: 'POST', headers: { 'x-admin-token': token } },
+  );
+  return data.report;
 }
 
 export async function fetchPackages(): Promise<{

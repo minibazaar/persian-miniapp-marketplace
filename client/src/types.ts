@@ -163,11 +163,60 @@ export interface SlotsInfo {
   };
 }
 
+export type ScamRiskLevel = 'safe' | 'low' | 'medium' | 'high' | 'confirmed-scam';
+
+export interface ScamRiskFactor {
+  key: string;
+  points: number;
+  data?: Record<string, string | number>;
+}
+
 export interface ScamCheckResult {
   status: 'verified' | 'warning' | 'unknown';
   messageFa: string;
   username: string;
   app?: Pick<MarketplaceApp, 'slug' | 'nameFa' | 'username' | 'verified' | 'isMiniApp' | 'supportsPersian' | 'origin'>;
+  score: number;
+  level: ScamRiskLevel;
+  factors: ScamRiskFactor[];
+  reportCount: number;
+  impersonation?: { target: string; distance: number; isBrand: boolean };
+}
+
+export interface ScamWarning {
+  username: string;
+  category: string;
+  reason: string;
+  createdAt: string;
+  reportCount: number;
+}
+
+export type ScamReportCategory =
+  | 'drainer'
+  | 'seed-ask'
+  | 'fake-support'
+  | 'fake-giveaway'
+  | 'impersonation'
+  | 'other';
+
+export interface ScamReportPayload {
+  username: string;
+  category: ScamReportCategory;
+  description: string;
+  evidenceUrl?: string;
+  reporterContact?: string;
+}
+
+export interface ScamReportSubmission {
+  id: number;
+  username: string;
+  category: string;
+  description: string;
+  evidenceUrl: string;
+  reporterContact: string;
+  status: 'pending' | 'approved' | 'rejected';
+  createdAt: string;
+  reviewedAt: string | null;
 }
 
 export type PackageId = 'free' | 'featured' | 'verified' | 'hero' | 'category-top' | 'fast-track';

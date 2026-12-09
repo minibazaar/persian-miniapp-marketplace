@@ -559,12 +559,36 @@ const STATIC_PAGES = [
   {
     path: '/scam-check',
     title: 'بررسی کلاهبرداری ربات و مینی‌اپ تلگرام | مینی‌بازار',
-    description: 'پیش از پرداخت یا وصل کردن کیف پول، نام کاربری ربات یا مینی‌اپ تلگرام را در مینی‌بازار بررسی کنید تا ربات‌های جعلی و قرعه‌کشی‌های ساختگی را بشناسید.',
+    description: 'پیش از پرداخت یا وصل کردن کیف پول، نام کاربری یا لینک ربات و مینی‌اپ تلگرام را در مینی‌بازار بررسی کنید و امتیاز ریسک آن را با جزئیات ببینید؛ ربات جعلی و جعل هویت را بشناسید.',
     h1: 'بررسی کلاهبرداری ربات و مینی‌اپ تلگرام',
     paragraphs: [
       'ربات‌های جعلی با نام‌های شبیه برندهای معروف، قرعه‌کشی‌های ساختگی و مینی‌اپ‌هایی که کیف پول شما را خالی می‌کنند، هر روز بیشتر می‌شوند. ابزار بررسی کلاهبرداری مینی‌بازار نام کاربری ربات یا لینک مینی‌اپ را با فهرست اپ‌های تأییدشده و گزارش‌های کاربران مقایسه می‌کند.',
       'نشانه‌های خطر را بشناسید: درخواست عبارت بازیابی یا کلید خصوصی، وعده سود تضمینی، فشار برای پرداخت سریع و نام کاربریِ شبیه نام‌های معروف با یک حرف اضافه. هیچ مینی‌اپ سالمی عبارت بازیابی کیف پول شما را نمی‌خواهد.',
       'اگر اپی در مینی‌بازار نشان تأیید دارد، یعنی از بررسی امنیتی بازار عبور کرده است؛ با این حال همیشه پیش از پرداخت، نام کاربری دقیق ربات را با صفحه اپ در مینی‌بازار تطبیق دهید.',
+      'امتیاز ریسک از ۰ تا ۱۰۰ محاسبه می‌شود: گزارش کلاهبرداریِ بررسی و تأییدشده امتیاز را ۱۰۰ می‌کند؛ سابقه اپ در مینی‌بازار (نشان تأیید، نظر و امتیاز کاربران، قدمت فهرست‌شدن) امتیاز را پایین می‌آورد؛ شباهت نزدیک اما نادقیق نام کاربری به اپ‌های مینی‌بازار یا برندهای شناخته‌شده تلگرام نشانه جعل هویت است و امتیاز را به‌شدت بالا می‌برد. کاربران می‌توانند حساب کلاهبردار را گزارش دهند؛ گزارش‌ها پس از بررسی مدیریت در فهرست هشدارهای تأییدشده منتشر می‌شوند.',
+    ],
+    bodyExtra: `
+<h2>پرسش‌های پرتکرار</h2>
+<h3>امتیاز ریسک بالا یعنی حتماً کلاهبرداری است؟</h3>
+<p>نه؛ امتیاز بر اساس سابقه مینی‌بازار، گزارش‌های تأییدشده و شباهت نام کاربری محاسبه می‌شود و راهنماست، نه حکم قطعی. فقط سطح «کلاهبرداری تأییدشده» یعنی گزارش بررسی و تأییدشده وجود دارد.</p>
+<h3>چرا اپی که می‌شناسم امتیاز متوسط گرفته؟</h3>
+<p>اگر اپ در مینی‌بازار فهرست نشده باشد، امتیاز از سطح متوسط شروع می‌شود. ثبت رایگان اپ در مینی‌بازار و گرفتن نشان تأیید، امتیاز را پایین می‌آورد.</p>
+<h3>گزارش من چطور منتشر می‌شود؟</h3>
+<p>گزارش‌ها خصوصی ثبت می‌شوند و مدیریت آن‌ها را بررسی می‌کند. فقط گزارش تأییدشده به فهرست هشدارها اضافه می‌شود و امتیاز آن نام کاربری را ۱۰۰ می‌کند.</p>
+<h3>اگر پولم را از دست دادم چه کار کنم؟</h3>
+<p>سریعاً کیف پول را از اپ جدا کن، دارایی باقی‌مانده را به کیف پول تازه منتقل کن و حساب را در تلگرام گزارش و بلاک کن. تراکنش‌های روی شبکه معمولاً برگشت‌پذیر نیستند؛ گزارش تو به بقیه کمک می‌کند.</p>`,
+    extraLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        inLanguage: 'fa',
+        mainEntity: [
+          { '@type': 'Question', name: 'امتیاز ریسک بالا یعنی حتماً کلاهبرداری است؟', acceptedAnswer: { '@type': 'Answer', text: 'نه؛ امتیاز بر اساس سابقه مینی‌بازار، گزارش‌های تأییدشده و شباهت نام کاربری محاسبه می‌شود و راهنماست، نه حکم قطعی. فقط سطح «کلاهبرداری تأییدشده» یعنی گزارش بررسی و تأییدشده وجود دارد.' } },
+          { '@type': 'Question', name: 'چرا اپی که می‌شناسم امتیاز متوسط گرفته؟', acceptedAnswer: { '@type': 'Answer', text: 'اگر اپ در مینی‌بازار فهرست نشده باشد، امتیاز از سطح متوسط شروع می‌شود. ثبت رایگان اپ در مینی‌بازار و گرفتن نشان تأیید، امتیاز را پایین می‌آورد.' } },
+          { '@type': 'Question', name: 'گزارش من چطور منتشر می‌شود؟', acceptedAnswer: { '@type': 'Answer', text: 'گزارش‌ها خصوصی ثبت می‌شوند و مدیریت آن‌ها را بررسی می‌کند. فقط گزارش تأییدشده به فهرست هشدارها اضافه می‌شود و امتیاز آن نام کاربری را ۱۰۰ می‌کند.' } },
+          { '@type': 'Question', name: 'اگر پولم را از دست دادم چه کار کنم؟', acceptedAnswer: { '@type': 'Answer', text: 'سریعاً کیف پول را از اپ جدا کن، دارایی باقی‌مانده را به کیف پول تازه منتقل کن و حساب را در تلگرام گزارش و بلاک کن. تراکنش‌های روی شبکه معمولاً برگشت‌پذیر نیستند؛ گزارش تو به بقیه کمک می‌کند.' } },
+        ],
+      },
     ],
   },
   {
@@ -1024,7 +1048,7 @@ ${guideCtaBody(locale, def)}`;
 
 writeGuideShells('fa');
 
-/* ---------------- private: /my-apps (noindex) ---------------- */
+/* ---------------- private: /my-apps + /admin (noindex) ---------------- */
 
 writeShell(
   '/my-apps',
@@ -1036,6 +1060,20 @@ writeShell(
     robots: 'noindex,nofollow',
   }),
 );
+
+for (const adminPath of ['/admin', '/ar/admin', '/en/admin']) {
+  writeShell(
+    adminPath,
+    buildShell({
+      path: adminPath,
+      title: 'MiniBazaar admin',
+      description: 'MiniBazaar administration.',
+      body: `<h1>MiniBazaar admin</h1>`,
+      robots: 'noindex,nofollow',
+      locale: adminPath.startsWith('/ar') ? 'ar' : adminPath.startsWith('/en') ? 'en' : 'fa',
+    }),
+  );
+}
 
 /* ---------------- Arabic (/ar) shells ----------------
  * Same routes under /ar with Arabic chrome/meta/JSON-LD. App listing
@@ -1318,12 +1356,36 @@ const STATIC_PAGES_AR = [
   {
     path: '/ar/scam-check',
     title: 'فحص احتيال بوتات تيليغرام وتطبيقاته المصغّرة | ميني بازار',
-    description: 'قبل الدفع أو ربط محفظتك، افحص اسم مستخدم بوت تيليغرام أو تطبيقه المصغّر في ميني بازار للتعرّف على البوتات المزيّفة والسحوبات الوهمية.',
+    description: 'قبل الدفع أو ربط محفظتك، افحص اسم مستخدم بوت تيليغرام أو تطبيقه المصغّر أو رابطه في ميني بازار وشاهد درجة خطره بالتفصيل؛ تعرّف على البوتات المزيّفة وانتحال الهوية.',
     h1: 'فحص احتيال بوتات تيليغرام وتطبيقاته المصغّرة',
     paragraphs: [
       'تزداد كل يوم البوتات المزيّفة بأسماء تشبه العلامات المعروفة والسحوبات الوهمية والتطبيقات المصغّرة التي تفرغ محفظتك. تقارن أداة فحص الاحتيال في ميني بازار اسم مستخدم البوت أو رابط التطبيق المصغّر بقائمة التطبيقات الموثّقة وتقارير المستخدمين.',
       'تعرّف على علامات الخطر: طلب عبارة الاسترداد أو المفتاح الخاص، ووعد الربح المضمون، والضغط للدفع بسرعة، واسم مستخدم يشبه الأسماء المعروفة مع حرف زائد. لا يطلب أي تطبيق مصغّر سليم عبارة استرداد محفظتك.',
       'إن كان للتطبيق شارة توثيق في ميني بازار فهذا يعني أنه اجتاز مراجعة السوق الأمنية؛ مع ذلك طابِق دائمًا اسم مستخدم البوت الدقيق مع صفحة التطبيق في ميني بازار قبل الدفع.',
+      'تُحسب درجة الخطر من ٠ إلى ١٠٠: يجعل تقرير الاحتيال المراجَع والمعتمد الدرجة ١٠٠؛ ويخفض سجلّ التطبيق في ميني بازار (شارة التوثيق وآراء المستخدمين وتقييمهم وقدم الإدراج) الدرجة؛ والتشابه القريب غير الدقيق مع أسماء تطبيقات ميني بازار أو العلامات المعروفة في تيليغرام علامة انتحال هوية ويرفع الدرجة بشدّة. يمكن للمستخدمين الإبلاغ عن الحسابات المحتالة؛ وتُنشر التقارير بعد مراجعة الإدارة في قائمة التحذيرات المؤكّدة.',
+    ],
+    bodyExtra: `
+<h2>أسئلة شائعة</h2>
+<h3>هل الدرجة المرتفعة تعني احتيالًا مؤكّدًا؟</h3>
+<p>لا؛ تُحسب الدرجة من سجلّ ميني بازار والتقارير المؤكّدة وتشابه الاسم، وهي إرشادية لا حكم نهائي. مستوى «احتيال مؤكّد» وحده يعني وجود تقرير رُوجع واعتُمد.</p>
+<h3>لماذا حصل تطبيق أعرفه على درجة متوسطة؟</h3>
+<p>إن لم يكن التطبيق مدرجًا في ميني بازار تبدأ درجته من المستوى المتوسط. الإدراج المجاني في ميني بازار والحصول على شارة التوثيق يخفضان الدرجة.</p>
+<h3>كيف يُنشر تقريري؟</h3>
+<p>تُرسل التقارير بشكل خاص وتراجعها الإدارة. يُضاف التقرير المعتمد فقط إلى قائمة التحذيرات ويجعل درجة ذلك الاسم ١٠٠.</p>
+<h3>ماذا أفعل إن خسرت مالي؟</h3>
+<p>افصل محفظتك عن التطبيق فورًا، وانقل ما تبقّى من أصول إلى محفظة جديدة، وأبلغ عن الحساب في تيليغرام واحظره. معاملات الشبكة لا يمكن عكسها عادةً؛ تقريرك يساعد الآخرين.</p>`,
+    extraLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        inLanguage: 'ar',
+        mainEntity: [
+          { '@type': 'Question', name: 'هل الدرجة المرتفعة تعني احتيالًا مؤكّدًا؟', acceptedAnswer: { '@type': 'Answer', text: 'لا؛ تُحسب الدرجة من سجلّ ميني بازار والتقارير المؤكّدة وتشابه الاسم، وهي إرشادية لا حكم نهائي. مستوى «احتيال مؤكّد» وحده يعني وجود تقرير رُوجع واعتُمد.' } },
+          { '@type': 'Question', name: 'لماذا حصل تطبيق أعرفه على درجة متوسطة؟', acceptedAnswer: { '@type': 'Answer', text: 'إن لم يكن التطبيق مدرجًا في ميني بازار تبدأ درجته من المستوى المتوسط. الإدراج المجاني في ميني بازار والحصول على شارة التوثيق يخفضان الدرجة.' } },
+          { '@type': 'Question', name: 'كيف يُنشر تقريري؟', acceptedAnswer: { '@type': 'Answer', text: 'تُرسل التقارير بشكل خاص وتراجعها الإدارة. يُضاف التقرير المعتمد فقط إلى قائمة التحذيرات ويجعل درجة ذلك الاسم ١٠٠.' } },
+          { '@type': 'Question', name: 'ماذا أفعل إن خسرت مالي؟', acceptedAnswer: { '@type': 'Answer', text: 'افصل محفظتك عن التطبيق فورًا، وانقل ما تبقّى من أصول إلى محفظة جديدة، وأبلغ عن الحساب في تيليغرام واحظره. معاملات الشبكة لا يمكن عكسها عادةً؛ تقريرك يساعد الآخرين.' } },
+        ],
+      },
     ],
   },
   {
@@ -1746,12 +1808,36 @@ const STATIC_PAGES_EN = [
   {
     path: '/en/scam-check',
     title: 'Telegram Bot & Mini App Scam Check | MiniBazaar',
-    description: 'Before paying or connecting a wallet, check a Telegram bot or Mini App username on MiniBazaar to spot fake bots and rigged giveaways.',
+    description: 'Before paying or connecting a wallet, check a Telegram bot or Mini App username or link on MiniBazaar and see its detailed risk score; spot fake bots and impersonation.',
     h1: 'Telegram bot & Mini App scam check',
     paragraphs: [
       'Fake bots with names mimicking famous brands, rigged giveaways, and Mini Apps that drain your wallet grow more common every day. The MiniBazaar scam-check tool compares a bot username or Mini App link against the verified-apps list and user reports.',
       'Know the danger signs: requests for a recovery phrase or private key, guaranteed-profit promises, pressure to pay quickly, and usernames that mimic famous names with one extra letter. No legitimate Mini App ever asks for your wallet recovery phrase.',
       'If an app carries the verified badge on MiniBazaar, it has passed the marketplace security review; even so, always match the bot’s exact username against its MiniBazaar app page before paying.',
+      'The risk score runs from 0 to 100: an admin-reviewed, approved scam report sets it to 100; the app’s MiniBazaar record (verified badge, user reviews and rating, listing age) lowers it; a close-but-not-exact match with MiniBazaar app usernames or well-known Telegram brands signals impersonation and raises it sharply. Users can report scam accounts; reports are published on the confirmed-warnings list only after admin review.',
+    ],
+    bodyExtra: `
+<h2>Frequently asked questions</h2>
+<h3>Does a high risk score mean it is definitely a scam?</h3>
+<p>No; the score is calculated from the MiniBazaar record, confirmed reports and name similarity, and it is guidance, not a verdict. Only the “Confirmed scam” level means a reviewed and approved report exists.</p>
+<h3>Why did an app I know get a medium score?</h3>
+<p>If the app is not listed on MiniBazaar, its score starts at medium. Listing the app for free on MiniBazaar and earning the verified badge lowers the score.</p>
+<h3>How does my report get published?</h3>
+<p>Reports are submitted privately and reviewed by the admin. Only an approved report is added to the warnings list, and it sets that username’s score to 100.</p>
+<h3>What if I already lost money?</h3>
+<p>Disconnect your wallet from the app immediately, move remaining assets to a fresh wallet, and report and block the account in Telegram. On-chain transactions usually cannot be reversed; your report helps protect others.</p>`,
+    extraLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        inLanguage: 'en',
+        mainEntity: [
+          { '@type': 'Question', name: 'Does a high risk score mean it is definitely a scam?', acceptedAnswer: { '@type': 'Answer', text: 'No; the score is calculated from the MiniBazaar record, confirmed reports and name similarity, and it is guidance, not a verdict. Only the “Confirmed scam” level means a reviewed and approved report exists.' } },
+          { '@type': 'Question', name: 'Why did an app I know get a medium score?', acceptedAnswer: { '@type': 'Answer', text: 'If the app is not listed on MiniBazaar, its score starts at medium. Listing the app for free on MiniBazaar and earning the verified badge lowers the score.' } },
+          { '@type': 'Question', name: 'How does my report get published?', acceptedAnswer: { '@type': 'Answer', text: 'Reports are submitted privately and reviewed by the admin. Only an approved report is added to the warnings list, and it sets that username’s score to 100.' } },
+          { '@type': 'Question', name: 'What if I already lost money?', acceptedAnswer: { '@type': 'Answer', text: 'Disconnect your wallet from the app immediately, move remaining assets to a fresh wallet, and report and block the account in Telegram. On-chain transactions usually cannot be reversed; your report helps protect others.' } },
+        ],
+      },
     ],
   },
   {
@@ -2046,6 +2132,9 @@ Disallow: /en/my-apps
 Disallow: /audit/thanks
 Disallow: /ar/audit/thanks
 Disallow: /en/audit/thanks
+Disallow: /admin
+Disallow: /ar/admin
+Disallow: /en/admin
 
 Sitemap: ${SITE}/sitemap.xml
 `;

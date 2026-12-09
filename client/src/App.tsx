@@ -13,6 +13,7 @@ import { HomePage } from './pages/Home';
 import { MyAppsPage } from './pages/MyApps';
 import { PromotePage } from './pages/Promote';
 import { RulesPage } from './pages/Rules';
+import { AdminPage } from './pages/Admin';
 import { ScamCheckPage } from './pages/ScamCheck';
 import { SubmitPage } from './pages/Submit';
 
@@ -38,6 +39,7 @@ function AppRoutes() {
       <Route path="rules" element={<RulesPage />} />
       <Route path="promote" element={<PromotePage />} />
       <Route path="scam-check" element={<ScamCheckPage />} />
+      <Route path="admin" element={<AdminPage />} />
       <Route path="about" element={<AboutPage />} />
       <Route path="audit" element={<AuditPage />} />
       <Route path="audit/thanks" element={<AuditThanksPage />} />
