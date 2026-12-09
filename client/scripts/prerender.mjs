@@ -38,7 +38,9 @@ const INDEXNOW_KEY = 'b7e2c9a41f6d48e3a5c0d9f27b813e6a';
 const BUILD_DATE = new Date().toISOString().slice(0, 10);
 
 const data = JSON.parse(readFileSync(join(CLIENT_DIR, 'prerender-data.json'), 'utf8'));
-const faq = JSON.parse(readFileSync(join(CLIENT_DIR, 'src/lib/seo-faq.json'), 'utf8')).faqs;
+const faqData = JSON.parse(readFileSync(join(CLIENT_DIR, 'src/lib/seo-faq.json'), 'utf8'));
+const faq = faqData.faqs;
+const faqAr = faqData.faqsAr;
 const shell = readFileSync(join(DIST_DIR, 'index.html'), 'utf8');
 
 const apps = data.apps;
@@ -86,7 +88,7 @@ function breadcrumbs(items) {
   };
 }
 
-function breadcrumbNav(items) {
+function breadcrumbNav(items, locale = 'fa') {
   const links = items
     .map((item, i) =>
       i === items.length - 1
@@ -94,7 +96,29 @@ function breadcrumbNav(items) {
         : `<a href="${item.path}">${esc(item.name)}</a>`,
     )
     .join(' › ');
-  return `<nav aria-label="مسیر صفحه">${links}</nav>`;
+  return `<nav aria-label="${locale === 'ar' ? 'مسار الصفحة' : 'مسیر صفحه'}">${links}</nav>`;
+}
+
+/* Arabic chrome strings for the /ar shells. Listing content (app
+ * names/descriptions) stays Persian — it is user-submitted. */
+const AR_CATEGORY = {
+  games: { name: 'الألعاب', desc: 'ألعاب تنافسية وكلمات وترفيه داخل تيليغرام' },
+  tools: { name: 'الأدوات', desc: 'أدوات سريعة للمهام اليومية والملفات والتذكير' },
+  education: { name: 'التعليم', desc: 'تعلّم اللغات والمذاكرة والتخطيط الدراسي' },
+  'admin-tools': { name: 'أدوات الإدارة', desc: 'إدارة المجموعات والسحوبات والاستطلاعات ومكافحة الإزعاج' },
+  entertainment: { name: 'الترفيه', desc: 'أبراج ونكات وشعر ومحتوى خفيف لأوقات الفراغ' },
+  assistants: { name: 'المساعدون', desc: 'مساعدون يوميون للطقس والتقويم والمهام الشخصية' },
+  music: { name: 'الموسيقى', desc: 'العثور على الموسيقى والاستماع إليها في تيليغرام' },
+  news: { name: 'الأخبار', desc: 'أخبار وإشعارات سريعة بالفارسية' },
+  finance: { name: 'المالية', desc: 'أسعار العملات والذهب وبيانات مالية لحظية' },
+};
+
+function arNumber(n) {
+  return Number(n || 0).toLocaleString('en-US');
+}
+
+function arPath(path) {
+  return path === '/' ? '/ar/' : `/ar${path}`;
 }
 
 const STATIC_STYLE = `<style>
@@ -105,21 +129,27 @@ const STATIC_STYLE = `<style>
 .seo-static dt{font-weight:700}.seo-static dd{margin:0 0 .4em}
 </style>`;
 
-function buildShell({ path, title, description, body, jsonLd = [], robots = 'index,follow', ogType = 'website', ogImage = OG_IMAGE }) {
+function buildShell({ path, title, description, body, jsonLd = [], robots = 'index,follow', ogType = 'website', ogImage = OG_IMAGE, locale = 'fa' }) {
   const url = `${SITE}${path === '/' ? '/' : path}`;
+  const faPath = path === '/ar/' ? '/' : path.startsWith('/ar/') ? path.slice(3) : path;
+  const faUrl = `${SITE}${faPath === '/' ? '/' : faPath}`;
+  const arUrl = `${SITE}${faPath === '/' ? '/ar/' : `/ar${faPath}`}`;
   let html = shell;
+  html = html.replace(/<html lang="[^"]*"/, `<html lang="${locale}"`);
   html = setTag(html, /<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`);
   html = setTag(html, /<meta\s+name="description"[\s\S]*?\/>/, `<meta name="description" content="${esc(description)}" />`);
   html = setTag(html, /<meta\s+name="robots"[^>]*\/>/, `<meta name="robots" content="${robots}" />`);
   html = setTag(html, /<link rel="canonical"[^>]*\/>/, `<link rel="canonical" href="${url}" />`);
-  html = setTag(html, /<link rel="alternate" hreflang="fa"[^>]*\/>/, `<link rel="alternate" hreflang="fa" href="${url}" />`);
-  html = setTag(html, /<link rel="alternate" hreflang="x-default"[^>]*\/>/, `<link rel="alternate" hreflang="x-default" href="${url}" />`);
+  html = setTag(html, /<link rel="alternate" hreflang="fa"[^>]*\/>/, `<link rel="alternate" hreflang="fa" href="${faUrl}" />`);
+  html = setTag(html, /<link rel="alternate" hreflang="ar"[^>]*\/>/, `<link rel="alternate" hreflang="ar" href="${arUrl}" />`);
+  html = setTag(html, /<link rel="alternate" hreflang="x-default"[^>]*\/>/, `<link rel="alternate" hreflang="x-default" href="${faUrl}" />`);
   html = setTag(html, /<meta property="og:type"[^>]*\/>/, `<meta property="og:type" content="${ogType}" />`);
   html = setTag(html, /<meta property="og:title"[^>]*\/>/, `<meta property="og:title" content="${esc(title)}" />`);
   html = setTag(html, /<meta property="og:description"[^>]*\/>/, `<meta property="og:description" content="${esc(description)}" />`);
   html = setTag(html, /<meta property="og:url"[^>]*\/>/, `<meta property="og:url" content="${url}" />`);
   html = setTag(html, /<meta property="og:image"[^>]*\/>/, `<meta property="og:image" content="${ogImage}" />`);
-  html = setTag(html, /<meta property="og:locale"[^>]*\/>/, `<meta property="og:locale" content="fa_IR" />`);
+  html = setTag(html, /<meta property="og:locale"[^>]*\/>/, `<meta property="og:locale" content="${locale === 'ar' ? 'ar_AR' : 'fa_IR'}" />`);
+  html = setTag(html, /<meta property="og:site_name"[^>]*\/>/, `<meta property="og:site_name" content="${locale === 'ar' ? 'ميني بازار' : 'مینی‌بازار'}" />`);
   html = setTag(html, /<meta name="twitter:title"[^>]*\/>/, `<meta name="twitter:title" content="${esc(title)}" />`);
   html = setTag(html, /<meta name="twitter:description"[^>]*\/>/, `<meta name="twitter:description" content="${esc(description)}" />`);
   html = setTag(html, /<meta name="twitter:image"[^>]*\/>/, `<meta name="twitter:image" content="${ogImage}" />`);
@@ -139,8 +169,9 @@ function writeShell(path, html) {
   writeFileSync(join(dir, 'index.html'), html);
 }
 
-function appListItem(app) {
-  return `<li><a href="/app/${app.slug}"><strong>${esc(app.nameFa)}</strong></a> — ${esc(app.shortFa)}</li>`;
+function appListItem(app, locale = 'fa') {
+  const prefix = locale === 'ar' ? '/ar' : '';
+  return `<li><a href="${prefix}/app/${app.slug}"><strong>${esc(app.nameFa)}</strong></a> — ${esc(app.shortFa)}</li>`;
 }
 
 /* ---------------- shared schema ---------------- */
@@ -181,19 +212,20 @@ const faqPage = {
   })),
 };
 
-function itemList(name, listApps, path) {
+function itemList(name, listApps, path, locale = 'fa') {
+  const prefix = locale === 'ar' ? '/ar' : '';
   return {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
     name,
     url: `${SITE}${path}`,
-    inLanguage: 'fa',
+    inLanguage: locale,
     numberOfItems: listApps.length,
     itemListElement: listApps.map((app, i) => ({
       '@type': 'ListItem',
       position: i + 1,
       name: app.nameFa,
-      url: `${SITE}/app/${app.slug}`,
+      url: `${SITE}${prefix}/app/${app.slug}`,
     })),
   };
 }
@@ -210,14 +242,15 @@ const CATEGORY_SCHEMA = {
   'دستیار': 'UtilitiesApplication',
 };
 
-function appSchema(app) {
+function appSchema(app, locale = 'fa') {
+  const prefix = locale === 'ar' ? '/ar' : '';
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
     name: app.nameFa,
     alternateName: app.nameEn,
     description: truncate(app.descriptionFa || app.shortFa, 300),
-    url: `${SITE}/app/${app.slug}`,
+    url: `${SITE}${prefix}/app/${app.slug}`,
     applicationCategory: CATEGORY_SCHEMA[app.category] || 'UtilitiesApplication',
     operatingSystem: 'Telegram',
     inLanguage: app.languages?.length ? app.languages : 'fa',
@@ -535,13 +568,339 @@ writeShell(
   }),
 );
 
+/* ---------------- Arabic (/ar) shells ----------------
+ * Same routes under /ar with Arabic chrome/meta/JSON-LD. App listing
+ * content (names, descriptions, features) is user-submitted Persian
+ * and stays as-is; only the surrounding UI text is Arabic. */
+
+const websiteAr = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'ميني بازار',
+  alternateName: 'MiniBazaar',
+  url: `${SITE}/ar/`,
+  inLanguage: 'ar',
+  publisher: { '@type': 'Organization', name: 'ميني بازار', url: SITE },
+};
+
+const organizationAr = {
+  ...organization,
+  name: 'ميني بازار',
+  description: 'سوق بالفارسية لتطبيقات تيليغرام المصغّرة والبوتات؛ اكتشاف التطبيقات الناطقة بالفارسية وفحصها وفتحها داخل تيليغرام.',
+};
+
+const faqPageAr = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  inLanguage: 'ar',
+  mainEntity: faqAr.map((item) => ({
+    '@type': 'Question',
+    name: item.q,
+    acceptedAnswer: { '@type': 'Answer', text: item.a },
+  })),
+};
+
+const arHomeBody = `
+<h1>ميني بازار؛ سوق تطبيقات تيليغرام المصغّرة بالفارسية</h1>
+<p>ميني بازار مكان للعثور على تطبيقات تيليغرام المصغّرة والبوتات بالفارسية: التطبيقات المصنوعة في إيران والتطبيقات العالمية التي تدعم الفارسية، كلّها في سوق واحد بالفارسية. لكل تطبيق مصغّر صفحة مخصّصة بوصف بالفارسية والمزايا والتقييمات وآراء المستخدمين وشارة التوثيق، لتختار بوعي أكبر قبل الفتح أو الدفع.</p>
+<p>يوجد حاليًا ${arNumber(apps.length)} تطبيقًا مصغّرًا وبوتًا في ${arNumber(categories.length)} تصنيفًا في ميني بازار. تجتاز جميع التطبيقات مراجعة أمنية قبل النشر كي لا تصل بوتات الاحتيال وبرمجيات السرقة إلى السوق. إن كنت تبحث عن أفضل تطبيقات تيليغرام المصغّرة بالفارسية، ابدأ من التصنيفات أو شاهد القائمة الكاملة.</p>
+<h2>تصنيفات تطبيقات تيليغرام المصغّرة بالفارسية</h2>
+<ul>
+${categories.map((cat) => `<li><a href="/ar/category/${cat.slug}"><strong>تطبيقات ${esc(AR_CATEGORY[cat.slug]?.name || cat.name)} المصغّرة</strong></a> — ${esc(AR_CATEGORY[cat.slug]?.desc || cat.descriptionFa)} (${arNumber(appsInCategory(cat.name).length)} تطبيق)</li>`).join('\n')}
+</ul>
+<h2>أشهر تطبيقات تيليغرام المصغّرة بالفارسية</h2>
+<ul>
+${topApps.map((app) => appListItem(app, 'ar')).join('\n')}
+</ul>
+<p><a href="/ar/browse">شاهد جميع تطبيقات تيليغرام المصغّرة بالفارسية</a></p>
+<h2>لماذا ميني بازار؟</h2>
+<p>تيليغرام مليء بالتطبيقات المصغّرة والبوتات، لكن العثور على النماذج الفارسية السليمة بين كمٍّ هائل من البوتات المزيّفة ليس سهلًا. يجمع ميني بازار التطبيقات الناطقة بالفارسية في مكان واحد، ويبني لكل منها صفحة بالفارسية بلقطات شاشة وآراء حقيقية من المستخدمين، وله أداة فحص احتيال لفحص اسم المستخدم المشبوه قبل الدفع. يمكن للمطوّرين أيضًا إضافة تطبيقاتهم المصغّرة أو بوتاتهم مجانًا وترقية مواضعهم بالنجوم أو TON.</p>
+<h2>الأسئلة الشائعة حول تطبيقات تيليغرام المصغّرة بالفارسية</h2>
+${faqAr.map((item) => `<h3>${esc(item.q)}</h3>\n<p>${esc(item.a)}</p>`).join('\n')}
+<h2>وصول سريع</h2>
+<ul>
+<li><a href="/ar/browse">جميع التطبيقات المصغّرة</a></li>
+<li><a href="/ar/scam-check">فحص احتيال البوتات والتطبيقات المصغّرة</a></li>
+<li><a href="/ar/submit">إضافة تطبيق مصغّر مجانًا إلى ميني بازار</a></li>
+<li><a href="/ar/promote">ترقية التطبيق بالنجوم وTON</a></li>
+<li><a href="/ar/about">ما هو ميني بازار؟</a></li>
+<li><a href="/ar/rules">القواعد والخصوصية</a></li>
+</ul>`;
+
+writeShell(
+  '/ar',
+  buildShell({
+    path: '/ar/',
+    locale: 'ar',
+    title: 'ميني بازار | سوق تطبيقات تيليغرام المصغّرة بالفارسية',
+    description: 'ميني بازار — سوق بالفارسية لتطبيقات تيليغرام المصغّرة والبوتات. اعثر على أفضل تطبيقات تيليغرام المصغّرة بالفارسية، وشاهد تقييمات المستخدمين وآراءهم، وافتحها في تيليغرام بنقرة واحدة.',
+    body: arHomeBody,
+    jsonLd: [websiteAr, organizationAr, faqPageAr, itemList('أشهر تطبيقات تيليغرام المصغّرة بالفارسية', topApps, '/ar/', 'ar')],
+  }),
+);
+
+const arBrowseBody = `
+${breadcrumbNav([{ name: 'ميني بازار', path: '/ar/' }, { name: 'جميع التطبيقات المصغّرة', path: '/ar/browse' }], 'ar')}
+<h1>جميع تطبيقات تيليغرام المصغّرة بالفارسية</h1>
+<p>القائمة الكاملة للتطبيقات المصغّرة والبوتات الناطقة بالفارسية في تيليغرام في ميني بازار، مرتّبة حسب التصنيف. انقر اسم أي تطبيق لمشاهدة وصفه بالفارسية ومزاياه وآراء مستخدميه وفتحه مباشرة في تيليغرام.</p>
+${categories
+  .map((cat) => {
+    const list = appsInCategory(cat.name);
+    if (!list.length) return '';
+    return `<h2><a href="/ar/category/${cat.slug}">تطبيقات تيليغرام المصغّرة في ${esc(AR_CATEGORY[cat.slug]?.name || cat.name)}</a></h2>\n<ul>\n${list.map((app) => appListItem(app, 'ar')).join('\n')}\n</ul>`;
+  })
+  .join('\n')}
+<p><a href="/ar/">عودة إلى الصفحة الرئيسية لميني بازار</a></p>`;
+
+writeShell(
+  '/ar/browse',
+  buildShell({
+    path: '/ar/browse',
+    locale: 'ar',
+    title: 'جميع تطبيقات تيليغرام المصغّرة بالفارسية | ميني بازار',
+    description: `القائمة الكاملة لـ ${arNumber(apps.length)} تطبيقًا مصغّرًا وبوتًا ناطقًا بالفارسية في تيليغرام في ميني بازار؛ الألعاب وأدوات الإدارة والتعليم والمالية والمزيد — مع الوصف بالفارسية وآراء المستخدمين.`,
+    body: arBrowseBody,
+    jsonLd: [
+      itemList('جميع تطبيقات تيليغرام المصغّرة بالفارسية', apps, '/ar/browse', 'ar'),
+      breadcrumbs([{ name: 'ميني بازار', path: '/ar/' }, { name: 'جميع التطبيقات المصغّرة', path: '/ar/browse' }]),
+    ],
+  }),
+);
+
+const AR_CATEGORY_INTRO = {
+  games: 'ألعاب تيليغرام بالفارسية، من تخمين الكلمات اليومي إلى ألعاب المنافسة الجماعية، تعمل دون تثبيت ومباشرة داخل تيليغرام. في هذا التصنيف تشاهد أفضل ألعاب تيليغرام المصغّرة بالفارسية مع الوصف وآراء المستخدمين.',
+  tools: 'أدوات تيليغرام العملية للمهام اليومية: تحويل الملفات والتذكير وإنشاء الروابط وأدوات فارسية سريعة متاحة داخل تيليغرام.',
+  education: 'تطبيقات تيليغرام التعليمية المصغّرة بالفارسية لتعلّم اللغات والمذاكرة والتخطيط الدراسي؛ تعلّم خفيف يومي دون مغادرة تيليغرام.',
+  'admin-tools': 'تطبيقات تيليغرام المصغّرة لإدارة المجموعات بالفارسية: سحوبات شفافة واستطلاعات واختبارات وتسجيل فعاليات ومكافحة إزعاج وإحصاءات مجموعات لمديري القنوات والمجموعات الناطقة بالفارسية.',
+  entertainment: 'تطبيقات تيليغرام الترفيهية المصغّرة بالفارسية: أبراج ونكات وشعر ومحتوى خفيف لأوقات الفراغ، كلّها داخل تيليغرام.',
+  assistants: 'مساعدو تيليغرام بالفارسية للطقس والتقويم والتذكير والمهام الشخصية اليومية؛ مساعد صغير داخل تيليغرام الخاص بك.',
+  music: 'تطبيقات تيليغرام الموسيقية المصغّرة بالفارسية للعثور على الموسيقى والاستماع إليها، دون تثبيت تطبيق منفصل.',
+  news: 'تطبيقات تيليغرام الإخبارية المصغّرة بالفارسية لمتابعة الأخبار والإشعارات السريعة بالفارسية.',
+  finance: 'تطبيقات تيليغرام المالية المصغّرة بالفارسية: أسعار العملات والذهب لحظيًا وبيانات السوق وأدوات مالية بالفارسية داخل تيليغرام.',
+};
+
+for (const cat of categories) {
+  const list = appsInCategory(cat.name);
+  const path = `/ar/category/${cat.slug}`;
+  const arName = AR_CATEGORY[cat.slug]?.name || cat.name;
+  const arDesc = AR_CATEGORY[cat.slug]?.desc || cat.descriptionFa;
+  const body = `
+${breadcrumbNav([{ name: 'ميني بازار', path: '/ar/' }, { name: 'جميع التطبيقات المصغّرة', path: '/ar/browse' }, { name: `تطبيقات ${arName} المصغّرة`, path }], 'ar')}
+<h1>تطبيقات تيليغرام المصغّرة في ${esc(arName)}</h1>
+<p>${esc(AR_CATEGORY_INTRO[cat.slug] || arDesc)}</p>
+<p>يوجد في هذا التصنيف ${arNumber(list.length)} تطبيقًا مصغّرًا ناطقًا بالفارسية في ميني بازار. اجتاز كل تطبيق مراجعة ميني بازار الأمنية قبل النشر وله صفحة مخصّصة بالفارسية.</p>
+<ul>
+${list.map((app) => appListItem(app, 'ar')).join('\n')}
+</ul>
+<h2>تصنيفات أخرى للتطبيقات المصغّرة بالفارسية</h2>
+<ul>
+${categories.filter((c) => c.slug !== cat.slug).map((c) => `<li><a href="/ar/category/${c.slug}">تطبيقات تيليغرام المصغّرة في ${esc(AR_CATEGORY[c.slug]?.name || c.name)}</a></li>`).join('\n')}
+</ul>
+<p><a href="/ar/browse">جميع تطبيقات تيليغرام المصغّرة بالفارسية</a> · <a href="/ar/">الصفحة الرئيسية لميني بازار</a></p>`;
+  writeShell(
+    path,
+    buildShell({
+      path,
+      locale: 'ar',
+      title: `تطبيقات تيليغرام المصغّرة في ${arName} | ميني بازار`,
+      description: truncate(`${arDesc} — أفضل تطبيقات ${arName} المصغّرة بالفارسية في تيليغرام في ميني بازار، مع الوصف بالفارسية والمزايا وآراء المستخدمين.`, 160),
+      body,
+      jsonLd: [
+        itemList(`تطبيقات تيليغرام المصغّرة في ${arName}`, list, path, 'ar'),
+        breadcrumbs([
+          { name: 'ميني بازار', path: '/ar/' },
+          { name: 'جميع التطبيقات المصغّرة', path: '/ar/browse' },
+          { name: `تطبيقات ${arName} المصغّرة`, path },
+        ]),
+      ],
+    }),
+  );
+}
+
+for (const app of apps) {
+  const path = `/ar/app/${app.slug}`;
+  const cat = categoryByName.get(app.category);
+  const catPath = cat ? `/ar/category/${cat.slug}` : '/ar/browse';
+  const arCatName = cat ? AR_CATEGORY[cat.slug]?.name || app.category : app.category;
+  const related = relatedApps(app);
+  const screenshots = (app.screenshots || [])
+    .map((src, i) => `<img src="${esc(src)}" alt="لقطة شاشة ${esc(app.nameFa)} — تطبيق تيليغرام مصغّر بالفارسية ${i + 1}" loading="lazy" />`)
+    .join('\n');
+  const features = app.featuresFa?.length
+    ? `<h2>مزايا ${esc(app.nameFa)}</h2>\n<ul>\n${app.featuresFa.map((f) => `<li>${esc(f)}</li>`).join('\n')}\n</ul>`
+    : '';
+  const ratingLine =
+    app.reviewCount > 0 && app.reviewAverage
+      ? `<dt>تقييم المستخدمين</dt><dd>${arNumber(app.reviewAverage)} من 5 (${arNumber(app.reviewCount)} رأي)</dd>`
+      : '';
+  const body = `
+${breadcrumbNav([
+  { name: 'ميني بازار', path: '/ar/' },
+  { name: 'جميع التطبيقات المصغّرة', path: '/ar/browse' },
+  { name: `تطبيقات ${arCatName} المصغّرة`, path: catPath },
+  { name: app.nameFa, path },
+], 'ar')}
+<h1>${esc(app.nameFa)} (${esc(app.nameEn)})؛ تطبيق تيليغرام مصغّر</h1>
+<p>${esc(app.shortFa)}</p>
+<p>${esc(app.descriptionFa)}</p>
+${features}
+<h2>مواصفات ${esc(app.nameFa)}</h2>
+<dl>
+<dt>التصنيف</dt><dd><a href="${catPath}">تطبيقات تيليغرام المصغّرة في ${esc(arCatName)}</a></dd>
+<dt>دعم الفارسية</dt><dd>${app.supportsPersian ? 'نعم' : 'لا'}</dd>
+<dt>حالة التوثيق في ميني بازار</dt><dd>${app.verified ? 'موثّق' : 'بانتظار التوثيق'}</dd>
+${app.monthlyUsers ? `<dt>المستخدمون شهريًا</dt><dd>${arNumber(app.monthlyUsers)}</dd>` : ''}
+${app.upvotes ? `<dt>أصوات مستخدمي ميني بازار</dt><dd>${arNumber(app.upvotes)}</dd>` : ''}
+${ratingLine}
+${app.developer ? `<dt>المطوّر</dt><dd>${esc(app.developer)}</dd>` : ''}
+</dl>
+${screenshots}
+${app.link ? `<p><a href="${esc(app.link)}" rel="noopener">فتح ${esc(app.nameFa)} في تيليغرام</a></p>` : ''}
+<h2>تطبيقات مصغّرة مشابهة بالفارسية</h2>
+<ul>
+${related.map((rel) => appListItem(rel, 'ar')).join('\n')}
+</ul>
+<p><a href="${catPath}">جميع تطبيقات تيليغرام المصغّرة في ${esc(arCatName)}</a> · <a href="/ar/browse">جميع التطبيقات المصغّرة بالفارسية</a> · <a href="/ar/">الصفحة الرئيسية لميني بازار</a></p>
+<p>قبل الدفع أو ربط محفظتك في أي تطبيق مصغّر، افحص اسم مستخدم البوت في <a href="/ar/scam-check">فحص الاحتيال في ميني بازار</a>.</p>`;
+  writeShell(
+    path,
+    buildShell({
+      path,
+      locale: 'ar',
+      title: `${app.nameFa}؛ تطبيق ${arCatName} المصغّر في تيليغرام | ميني بازار`,
+      description: truncate(app.shortFa || app.descriptionFa, 160),
+      body,
+      ogType: 'article',
+      ogImage: app.screenshots?.length ? `${SITE}${app.screenshots[0]}` : OG_IMAGE,
+      jsonLd: [
+        appSchema(app, 'ar'),
+        breadcrumbs([
+          { name: 'ميني بازار', path: '/ar/' },
+          { name: 'جميع التطبيقات المصغّرة', path: '/ar/browse' },
+          { name: `تطبيقات ${arCatName} المصغّرة`, path: catPath },
+          { name: app.nameFa, path },
+        ]),
+      ],
+    }),
+  );
+}
+
+const STATIC_PAGES_AR = [
+  {
+    path: '/ar/submit',
+    title: 'إضافة تطبيق مصغّر وبوت تيليغرام مجانًا | ميني بازار',
+    description: 'هل بنيت تطبيقًا مصغّرًا أو بوت تيليغرام بالفارسية؟ أضِفه مجانًا إلى ميني بازار ليجده المستخدمون الناطقون بالفارسية. دون الحاجة إلى مشاركة رمز البوت.',
+    h1: 'إضافة تطبيق مصغّر وبوت تيليغرام مجانًا إلى ميني بازار',
+    paragraphs: [
+      'إن كنت قد بنيت تطبيقًا مصغّرًا أو بوت تيليغرام بالفارسية، فميني بازار مكان ظهوره. الإدراج في سوق تطبيقات تيليغرام المصغّرة بالفارسية مجاني ولا حاجة إلى مشاركة رمز البوت؛ تسجّل فقط رابط التطبيق العام والوصف بالفارسية والتصنيف.',
+      'تجتاز جميع الإضافات مراجعة ميني بازار الأمنية قبل النشر: تُرفض أنماط الاحتيال وبرمجيات السرقة آليًا، ويحصل كل تطبيق على اعتماد يدوي قبل النشر. بعد الاعتماد يحصل تطبيقك على صفحة مخصّصة بالفارسية بلقطات شاشة والمزايا وآراء المستخدمين ويظهر في تصنيفه.',
+      'يمكن للمطوّرين لاحقًا إدارة تطبيقاتهم في قسم «تطبيقاتي»، وتحديث الوصف ولقطات الشاشة، والحصول على مواضع مميّزة بنجوم تيليغرام أو TON.',
+    ],
+  },
+  {
+    path: '/ar/promote',
+    title: 'ترقية التطبيق المصغّر بالنجوم وTON | ميني بازار',
+    description: 'رقِّ موضع تطبيقك المصغّر أو بوتك الفارسي في ميني بازار بنجوم تيليغرام أو TON: الواجهة الرئيسية والمميّز وأعلى التصنيف والمراجعة السريعة.',
+    h1: 'ترقية التطبيق المصغّر في ميني بازار بالنجوم وTON',
+    paragraphs: [
+      'هل أُدرج تطبيقك في ميني بازار وتريد ظهورًا أكبر؟ تشمل مواضع الترقية الواجهة الرئيسية للصفحة الأولى وقسم المميّزة وأعلى التصنيف والمراجعة السريعة للإضافة. يتمّ الدفع بنجوم تيليغرام (Telegram Stars) أو TON، وكل شيء يحدث داخل تيليغرام.',
+      'المراجعة السريعة تقدّم أولوية المراجعة فقط ولا تضمن الاعتماد؛ تُطبّق المراجعة الأمنية على جميع التطبيقات بالتساوي للحفاظ على ثقة مستخدمي السوق.',
+    ],
+  },
+  {
+    path: '/ar/scam-check',
+    title: 'فحص احتيال بوتات تيليغرام وتطبيقاته المصغّرة | ميني بازار',
+    description: 'قبل الدفع أو ربط محفظتك، افحص اسم مستخدم بوت تيليغرام أو تطبيقه المصغّر في ميني بازار للتعرّف على البوتات المزيّفة والسحوبات الوهمية.',
+    h1: 'فحص احتيال بوتات تيليغرام وتطبيقاته المصغّرة',
+    paragraphs: [
+      'تزداد كل يوم البوتات المزيّفة بأسماء تشبه العلامات المعروفة والسحوبات الوهمية والتطبيقات المصغّرة التي تفرغ محفظتك. تقارن أداة فحص الاحتيال في ميني بازار اسم مستخدم البوت أو رابط التطبيق المصغّر بقائمة التطبيقات الموثّقة وتقارير المستخدمين.',
+      'تعرّف على علامات الخطر: طلب عبارة الاسترداد أو المفتاح الخاص، ووعد الربح المضمون، والضغط للدفع بسرعة، واسم مستخدم يشبه الأسماء المعروفة مع حرف زائد. لا يطلب أي تطبيق مصغّر سليم عبارة استرداد محفظتك.',
+      'إن كان للتطبيق شارة توثيق في ميني بازار فهذا يعني أنه اجتاز مراجعة السوق الأمنية؛ مع ذلك طابِق دائمًا اسم مستخدم البوت الدقيق مع صفحة التطبيق في ميني بازار قبل الدفع.',
+    ],
+  },
+  {
+    path: '/ar/about',
+    title: 'ما هو ميني بازار؟ سوق تطبيقات تيليغرام المصغّرة بالفارسية',
+    description: 'ميني بازار سوق بالفارسية لتطبيقات تيليغرام المصغّرة والبوتات؛ اكتشاف سهل للتطبيقات الناطقة بالفارسية ومراجعة أمنية قبل النشر وآراء حقيقية من المستخدمين.',
+    h1: 'ما هو ميني بازار؟',
+    paragraphs: [
+      'ميني بازار سوق بالفارسية لتطبيقات تيليغرام المصغّرة والبوتات. يجد فيه المستخدمون الناطقون بالفارسية التطبيقات المصنوعة في إيران والتطبيقات العالمية الداعمة للفارسية حسب التصنيف، ويشاهدون تقييمات المستخدمين وآراءهم، ويفتحونها في تيليغرام بنقرة واحدة.',
+      'لماذا سوق بالفارسية؟ لأن البحث عن تطبيقات مصغّرة بالفارسية في القوائم العالمية صعب والبوتات المزيّفة كثيرة. يفحص ميني بازار كل إضافة من حيث أنماط الاحتيال قبل النشر، ويبني لكل تطبيق صفحة بالفارسية بلقطات شاشة، وينشر آراء المستخدمين بإشراف.',
+      'إضافة التطبيقات للمطوّرين مجانية؛ وتتمّ ترقية المواضع بنجوم تيليغرام أو TON. ميني بازار نفسه تطبيق تيليغرام مصغّر أيضًا، وكل شيء يحدث داخل تيليغرام.',
+    ],
+  },
+  {
+    path: '/ar/rules',
+    title: 'القواعد والخصوصية | ميني بازار',
+    description: 'قواعد إضافة التطبيقات المصغّرة إلى ميني بازار وسياسة إزالة التطبيقات الضارّة وآراء المستخدمين والخصوصية وشروط الدفع بالنجوم وTON.',
+    h1: 'قواعد ميني بازار وخصوصيته',
+    paragraphs: [
+      'يدير ميني بازار مطوّره المستقل. إضافة تطبيق مصغّر أو بوت مجانية، لكن النشر يتمّ بعد المراجعة الأمنية والاعتماد اليدوي فقط؛ تُرفض التطبيقات ذات أنماط الاحتيال أو برمجيات السرقة أو انتحال الهوية وتُزال.',
+      'تُنشر آراء المستخدمين بعد المراجعة وتُحجز الآراء المشبوهة. تتمّ مدفوعات ترقية المواضع بنجوم تيليغرام أو TON، وتقتصر البيانات المحفوظة على الحدّ الأدنى اللازم لعمل السوق.',
+      'المستخدم مسؤول عن فحص اسم مستخدم البوت قبل الدفع؛ صُنعت أداة فحص الاحتيال في ميني بازار لهذا الغرض. النصّ الكامل للقواعد متاح في هذه الصفحة في النسخة التفاعلية من الموقع.',
+    ],
+  },
+];
+
+for (const page of STATIC_PAGES_AR) {
+  const body = `
+${breadcrumbNav([{ name: 'ميني بازار', path: '/ar/' }, { name: page.h1, path: page.path }], 'ar')}
+<h1>${esc(page.h1)}</h1>
+${page.paragraphs.map((p) => `<p>${esc(p)}</p>`).join('\n')}
+<h2>تصنيفات التطبيقات المصغّرة بالفارسية</h2>
+<ul>
+${categories.map((cat) => `<li><a href="/ar/category/${cat.slug}">تطبيقات تيليغرام المصغّرة في ${esc(AR_CATEGORY[cat.slug]?.name || cat.name)}</a></li>`).join('\n')}
+</ul>
+<p><a href="/ar/browse">جميع تطبيقات تيليغرام المصغّرة بالفارسية</a> · <a href="/ar/">الصفحة الرئيسية لميني بازار</a></p>`;
+  writeShell(
+    page.path,
+    buildShell({
+      path: page.path,
+      locale: 'ar',
+      title: page.title,
+      description: page.description,
+      body,
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          name: page.h1,
+          url: `${SITE}${page.path}`,
+          inLanguage: 'ar',
+          isPartOf: { '@type': 'WebSite', name: 'ميني بازار', url: `${SITE}/ar/` },
+        },
+        breadcrumbs([{ name: 'ميني بازار', path: '/ar/' }, { name: page.h1, path: page.path }]),
+      ],
+    }),
+  );
+}
+
+writeShell(
+  '/ar/my-apps',
+  buildShell({
+    path: '/ar/my-apps',
+    locale: 'ar',
+    title: 'تطبيقاتي | ميني بازار',
+    description: 'إدارة تطبيقاتك المصغّرة المُضافة إلى ميني بازار.',
+    body: `<h1>تطبيقاتي</h1>\n<p>هذا القسم لإدارة تطبيقاتك المُضافة ويتطلّب الدخول بتيليغرام.</p>`,
+    robots: 'noindex,nofollow',
+  }),
+);
+
 /* ---------------- sitemap + robots + IndexNow key ---------------- */
 
 function sitemapUrl({ path, lastmod, changefreq, priority, images = [] }) {
   const imageTags = images
     .map((src) => `\n    <image:image><image:loc>${SITE}${esc(src)}</image:loc></image:image>`)
     .join('');
-  return `  <url>\n    <loc>${SITE}${path}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>${changefreq}</changefreq>\n    <priority>${priority}</priority>${imageTags}\n  </url>`;
+  const faPath = path === '/ar/' ? '/' : path.startsWith('/ar/') ? path.slice(3) : path;
+  const faUrl = `${SITE}${faPath === '/' ? '/' : faPath}`;
+  const arUrl = `${SITE}${faPath === '/' ? '/ar/' : `/ar${faPath}`}`;
+  const alternates =
+    `\n    <xhtml:link rel="alternate" hreflang="fa" href="${faUrl}"/>` +
+    `\n    <xhtml:link rel="alternate" hreflang="ar" href="${arUrl}"/>` +
+    `\n    <xhtml:link rel="alternate" hreflang="x-default" href="${faUrl}"/>`;
+  return `  <url>\n    <loc>${SITE}${path}</loc>${alternates}\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>${changefreq}</changefreq>\n    <priority>${priority}</priority>${imageTags}\n  </url>`;
 }
 
 const sitemapEntries = [
@@ -566,10 +925,31 @@ const sitemapEntries = [
     changefreq: 'monthly',
     priority: '0.5',
   })),
+  { path: '/ar/', lastmod: BUILD_DATE, changefreq: 'daily', priority: '1.0' },
+  { path: '/ar/browse', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.9' },
+  ...categories.map((cat) => ({
+    path: `/ar/category/${cat.slug}`,
+    lastmod: BUILD_DATE,
+    changefreq: 'weekly',
+    priority: '0.8',
+  })),
+  ...apps.map((app) => ({
+    path: `/ar/app/${app.slug}`,
+    lastmod: (app.updatedAt || BUILD_DATE).slice(0, 10),
+    changefreq: 'weekly',
+    priority: '0.7',
+    images: app.screenshots || [],
+  })),
+  ...STATIC_PAGES_AR.map((page) => ({
+    path: page.path,
+    lastmod: BUILD_DATE,
+    changefreq: 'monthly',
+    priority: '0.5',
+  })),
 ];
 
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" xmlns:xhtml="http://www.w3.org/1999/xhtml">
 ${sitemapEntries.map(sitemapUrl).join('\n')}
 </urlset>
 `;
@@ -578,6 +958,7 @@ writeFileSync(join(DIST_DIR, 'sitemap.xml'), sitemap);
 const robots = `User-agent: *
 Allow: /
 Disallow: /my-apps
+Disallow: /ar/my-apps
 
 Sitemap: ${SITE}/sitemap.xml
 `;
@@ -586,5 +967,5 @@ writeFileSync(join(DIST_DIR, 'robots.txt'), robots);
 writeFileSync(join(DIST_DIR, `${INDEXNOW_KEY}.txt`), INDEXNOW_KEY);
 
 console.log(
-  `prerender: home+browse+${categories.length} categories+${apps.length} apps+${STATIC_PAGES.length} static+my-apps shells, sitemap ${sitemapEntries.length} URLs, robots.txt, IndexNow key file`,
+  `prerender: fa+ar shells (home+browse+${categories.length} categories+${apps.length} apps+${STATIC_PAGES.length} static+my-apps each), sitemap ${sitemapEntries.length} URLs, robots.txt, IndexNow key file`,
 );

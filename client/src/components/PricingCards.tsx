@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import { formatEur, formatFaNumber, formatStars, formatTon } from '../lib/format';
+import { useI18n } from '../i18n';
+import { formatEurLocale, formatNumber, formatStarsLocale, formatTonLocale } from '../lib/format';
 import type { PackageId, PaymentModes, PromotionPackage } from '../types';
 
 export interface SlotNote {
@@ -32,6 +33,7 @@ export function PricingCards({
   /** Remaining premium-slot inventory per package, when known. */
   slotNotes?: Partial<Record<PackageId, SlotNote>>;
 }) {
+  const { locale, t, lp, packageName, packageDesc, packageFeatures } = useI18n();
   return (
     <div className={compact ? 'pricing-grid compact' : 'pricing-grid'}>
       {packages.map((pkg) => {
@@ -43,33 +45,33 @@ export function PricingCards({
             <div className="pricing-head">
               <span className="pricing-icon" aria-hidden="true">{PACKAGE_ICONS[pkg.id]}</span>
               <div>
-                <h3>{pkg.nameFa}</h3>
-                <p>{pkg.descriptionFa}</p>
+                <h3>{packageName(pkg.id, pkg.nameFa)}</h3>
+                <p>{packageDesc(pkg.id, pkg.descriptionFa)}</p>
               </div>
-              {pkg.id === 'featured' && <span className="pricing-popular">پیشنهادی</span>}
-              {pkg.id === 'hero' && <span className="pricing-popular hero-popular">ویترین</span>}
+              {pkg.id === 'featured' && <span className="pricing-popular">{t('pkg.recommended')}</span>}
+              {pkg.id === 'hero' && <span className="pricing-popular hero-popular">{t('pkg.heroBadge')}</span>}
             </div>
             <div className="pricing-prices">
-              <strong>{formatStars(pkg.starsAmount)}</strong>
-              <span>یا</span>
-              <strong dir="ltr">{formatTon(pkg.tonAmount)}</strong>
+              <strong>{formatStarsLocale(locale, pkg.starsAmount, t('common.free'))}</strong>
+              <span>{t('common.or')}</span>
+              <strong dir="ltr">{formatTonLocale(locale, pkg.tonAmount, t('common.free'))}</strong>
               {paymentModes?.stripeEnabled && pkg.eurAmount > 0 && (
                 <>
-                  <span>یا</span>
-                  <strong dir="ltr">{formatEur(pkg.eurAmount)}</strong>
+                  <span>{t('common.or')}</span>
+                  <strong dir="ltr">{formatEurLocale(locale, pkg.eurAmount, t('common.free'))}</strong>
                 </>
               )}
             </div>
-            {pkg.durationDays && <p className="pricing-duration">مدت نمایش: {pkg.durationDays} روز</p>}
+            {pkg.durationDays && <p className="pricing-duration">{t('pkg.duration', { days: pkg.durationDays })}</p>}
             {slot && (
               <p className={slotFull ? 'pricing-slots full' : 'pricing-slots'}>
                 {slotFull
-                  ? 'ظرفیت این اسلات تکمیل است'
-                  : `ظرفیت باقی‌مانده: ${formatFaNumber(slot.remaining)} از ${formatFaNumber(slot.limit)}`}
+                  ? t('pkg.slotFull')
+                  : t('pkg.slotRemaining', { remaining: formatNumber(locale, slot.remaining), limit: formatNumber(locale, slot.limit) })}
               </p>
             )}
             <ul>
-              {pkg.featuresFa.map((feature) => <li key={feature}>✓ {feature}</li>)}
+              {packageFeatures(pkg.id, pkg.featuresFa).map((feature) => <li key={feature}>✓ {feature}</li>)}
             </ul>
           </>
         );
@@ -88,17 +90,14 @@ export function PricingCards({
         ) : (
           <article key={pkg.id} className="pricing-card">
             {content}
-            <Link className="button button-secondary button-block" to={`/promote?package=${pkg.id}`}>
-              {pkg.id === 'free' ? 'ثبت رایگان' : 'ارتقا با این پکیج'}
+            <Link className="button button-secondary button-block" to={lp(`/promote?package=${pkg.id}`)}>
+              {pkg.id === 'free' ? t('pkg.freeSubmit') : t('pkg.promoteWith')}
             </Link>
           </article>
         );
       })}
       {paymentModes && (paymentModes.starsDemo || paymentModes.tonDemo) && (
-        <p className="pricing-demo-note">
-          حالت نمایشی فعال است: پرداخت‌های استارز/TON در دمو فقط intent ثبت می‌کنند و پول واقعی جابه‌جا نمی‌شود.
-          تسویه واقعی با تنظیم BOT_TOKEN و TON_WALLET_ADDRESS فعال می‌شود.
-        </p>
+        <p className="pricing-demo-note">{t('pkg.demoNote')}</p>
       )}
     </div>
   );

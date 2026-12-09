@@ -12,7 +12,8 @@ import {
   submitApp,
   verifyTonPayment,
 } from '../lib/api';
-import { formatEur, formatFaNumber, formatStars, formatTon } from '../lib/format';
+import { useI18n } from '../i18n';
+import { formatEurLocale, formatNumber, formatStarsLocale, formatTonLocale } from '../lib/format';
 import { isTelegramMiniApp, openExternalCheckout, openTelegramInvoice } from '../lib/telegram';
 import type {
   AppOrigin,
@@ -56,6 +57,7 @@ function openStarsInvoice(invoiceLink: string): boolean {
 }
 
 export function SubmitPage() {
+  const { locale, t, lp, categoryName, categorySlugByFa, serverMessage, errorMessage } = useI18n();
   const [categories, setCategories] = useState<CategorySummary[]>([]);
   const [packages, setPackages] = useState<PromotionPackage[]>([]);
   const [paymentModes, setPaymentModes] = useState<PaymentModes | undefined>();
@@ -111,22 +113,22 @@ export function SubmitPage() {
     };
 
     if (!payload.name || !payload.username || !payload.link || !payload.description || !payload.contact) {
-      setError('لطفاً همه فیلدهای ستاره‌دار را کامل کنید.');
+      setError(t('submit.errFields'));
       return;
     }
     if (!payload.supportsPersian) {
-      setError('مینی‌بازار فقط اپ‌های فارسی یا دارای پشتیبانی فارسی را فهرست می‌کند.');
+      setError(t('submit.errPersian'));
       return;
     }
     if (!/^https:\/\/(t\.me|telegram\.me)\//.test(payload.link)) {
-      setError('لینک اپ باید یک لینک رسمی تلگرام با https://t.me/ باشد.');
+      setError(t('submit.errLink'));
       return;
     }
 
     setSubmitting(true);
     try {
       const result = await submitApp(payload);
-      setSuccess(result.messageFa);
+      setSuccess(serverMessage(result.messageFa));
       setFastTrackOffer(result.fastTrack ?? null);
       setFtStarsResult(null);
       setFtTonResult(null);
@@ -136,7 +138,7 @@ export function SubmitPage() {
       setFtMessage('');
       setForm(initialForm);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'ثبت اپ انجام نشد. لطفاً دوباره تلاش کنید.');
+      setError(errorMessage(err, 'submit.errSubmit'));
     } finally {
       setSubmitting(false);
     }
@@ -153,10 +155,10 @@ export function SubmitPage() {
       });
       setFtStarsResult(result);
       setFtPayment(result.payment);
-      setFtMessage(result.messageFa);
+      setFtMessage(serverMessage(result.messageFa));
       if (!result.demo && result.invoiceLink) openStarsInvoice(result.invoiceLink);
     } catch (err) {
-      setFtError(err instanceof Error ? err.message : 'ساخت فاکتور استارز انجام نشد.');
+      setFtError(errorMessage(err, 'submit.errStarsInvoice'));
     } finally {
       setFtWorking(false);
     }
@@ -173,9 +175,9 @@ export function SubmitPage() {
       });
       setFtTonResult(result);
       setFtPayment(result.payment);
-      setFtMessage(result.messageFa);
+      setFtMessage(serverMessage(result.messageFa));
     } catch (err) {
-      setFtError(err instanceof Error ? err.message : 'ساخت درخواست پرداخت TON انجام نشد.');
+      setFtError(errorMessage(err, 'submit.errTonIntent'));
     } finally {
       setFtWorking(false);
     }
@@ -192,10 +194,10 @@ export function SubmitPage() {
       });
       setFtStripeResult(result);
       setFtPayment(result.payment);
-      setFtMessage(result.messageFa);
+      setFtMessage(serverMessage(result.messageFa));
       openExternalCheckout(result.checkoutUrl);
     } catch (err) {
-      setFtError(err instanceof Error ? err.message : 'ساخت صفحه پرداخت کارت انجام نشد.');
+      setFtError(errorMessage(err, 'submit.errCardCheckout'));
     } finally {
       setFtWorking(false);
     }
@@ -208,9 +210,9 @@ export function SubmitPage() {
     try {
       const result = await demoConfirmPayment(ftPayment.id);
       setFtPayment(result.payment);
-      setFtMessage(result.messageFa);
+      setFtMessage(serverMessage(result.messageFa));
     } catch (err) {
-      setFtError(err instanceof Error ? err.message : 'تأیید نمایشی پرداخت انجام نشد.');
+      setFtError(errorMessage(err, 'submit.errDemoConfirm'));
     } finally {
       setFtWorking(false);
     }
@@ -223,9 +225,9 @@ export function SubmitPage() {
     try {
       const result = await verifyTonPayment(ftPayment.id);
       setFtPayment(result.payment);
-      setFtMessage(result.messageFa);
+      setFtMessage(serverMessage(result.messageFa));
     } catch (err) {
-      setFtError(err instanceof Error ? err.message : 'بررسی پرداخت TON انجام نشد.');
+      setFtError(errorMessage(err, 'submit.errVerifyTon'));
     } finally {
       setFtWorking(false);
     }
@@ -237,7 +239,7 @@ export function SubmitPage() {
     try {
       setFtPayment(await fetchPayment(ftPayment.id));
     } catch (err) {
-      setFtError(err instanceof Error ? err.message : 'به‌روزرسانی وضعیت پرداخت انجام نشد.');
+      setFtError(errorMessage(err, 'submit.errRefresh'));
     } finally {
       setFtWorking(false);
     }
@@ -255,9 +257,9 @@ export function SubmitPage() {
   return (
     <main className="container page-main form-page">
       <div className="page-heading narrow">
-        <span className="section-kicker">برای توسعه‌دهندگان</span>
-        <h1>ثبت اپ در مینی‌بازار</h1>
-        <p>ثبت مینی‌اپ یا ربات فارسی رایگان است. اطلاعات را بفرستید تا پس از بررسی، صفحه اختصاصی اپ شما منتشر شود. هرگز توکن ربات را در این فرم وارد نکنید.</p>
+        <span className="section-kicker">{t('submit.kicker')}</span>
+        <h1>{t('submit.title')}</h1>
+        <p>{t('submit.subtitle')}</p>
       </div>
 
       <div className="form-layout">
@@ -266,20 +268,20 @@ export function SubmitPage() {
           {error && <div className="notice error" role="alert">{error}</div>}
 
           <label>
-            نام اپ *
-            <input value={form.name} onChange={(e) => update('name', e.target.value)} placeholder="مثلاً کلمه" required />
+            {t('submit.name')}
+            <input value={form.name} onChange={(e) => update('name', e.target.value)} placeholder={t('submit.namePlaceholder')} required />
           </label>
 
           <div className="form-row">
             <label>
-              نام کاربری تلگرام *
+              {t('submit.username')}
               <input dir="ltr" value={form.username} onChange={(e) => update('username', e.target.value)} placeholder="@YourBot" required />
             </label>
             <label>
-              دسته‌بندی *
+              {t('submit.category')}
               <select value={form.category} onChange={(e) => update('category', e.target.value)} required>
                 {(categories.length ? categories : [{ name: 'بازی' } as CategorySummary]).map((category) => (
-                  <option key={category.name} value={category.name}>{category.name}</option>
+                  <option key={category.name} value={category.name}>{categoryName(category.slug ?? categorySlugByFa(category.name), category.name)}</option>
                 ))}
               </select>
             </label>
@@ -287,10 +289,10 @@ export function SubmitPage() {
 
           <div className="form-row">
             <label>
-              خاستگاه اپ *
+              {t('submit.origin')}
               <select value={form.origin} onChange={(e) => update('origin', e.target.value as AppOrigin)} required>
-                <option value="iran">ساخته‌شده در ایران</option>
-                <option value="global">جهانی با پشتیبانی فارسی</option>
+                <option value="iran">{t('common.originIran')}</option>
+                <option value="global">{t('common.originGlobal')}</option>
               </select>
             </label>
             <label className="checkbox-field">
@@ -299,33 +301,33 @@ export function SubmitPage() {
                 checked={form.supportsPersian}
                 onChange={(e) => update('supportsPersian', e.target.checked)}
               />
-              <span>اپ فارسی است یا از زبان فارسی پشتیبانی می‌کند *</span>
+              <span>{t('submit.persianCheck')}</span>
             </label>
           </div>
 
           <label>
-            لینک رسمی تلگرام *
+            {t('submit.link')}
             <input dir="ltr" value={form.link} onChange={(e) => update('link', e.target.value)} placeholder="https://t.me/YourBot" required />
           </label>
 
           <label>
-            توضیح اپ *
+            {t('submit.description')}
             <textarea
               value={form.description}
               onChange={(e) => update('description', e.target.value)}
-              placeholder="اپ شما چه کاری انجام می‌دهد؟ برای چه کاربرانی مناسب است؟ قابلیت‌های اصلی‌اش چیست؟"
+              placeholder={t('submit.descriptionPlaceholder')}
               rows={6}
               required
             />
           </label>
 
           <label>
-            راه تماس با توسعه‌دهنده *
-            <input value={form.contact} onChange={(e) => update('contact', e.target.value)} placeholder="نام کاربری تلگرام یا ایمیل" required />
+            {t('submit.contact')}
+            <input value={form.contact} onChange={(e) => update('contact', e.target.value)} placeholder={t('submit.contactPlaceholder')} required />
           </label>
 
           <fieldset className="screenshot-fields">
-            <legend>لینک اسکرین‌شات‌های اپ (اختیاری، حداکثر ۵ لینک https)</legend>
+            <legend>{t('submit.screenshotsLegend')}</legend>
             {(form.screenshots ?? []).map((url, index) => (
               <input
                 key={index}
@@ -340,13 +342,11 @@ export function SubmitPage() {
                 placeholder={`https://example.com/screenshot-${index + 1}.png`}
               />
             ))}
-            <p className="form-note">لینک مستقیم تصویر (https) بدهید؛ لینک‌های کوتاه‌شده پذیرفته نمی‌شوند. اسکرین‌شات‌ها در صفحه اپ نمایش داده می‌شوند.</p>
+            <p className="form-note">{t('submit.screenshotsNote')}</p>
           </fieldset>
 
           {isTelegramMiniApp() && (
-            <p className="notice success" role="status">
-              ✓ شما از داخل تلگرام ثبت می‌کنید؛ بعد از تأیید، این اپ به حساب تلگرامتان متصل می‌شود و می‌توانید آن را از بخش «اپ‌های من» ویرایش کنید.
-            </p>
+            <p className="notice success" role="status">{t('submit.telegramNotice')}</p>
           )}
 
           <label className="checkbox-field fasttrack-field">
@@ -356,96 +356,93 @@ export function SubmitPage() {
               onChange={(e) => update('fastTrack', e.target.checked)}
             />
             <span>
-              ⚡ بررسی سریع — درخواست جلوتر از صف عادی بررسی می‌شود (
-              {formatStars(fastTrackPricing.starsAmount)} یا <span dir="ltr">{formatTon(fastTrackPricing.tonAmount)}</span>)
+              {t('submit.fastTrackCheck')}
+              {formatStarsLocale(locale, fastTrackPricing.starsAmount, t('common.free'))}{t('submit.fastTrackOr')}<span dir="ltr">{formatTonLocale(locale, fastTrackPricing.tonAmount, t('common.free'))}</span>{paymentModes?.stripeEnabled && fastTrackPricing.eurAmount > 0 && <>{t('submit.fastTrackOr')}<span dir="ltr">{formatEurLocale(locale, fastTrackPricing.eurAmount, t('common.free'))}</span></>})
             </span>
           </label>
 
           <button className="button button-primary button-block" type="submit" disabled={submitting}>
-            {submitting ? 'در حال ارسال…' : 'ارسال درخواست ثبت'}
+            {submitting ? t('submit.sending') : t('submit.send')}
           </button>
           <p className="form-note">
-            با ارسال فرم، درخواست شما با وضعیت «در انتظار بررسی» ذخیره می‌شود. انتشار نهایی پس از بررسی لینک،
-            توضیحات و امنیت اپ انجام می‌شود. قوانین ثبت و حریم خصوصی را در <Link to="/rules">این صفحه</Link> بخوانید.
+            {t('submit.formNoteA')}<Link to={lp('/rules')}>{t('submit.formNoteLink')}</Link>{t('submit.formNoteB')}
           </p>
         </form>
 
         <aside className="form-side">
-          <h2>چطور بررسی می‌شود؟</h2>
+          <h2>{t('submit.howTitle')}</h2>
           <ol>
-            <li>لینک رسمی و نام کاربری بررسی می‌شود.</li>
-            <li>توضیحات فارسی و دسته‌بندی ویرایش می‌شود.</li>
-            <li>نشانه‌های کلاهبرداری و درخواست‌های خطرناک بررسی می‌شود.</li>
-            <li>اپ منتشر می‌شود و کاربران می‌توانند به آن رأی بدهند.</li>
+            <li>{t('submit.how1')}</li>
+            <li>{t('submit.how2')}</li>
+            <li>{t('submit.how3')}</li>
+            <li>{t('submit.how4')}</li>
           </ol>
           <div className="mini-warning">
-            <strong>مهم:</strong> مینی‌بازار هرگز توکن ربات، رمز عبور یا عبارت بازیابی کیف پول نمی‌خواهد.
+            <strong>{t('submit.warningStrong')}</strong>{t('submit.warningText')}
           </div>
-          <Link to="/scam-check">ابزار بررسی کلاهبرداری را ببین ←</Link>
+          <Link to={lp('/scam-check')}>{t('submit.scamToolLink')}</Link>
         </aside>
       </div>
 
       {fastTrackOffer && (
         <section className="fasttrack-panel" aria-labelledby="fasttrack-title">
-          <h2 id="fasttrack-title">⚡ پرداخت بررسی سریع</h2>
-          <p>{fastTrackOffer.messageFa}</p>
+          <h2 id="fasttrack-title">{t('submit.ftTitle')}</h2>
+          <p>{serverMessage(fastTrackOffer.messageFa)}</p>
           <p className="checkout-summary">
-            مبلغ بررسی سریع: <strong>{formatStars(fastTrackOffer.starsAmount)}</strong> یا{' '}
-            <strong dir="ltr">{formatTon(fastTrackOffer.tonAmount)}</strong>
+            {t('submit.ftSummary')} <strong>{formatStarsLocale(locale, fastTrackOffer.starsAmount, t('common.free'))}</strong>{t('submit.fastTrackOr')}
+            <strong dir="ltr">{formatTonLocale(locale, fastTrackOffer.tonAmount, t('common.free'))}</strong>
             {paymentModes?.stripeEnabled && (
-              <> یا <strong dir="ltr">{formatEur(fastTrackOffer.eurAmount)}</strong></>
+              <>{t('submit.fastTrackOr')}<strong dir="ltr">{formatEurLocale(locale, fastTrackOffer.eurAmount, t('common.free'))}</strong></>
             )}
-            {' '}— شماره درخواست: {formatFaNumber(fastTrackOffer.submissionId)}
+            {' '}— {t('submit.ftRequestNo')} {formatNumber(locale, fastTrackOffer.submissionId)}
           </p>
 
           {ftError && <div className="notice error" role="alert">{ftError}</div>}
           {ftMessage && <div className="notice success" role="status">{ftMessage}</div>}
 
           {ftPayment?.status === 'paid' ? (
-            <div className="notice success">
-              ✓ بررسی سریع فعال شد؛ درخواست شما در ابتدای صف بررسی قرار گرفت. تأیید نهایی پس از بررسی امنیتی انجام می‌شود.
-            </div>
+            <div className="notice success">{t('submit.ftPaid')}</div>
           ) : (
             <>
-              <div className="method-tabs" role="tablist" aria-label="روش پرداخت بررسی سریع">
+              <div className="method-tabs" role="tablist" aria-label={t('submit.ftMethodAria')}>
                 <button type="button" className={ftMethod === 'stars' ? 'active' : ''} onClick={() => setFtMethod('stars')}>
-                  ⭐ پرداخت با استارز
+                  {t('submit.payStarsTab')}
                 </button>
                 <button type="button" className={ftMethod === 'ton' ? 'active' : ''} onClick={() => setFtMethod('ton')}>
-                  💎 پرداخت با TON
+                  {t('submit.payTonTab')}
                 </button>
                 {paymentModes?.stripeEnabled && (
                   <button type="button" className={ftMethod === 'stripe' ? 'active' : ''} onClick={() => setFtMethod('stripe')}>
-                    💳 پرداخت با کارت
+                    {t('submit.payCardTab')}
                   </button>
                 )}
               </div>
 
               {ftMethod === 'stars' && (
                 <div className="payment-box">
-                  <h3>پرداخت با Telegram Stars</h3>
+                  <h3>{t('submit.starsTitle')}</h3>
                   {!ftStarsResult && (
                     <button className="button button-primary" type="button" onClick={handleFastTrackStars} disabled={ftWorking}>
-                      {ftWorking ? 'در حال ساخت فاکتور…' : 'ساخت فاکتور استارز'}
+                      {ftWorking ? t('submit.starsCreating') : t('submit.starsCreate')}
                     </button>
                   )}
                   {ftStarsResult && (
                     <div className="payment-result">
-                      <p>شماره پرداخت: <strong>{formatFaNumber(ftStarsResult.payment.id)}</strong></p>
+                      <p>{t('submit.paymentNo')} <strong>{formatNumber(locale, ftStarsResult.payment.id)}</strong></p>
                       {ftStarsResult.demo ? (
                         <>
-                          <p>مرجع فاکتور نمایشی: <code dir="ltr">{ftStarsResult.invoiceRef}</code></p>
+                          <p>{t('submit.demoInvoiceRef')} <code dir="ltr">{ftStarsResult.invoiceRef}</code></p>
                           <button className="button button-primary" type="button" onClick={handleFastTrackDemoConfirm} disabled={ftWorking}>
-                            تکمیل پرداخت نمایشی
+                            {t('submit.demoComplete')}
                           </button>
                         </>
                       ) : (
                         <>
                           <a className="button button-primary" href={ftStarsResult.invoiceLink} target="_blank" rel="noreferrer">
-                            باز کردن پرداخت در تلگرام
+                            {t('submit.openTelegramPay')}
                           </a>
                           <button className="button button-secondary" type="button" onClick={handleFastTrackRefresh} disabled={ftWorking}>
-                            بررسی وضعیت پرداخت
+                            {t('submit.checkStatus')}
                           </button>
                         </>
                       )}
@@ -456,24 +453,24 @@ export function SubmitPage() {
 
               {ftMethod === 'stripe' && paymentModes?.stripeEnabled && (
                 <div className="payment-box">
-                  <h3>پرداخت با کارت بانکی</h3>
+                  <h3>{t('submit.cardTitle')}</h3>
                   <p>
-                    مبلغ: <strong dir="ltr">{formatEur(fastTrackOffer.eurAmount)}</strong>
-                    {' '}— پرداخت امن از طریق Stripe انجام می‌شود و اطلاعات کارت شما نزد مینی‌بازار ذخیره نمی‌شود.
+                    {t('promote.amount')} <strong dir="ltr">{formatEurLocale(locale, fastTrackOffer.eurAmount, t('common.free'))}</strong>
+                    {t('submit.cardNote')}
                   </p>
                   {!ftStripeResult && (
                     <button className="button button-primary" type="button" onClick={handleFastTrackStripe} disabled={ftWorking}>
-                      {ftWorking ? 'در حال ساخت صفحه پرداخت…' : 'ادامه به پرداخت کارت'}
+                      {ftWorking ? t('submit.cardCreating') : t('submit.cardContinue')}
                     </button>
                   )}
                   {ftStripeResult && (
                     <div className="payment-result">
-                      <p>شماره پرداخت: <strong>{formatFaNumber(ftStripeResult.payment.id)}</strong></p>
+                      <p>{t('submit.paymentNo')} <strong>{formatNumber(locale, ftStripeResult.payment.id)}</strong></p>
                       <a className="button button-primary" href={ftStripeResult.checkoutUrl} target="_blank" rel="noreferrer">
-                        باز کردن صفحه پرداخت Stripe
+                        {t('submit.cardOpenCheckout')}
                       </a>
                       <button className="button button-secondary" type="button" onClick={handleFastTrackRefresh} disabled={ftWorking}>
-                        بررسی وضعیت پرداخت
+                        {t('submit.checkStatus')}
                       </button>
                     </div>
                   )}
@@ -482,38 +479,38 @@ export function SubmitPage() {
 
               {ftMethod === 'ton' && (
                 <div className="payment-box">
-                  <h3>پرداخت با TON</h3>
+                  <h3>{t('submit.tonTitle')}</h3>
                   {!ftTonResult && (
                     <button className="button button-primary" type="button" onClick={handleFastTrackTon} disabled={ftWorking}>
-                      {ftWorking ? 'در حال ساخت درخواست…' : 'ساخت درخواست پرداخت TON'}
+                      {ftWorking ? t('submit.tonCreating') : t('submit.tonCreate')}
                     </button>
                   )}
                   {ftTonResult && (
                     <div className="payment-result">
                       <div className="payment-field">
-                        <span>آدرس کیف پول</span>
+                        <span>{t('submit.walletAddress')}</span>
                         <code dir="ltr">{ftTonResult.walletAddress}</code>
-                        <button type="button" onClick={() => copyText(ftTonResult.walletAddress, 'address')}>کپی</button>
+                        <button type="button" onClick={() => copyText(ftTonResult.walletAddress, 'address')}>{t('submit.copy')}</button>
                       </div>
                       <div className="payment-field">
-                        <span>مبلغ دقیق</span>
+                        <span>{t('submit.exactAmount')}</span>
                         <code dir="ltr">{ftTonResult.amountTon} TON ({ftTonResult.amountNano} nanoTON)</code>
-                        <button type="button" onClick={() => copyText(String(ftTonResult.amountTon), 'amount')}>کپی</button>
+                        <button type="button" onClick={() => copyText(String(ftTonResult.amountTon), 'amount')}>{t('submit.copy')}</button>
                       </div>
                       <div className="payment-field">
-                        <span>یادداشت پرداخت (memo)</span>
+                        <span>{t('submit.memo')}</span>
                         <code dir="ltr">{ftTonResult.memo}</code>
-                        <button type="button" onClick={() => copyText(ftTonResult.memo, 'memo')}>کپی</button>
+                        <button type="button" onClick={() => copyText(ftTonResult.memo, 'memo')}>{t('submit.copy')}</button>
                       </div>
-                      {copied && <p className="copy-note">کپی شد.</p>}
+                      {copied && <p className="copy-note">{t('submit.copied')}</p>}
                       <div className="ton-actions">
                         {ftTonResult.demo ? (
                           <button className="button button-primary" type="button" onClick={handleFastTrackDemoConfirm} disabled={ftWorking}>
-                            تأیید نمایشی پرداخت
+                            {t('submit.demoConfirm')}
                           </button>
                         ) : (
                           <button className="button button-primary" type="button" onClick={handleFastTrackVerifyTon} disabled={ftWorking}>
-                            پرداخت کردم؛ بررسی کن
+                            {t('submit.paidVerify')}
                           </button>
                         )}
                       </div>
@@ -529,16 +526,12 @@ export function SubmitPage() {
       <section className="pricing-section" aria-labelledby="pricing-title">
         <div className="section-heading">
           <div>
-            <span className="section-kicker">{paymentModes?.stripeEnabled ? 'درآمدزایی با استارز، TON و کارت' : 'درآمدزایی با استارز و TON'}</span>
-            <h2 id="pricing-title">پکیج‌های ارتقای اپ</h2>
+            <span className="section-kicker">{paymentModes?.stripeEnabled ? t('submit.pricingKickerCard') : t('submit.pricingKicker')}</span>
+            <h2 id="pricing-title">{t('submit.pricingTitle')}</h2>
           </div>
-          <Link to="/promote">رفتن به صفحه ارتقا ←</Link>
+          <Link to={lp('/promote')}>{t('submit.goPromote')}</Link>
         </div>
-        <p className="pricing-intro">
-          {paymentModes?.stripeEnabled
-            ? 'ثبت استاندارد رایگان است. برای دیده‌شدن بیشتر می‌توانید پکیج ویژه یا نشان تأییدشده را با Telegram Stars، ‏TON یا کارت بانکی (یورو) بخرید.'
-            : 'ثبت استاندارد رایگان است. برای دیده‌شدن بیشتر می‌توانید پکیج ویژه یا نشان تأییدشده را با Telegram Stars یا TON بخرید؛ بدون ریال و بدون کارت بانکی.'}
-        </p>
+        <p className="pricing-intro">{paymentModes?.stripeEnabled ? t('submit.pricingIntroCard') : t('submit.pricingIntro')}</p>
         {packages.length > 0 && <PricingCards packages={packages} paymentModes={paymentModes} compact />}
       </section>
     </main>

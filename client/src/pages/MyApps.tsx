@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { AppIcon } from '../components/AppCard';
 import { ErrorState, LoadingState } from '../components/States';
 import { ApiError, fetchCategories, fetchDevApps, patchDevApp } from '../lib/api';
-import { formatDateFa } from '../lib/format';
+import { useI18n } from '../i18n';
+import { formatDateLocale } from '../lib/format';
 import { isTelegramMiniApp } from '../lib/telegram';
 import type { CategorySummary, DevApp } from '../types';
 
@@ -34,6 +35,7 @@ function DevAppEditor({
   categories: CategorySummary[];
   onSaved: (updated: DevApp) => void;
 }) {
+  const { locale, t, lp, categoryName, categorySlugByFa, serverMessage, errorMessage } = useI18n();
   const [form, setForm] = useState<EditFormState>(() => formFromApp(app));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -48,7 +50,7 @@ function DevAppEditor({
     setError('');
     setNotice('');
     if (!form.descriptionFa.trim()) {
-      setError('توضیح فارسی اپ نمی‌تواند خالی باشد.');
+      setError(t('myapps.errDesc'));
       return;
     }
     setSaving(true);
@@ -60,9 +62,9 @@ function DevAppEditor({
         screenshots: form.screenshots.map((url) => url.trim()).filter(Boolean),
       });
       onSaved(result.app);
-      setNotice(result.messageFa);
+      setNotice(serverMessage(result.messageFa));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'ذخیره تغییرات انجام نشد. لطفاً دوباره تلاش کنید.');
+      setError(errorMessage(err, 'myapps.errSave'));
     } finally {
       setSaving(false);
     }
@@ -74,20 +76,19 @@ function DevAppEditor({
         <AppIcon app={app} size="lg" />
         <div>
           <h2>
-            <Link to={`/app/${app.slug}`}>{app.nameFa}</Link>
+            <Link to={lp(`/app/${app.slug}`)}>{app.nameFa}</Link>
           </h2>
           <p className="detail-english" dir="ltr">@{app.username}</p>
           <p className="dev-app-meta">
-            آخرین به‌روزرسانی: {formatDateFa(app.updatedAt)}
-            {app.verified ? ' · تأییدشده' : ' · در انتظار تأیید'}
+            {t('myapps.metaUpdated', { date: formatDateLocale(locale, app.updatedAt) })}
+            {app.verified ? t('myapps.metaVerified') : t('myapps.metaPending')}
           </p>
         </div>
       </div>
 
       {app.pendingEdit && (
         <div className="notice pending" role="status">
-          ⏳ یک ویرایش شما در انتظار بررسی مدیریت است (ارسال: {formatDateFa(app.pendingEdit.submittedAt)}).
-          تا زمان تأیید، نسخه فعلی اپ نمایش داده می‌شود.
+          {t('myapps.pendingEdit', { date: formatDateLocale(locale, app.pendingEdit.submittedAt) })}
         </div>
       )}
 
@@ -96,7 +97,7 @@ function DevAppEditor({
         {notice && <div className="notice success" role="status">✓ {notice}</div>}
 
         <label>
-          توضیح فارسی اپ *
+          {t('myapps.descFa')}
           <textarea
             value={form.descriptionFa}
             onChange={(e) => setForm((current) => ({ ...current, descriptionFa: e.target.value }))}
@@ -107,7 +108,7 @@ function DevAppEditor({
         </label>
 
         <label>
-          توضیح انگلیسی (اختیاری)
+          {t('myapps.descEn')}
           <textarea
             dir="ltr"
             value={form.descriptionEn}
@@ -119,19 +120,19 @@ function DevAppEditor({
         </label>
 
         <label>
-          دسته‌بندی
+          {t('detail.infoCategory')}
           <select
             value={form.category}
             onChange={(e) => setForm((current) => ({ ...current, category: e.target.value }))}
           >
             {(categories.length ? categories : [{ name: app.category } as CategorySummary]).map((category) => (
-              <option key={category.name} value={category.name}>{category.name}</option>
+              <option key={category.name} value={category.name}>{categoryName(category.slug ?? categorySlugByFa(category.name), category.name)}</option>
             ))}
           </select>
         </label>
 
         <fieldset className="screenshot-fields">
-          <legend>لینک اسکرین‌شات‌ها (حداکثر ۵ لینک https)</legend>
+          <legend>{t('myapps.screenshotsLegend')}</legend>
           {form.screenshots.map((url, index) => (
             <input
               key={index}
@@ -149,17 +150,16 @@ function DevAppEditor({
         </fieldset>
 
         <button className="button button-primary" type="submit" disabled={saving}>
-          {saving ? 'در حال ذخیره…' : 'ذخیره تغییرات'}
+          {saving ? t('myapps.saving') : t('myapps.save')}
         </button>
-        <p className="form-note">
-          نام کاربری و لینک تلگرام قابل تغییر نیستند. ویرایش‌های دارای نشانه‌های تبلیغاتی یا مشکوک پیش از انتشار بررسی می‌شوند.
-        </p>
+        <p className="form-note">{t('myapps.formNote')}</p>
       </form>
     </section>
   );
 }
 
 export function MyAppsPage() {
+  const { t, lp, errorMessage } = useI18n();
   const inTelegram = isTelegramMiniApp();
   const [apps, setApps] = useState<DevApp[]>([]);
   const [categories, setCategories] = useState<CategorySummary[]>([]);
@@ -182,10 +182,8 @@ export function MyAppsPage() {
         if (!cancelled) {
           setError(
             err instanceof ApiError && err.status === 401
-              ? 'هویت تلگرام شما تأیید نشد. لطفاً مینی‌بازار را از ربات @minibazaar_bot دوباره باز کنید.'
-              : err instanceof Error
-                ? err.message
-                : 'فهرست اپ‌های شما بارگذاری نشد.',
+              ? t('myapps.errAuth')
+              : errorMessage(err, 'myapps.errLoad'),
           );
         }
       })
@@ -195,26 +193,22 @@ export function MyAppsPage() {
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inTelegram, reloadKey]);
 
   if (!inTelegram) {
     return (
       <main className="container page-main form-page">
         <div className="page-heading narrow">
-          <span className="section-kicker">برای توسعه‌دهندگان</span>
-          <h1>اپ‌های من</h1>
-          <p>
-            مدیریت اپ‌ها با حساب تلگرام انجام می‌شود تا فقط صاحب هر اپ بتواند آن را ویرایش کند.
-            برای دیدن و ویرایش اپ‌هایتان، مینی‌بازار را از داخل تلگرام باز کنید:
-          </p>
+          <span className="section-kicker">{t('submit.kicker')}</span>
+          <h1>{t('nav.myApps')}</h1>
+          <p>{t('myapps.webText')}</p>
           <p>
             <a className="button button-primary" href="https://t.me/minibazaar_bot/minibazaar" target="_blank" rel="noreferrer">
-              باز کردن مینی‌بازار در تلگرام
+              {t('myapps.openTelegram')}
             </a>
           </p>
-          <p className="form-note">
-            اپی که از داخل تلگرام ثبت کنید به حساب شما متصل می‌شود و بعد از تأیید، از همین بخش قابل ویرایش است.
-          </p>
+          <p className="form-note">{t('myapps.webNote')}</p>
         </div>
       </main>
     );
@@ -223,7 +217,7 @@ export function MyAppsPage() {
   if (loading) {
     return (
       <main className="container page-main">
-        <LoadingState message="در حال بارگذاری اپ‌های شما…" />
+        <LoadingState message={t('myapps.loading')} />
       </main>
     );
   }
@@ -239,19 +233,16 @@ export function MyAppsPage() {
   return (
     <main className="container page-main form-page">
       <div className="page-heading narrow">
-        <span className="section-kicker">برای توسعه‌دهندگان</span>
-        <h1>اپ‌های من</h1>
-        <p>اپ‌هایی که با حساب تلگرام شما ثبت و تأیید شده‌اند این‌جا قابل ویرایش‌اند.</p>
+        <span className="section-kicker">{t('submit.kicker')}</span>
+        <h1>{t('nav.myApps')}</h1>
+        <p>{t('myapps.subtitle')}</p>
       </div>
 
       {apps.length === 0 ? (
         <section className="empty-dev-apps">
-          <p>هنوز اپی به حساب تلگرام شما متصل نیست.</p>
-          <p>
-            اگر اپی ثبت کرده‌اید و تأیید شده، مطمئن شوید ثبت آن از داخل تلگرام (همین مینی‌اپ) انجام شده باشد؛
-            ثبت‌های وب به حساب تلگرام متصل نمی‌شوند.
-          </p>
-          <Link className="button button-primary" to="/submit">ثبت اپ جدید</Link>
+          <p>{t('myapps.empty1')}</p>
+          <p>{t('myapps.empty2')}</p>
+          <Link className="button button-primary" to={lp('/submit')}>{t('footer.submitNew')}</Link>
         </section>
       ) : (
         <div className="dev-apps-list">

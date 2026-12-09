@@ -1,68 +1,59 @@
 import { Link } from 'react-router-dom';
+import { useI18n } from '../i18n';
 
 export function AboutPage() {
+  const { t, lp } = useI18n();
   return (
     <main className="container page-main about-page">
       <div className="page-heading narrow">
-        <span className="section-kicker">درباره ما</span>
-        <h1>مینی‌بازار چیست؟</h1>
-        <p>
-          مینی‌بازار یک بازار و دایرکتوری فارسی برای مینی‌اپ‌ها و ربات‌های تلگرام است؛ مخصوص کاربران ایرانی
-          و متمرکز بر اپ‌های فارسی و اپ‌های جهانیِ دارای پشتیبانی فارسی. کاربران اپ‌های کاربردی را پیدا
-          می‌کنند و توسعه‌دهندگان می‌توانند محصولشان را رایگان معرفی و با استارز یا TON ارتقا دهند.
-        </p>
+        <span className="section-kicker">{t('about.kicker')}</span>
+        <h1>{t('about.title')}</h1>
+        <p>{t('about.intro')}</p>
       </div>
 
       <div className="about-grid">
         <section>
           <span className="about-icon" aria-hidden="true">⌕</span>
-          <h2>کشف آسان‌تر</h2>
-          <p>اپ‌ها بر اساس دسته‌بندی، امتیاز، تعداد کاربر و تازگی مرتب می‌شوند تا کاربر فارسی مجبور نباشد در دایرکتوری‌های انگلیسی و کریپتومحور دنبال ابزار فارسی بگردد.</p>
+          <h2>{t('about.card1Title')}</h2>
+          <p>{t('about.card1Text')}</p>
         </section>
         <section>
           <span className="about-icon" aria-hidden="true">✓</span>
-          <h2>اعتماد و بررسی</h2>
-          <p>اپ‌های تأییدشده نشان مخصوص دارند و ابزار بررسی کلاهبرداری کمک می‌کند نام‌های کاربری مشکوک، گزارش‌های هشدار و اپ‌های ناشناخته را بهتر تشخیص بدهید.</p>
+          <h2>{t('about.card2Title')}</h2>
+          <p>{t('about.card2Text')}</p>
         </section>
         <section>
           <span className="about-icon" aria-hidden="true">＋</span>
-          <h2>ثبت رایگان، ارتقا با استارز/TON</h2>
-          <p>توسعه‌دهندگان می‌توانند مینی‌اپ یا ربات فارسی خود را رایگان ثبت کنند. برای نمایش ویژه یا نشان تأیید، پرداخت با Telegram Stars یا TON انجام می‌شود؛ بدون ریال و بدون کارت بانکی.</p>
+          <h2>{t('about.card3Title')}</h2>
+          <p>{t('about.card3Text')}</p>
         </section>
       </div>
 
       <section className="about-story">
-        <h2>چرا یک بازار فارسی؟</h2>
+        <h2>{t('about.whyTitle')}</h2>
+        <p>{t('about.whyP1')}</p>
         <p>
-          میلیون‌ها کاربر فارسی‌زبان هر روز از تلگرام برای خبر، آموزش، بازی، خرید و مدیریت گروه استفاده
-          می‌کنند، اما بیشتر دایرکتوری‌های مینی‌اپ جهانی انگلیسی‌اند و اپ‌های فارسی در آن‌ها کمتر دیده
-          می‌شوند. مینی‌بازار برای پر کردن همین فاصله ساخته شده است: یک ویترین فارسی، با جستجوی فارسی،
-          دسته‌بندی روشن و تمرکز بر اعتماد.
-        </p>
-        <p>
-          این نسخه یک MVP است: کاتالوگ اپ‌های ایرانی و جهانیِ فارسی‌زبان، صفحه هر اپ با اسکرین‌شات و نظر
-          کاربران، فرم ثبت، مدیریت اپ توسط توسعه‌دهنده، بررسی کلاهبرداری و ارتقای اپ با استارز/TON.
-          قوانین ثبت، سیاست حذف اپ‌های مخرب و حریم خصوصی در <Link to="/rules">قوانین و حریم خصوصی</Link> آمده است.
+          {t('about.whyP2a')} <Link to={lp('/rules')}>{t('footer.rules')}</Link> {t('about.whyP2b')}
         </p>
       </section>
 
       <section className="about-story" id="supporters">
-        <h2>حامیان مینی‌بازار</h2>
+        <h2>{t('about.supportersTitle')}</h2>
         <p>
-          مینی‌بازار رایگان است و با حمایت داوطلبانه کاربرانش آنلاین می‌ماند. از همه کسانی که از
-          طریق <a href="https://ko-fi.com/madirax" target="_blank" rel="noopener noreferrer">Ko-fi</a> از
-          ما حمایت می‌کنند صمیمانه سپاسگزاریم؛ نام حامیان با اجازه خودشان در همین بخش منتشر می‌شود.
+          {t('about.supportersA')}{' '}
+          <a href="https://ko-fi.com/madirax" target="_blank" rel="noopener noreferrer">Ko-fi</a>{' '}
+          {t('about.supportersB')}
         </p>
-        <p>هنوز نامی ثبت نشده است — اولین حامی مینی‌بازار شما باشید.</p>
+        <p>{t('about.supportersEmpty')}</p>
       </section>
 
       <section className="developer-panel">
         <div>
-          <span className="section-kicker">همین حالا شروع کن</span>
-          <h2>اپ فارسی داری؟ در مینی‌بازار دیده شو</h2>
-          <p>ثبت اولیه رایگان است و برای بررسی، توکن ربات یا اطلاعات حساس لازم نیست.</p>
+          <span className="section-kicker">{t('about.ctaKicker')}</span>
+          <h2>{t('about.ctaTitle')}</h2>
+          <p>{t('about.ctaText')}</p>
         </div>
-        <Link className="button button-primary" to="/submit">ثبت اپ</Link>
+        <Link className="button button-primary" to={lp('/submit')}>{t('nav.submit')}</Link>
       </section>
     </main>
   );

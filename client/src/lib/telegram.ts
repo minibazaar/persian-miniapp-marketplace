@@ -15,6 +15,7 @@ interface TelegramWebAppUser {
   first_name?: string;
   last_name?: string;
   username?: string;
+  language_code?: string;
 }
 
 interface TelegramWebApp {
@@ -46,6 +47,11 @@ export function getTelegramDisplayName(): string {
   if (!user) return '';
   const name = [user.first_name, user.last_name].filter(Boolean).join(' ').trim();
   return name || user.username || '';
+}
+
+/** Telegram UI language code (e.g. "ar", "fa"), or null outside Telegram. */
+export function getTelegramLanguageCode(): string | null {
+  return webApp()?.initDataUnsafe?.user?.language_code ?? null;
 }
 
 /** Opens a Stars invoice inside Telegram. Returns false on plain web. */
