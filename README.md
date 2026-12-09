@@ -4,6 +4,8 @@
 
 **[minibazaar.app](https://minibazaar.app)** · [نسخه عربی](https://minibazaar.app/ar/)
 
+Powered by [Enzonic](https://enzonic.com) — persistent PostgreSQL for MiniBazaar.
+
 مینی‌بازار یک مارکت‌پلیس و دایرکتوری فارسی برای مینی‌اپ‌ها و ربات‌های تلگرام است؛ شبیه Tongram اما فقط برای کاربران ایرانی. کاتالوگ شامل اپ‌های فارسیِ ساخته‌شده در ایران و مینی‌اپ‌های جهانیِ دارای پشتیبانی فارسی است. کاربران می‌توانند بر اساس دسته‌بندی، امتیاز، تعداد کاربر و تازگی کشف کنند، نشان‌های اعتماد را ببینند، رأی بدهند و نام کاربری را با ابزار بررسی کلاهبرداری چک کنند.
 
 MiniBazaar is a Persian-first Telegram Mini App marketplace for Iranian users. It lists Iranian-made Persian apps plus global Mini Apps with Persian localization. Developers can list for free and buy Featured/Verified promotion with Telegram Stars or TON (no rial, no bank cards).

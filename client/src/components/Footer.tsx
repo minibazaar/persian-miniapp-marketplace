@@ -50,6 +50,7 @@ export function Footer() {
       <div className="container footer-bottom">
         <span>{t('footer.madeFor')}</span>
         <span>{t('footer.safety')}</span>
+        <a href="https://enzonic.com" target="_blank" rel="noopener noreferrer">Powered by Enzonic</a>
       </div>
     </footer>
   );
