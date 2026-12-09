@@ -28,6 +28,8 @@ export function Footer() {
           <Link to={lp('/promote')}>{t('footer.promote')}</Link>
           <Link to={lp('/scam-check')}>{t('nav.scamCheck')}</Link>
           <Link to={lp('/audit')}>{t('audit.footerLink')}</Link>
+          <Link to={lp('/pricing')}>{t('footer.pricing')}</Link>
+          <Link to={`${lp('/rules')}#refunds`}>{t('rules.refundTitle')}</Link>
           <Link to={lp('/guides')}>{t('footer.guides')}</Link>
           <Link to={lp('/guides/build-mini-app')}>{t('guides.build.short')}</Link>
           <Link to={lp('/guides/stars-payments')}>{t('guides.stars.short')}</Link>

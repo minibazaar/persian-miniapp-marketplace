@@ -63,6 +63,21 @@ export function RulesPage() {
           <p>{t('rules.paymentText')}</p>
         </section>
 
+        <section id="refunds">
+          <h2>{t('rules.refundTitle')}</h2>
+          <p>{t('rules.refundIntro')}</p>
+          <ul>
+            <li>{t('rules.refundDigital')}</li>
+            <li>{t('rules.refundAudit')}</li>
+            <li>{t('rules.refundPromo')}</li>
+          </ul>
+          <p>{t('rules.refundHow')}</p>
+          <p>{t('rules.refundEu')}</p>
+          <p>
+            <Link to={lp('/pricing')}>{t('footer.pricing')}</Link>
+          </p>
+        </section>
+
         <section>
           <h2>{t('rules.responsibilityTitle')}</h2>
           <p>{t('rules.responsibilityText')}</p>

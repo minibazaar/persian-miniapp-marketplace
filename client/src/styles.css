@@ -1226,3 +1226,15 @@ button.pricing-card { cursor: pointer; }
   .brand-name-alt { display: none; }
   .lang-option { padding: 6px 9px; font-size: 0.8rem; }
 }
+
+/* Pricing page */
+.pricing-page { display: grid; gap: 34px; }
+.pricing-cta-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.pricing-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius-lg); background: #fff; box-shadow: var(--shadow-sm); }
+.pricing-table { width: 100%; border-collapse: collapse; min-width: 480px; }
+.pricing-table th, .pricing-table td { padding: 14px 16px; text-align: start; border-bottom: 1px solid var(--line); }
+.pricing-table thead th { background: var(--surface-2); font-weight: 900; }
+.pricing-table tbody tr:last-child th, .pricing-table tbody tr:last-child td { border-bottom: none; }
+.pricing-table td { font-weight: 800; color: var(--teal-dark); white-space: nowrap; }
+.pricing-table-days { color: var(--muted); font-weight: 700; }
+.rules-sections section { scroll-margin-top: 90px; }

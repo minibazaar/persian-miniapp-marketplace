@@ -337,6 +337,7 @@ ${faq.map((item) => `<h3>${esc(item.q)}</h3>\n<p>${esc(item.a)}</p>`).join('\n')
 <li><a href="/promote">ارتقای اپ با استارز و TON</a></li>
 <li><a href="/about">مینی‌بازار چیست؟</a></li>
 <li><a href="/audit">ممیزی مینی‌اپ — امنیت و کیفیت (€49)</a></li>
+<li><a href="/pricing">قیمت‌ها — کیت شروع، ممیزی و ارتقای جایگاه</a></li>
 <li><a href="/rules">قوانین و حریم خصوصی</a></li>
 </ul>`;
 
@@ -611,6 +612,7 @@ const STATIC_PAGES = [
       'مینی‌بازار توسط توسعه‌دهنده مستقل آن اداره می‌شود. ثبت مینی‌اپ یا ربات رایگان است، اما انتشار فقط پس از بررسی امنیتی و تأیید دستی انجام می‌شود؛ اپ‌های دارای الگوی کلاهبرداری، درینر یا جعل هویت رد و حذف می‌شوند.',
       'نظر کاربران پس از بررسی منتشر می‌شود و نظرهای مشکوک نگه داشته می‌شوند. پرداخت‌های ارتقای جایگاه با استارز تلگرام یا TON انجام می‌شود و داده‌های ذخیره‌شده به حداقل لازم برای کار بازار محدود است.',
       'کاربر مسئول بررسی نام کاربری ربات پیش از پرداخت است؛ ابزار بررسی کلاهبرداری مینی‌بازار برای همین ساخته شده است. متن کامل قوانین در همین صفحه در نسخه تعاملی سایت در دسترس است.',
+      'سیاست بازپرداخت: محصولات دیجیتالی دانلودی تا ۱۴ روز پس از خرید در صورت کار نکردن طبق توضیحات به‌طور کامل برگردانده می‌شوند؛ اگر ممیزی مینی‌اپ ممکن نباشد مبلغ کامل برگردانده می‌شود؛ ارتقای جایگاهی که هرگز شروع نشده باشد به‌طور کامل برگردانده می‌شود و ارتقای شروع‌شده جز در موارد قانونی قابل بازپرداخت نیست. درخواست بازپرداخت با ایمیل به founder@minibazaar.app انجام می‌شود.',
     ],
   },
   {
@@ -664,6 +666,41 @@ const STATIC_PAGES = [
           { '@type': 'Question', name: 'گزارش به چه زبان‌هایی تحویل می‌شود؟', acceptedAnswer: { '@type': 'Answer', text: 'گزارش را می‌توانید به فارسی، عربی یا انگلیسی دریافت کنید؛ زبان را هنگام پرداخت انتخاب می‌کنید.' } },
           { '@type': 'Question', name: 'اگر نتوانید اپ من را ممیزی کنید، پولم برمی‌گردد؟', acceptedAnswer: { '@type': 'Answer', text: 'بله. اگر اپ در دسترس نباشد، لینک کار نکند یا ممیزی به هر دلیل ممکن نباشد، مبلغ کامل بدون قید و شرط برگردانده می‌شود.' } },
           { '@type': 'Question', name: 'نشان «ممیزی‌شده» چطور صادر و چطور برداشته می‌شود؟', acceptedAnswer: { '@type': 'Answer', text: 'نشان وقتی صادر می‌شود که هیچ یافته بحرانی یا با شدت بالا باز نمانده باشد. اگر اپ بعداً رفتارش را تغییر دهد، گزارش معتبر کلاهبرداری بگیرد یا یافته بحرانی تازه‌ای پیدا شود، نشان برداشته می‌شود و در صورت اصلاح، با بازبینی دوباره برمی‌گردد.' } },
+        ],
+      },
+    ],
+  },
+  {
+    path: '/pricing',
+    priority: '0.7',
+    title: 'قیمت‌ها | مینی‌بازار — کیت شروع مینی‌اپ، ممیزی و ارتقای جایگاه',
+    description: 'قیمت‌های مینی‌بازار: کیت شروع مینی‌اپ تلگرام Pro با €12، ممیزی مینی‌اپ €49 و پکیج‌های ارتقای جایگاه از €2. ثبت استاندارد اپ رایگان است.',
+    h1: 'قیمت‌های مینی‌بازار',
+    paragraphs: [
+      'هر چیزی که مینی‌بازار می‌فروشد با قیمت شفاف در این صفحه است: کیت شروع مینی‌اپ تلگرام، ممیزی مستقل مینی‌اپ و پکیج‌های ارتقای جایگاه اپ. ثبت استاندارد اپ در مینی‌بازار همیشه رایگان است.',
+      'کیت شروع مینی‌اپ تلگرام — Pro با قیمت €12 و پرداخت یک‌باره عرضه می‌شود و بلافاصله پس از پرداخت به‌صورت فایل ZIP قابل دانلود است. این همان کیتی است که سه مینی‌اپ واقعی با آن ساخته و منتشر شدند: مینی‌بازار، بازی کلمه و ابزارهای مدیریت گروه. اسکلت آماده اجرای React و TypeScript و سرور Express، احراز هویت امن initData، پرداخت‌های Telegram Stars و TON، چندزبانگی راست‌چین، اسکنر ضدکلاهبرداری، تست‌های واحد و پلی‌بوک انتشار را شامل می‌شود.',
+      'ممیزی مینی‌اپ تلگرام €49 است و گزارش کتبی درجه‌بندی‌شده ظرف ۳ روز کاری به فارسی، عربی یا انگلیسی تحویل می‌شود. پکیج‌های ارتقای جایگاه با کارت (یورو)، Telegram Stars یا TON پرداخت می‌شوند: اشتراک ماهانه ویژه €4، نشان تأییدشده €7، اسلات ویترین صفحه اصلی €15 و اسلات بالای دسته‌بندی €9؛ خرید یک‌باره به‌ترتیب €5، €9، €19 و €11؛ و بررسی سریع ثبت €2.',
+      'قیمت‌ها به یورو هستند و مالیات بر ارزش افزوده ممکن است بسته به کشور خریدار توسط ارائه‌دهنده پرداخت اضافه شود. همه محصولات دیجیتالی‌اند. شرایط بازپرداخت در بخش «سیاست بازپرداخت» صفحه قوانین آمده است.',
+    ],
+    bodyExtra: `
+<h2>خرید</h2>
+<ul>
+<li><a href="https://buy.stripe.com/cNi3cu6kQ5aQ8cL6sp3cc00">کیت شروع مینی‌اپ تلگرام — Pro — خرید با کارت €12</a></li>
+<li><a href="https://luckyflop.gumroad.com/l/qoxnb">کیت شروع مینی‌اپ تلگرام — Pro — خرید در Gumroad</a></li>
+<li><a href="https://buy.stripe.com/14AdR86kQdHmgJh5ol3cc01">ممیزی مینی‌اپ تلگرام — پرداخت €49</a></li>
+<li><a href="/promote">ارتقای جایگاه اپ — پکیج‌ها و پرداخت</a></li>
+<li><a href="/rules#refunds">سیاست بازپرداخت مینی‌بازار</a></li>
+</ul>`,
+    extraLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'OfferCatalog',
+        name: 'قیمت‌های مینی‌بازار',
+        inLanguage: 'fa',
+        itemListElement: [
+          { '@type': 'Offer', name: 'کیت شروع مینی‌اپ تلگرام — Pro', price: '12', priceCurrency: 'EUR', url: 'https://buy.stripe.com/cNi3cu6kQ5aQ8cL6sp3cc00', availability: 'https://schema.org/InStock' },
+          { '@type': 'Offer', name: 'ممیزی مینی‌اپ تلگرام', price: '49', priceCurrency: 'EUR', url: 'https://buy.stripe.com/14AdR86kQdHmgJh5ol3cc01', availability: 'https://schema.org/InStock' },
+          { '@type': 'Offer', name: 'پکیج ارتقای جایگاه اپ', price: '2', priceCurrency: 'EUR', url: 'https://minibazaar.app/promote', availability: 'https://schema.org/InStock' },
         ],
       },
     ],
@@ -1141,6 +1178,7 @@ ${faqAr.map((item) => `<h3>${esc(item.q)}</h3>\n<p>${esc(item.a)}</p>`).join('\n
 <li><a href="/ar/promote">ترقية التطبيق بالنجوم وTON</a></li>
 <li><a href="/ar/about">ما هو ميني بازار؟</a></li>
 <li><a href="/ar/audit">تدقيق التطبيق المصغّر — الأمان والجودة (€49)</a></li>
+<li><a href="/ar/pricing">الأسعار — حقيبة البدء والتدقيق والترقية</a></li>
 <li><a href="/ar/rules">القواعد والخصوصية</a></li>
 </ul>`;
 
@@ -1408,6 +1446,7 @@ const STATIC_PAGES_AR = [
       'يدير ميني بازار مطوّره المستقل. إضافة تطبيق مصغّر أو بوت مجانية، لكن النشر يتمّ بعد المراجعة الأمنية والاعتماد اليدوي فقط؛ تُرفض التطبيقات ذات أنماط الاحتيال أو برمجيات السرقة أو انتحال الهوية وتُزال.',
       'تُنشر آراء المستخدمين بعد المراجعة وتُحجز الآراء المشبوهة. تتمّ مدفوعات ترقية المواضع بنجوم تيليغرام أو TON، وتقتصر البيانات المحفوظة على الحدّ الأدنى اللازم لعمل السوق.',
       'المستخدم مسؤول عن فحص اسم مستخدم البوت قبل الدفع؛ صُنعت أداة فحص الاحتيال في ميني بازار لهذا الغرض. النصّ الكامل للقواعد متاح في هذه الصفحة في النسخة التفاعلية من الموقع.',
+      'سياسة الاسترداد: المنتجات الرقمية القابلة للتنزيل تُسترد بالكامل خلال ١٤ يومًا من الشراء إن لم تعمل كما هو موصوف؛ وإن تعذّر تدقيق التطبيق المصغّر يُسترد المبلغ كاملًا؛ وترقية الموضع التي لم تبدأ أبدًا تُسترد بالكامل، أما التي بدأت فغير قابلة للاسترداد إلا حيث يفرض القانون. طلبات الاسترداد بالبريد إلى founder@minibazaar.app.',
     ],
   },
   {
@@ -1461,6 +1500,41 @@ const STATIC_PAGES_AR = [
           { '@type': 'Question', name: 'بأي لغات يُسلَّم التقرير؟', acceptedAnswer: { '@type': 'Answer', text: 'يمكنك استلام التقرير بالعربية أو الفارسية أو الإنجليزية؛ تختار اللغة عند الدفع.' } },
           { '@type': 'Question', name: 'إن تعذّر عليكم تدقيق تطبيقي، هل يعود مالي؟', acceptedAnswer: { '@type': 'Answer', text: 'نعم. إن كان التطبيق غير متاح أو الرابط لا يعمل أو تعذّر التدقيق لأي سبب، يُستردّ المبلغ كاملًا دون قيد أو شرط.' } },
           { '@type': 'Question', name: 'كيف تصدر علامة «مدقّق» وكيف تُزال؟', acceptedAnswer: { '@type': 'Answer', text: 'تصدر العلامة عندما لا يبقى أي اكتشاف حرج أو عالي الخطورة مفتوحًا. وإن غيّر التطبيق سلوكه لاحقًا أو تلقّى تقرير احتيال موثوقًا أو ظهر اكتشاف حرج جديد، تُزال العلامة وتعود بعد إعادة الفحص إن أُصلح الأمر.' } },
+        ],
+      },
+    ],
+  },
+  {
+    path: '/ar/pricing',
+    priority: '0.7',
+    title: 'الأسعار | ميني بازار — حقيبة البدء والتدقيق وترقية المواضع',
+    description: 'أسعار ميني بازار: حقيبة بدء تطبيقات تيليغرام المصغّرة Pro بسعر €12، تدقيق التطبيق المصغّر €49، وباقات ترقية المواضع من €2. إدراج التطبيق القياسي مجاني.',
+    h1: 'أسعار ميني بازار',
+    paragraphs: [
+      'كل ما يبيعه ميني بازار بأسعار واضحة في هذه الصفحة: حقيبة بدء تطبيقات تيليغرام المصغّرة، التدقيق المستقل للتطبيق المصغّر، وباقات ترقية مواضع التطبيقات. إدراج التطبيق القياسي في ميني بازار مجاني دائمًا.',
+      'حقيبة بدء تطبيقات تيليغرام المصغّرة — Pro بسعر €12 دفعة واحدة، وقابلة للتنزيل كملف ZIP فور الدفع. هي الحقيبة نفسها التي بُنيت بها ثلاثة تطبيقات مصغّرة حقيقية منشورة: ميني بازار ولعبة «كلمة» وأدوات إدارة المجموعات. تشمل هيكل React وTypeScript وخادم Express جاهزًا للتشغيل، مصادقة initData الآمنة، مدفوعات Telegram Stars وTON، تعدد لغات RTL، ماسح ضد الاحتيال، اختبارات وحدات ودليل نشر.',
+      'تدقيق التطبيق المصغّر على تيليغرام بسعر €49، ويُسلَّم التقرير المكتوب المصنّف خلال ٣ أيام عمل بالعربية أو الفارسية أو الإنجليزية. باقات ترقية المواضع تُدفع بالبطاقة (يورو) أو نجوم تيليغرام أو TON: الاشتراك الشهري للمميّز €4، شارة التوثيق €7، موضع واجهة الصفحة الرئيسية €15، موضع أعلى الفئة €9؛ والشراء لمرة واحدة €5 و€9 و€19 و€11 على الترتيب؛ والمراجعة السريعة للإضافة €2.',
+      'الأسعار باليورو، وقد يضيف مزوّد الدفع ضريبة القيمة المضافة حسب بلد المشتري. كل المنتجات رقمية. شروط الاسترداد موضحة في قسم «سياسة الاسترداد» في صفحة القواعد.',
+    ],
+    bodyExtra: `
+<h2>الشراء</h2>
+<ul>
+<li><a href="https://buy.stripe.com/cNi3cu6kQ5aQ8cL6sp3cc00">حقيبة بدء تطبيقات تيليغرام المصغّرة — Pro — الشراء بالبطاقة €12</a></li>
+<li><a href="https://luckyflop.gumroad.com/l/qoxnb">حقيبة بدء تطبيقات تيليغرام المصغّرة — Pro — الشراء على Gumroad</a></li>
+<li><a href="https://buy.stripe.com/14AdR86kQdHmgJh5ol3cc01">تدقيق التطبيق المصغّر على تيليغرام — دفع €49</a></li>
+<li><a href="/ar/promote">ترقية موضع التطبيق — الباقات والدفع</a></li>
+<li><a href="/ar/rules#refunds">سياسة الاسترداد في ميني بازار</a></li>
+</ul>`,
+    extraLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'OfferCatalog',
+        name: 'أسعار ميني بازار',
+        inLanguage: 'ar',
+        itemListElement: [
+          { '@type': 'Offer', name: 'حقيبة بدء تطبيقات تيليغرام المصغّرة — Pro', price: '12', priceCurrency: 'EUR', url: 'https://buy.stripe.com/cNi3cu6kQ5aQ8cL6sp3cc00', availability: 'https://schema.org/InStock' },
+          { '@type': 'Offer', name: 'تدقيق التطبيق المصغّر على تيليغرام', price: '49', priceCurrency: 'EUR', url: 'https://buy.stripe.com/14AdR86kQdHmgJh5ol3cc01', availability: 'https://schema.org/InStock' },
+          { '@type': 'Offer', name: 'باقة ترقية موضع التطبيق', price: '2', priceCurrency: 'EUR', url: 'https://minibazaar.app/ar/promote', availability: 'https://schema.org/InStock' },
         ],
       },
     ],
@@ -1592,6 +1666,7 @@ ${faqEn.map((item) => `<h3>${esc(item.q)}</h3>\n<p>${esc(item.a)}</p>`).join('\n
 <li><a href="/en/promote">Promote with Stars &amp; TON</a></li>
 <li><a href="/en/about">What is MiniBazaar?</a></li>
 <li><a href="/en/audit">Mini App audit — security &amp; quality (€49)</a></li>
+<li><a href="/en/pricing">Pricing — starter kit, audit &amp; promotion</a></li>
 <li><a href="/en/rules">Rules &amp; privacy</a></li>
 </ul>`;
 
@@ -1860,6 +1935,7 @@ const STATIC_PAGES_EN = [
       'MiniBazaar is run by its independent developer. Listing a Mini App or bot is free, but publication happens only after security review and manual approval; apps with scam, drainer or impersonation patterns are rejected and removed.',
       'User reviews are published after moderation and suspicious reviews are held back. Placement-promotion payments are made with Telegram Stars or TON, and stored data is limited to the minimum the marketplace needs to operate.',
       'Users are responsible for checking a bot’s username before paying; the MiniBazaar scam-check tool was built for exactly that. The full rules text is available on this page in the interactive version of the site.',
+      'Refund policy: downloadable digital products are refunded in full within 14 days of purchase if the files do not work as described; if a Mini App audit proves impossible, the full amount is refunded; a promotion that never started is refunded in full, while a started promotion is not refundable except where required by law. Refund requests go to founder@minibazaar.app.',
     ],
   },
   {
@@ -1913,6 +1989,41 @@ const STATIC_PAGES_EN = [
           { '@type': 'Question', name: 'In which languages is the report delivered?', acceptedAnswer: { '@type': 'Answer', text: 'You can receive the report in Persian, Arabic or English; you choose the language at checkout.' } },
           { '@type': 'Question', name: 'If you cannot audit my app, do I get a refund?', acceptedAnswer: { '@type': 'Answer', text: 'Yes. If the app is unavailable, the link does not work, or the audit is impossible for any reason, the full amount is refunded unconditionally.' } },
           { '@type': 'Question', name: 'How is the “Audited” badge issued and removed?', acceptedAnswer: { '@type': 'Answer', text: 'The badge is issued when no critical or high-severity findings remain open. If the app later changes its behavior, receives a credible scam report, or a new critical finding appears, the badge is removed — and it returns after a re-check once fixed.' } },
+        ],
+      },
+    ],
+  },
+  {
+    path: '/en/pricing',
+    priority: '0.7',
+    title: 'Pricing | MiniBazaar — Mini App Starter Kit, Audit & Promotion',
+    description: 'MiniBazaar pricing: Telegram Mini App Starter Kit — Pro €12, Mini App Audit €49, and app promotion packages from €2. Standard app listing is free.',
+    h1: 'MiniBazaar pricing',
+    paragraphs: [
+      'Everything MiniBazaar sells, with transparent prices on one page: the Telegram Mini App Starter Kit, the independent Mini App audit, and app promotion packages. Standard app listing on MiniBazaar is always free.',
+      'The Telegram Mini App Starter Kit — Pro costs €12 as a one-time payment and downloads immediately after payment as a ZIP file. It is the kit behind three shipped Mini Apps with real Stars & TON payments: MiniBazaar, the Kalameh word game, and Admin Tools. It includes a runnable React + TypeScript client and Express server, secure initData HMAC auth, Telegram Stars and TON payments, RTL i18n, an anti-scam scanner, unit tests and a deployment playbook.',
+      'The Telegram Mini App Audit costs €49, with a severity-rated written report delivered within 3 business days in Persian, Arabic or English. Promotion packages are paid by card (EUR), Telegram Stars or TON: monthly Featured €4, Verified badge €7, Homepage hero slot €15 and Category-top slot €9; one-off €5, €9, €19 and €11 respectively; and fast-track listing review €2.',
+      'Prices are in euros (EUR); VAT may be added by the payment provider depending on the buyer’s country. All products are digital. Refund terms are in the Refund policy section of the Rules page.',
+    ],
+    bodyExtra: `
+<h2>Buy</h2>
+<ul>
+<li><a href="https://buy.stripe.com/cNi3cu6kQ5aQ8cL6sp3cc00">Telegram Mini App Starter Kit — Pro — buy by card €12</a></li>
+<li><a href="https://luckyflop.gumroad.com/l/qoxnb">Telegram Mini App Starter Kit — Pro — buy on Gumroad</a></li>
+<li><a href="https://buy.stripe.com/14AdR86kQdHmgJh5ol3cc01">Telegram Mini App Audit — pay €49</a></li>
+<li><a href="/en/promote">Promote your app — packages and payment</a></li>
+<li><a href="/en/rules#refunds">MiniBazaar refund policy</a></li>
+</ul>`,
+    extraLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'OfferCatalog',
+        name: 'MiniBazaar pricing',
+        inLanguage: 'en',
+        itemListElement: [
+          { '@type': 'Offer', name: 'Telegram Mini App Starter Kit — Pro', price: '12', priceCurrency: 'EUR', url: 'https://buy.stripe.com/cNi3cu6kQ5aQ8cL6sp3cc00', availability: 'https://schema.org/InStock' },
+          { '@type': 'Offer', name: 'Telegram Mini App Audit', price: '49', priceCurrency: 'EUR', url: 'https://buy.stripe.com/14AdR86kQdHmgJh5ol3cc01', availability: 'https://schema.org/InStock' },
+          { '@type': 'Offer', name: 'App promotion package', price: '2', priceCurrency: 'EUR', url: 'https://minibazaar.app/en/promote', availability: 'https://schema.org/InStock' },
         ],
       },
     ],
