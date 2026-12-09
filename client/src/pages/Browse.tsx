@@ -87,6 +87,20 @@ export function BrowsePage() {
     setSearchParams(next);
   }
 
+  function categoryGuidePath(categorySlug: string): string {
+    if (categorySlug === 'games') return '/guides/best-mini-apps';
+    if (categorySlug === 'finance') return '/guides/stars-payments';
+    if (categorySlug === 'admin-tools') return '/guides/build-mini-app';
+    return '/guides/stay-safe';
+  }
+
+  function categoryGuideLabel(categorySlug: string) {
+    if (categorySlug === 'games') return 'guides.best.short' as const;
+    if (categorySlug === 'finance') return 'guides.stars.short' as const;
+    if (categorySlug === 'admin-tools') return 'guides.build.short' as const;
+    return 'guides.safe.short' as const;
+  }
+
   const title = activeCategory
     ? categoryName(activeCategory.slug, activeCategory.name)
     : query
@@ -102,6 +116,12 @@ export function BrowsePage() {
         <span className="section-kicker">{activeCategory ? t('browse.kickerCategory') : t('nav.discover')}</span>
         <h1>{title}</h1>
         <p>{subtitle}</p>
+        {activeCategory && (
+          <p>
+            {t('browse.categoryGuideText')}{' '}
+            <Link to={lp(categoryGuidePath(activeCategory.slug))}>{t(categoryGuideLabel(activeCategory.slug))}</Link>
+          </p>
+        )}
       </div>
 
       <form className="browse-search" onSubmit={handleSearch} role="search">

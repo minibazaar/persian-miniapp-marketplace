@@ -239,6 +239,35 @@ export function HomePage() {
               </div>
             </section>
 
+            <section className="section-block" aria-labelledby="guides-title">
+              <div className="section-heading">
+                <div>
+                  <span className="section-kicker">{t('home.guidesKicker')}</span>
+                  <h2 id="guides-title">{t('home.guidesTitle')}</h2>
+                </div>
+                <Link to={lp('/guides')}>{t('home.guidesCta')}</Link>
+              </div>
+              <p>{t('home.guidesText')}</p>
+              <div className="guide-cards home-guide-cards">
+                <Link className="guide-card" to={lp('/guides/build-mini-app')}>
+                  <strong>{t('guides.build.title')}</strong>
+                  <span>{t('guides.index.cardCta')}</span>
+                </Link>
+                <Link className="guide-card" to={lp('/guides/stars-payments')}>
+                  <strong>{t('guides.stars.title')}</strong>
+                  <span>{t('guides.index.cardCta')}</span>
+                </Link>
+                <Link className="guide-card" to={lp('/guides/stay-safe')}>
+                  <strong>{t('guides.safe.title')}</strong>
+                  <span>{t('guides.index.cardCta')}</span>
+                </Link>
+                <Link className="guide-card" to={lp('/guides/best-mini-apps')}>
+                  <strong>{t('guides.best.title')}</strong>
+                  <span>{t('guides.index.cardCta')}</span>
+                </Link>
+              </div>
+            </section>
+
             <section className="section-block seo-content" aria-labelledby="about-minibazaar-title">
               <div className="section-heading">
                 <div>
@@ -248,6 +277,7 @@ export function HomePage() {
               </div>
               <p>{t('home.seoP1')}</p>
               <p>{t('home.seoP2')}</p>
+              <p>{t('home.seoP4')}</p>
               <ul className="seo-category-links">
                 {categories.map((category) => (
                   <li key={category.slug}>

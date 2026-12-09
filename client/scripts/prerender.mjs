@@ -43,6 +43,23 @@ const faq = faqData.faqs;
 const faqAr = faqData.faqsAr;
 const shell = readFileSync(join(DIST_DIR, 'index.html'), 'utf8');
 
+/* Guide copy lives in the i18n dictionaries (single source of truth
+ * shared with the React pages). Parse them the same way check-i18n.mjs
+ * does so prerendered guide shells always match the SPA text. */
+function parseDict(file) {
+  const source = readFileSync(join(CLIENT_DIR, 'src/i18n', file), 'utf8');
+  const entries = {};
+  const pattern = /'((?:[^'\\]|\\.)*)':\s*'((?:[^'\\]|\\.)*)'/g;
+  let match;
+  while ((match = pattern.exec(source)) !== null) {
+    entries[match[1]] = match[2].replaceAll("\\'", "'").replaceAll('\\\\', '\\');
+  }
+  return entries;
+}
+
+const DICT = { fa: parseDict('fa.ts'), ar: parseDict('ar.ts') };
+const gt = (locale, key) => DICT[locale][key] || DICT.fa[key] || key;
+
 const apps = data.apps;
 const categories = data.categories;
 const categoryByName = new Map(categories.map((cat) => [cat.name, cat]));
@@ -289,8 +306,17 @@ ${topApps.map(appListItem).join('\n')}
 <p><a href="/browse">مشاهده همه مینی‌اپ‌های فارسی تلگرام</a></p>
 <h2>چرا مینی‌بازار؟</h2>
 <p>تلگرام پر از مینی‌اپ و ربات است، اما پیدا کردن نمونه‌های فارسیِ سالم میان انبوه ربات‌های جعلی آسان نیست. مینی‌بازار اپ‌های فارسی‌زبان را یکجا جمع می‌کند، برای هر کدام صفحه فارسی با اسکرین‌شات و نظر واقعی کاربران می‌سازد و ابزار بررسی کلاهبرداری دارد تا نام کاربری مشکوک را پیش از پرداخت چک کنید. توسعه‌دهندگان هم می‌توانند مینی‌اپ یا رباتشان را رایگان ثبت کنند و با استارز یا TON جایگاهشان را ارتقا دهند.</p>
+<p>${esc(gt('fa', 'home.seoP4'))}</p>
 <h2>پرسش‌های پرتکرار درباره مینی‌اپ‌های فارسی تلگرام</h2>
 ${faq.map((item) => `<h3>${esc(item.q)}</h3>\n<p>${esc(item.a)}</p>`).join('\n')}
+<h2>راهنمای مینی‌اپ‌های تلگرام</h2>
+<ul>
+<li><a href="/guides/build-mini-app">ساخت مینی‌اپ تلگرام؛ آموزش گام‌به‌گام</a></li>
+<li><a href="/guides/stars-payments">پرداخت با استارز تلگرام؛ خرید امن و فروش</a></li>
+<li><a href="/guides/stay-safe">تشخیص مینی‌اپ کلاهبرداری تلگرام</a></li>
+<li><a href="/guides/best-mini-apps">بهترین مینی‌اپ‌های تلگرام؛ انتخاب‌های فارسی و عربی</a></li>
+<li><a href="/guides">همه راهنماها</a></li>
+</ul>
 <h2>دسترسی سریع</h2>
 <ul>
 <li><a href="/browse">همه مینی‌اپ‌ها</a></li>
@@ -371,6 +397,12 @@ ${list.map(appListItem).join('\n')}
 <ul>
 ${categories.filter((c) => c.slug !== cat.slug).map((c) => `<li><a href="/category/${c.slug}">مینی‌اپ‌های ${esc(c.name)} تلگرام</a></li>`).join('\n')}
 </ul>
+<p>برای انتخاب مطمئن‌تر، <a href="/guides/best-mini-apps">راهنمای بهترین مینی‌اپ‌های تلگرام</a> و <a href="/guides/stay-safe">راهنمای تشخیص مینی‌اپ کلاهبرداری</a> را بخوانید و پیش از اتصال کیف پول نام کاربری ربات را با <a href="/scam-check">ابزار بررسی کلاهبرداری</a> چک کنید؛ اگر توسعه‌دهنده هستید، <a href="/guides/build-mini-app">آموزش ساخت مینی‌اپ تلگرام</a> مسیر ثبت رایگان اپ شما را نشان می‌دهد.</p>
+<h2>پرسش‌های پرتکرار درباره مینی‌اپ‌های ${esc(cat.name)}</h2>
+<h3>بهترین مینی‌اپ‌های ${esc(cat.name)} تلگرام کدام‌اند؟</h3>
+<p>در همین صفحه پرامتیازترین مینی‌اپ‌های ${esc(cat.name)} فارسی تلگرام را می‌بینید؛ رتبه‌بندی بر اساس تأیید مینی‌بازار، امتیاز نظر کاربران و رأی جامعه است. فهرست کامل بهترین‌ها در راهنمای بهترین مینی‌اپ‌های تلگرام مینی‌بازار آمده است.</p>
+<h3>چطور مینی‌اپ ${esc(cat.name)} امن را تشخیص دهم؟</h3>
+<p>نشان تأیید مینی‌بازار، نظر کاربران و تطبیق نام کاربری ربات با لینک رسمی سه نشانه اصلی‌اند. اگر اپی عبارت بازیابی کیف پول خواست، فوراً خارج شوید؛ راهنمای تشخیص مینی‌اپ کلاهبرداری چک‌لیست کامل را دارد و ابزار بررسی کلاهبرداری نام کاربری را رایگان چک می‌کند.</p>
 <p><a href="/browse">همه مینی‌اپ‌های فارسی تلگرام</a> · <a href="/">صفحه اصلی مینی‌بازار</a></p>`;
   writeShell(
     path,
@@ -381,6 +413,29 @@ ${categories.filter((c) => c.slug !== cat.slug).map((c) => `<li><a href="/catego
       body,
       jsonLd: [
         itemList(`مینی‌اپ‌های ${cat.name} تلگرام`, list, path),
+        {
+          '@context': 'https://schema.org',
+          '@type': 'FAQPage',
+          inLanguage: 'fa',
+          mainEntity: [
+            {
+              '@type': 'Question',
+              name: `بهترین مینی‌اپ‌های ${cat.name} تلگرام کدام‌اند؟`,
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: `در همین صفحه پرامتیازترین مینی‌اپ‌های ${cat.name} فارسی تلگرام را می‌بینید؛ رتبه‌بندی بر اساس تأیید مینی‌بازار، امتیاز نظر کاربران و رأی جامعه است. فهرست کامل بهترین‌ها در راهنمای بهترین مینی‌اپ‌های تلگرام مینی‌بازار آمده است.`,
+              },
+            },
+            {
+              '@type': 'Question',
+              name: `چطور مینی‌اپ ${cat.name} امن را تشخیص دهم؟`,
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: 'نشان تأیید مینی‌بازار، نظر کاربران و تطبیق نام کاربری ربات با لینک رسمی سه نشانه اصلی‌اند. اگر اپی عبارت بازیابی کیف پول خواست، فوراً خارج شوید؛ راهنمای تشخیص مینی‌اپ کلاهبرداری چک‌لیست کامل را دارد و ابزار بررسی کلاهبرداری نام کاربری را رایگان چک می‌کند.',
+              },
+            },
+          ],
+        },
         breadcrumbs([
           { name: 'مینی‌بازار', path: '/' },
           { name: 'همه مینی‌اپ‌ها', path: '/browse' },
@@ -442,7 +497,7 @@ ${app.link ? `<p><a href="${esc(app.link)}" rel="noopener">باز کردن ${esc
 ${related.map(appListItem).join('\n')}
 </ul>
 <p><a href="${catPath}">همه مینی‌اپ‌های ${esc(app.category)} تلگرام</a> · <a href="/browse">همه مینی‌اپ‌های فارسی</a> · <a href="/">صفحه اصلی مینی‌بازار</a></p>
-<p>پیش از پرداخت یا وصل کردن کیف پول در هر مینی‌اپی، نام کاربری ربات را در <a href="/scam-check">بررسی کلاهبرداری مینی‌بازار</a> چک کنید.</p>`;
+<p>پیش از پرداخت یا وصل کردن کیف پول در هر مینی‌اپی، نام کاربری ربات را در <a href="/scam-check">بررسی کلاهبرداری مینی‌بازار</a> چک کنید و <a href="/guides/stay-safe">راهنمای تشخیص مینی‌اپ کلاهبرداری</a> را بخوانید.</p>`;
   writeShell(
     path,
     buildShell({
@@ -589,6 +644,13 @@ ${page.bodyExtra || ''}
 <ul>
 ${categories.map((cat) => `<li><a href="/category/${cat.slug}">مینی‌اپ‌های ${esc(cat.name)} تلگرام</a></li>`).join('\n')}
 </ul>
+<h2>راهنمای مینی‌اپ‌های تلگرام</h2>
+<ul>
+<li><a href="/guides/build-mini-app">ساخت مینی‌اپ تلگرام؛ آموزش گام‌به‌گام</a></li>
+<li><a href="/guides/stars-payments">پرداخت با استارز تلگرام؛ خرید امن و فروش</a></li>
+<li><a href="/guides/stay-safe">تشخیص مینی‌اپ کلاهبرداری تلگرام</a></li>
+<li><a href="/guides/best-mini-apps">بهترین مینی‌اپ‌های تلگرام؛ انتخاب‌های فارسی و عربی</a></li>
+</ul>
 <p><a href="/browse">همه مینی‌اپ‌های فارسی تلگرام</a> · <a href="/">صفحه اصلی مینی‌بازار</a></p>`;
   writeShell(
     page.path,
@@ -612,6 +674,283 @@ ${categories.map((cat) => `<li><a href="/category/${cat.slug}">مینی‌اپ�
     }),
   );
 }
+
+/* ---------------- guides ----------------
+ * SEO guide articles (fa + ar). Structure mirrors
+ * client/src/pages/Guides.tsx; all copy comes from the i18n
+ * dictionaries parsed above. */
+
+const GUIDE_STRUCTURE = {
+  build: {
+    path: '/guides/build-mini-app',
+    sections: [
+      { h: 's1h', paras: ['s1p1'], list: ['s1l1', 's1l2', 's1l3', 's1l4'], after: ['s1p2'] },
+      { h: 's2h', paras: ['s2p1'], list: ['s2l1', 's2l2', 's2l3', 's2l4'], ordered: true, after: ['s2p2'] },
+      { h: 's3h', paras: ['s3p1', 's3p2', 's3p3'] },
+      { h: 's4h', paras: ['s4p1', 's4p2'] },
+      { h: 's5h', paras: ['s5p1', 's5p2'] },
+      { h: 's6h', paras: ['s6p1', 's6p2'] },
+      { h: 's7h', paras: ['s7p1', 's7p2'] },
+      { h: 's8h', paras: ['s8p1', 's8p2'] },
+    ],
+    ctaTo: '/submit',
+    ctaKey: 'footer.submitNew',
+    nextLinks: [
+      { to: '/guides/stars-payments', labelKey: 'guides.stars.short' },
+      { to: '/audit', labelKey: 'audit.footerLink' },
+      { to: '/promote', labelKey: 'footer.promote' },
+    ],
+  },
+  stars: {
+    path: '/guides/stars-payments',
+    sections: [
+      { h: 's1h', paras: ['s1p1', 's1p2'] },
+      { h: 's2h', paras: ['s2p1', 's2p2'] },
+      { h: 's3h', paras: ['s3p1', 's3p2'] },
+      { h: 's4h', paras: ['s4p1', 's4p2'] },
+      { h: 's5h', list: ['s5l1', 's5l2', 's5l3'], after: ['s5p1'] },
+      { h: 's6h', paras: ['s6p1', 's6p2'] },
+    ],
+    ctaTo: '/promote',
+    ctaKey: 'footer.promote',
+    nextLinks: [
+      { to: '/guides/build-mini-app', labelKey: 'guides.build.short' },
+      { to: '/guides/stay-safe', labelKey: 'guides.safe.short' },
+      { to: '/scam-check', labelKey: 'nav.scamCheck' },
+    ],
+  },
+  safe: {
+    path: '/guides/stay-safe',
+    sections: [
+      { h: 's1h', list: ['s1l1', 's1l2', 's1l3', 's1l4', 's1l5', 's1l6', 's1l7', 's1l8', 's1l9', 's1l10'], ordered: true },
+      { h: 's2h', list: ['s2l1', 's2l2', 's2l3', 's2l4', 's2l5'], ordered: true },
+      { h: 's3h', paras: ['s3p1', 's3p2'] },
+      { h: 's4h', list: ['s4l1', 's4l2', 's4l3', 's4l4', 's4l5'], ordered: true },
+      { h: 's5h', paras: ['s5p1', 's5p2'] },
+    ],
+    ctaTo: '/scam-check',
+    ctaKey: 'nav.scamCheck',
+    nextLinks: [
+      { to: '/guides/best-mini-apps', labelKey: 'guides.best.short' },
+      { to: '/audit', labelKey: 'audit.footerLink' },
+      { to: '/guides/stars-payments', labelKey: 'guides.stars.short' },
+    ],
+  },
+  best: {
+    path: '/guides/best-mini-apps',
+    sections: [],
+    ctaTo: '/submit',
+    ctaKey: 'footer.submitNew',
+    nextLinks: [
+      { to: '/guides/stay-safe', labelKey: 'guides.safe.short' },
+      { to: '/browse', labelKey: 'footer.discoverAll' },
+      { to: '/scam-check', labelKey: 'nav.scamCheck' },
+    ],
+  },
+};
+
+const GUIDE_SLUGS = Object.keys(GUIDE_STRUCTURE);
+const GUIDE_FAQ_COUNT = 5;
+
+function guideFaqLd(locale, slug) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    inLanguage: locale,
+    mainEntity: Array.from({ length: GUIDE_FAQ_COUNT }, (_, i) => i + 1).map((n) => ({
+      '@type': 'Question',
+      name: gt(locale, `guides.${slug}.faq${n}Q`),
+      acceptedAnswer: { '@type': 'Answer', text: gt(locale, `guides.${slug}.faq${n}A`) },
+    })),
+  };
+}
+
+function guideArticleLd(locale, slug, path) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: gt(locale, `guides.${slug}.title`),
+    description: gt(locale, `guides.${slug}.metaDesc`),
+    inLanguage: locale,
+    datePublished: '2026-12-09',
+    dateModified: BUILD_DATE,
+    author: { '@type': 'Organization', name: locale === 'ar' ? 'ميني بازار' : 'مینی‌بازار', url: SITE },
+    publisher: {
+      '@type': 'Organization',
+      name: locale === 'ar' ? 'ميني بازار' : 'مینی‌بازار',
+      url: SITE,
+      logo: { '@type': 'ImageObject', url: OG_IMAGE },
+    },
+    mainEntityOfPage: `${SITE}${path}`,
+    image: OG_IMAGE,
+  };
+}
+
+function guideFaqBody(locale, slug) {
+  return `<h2>${esc(gt(locale, 'guides.common.faqTitle'))}</h2>\n${Array.from({ length: GUIDE_FAQ_COUNT }, (_, i) => i + 1)
+    .map((n) => `<h3>${esc(gt(locale, `guides.${slug}.faq${n}Q`))}</h3>\n<p>${esc(gt(locale, `guides.${slug}.faq${n}A`))}</p>`)
+    .join('\n')}`;
+}
+
+function guideRelatedBody(locale, currentSlug) {
+  const prefix = locale === 'ar' ? '/ar' : '';
+  const links = GUIDE_SLUGS.filter((slug) => slug !== currentSlug)
+    .map((slug) => `<li><a href="${prefix}${GUIDE_STRUCTURE[slug].path}">${esc(gt(locale, `guides.${slug}.title`))}</a></li>`)
+    .join('\n');
+  return `<h2>${esc(gt(locale, 'guides.common.relatedTitle'))}</h2>\n<ul>\n${links}\n</ul>`;
+}
+
+function guideCtaBody(locale, def) {
+  const prefix = locale === 'ar' ? '/ar' : '';
+  const next = def.nextLinks
+    .map((link) => `<a href="${prefix}${link.to}">${esc(gt(locale, link.labelKey))}</a>`)
+    .join(' · ');
+  return `<h2>${esc(gt(locale, `guides.${def.slugKey}.ctaTitle`))}</h2>\n<p>${esc(gt(locale, `guides.${def.slugKey}.ctaText`))}</p>\n<p><a href="${prefix}${def.ctaTo}">${esc(gt(locale, def.ctaKey))}</a></p>\n<p>${next}</p>`;
+}
+
+function guideSectionsBody(locale, slug, sections) {
+  return sections
+    .map((section) => {
+      const paras = (section.paras || []).map((p) => `<p>${esc(gt(locale, `guides.${slug}.${p}`))}</p>`).join('\n');
+      const after = (section.after || []).map((p) => `<p>${esc(gt(locale, `guides.${slug}.${p}`))}</p>`).join('\n');
+      let list = '';
+      if (section.list) {
+        const tag = section.ordered ? 'ol' : 'ul';
+        list = `<${tag}>\n${section.list.map((item) => `<li>${esc(gt(locale, `guides.${slug}.${item}`))}</li>`).join('\n')}\n</${tag}>`;
+      }
+      return `<h2>${esc(gt(locale, `guides.${slug}.${section.h}`))}</h2>\n${paras}${list ? `\n${list}` : ''}${after ? `\n${after}` : ''}`;
+    })
+    .join('\n');
+}
+
+function rankedApps() {
+  const score = (app) => (app.verified ? 1000 : 0) + (app.reviewAverage || 0) * 100 + (app.upvotes || 0);
+  return [...apps].sort((a, b) => score(b) - score(a));
+}
+
+function bestListItem(app, locale) {
+  const prefix = locale === 'ar' ? '/ar' : '';
+  const paid = app.featured ? ` (${esc(gt(locale, 'guides.common.paidLabel'))})` : '';
+  const verified = app.verified ? ` — ${esc(gt(locale, 'common.verified'))}` : '';
+  return `<li><a href="${prefix}/app/${app.slug}"><strong>${esc(app.nameFa)}</strong></a>${verified}${paid} — ${esc(app.shortFa)}</li>`;
+}
+
+function writeGuideShells(locale) {
+  const prefix = locale === 'ar' ? '/ar' : '';
+  const brand = locale === 'ar' ? 'ميني بازار' : 'مینی‌بازار';
+  const homePath = locale === 'ar' ? '/ar/' : '/';
+
+  /* guides index */
+  const indexPath = `${prefix}/guides`;
+  const indexBody = `
+${breadcrumbNav([{ name: brand, path: homePath }, { name: gt(locale, 'guides.common.breadcrumbGuides'), path: indexPath }], locale)}
+<h1>${esc(gt(locale, 'guides.index.title'))}</h1>
+<p>${esc(gt(locale, 'guides.index.subtitle'))}</p>
+<ul>
+${GUIDE_SLUGS.map((slug) => `<li><a href="${prefix}${GUIDE_STRUCTURE[slug].path}"><strong>${esc(gt(locale, `guides.${slug}.title`))}</strong></a> — ${esc(gt(locale, `guides.${slug}.subtitle`))}</li>`).join('\n')}
+</ul>
+<p><a href="${prefix}/browse">${esc(gt(locale, 'footer.discoverAll'))}</a> · <a href="${homePath}">${esc(brand)}</a></p>`;
+  writeShell(
+    indexPath,
+    buildShell({
+      path: indexPath,
+      locale,
+      title: gt(locale, 'guides.index.metaTitle'),
+      description: gt(locale, 'guides.index.metaDesc'),
+      body: indexBody,
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: gt(locale, 'guides.index.title'),
+          url: `${SITE}${indexPath}`,
+          inLanguage: locale,
+          isPartOf: { '@type': 'WebSite', name: brand, url: SITE },
+        },
+        breadcrumbs([
+          { name: brand, path: homePath },
+          { name: gt(locale, 'guides.common.breadcrumbGuides'), path: indexPath },
+        ]),
+      ],
+    }),
+  );
+
+  for (const slug of GUIDE_SLUGS) {
+    const def = { ...GUIDE_STRUCTURE[slug], slugKey: slug };
+    const path = `${prefix}${def.path}`;
+    let middle = '';
+    const extraLd = [];
+    if (slug === 'best') {
+      const ranked = rankedApps();
+      const top = ranked.slice(0, 10);
+      const byCategory = categories
+        .map((cat) => {
+          const list = ranked.filter((app) => app.category === cat.name).slice(0, 3);
+          if (!list.length) return '';
+          const catName = locale === 'ar' ? AR_CATEGORY[cat.slug]?.name || cat.name : cat.name;
+          return `<h3><a href="${prefix}/category/${cat.slug}">${esc(catName)}</a></h3>\n<ol>\n${list.map((app) => bestListItem(app, locale)).join('\n')}\n</ol>`;
+        })
+        .join('\n');
+      middle = `
+<h2>${esc(gt(locale, 'guides.best.methodTitle'))}</h2>
+<p>${esc(gt(locale, 'guides.best.methodP'))}</p>
+<h2>${esc(gt(locale, 'guides.common.topOverall'))}</h2>
+<ol>
+${top.map((app) => bestListItem(app, locale)).join('\n')}
+</ol>
+<h2>${esc(gt(locale, 'guides.common.byCategory'))}</h2>
+${byCategory}
+<h2>${esc(gt(locale, 'guides.best.picksTitle'))}</h2>
+<p>${esc(gt(locale, 'guides.best.picksP1'))}</p>
+<p>${esc(gt(locale, 'guides.best.picksP2'))}</p>
+<h2>${esc(gt(locale, 'guides.best.chooseTitle'))}</h2>
+<p>${esc(gt(locale, 'guides.best.chooseP'))}</p>`;
+      extraLd.push(itemList(gt(locale, 'guides.best.title'), top, path, locale));
+    } else {
+      middle = guideSectionsBody(locale, slug, def.sections);
+    }
+    const body = `
+${breadcrumbNav(
+  [
+    { name: brand, path: homePath },
+    { name: gt(locale, 'guides.common.breadcrumbGuides'), path: indexPath },
+    { name: gt(locale, `guides.${slug}.short`), path },
+  ],
+  locale,
+)}
+<h1>${esc(gt(locale, `guides.${slug}.title`))}</h1>
+<p>${esc(gt(locale, `guides.${slug}.subtitle`))}</p>
+<p>${esc(gt(locale, `guides.${slug}.intro1`))}</p>
+<p>${esc(gt(locale, `guides.${slug}.intro2`))}</p>
+${middle}
+${guideFaqBody(locale, slug)}
+${guideRelatedBody(locale, slug)}
+${guideCtaBody(locale, def)}`;
+    writeShell(
+      path,
+      buildShell({
+        path,
+        locale,
+        title: gt(locale, `guides.${slug}.metaTitle`),
+        description: gt(locale, `guides.${slug}.metaDesc`),
+        body,
+        ogType: 'article',
+        jsonLd: [
+          guideArticleLd(locale, slug, path),
+          guideFaqLd(locale, slug),
+          ...extraLd,
+          breadcrumbs([
+            { name: brand, path: homePath },
+            { name: gt(locale, 'guides.common.breadcrumbGuides'), path: indexPath },
+            { name: gt(locale, `guides.${slug}.short`), path },
+          ]),
+        ],
+      }),
+    );
+  }
+}
+
+writeGuideShells('fa');
 
 /* ---------------- private: /my-apps (noindex) ---------------- */
 
@@ -673,8 +1012,17 @@ ${topApps.map((app) => appListItem(app, 'ar')).join('\n')}
 <p><a href="/ar/browse">شاهد جميع تطبيقات تيليغرام المصغّرة بالفارسية</a></p>
 <h2>لماذا ميني بازار؟</h2>
 <p>تيليغرام مليء بالتطبيقات المصغّرة والبوتات، لكن العثور على النماذج الفارسية السليمة بين كمٍّ هائل من البوتات المزيّفة ليس سهلًا. يجمع ميني بازار التطبيقات الناطقة بالفارسية في مكان واحد، ويبني لكل منها صفحة بالفارسية بلقطات شاشة وآراء حقيقية من المستخدمين، وله أداة فحص احتيال لفحص اسم المستخدم المشبوه قبل الدفع. يمكن للمطوّرين أيضًا إضافة تطبيقاتهم المصغّرة أو بوتاتهم مجانًا وترقية مواضعهم بالنجوم أو TON.</p>
+<p>${esc(gt('ar', 'home.seoP4'))}</p>
 <h2>الأسئلة الشائعة حول تطبيقات تيليغرام المصغّرة بالفارسية</h2>
 ${faqAr.map((item) => `<h3>${esc(item.q)}</h3>\n<p>${esc(item.a)}</p>`).join('\n')}
+<h2>دليل تطبيقات تيليغرام المصغّرة</h2>
+<ul>
+<li><a href="/ar/guides/build-mini-app">إنشاء تطبيق تيليغرام مصغّر؛ دليل خطوة بخطوة</a></li>
+<li><a href="/ar/guides/stars-payments">الدفع بنجوم تيليغرام؛ الشراء الآمن والبيع</a></li>
+<li><a href="/ar/guides/stay-safe">كشف تطبيقات تيليغرام الاحتيالية</a></li>
+<li><a href="/ar/guides/best-mini-apps">أفضل تطبيقات تيليغرام المصغّرة؛ مختارات عربية وفارسية</a></li>
+<li><a href="/ar/guides">جميع الأدلة</a></li>
+</ul>
 <h2>وصول سريع</h2>
 <ul>
 <li><a href="/ar/browse">جميع التطبيقات المصغّرة</a></li>
@@ -755,6 +1103,12 @@ ${list.map((app) => appListItem(app, 'ar')).join('\n')}
 <ul>
 ${categories.filter((c) => c.slug !== cat.slug).map((c) => `<li><a href="/ar/category/${c.slug}">تطبيقات تيليغرام المصغّرة في ${esc(AR_CATEGORY[c.slug]?.name || c.name)}</a></li>`).join('\n')}
 </ul>
+<p>لاختيار أكثر أمانًا، اقرأ <a href="/ar/guides/best-mini-apps">دليل أفضل تطبيقات تيليغرام المصغّرة</a> و<a href="/ar/guides/stay-safe">دليل كشف التطبيقات الاحتيالية</a> وافحص اسم مستخدم البوت في <a href="/ar/scam-check">أداة فحص الاحتيال</a> قبل ربط محفظتك؛ وإن كنت مطوّرًا، يريك <a href="/ar/guides/build-mini-app">دليل إنشاء تطبيق تيليغرام مصغّر</a> طريق الإضافة المجانية.</p>
+<h2>الأسئلة الشائعة حول تطبيقات ${esc(arName)} المصغّرة</h2>
+<h3>ما أفضل تطبيقات تيليغرام المصغّرة في ${esc(arName)}؟</h3>
+<p>تشاهد في هذه الصفحة أعلى تطبيقات ${esc(arName)} المصغّرة بالفارسية تقييمًا في تيليغرام؛ يعتمد الترتيب على توثيق ميني بازار وتقييم آراء المستخدمين وأصوات المجتمع. تجد القائمة الكاملة للأفضل في دليل أفضل تطبيقات تيليغرام المصغّرة في ميني بازار.</p>
+<h3>كيف أميّز تطبيق ${esc(arName)} مصغّرًا آمنًا؟</h3>
+<p>شارة توثيق ميني بازار وآراء المستخدمين ومطابقة اسم مستخدم البوت مع الرابط الرسمي هي العلامات الثلاث الرئيسية. إن طلب تطبيق عبارة استرداد محفظتك فاخرج فورًا؛ يضمّ دليل كشف التطبيقات الاحتيالية القائمة الكاملة وتفحص أداة فحص الاحتيال اسم المستخدم مجانًا.</p>
 <p><a href="/ar/browse">جميع تطبيقات تيليغرام المصغّرة بالفارسية</a> · <a href="/ar/">الصفحة الرئيسية لميني بازار</a></p>`;
   writeShell(
     path,
@@ -766,6 +1120,29 @@ ${categories.filter((c) => c.slug !== cat.slug).map((c) => `<li><a href="/ar/cat
       body,
       jsonLd: [
         itemList(`تطبيقات تيليغرام المصغّرة في ${arName}`, list, path, 'ar'),
+        {
+          '@context': 'https://schema.org',
+          '@type': 'FAQPage',
+          inLanguage: 'ar',
+          mainEntity: [
+            {
+              '@type': 'Question',
+              name: `ما أفضل تطبيقات تيليغرام المصغّرة في ${arName}؟`,
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: `تشاهد في هذه الصفحة أعلى تطبيقات ${arName} المصغّرة بالفارسية تقييمًا في تيليغرام؛ يعتمد الترتيب على توثيق ميني بازار وتقييم آراء المستخدمين وأصوات المجتمع. تجد القائمة الكاملة للأفضل في دليل أفضل تطبيقات تيليغرام المصغّرة في ميني بازار.`,
+              },
+            },
+            {
+              '@type': 'Question',
+              name: `كيف أميّز تطبيق ${arName} مصغّرًا آمنًا؟`,
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: 'شارة توثيق ميني بازار وآراء المستخدمين ومطابقة اسم مستخدم البوت مع الرابط الرسمي هي العلامات الثلاث الرئيسية. إن طلب تطبيق عبارة استرداد محفظتك فاخرج فورًا؛ يضمّ دليل كشف التطبيقات الاحتيالية القائمة الكاملة وتفحص أداة فحص الاحتيال اسم المستخدم مجانًا.',
+              },
+            },
+          ],
+        },
         breadcrumbs([
           { name: 'ميني بازار', path: '/ar/' },
           { name: 'جميع التطبيقات المصغّرة', path: '/ar/browse' },
@@ -820,7 +1197,7 @@ ${app.link ? `<p><a href="${esc(app.link)}" rel="noopener">فتح ${esc(app.name
 ${related.map((rel) => appListItem(rel, 'ar')).join('\n')}
 </ul>
 <p><a href="${catPath}">جميع تطبيقات تيليغرام المصغّرة في ${esc(arCatName)}</a> · <a href="/ar/browse">جميع التطبيقات المصغّرة بالفارسية</a> · <a href="/ar/">الصفحة الرئيسية لميني بازار</a></p>
-<p>قبل الدفع أو ربط محفظتك في أي تطبيق مصغّر، افحص اسم مستخدم البوت في <a href="/ar/scam-check">فحص الاحتيال في ميني بازار</a>.</p>`;
+<p>قبل الدفع أو ربط محفظتك في أي تطبيق مصغّر، افحص اسم مستخدم البوت في <a href="/ar/scam-check">فحص الاحتيال في ميني بازار</a> واقرأ <a href="/ar/guides/stay-safe">دليل كشف تطبيقات تيليغرام الاحتيالية</a>.</p>`;
   writeShell(
     path,
     buildShell({
@@ -966,6 +1343,13 @@ ${page.bodyExtra || ''}
 <ul>
 ${categories.map((cat) => `<li><a href="/ar/category/${cat.slug}">تطبيقات تيليغرام المصغّرة في ${esc(AR_CATEGORY[cat.slug]?.name || cat.name)}</a></li>`).join('\n')}
 </ul>
+<h2>دليل تطبيقات تيليغرام المصغّرة</h2>
+<ul>
+<li><a href="/ar/guides/build-mini-app">إنشاء تطبيق تيليغرام مصغّر؛ دليل خطوة بخطوة</a></li>
+<li><a href="/ar/guides/stars-payments">الدفع بنجوم تيليغرام؛ الشراء الآمن والبيع</a></li>
+<li><a href="/ar/guides/stay-safe">كشف تطبيقات تيليغرام الاحتيالية</a></li>
+<li><a href="/ar/guides/best-mini-apps">أفضل تطبيقات تيليغرام المصغّرة؛ مختارات عربية وفارسية</a></li>
+</ul>
 <p><a href="/ar/browse">جميع تطبيقات تيليغرام المصغّرة بالفارسية</a> · <a href="/ar/">الصفحة الرئيسية لميني بازار</a></p>`;
   writeShell(
     page.path,
@@ -990,6 +1374,8 @@ ${categories.map((cat) => `<li><a href="/ar/category/${cat.slug}">تطبيقات
     }),
   );
 }
+
+writeGuideShells('ar');
 
 writeShell(
   '/ar/my-apps',
@@ -1067,6 +1453,13 @@ const sitemapEntries = [
     changefreq: 'monthly',
     priority: page.priority || '0.5',
   })),
+  { path: '/guides', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.8' },
+  ...GUIDE_SLUGS.map((slug) => ({
+    path: GUIDE_STRUCTURE[slug].path,
+    lastmod: BUILD_DATE,
+    changefreq: 'weekly',
+    priority: '0.8',
+  })),
   { path: '/ar/', lastmod: BUILD_DATE, changefreq: 'daily', priority: '1.0' },
   { path: '/ar/browse', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.9' },
   ...categories.map((cat) => ({
@@ -1087,6 +1480,13 @@ const sitemapEntries = [
     lastmod: BUILD_DATE,
     changefreq: 'monthly',
     priority: page.priority || '0.5',
+  })),
+  { path: '/ar/guides', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.8' },
+  ...GUIDE_SLUGS.map((slug) => ({
+    path: `/ar${GUIDE_STRUCTURE[slug].path}`,
+    lastmod: BUILD_DATE,
+    changefreq: 'weekly',
+    priority: '0.8',
   })),
 ];
 

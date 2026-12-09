@@ -1033,6 +1033,35 @@ button.pricing-card { cursor: pointer; }
 .audit-final-cta { justify-items: center; text-align: center; }
 .audit-final-cta p { max-width: 560px; }
 .developer-panel-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* Guides (SEO articles) */
+.guide-breadcrumb { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; color: var(--muted); font-size: .92rem; margin-bottom: 18px; }
+.guide-breadcrumb a { color: var(--teal-dark); font-weight: 700; }
+.guide-article { max-width: 820px; }
+.guide-article p { line-height: 2.05; color: #2c3345; font-size: 1.02rem; }
+.guide-section { margin-top: 34px; }
+.guide-section h2 { margin: 0 0 12px; line-height: 1.6; }
+.guide-list { line-height: 2.05; color: #2c3345; padding-inline-start: 22px; display: grid; gap: 8px; margin: 10px 0; }
+.guide-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.guide-card {
+  display: grid; gap: 8px; align-content: start;
+  padding: 18px; border: 1px solid var(--line); border-radius: 18px;
+  background: #fff; box-shadow: var(--shadow-sm); color: inherit;
+}
+.guide-card strong { font-size: 1.05rem; line-height: 1.7; }
+.guide-card p { margin: 0; color: var(--muted); line-height: 1.9; font-size: .95rem; }
+.guide-card span:last-child { color: var(--teal-dark); font-weight: 800; }
+.guide-cta-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.guide-rank-wrap { position: relative; display: grid; }
+.paid-chip {
+  position: absolute; top: 10px; inset-inline-start: 10px; z-index: 2;
+  background: #fef3c7; color: #92400e; border: 1px solid #fcd34d;
+  font-size: .72rem; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+}
+.guide-category-block { margin-top: 22px; }
+.guide-category-block h3 { margin: 0 0 12px; }
+.guide-category-block h3 a { color: var(--teal-dark); }
+.home-guide-cards { margin-top: 18px; }
 .scam-audit-promo { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
 .scam-audit-promo h3 { margin: 0 0 8px; }
 .scam-audit-promo p { margin: 0 0 10px; line-height: 2; }

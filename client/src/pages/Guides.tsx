@@ -1,0 +1,397 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { AppCard } from '../components/AppCard';
+import { ErrorState, LoadingState } from '../components/States';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/fa';
+import { fetchApps, fetchCategories } from '../lib/api';
+import type { CategorySummary, MarketplaceApp } from '../types';
+
+type GuideSlug = 'build' | 'stars' | 'safe' | 'best';
+
+interface GuideSection {
+  h: string;
+  paras?: string[];
+  list?: string[];
+  ordered?: boolean;
+}
+
+interface GuideDef {
+  slug: GuideSlug;
+  path: string;
+  sections: GuideSection[];
+  faqCount: number;
+  ctaTo: string;
+  ctaKey: MessageKey;
+  nextLinks: { to: string; labelKey: MessageKey }[];
+}
+
+const GUIDE_DEFS: GuideDef[] = [
+  {
+    slug: 'build',
+    path: '/guides/build-mini-app',
+    sections: [
+      { h: 's1h', paras: ['s1p1'], list: ['s1l1', 's1l2', 's1l3', 's1l4'] },
+      { h: 's2h', paras: ['s2p1'], list: ['s2l1', 's2l2', 's2l3', 's2l4'], ordered: true },
+      { h: 's3h', paras: ['s3p1', 's3p2', 's3p3'] },
+      { h: 's4h', paras: ['s4p1', 's4p2'] },
+      { h: 's5h', paras: ['s5p1', 's5p2'] },
+      { h: 's6h', paras: ['s6p1', 's6p2'] },
+      { h: 's7h', paras: ['s7p1', 's7p2'] },
+      { h: 's8h', paras: ['s8p1', 's8p2'] },
+    ],
+    faqCount: 5,
+    ctaTo: '/submit',
+    ctaKey: 'footer.submitNew',
+    nextLinks: [
+      { to: '/guides/stars-payments', labelKey: 'guides.stars.short' },
+      { to: '/audit', labelKey: 'audit.footerLink' },
+      { to: '/promote', labelKey: 'footer.promote' },
+    ],
+  },
+  {
+    slug: 'stars',
+    path: '/guides/stars-payments',
+    sections: [
+      { h: 's1h', paras: ['s1p1', 's1p2'] },
+      { h: 's2h', paras: ['s2p1', 's2p2'] },
+      { h: 's3h', paras: ['s3p1', 's3p2'] },
+      { h: 's4h', paras: ['s4p1', 's4p2'] },
+      { h: 's5h', list: ['s5l1', 's5l2', 's5l3'] },
+      { h: 's6h', paras: ['s6p1', 's6p2'] },
+    ],
+    faqCount: 5,
+    ctaTo: '/promote',
+    ctaKey: 'footer.promote',
+    nextLinks: [
+      { to: '/guides/build-mini-app', labelKey: 'guides.build.short' },
+      { to: '/guides/stay-safe', labelKey: 'guides.safe.short' },
+      { to: '/scam-check', labelKey: 'nav.scamCheck' },
+    ],
+  },
+  {
+    slug: 'safe',
+    path: '/guides/stay-safe',
+    sections: [
+      { h: 's1h', list: ['s1l1', 's1l2', 's1l3', 's1l4', 's1l5', 's1l6', 's1l7', 's1l8', 's1l9', 's1l10'], ordered: true },
+      { h: 's2h', list: ['s2l1', 's2l2', 's2l3', 's2l4', 's2l5'], ordered: true },
+      { h: 's3h', paras: ['s3p1', 's3p2'] },
+      { h: 's4h', list: ['s4l1', 's4l2', 's4l3', 's4l4', 's4l5'], ordered: true },
+      { h: 's5h', paras: ['s5p1', 's5p2'] },
+    ],
+    faqCount: 5,
+    ctaTo: '/scam-check',
+    ctaKey: 'nav.scamCheck',
+    nextLinks: [
+      { to: '/guides/best-mini-apps', labelKey: 'guides.best.short' },
+      { to: '/audit', labelKey: 'audit.footerLink' },
+      { to: '/guides/stars-payments', labelKey: 'guides.stars.short' },
+    ],
+  },
+];
+
+const BEST_DEF: GuideDef = {
+  slug: 'best',
+  path: '/guides/best-mini-apps',
+  sections: [],
+  faqCount: 5,
+  ctaTo: '/submit',
+  ctaKey: 'footer.submitNew',
+  nextLinks: [
+    { to: '/guides/stay-safe', labelKey: 'guides.safe.short' },
+    { to: '/browse', labelKey: 'footer.discoverAll' },
+    { to: '/scam-check', labelKey: 'nav.scamCheck' },
+  ],
+};
+
+const ALL_GUIDES: GuideDef[] = [...GUIDE_DEFS, BEST_DEF];
+
+function gk(slug: GuideSlug, suffix: string): MessageKey {
+  return `guides.${slug}.${suffix}` as MessageKey;
+}
+
+function usePageMeta(titleKey: MessageKey, descKey: MessageKey) {
+  const { t, locale } = useI18n();
+  useEffect(() => {
+    document.title = t(titleKey);
+    const meta = document.querySelector('meta[name="description"]');
+    if (meta) meta.setAttribute('content', t(descKey));
+  }, [t, locale, titleKey, descKey]);
+}
+
+function GuideBreadcrumb({ currentKey }: { currentKey: MessageKey }) {
+  const { t, lp } = useI18n();
+  return (
+    <nav className="guide-breadcrumb" aria-label={t('guides.common.breadcrumbGuides')}>
+      <Link to={lp('/')}>{t('brand.name')}</Link>
+      <span aria-hidden="true"> › </span>
+      <Link to={lp('/guides')}>{t('guides.common.breadcrumbGuides')}</Link>
+      <span aria-hidden="true"> › </span>
+      <span aria-current="page">{t(currentKey)}</span>
+    </nav>
+  );
+}
+
+function GuideFaq({ slug, count }: { slug: GuideSlug; count: number }) {
+  const { t } = useI18n();
+  return (
+    <section className="guide-section seo-faq" aria-labelledby={`guide-faq-${slug}`}>
+      <h2 id={`guide-faq-${slug}`}>{t('guides.common.faqTitle')}</h2>
+      {Array.from({ length: count }, (_, i) => i + 1).map((n) => (
+        <details className="faq-item" key={n}>
+          <summary>{t(gk(slug, `faq${n}Q`))}</summary>
+          <p>{t(gk(slug, `faq${n}A`))}</p>
+        </details>
+      ))}
+    </section>
+  );
+}
+
+function RelatedGuides({ current }: { current: GuideSlug }) {
+  const { t, lp } = useI18n();
+  return (
+    <section className="guide-section" aria-labelledby="guide-related-title">
+      <h2 id="guide-related-title">{t('guides.common.relatedTitle')}</h2>
+      <div className="guide-cards">
+        {ALL_GUIDES.filter((guide) => guide.slug !== current).map((guide) => (
+          <Link className="guide-card" key={guide.slug} to={lp(guide.path)}>
+            <strong>{t(gk(guide.slug, 'short'))}</strong>
+            <span>{t('guides.index.cardCta')}</span>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function GuideCta({ def }: { def: GuideDef }) {
+  const { t, lp } = useI18n();
+  return (
+    <section className="audit-hero-card audit-final-cta guide-cta">
+      <h2>{t(gk(def.slug, 'ctaTitle'))}</h2>
+      <p>{t(gk(def.slug, 'ctaText'))}</p>
+      <div className="guide-cta-actions">
+        <Link className="button button-primary" to={lp(def.ctaTo)}>
+          {t(def.ctaKey)}
+        </Link>
+        {def.nextLinks.map((link) => (
+          <Link className="button button-secondary" key={link.to} to={lp(link.to)}>
+            {t(link.labelKey)}
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function GuideArticlePage({ slug }: { slug: 'build' | 'stars' | 'safe' }) {
+  const { t } = useI18n();
+  const def = GUIDE_DEFS.find((guide) => guide.slug === slug) as GuideDef;
+  usePageMeta(gk(slug, 'metaTitle'), gk(slug, 'metaDesc'));
+  return (
+    <main className="container page-main guide-page">
+      <GuideBreadcrumb currentKey={gk(slug, 'short')} />
+      <div className="page-heading narrow">
+        <span className="section-kicker">{t(gk(slug, 'kicker'))}</span>
+        <h1>{t(gk(slug, 'title'))}</h1>
+        <p>{t(gk(slug, 'subtitle'))}</p>
+      </div>
+
+      <article className="guide-article">
+        <p>{t(gk(slug, 'intro1'))}</p>
+        <p>{t(gk(slug, 'intro2'))}</p>
+        {def.sections.map((section) => (
+          <section className="guide-section" key={section.h} aria-labelledby={`guide-${slug}-${section.h}`}>
+            <h2 id={`guide-${slug}-${section.h}`}>{t(gk(slug, section.h))}</h2>
+            {section.paras?.map((para) => (
+              <p key={para}>{t(gk(slug, para))}</p>
+            ))}
+            {section.list &&
+              (section.ordered ? (
+                <ol className="guide-list">
+                  {section.list.map((item) => (
+                    <li key={item}>{t(gk(slug, item))}</li>
+                  ))}
+                </ol>
+              ) : (
+                <ul className="guide-list">
+                  {section.list.map((item) => (
+                    <li key={item}>{t(gk(slug, item))}</li>
+                  ))}
+                </ul>
+              ))}
+            {slug === 'build' && section.h === 's1h' && <p>{t(gk(slug, 's1p2'))}</p>}
+            {slug === 'build' && section.h === 's2h' && <p>{t(gk(slug, 's2p2'))}</p>}
+            {slug === 'stars' && section.h === 's5h' && <p>{t(gk(slug, 's5p1'))}</p>}
+          </section>
+        ))}
+      </article>
+
+      <GuideFaq slug={slug} count={def.faqCount} />
+      <RelatedGuides current={slug} />
+      <GuideCta def={def} />
+    </main>
+  );
+}
+
+export function GuidesIndexPage() {
+  const { t, lp } = useI18n();
+  usePageMeta('guides.index.metaTitle', 'guides.index.metaDesc');
+  return (
+    <main className="container page-main guide-page">
+      <nav className="guide-breadcrumb" aria-label={t('guides.common.breadcrumbGuides')}>
+        <Link to={lp('/')}>{t('brand.name')}</Link>
+        <span aria-hidden="true"> › </span>
+        <span aria-current="page">{t('guides.common.breadcrumbGuides')}</span>
+      </nav>
+      <div className="page-heading narrow">
+        <span className="section-kicker">{t('guides.index.kicker')}</span>
+        <h1>{t('guides.index.title')}</h1>
+        <p>{t('guides.index.subtitle')}</p>
+      </div>
+      <div className="guide-cards guide-cards-large">
+        {ALL_GUIDES.map((guide) => (
+          <Link className="guide-card" key={guide.slug} to={lp(guide.path)}>
+            <span className="section-kicker">{t(gk(guide.slug, 'kicker'))}</span>
+            <strong>{t(gk(guide.slug, 'title'))}</strong>
+            <p>{t(gk(guide.slug, 'subtitle'))}</p>
+            <span>{t('guides.index.cardCta')}</span>
+          </Link>
+        ))}
+      </div>
+    </main>
+  );
+}
+
+function rankScore(app: MarketplaceApp): number {
+  return (app.verified ? 1000 : 0) + (app.reviewAverage || app.rating || 0) * 100 + app.upvotes;
+}
+
+function isPaid(app: MarketplaceApp): boolean {
+  const now = Date.now();
+  const active = (until: string | null) => Boolean(until && Date.parse(until) > now);
+  return (app.featured && active(app.featuredUntil)) || active(app.heroUntil) || active(app.categoryTopUntil);
+}
+
+export function BestMiniAppsPage() {
+  const { t, lp, categoryName, errorMessage } = useI18n();
+  usePageMeta('guides.best.metaTitle', 'guides.best.metaDesc');
+  const [apps, setApps] = useState<MarketplaceApp[]>([]);
+  const [categories, setCategories] = useState<CategorySummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError('');
+    Promise.all([fetchApps({ sort: 'top' }), fetchCategories(false)])
+      .then(([appRows, categoryRows]) => {
+        if (cancelled) return;
+        setApps(appRows);
+        setCategories(categoryRows);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(errorMessage(err, 'home.loadError'));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reloadKey]);
+
+  const ranked = useMemo(() => [...apps].sort((a, b) => rankScore(b) - rankScore(a)), [apps]);
+  const topOverall = ranked.slice(0, 8);
+
+  return (
+    <main className="container page-main guide-page">
+      <GuideBreadcrumb currentKey="guides.best.short" />
+      <div className="page-heading narrow">
+        <span className="section-kicker">{t('guides.best.kicker')}</span>
+        <h1>{t('guides.best.title')}</h1>
+        <p>{t('guides.best.subtitle')}</p>
+      </div>
+
+      <article className="guide-article">
+        <p>{t('guides.best.intro1')}</p>
+        <p>{t('guides.best.intro2')}</p>
+        <section className="guide-section" aria-labelledby="best-method-title">
+          <h2 id="best-method-title">{t('guides.best.methodTitle')}</h2>
+          <p>{t('guides.best.methodP')}</p>
+        </section>
+      </article>
+
+      {loading && <LoadingState message={t('home.loading')} />}
+      {!loading && error && <ErrorState message={error} onRetry={() => setReloadKey((key) => key + 1)} />}
+
+      {!loading && !error && (
+        <>
+          <section className="section-block" aria-labelledby="best-top-title">
+            <div className="section-heading">
+              <div>
+                <span className="section-kicker">{t('guides.best.kicker')}</span>
+                <h2 id="best-top-title">{t('guides.common.topOverall')}</h2>
+              </div>
+            </div>
+            <div className="app-grid">
+              {topOverall.map((app) => (
+                <div className="guide-rank-wrap" key={app.id}>
+                  {isPaid(app) && <span className="paid-chip">{t('guides.common.paidLabel')}</span>}
+                  <AppCard app={app} featured={isPaid(app)} />
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="section-block" aria-labelledby="best-by-category-title">
+            <div className="section-heading">
+              <div>
+                <span className="section-kicker">{t('guides.best.kicker')}</span>
+                <h2 id="best-by-category-title">{t('guides.common.byCategory')}</h2>
+              </div>
+            </div>
+            {categories.map((category) => {
+              const list = ranked.filter((app) => app.category === category.name).slice(0, 3);
+              if (!list.length) return null;
+              return (
+                <div className="guide-category-block" key={category.slug}>
+                  <h3>
+                    <Link to={lp(`/category/${category.slug}`)}>{categoryName(category.slug, category.name)}</Link>
+                  </h3>
+                  <div className="app-grid">
+                    {list.map((app) => (
+                      <div className="guide-rank-wrap" key={app.id}>
+                        {isPaid(app) && <span className="paid-chip">{t('guides.common.paidLabel')}</span>}
+                        <AppCard app={app} featured={isPaid(app)} />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+        </>
+      )}
+
+      <article className="guide-article">
+        <section className="guide-section" aria-labelledby="best-picks-title">
+          <h2 id="best-picks-title">{t('guides.best.picksTitle')}</h2>
+          <p>{t('guides.best.picksP1')}</p>
+          <p>{t('guides.best.picksP2')}</p>
+        </section>
+        <section className="guide-section" aria-labelledby="best-choose-title">
+          <h2 id="best-choose-title">{t('guides.best.chooseTitle')}</h2>
+          <p>{t('guides.best.chooseP')}</p>
+        </section>
+      </article>
+
+      <GuideFaq slug="best" count={BEST_DEF.faqCount} />
+      <RelatedGuides current="best" />
+      <GuideCta def={BEST_DEF} />
+    </main>
+  );
+}

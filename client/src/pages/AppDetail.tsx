@@ -18,7 +18,7 @@ function ReviewStars({ value }: { value: number }) {
 }
 
 export function AppDetailPage() {
-  const { locale, t, lp, categoryNameByFa, serverMessage, errorMessage } = useI18n();
+  const { locale, t, lp, categoryNameByFa, categorySlugByFa, serverMessage, errorMessage } = useI18n();
   const { slug = '' } = useParams();
   const [app, setApp] = useState<AppDetailType | null>(null);
   const [loading, setLoading] = useState(true);
@@ -212,6 +212,8 @@ export function AppDetailPage() {
             <h2>{t('detail.safetyTitle')}</h2>
             <p>{t('detail.safetyText')}</p>
             <Link to={lp(`/scam-check?username=${encodeURIComponent(app.username)}`)}>{t('detail.scamCheckLink')}</Link>
+            {' · '}
+            <Link to={lp('/guides/stay-safe')}>{t('detail.safetyGuideLink')}</Link>
           </section>
 
           <section className="reviews-section" aria-labelledby="reviews-title">
@@ -313,7 +315,7 @@ export function AppDetailPage() {
             <div><dt>{t('detail.infoPersian')}</dt><dd>{app.supportsPersian ? t('detail.yes') : t('detail.no')}</dd></div>
             <div><dt>{t('detail.infoOrigin')}</dt><dd>{t(app.origin === 'iran' ? 'common.originIran' : 'common.originGlobal')}</dd></div>
             <div><dt>{t('detail.infoLanguages')}</dt><dd>{languageLabelLocale(locale, app.languages)}</dd></div>
-            <div><dt>{t('detail.infoCategory')}</dt><dd>{categoryNameByFa(app.category)}</dd></div>
+            <div><dt>{t('detail.infoCategory')}</dt><dd>{categorySlugByFa(app.category) ? <Link to={lp(`/category/${categorySlugByFa(app.category)}`)}>{categoryNameByFa(app.category)}</Link> : categoryNameByFa(app.category)}</dd></div>
             <div><dt>{t('detail.infoListedSince')}</dt><dd>{formatDateLocale(locale, app.createdAt)}</dd></div>
             <div><dt>{t('common.lastUpdated')}</dt><dd>{formatDateLocale(locale, app.updatedAt)}</dd></div>
             <div><dt>{t('detail.infoVerification')}</dt><dd>{app.verified ? t('common.verified') : t('detail.pendingVerification')}</dd></div>

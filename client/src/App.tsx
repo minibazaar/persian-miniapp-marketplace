@@ -8,6 +8,7 @@ import { AboutPage } from './pages/About';
 import { AuditPage, AuditThanksPage } from './pages/Audit';
 import { AppDetailPage } from './pages/AppDetail';
 import { BrowsePage } from './pages/Browse';
+import { BestMiniAppsPage, GuideArticlePage, GuidesIndexPage } from './pages/Guides';
 import { HomePage } from './pages/Home';
 import { MyAppsPage } from './pages/MyApps';
 import { PromotePage } from './pages/Promote';
@@ -40,6 +41,11 @@ function AppRoutes() {
       <Route path="about" element={<AboutPage />} />
       <Route path="audit" element={<AuditPage />} />
       <Route path="audit/thanks" element={<AuditThanksPage />} />
+      <Route path="guides" element={<GuidesIndexPage />} />
+      <Route path="guides/build-mini-app" element={<GuideArticlePage slug="build" />} />
+      <Route path="guides/stars-payments" element={<GuideArticlePage slug="stars" />} />
+      <Route path="guides/stay-safe" element={<GuideArticlePage slug="safe" />} />
+      <Route path="guides/best-mini-apps" element={<BestMiniAppsPage />} />
       <Route path="*" element={<Navigate to=".." replace />} />
     </Routes>
   );
