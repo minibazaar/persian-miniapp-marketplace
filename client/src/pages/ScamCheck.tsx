@@ -110,6 +110,15 @@ export function ScamCheckPage() {
     setCopied(false);
     try {
       const check = await checkScam(clean);
+      // Tolerate an older API build without the risk fields (brief
+      // window while the server redeploys): synthesize a coarse score.
+      if (typeof check.score !== 'number' || !Array.isArray(check.factors)) {
+        check.score = check.status === 'verified' ? 10 : check.status === 'warning' ? 70 : 55;
+        check.level =
+          check.status === 'verified' ? 'safe' : check.status === 'warning' ? 'high' : 'medium';
+        check.factors = [];
+        check.reportCount = check.reportCount ?? 0;
+      }
       setResult(check);
       setSearchParams({ username: check.username });
     } catch (err) {
