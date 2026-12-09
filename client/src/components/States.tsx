@@ -1,21 +1,25 @@
-export function LoadingState({ message = 'در حال بارگذاری…' }: { message?: string }) {
+import { useI18n } from '../i18n';
+
+export function LoadingState({ message }: { message?: string }) {
+  const { t } = useI18n();
   return (
     <div className="state-card" role="status">
       <span className="spinner" aria-hidden="true" />
-      <p>{message}</p>
+      <p>{message ?? t('state.loading')}</p>
     </div>
   );
 }
 
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  const { t } = useI18n();
   return (
     <div className="state-card error-state" role="alert">
       <span className="state-icon" aria-hidden="true">!</span>
-      <h2>مشکلی پیش آمد</h2>
+      <h2>{t('state.errorTitle')}</h2>
       <p>{message}</p>
       {onRetry && (
         <button className="button button-primary" type="button" onClick={onRetry}>
-          تلاش دوباره
+          {t('state.retry')}
         </button>
       )}
     </div>

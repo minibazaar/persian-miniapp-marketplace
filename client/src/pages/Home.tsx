@@ -2,13 +2,15 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AppCard } from '../components/AppCard';
 import { ErrorState, LoadingState } from '../components/States';
+import { useI18n } from '../i18n';
 import { fetchApps, fetchCategories, fetchStats } from '../lib/api';
-import { formatFaNumber, formatMonthlyUsers } from '../lib/format';
+import { formatMonthlyUsersLocale, formatNumber } from '../lib/format';
 import seoFaq from '../lib/seo-faq.json';
 import type { CategorySummary, MarketplaceApp, MarketplaceStats } from '../types';
 
 export function HomePage() {
   const navigate = useNavigate();
+  const { locale, t, lp, categoryName, categoryDesc, errorMessage } = useI18n();
   const [apps, setApps] = useState<MarketplaceApp[]>([]);
   const [categories, setCategories] = useState<CategorySummary[]>([]);
   const [stats, setStats] = useState<MarketplaceStats | null>(null);
@@ -34,7 +36,7 @@ export function HomePage() {
         setStats(statRows);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'بارگذاری صفحه انجام نشد.');
+        if (!cancelled) setError(errorMessage(err, 'home.loadError'));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -42,6 +44,7 @@ export function HomePage() {
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [persianOnly, reloadKey]);
 
   const featured = useMemo(
@@ -63,7 +66,7 @@ export function HomePage() {
     event.preventDefault();
     const query = search.trim();
     const persianParam = persianOnly ? '' : '&persian=0';
-    navigate(query ? `/search?q=${encodeURIComponent(query)}${persianParam}` : `/search${persianOnly ? '' : '?persian=0'}`);
+    navigate(lp(query ? `/search?q=${encodeURIComponent(query)}${persianParam}` : `/search${persianOnly ? '' : '?persian=0'}`));
   }
 
   return (
@@ -71,27 +74,24 @@ export function HomePage() {
       <section className="hero">
         <div className="container hero-grid">
           <div className="hero-copy">
-            <span className="eyebrow">بازار فارسی تلگرام برای کاربران ایرانی</span>
-            <h1>مینی‌اپ‌های فارسی و فارسی‌زبان، برای کاربران ایرانی</h1>
-            <p>
-              اپ‌های ساخته‌شده در ایران و مینی‌اپ‌های جهانیِ دارای پشتیبانی فارسی را یکجا کشف کن؛
-              امتیازها و نشان‌های اعتماد را ببین و با یک کلیک در تلگرام بازشان کن.
-            </p>
+            <span className="eyebrow">{t('home.eyebrow')}</span>
+            <h1>{t('home.title')}</h1>
+            <p>{t('home.subtitle')}</p>
 
             <form className="hero-search" onSubmit={handleSearch} role="search">
-              <label className="sr-only" htmlFor="home-search">جستجوی مینی‌اپ یا ربات</label>
+              <label className="sr-only" htmlFor="home-search">{t('home.searchLabel')}</label>
               <input
                 id="home-search"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="دنبال چه اپی می‌گردی؟ مثلاً کلمه، قرعه‌کشی، ضداسپم…"
+                placeholder={t('home.searchPlaceholder')}
               />
-              <button type="submit">جستجو</button>
+              <button type="submit">{t('common.search')}</button>
             </form>
 
             <div className="hero-actions">
-              <Link className="button button-light" to={persianOnly ? '/search' : '/search?persian=0'}>همه اپ‌ها را ببین</Link>
-              <Link className="button button-ghost-light" to="/scam-check">بررسی کلاهبرداری</Link>
+              <Link className="button button-light" to={lp(persianOnly ? '/search' : '/search?persian=0')}>{t('home.seeAllApps')}</Link>
+              <Link className="button button-ghost-light" to={lp('/scam-check')}>{t('nav.scamCheck')}</Link>
               <button
                 type="button"
                 className={persianOnly ? 'persian-toggle active' : 'persian-toggle'}
@@ -99,17 +99,17 @@ export function HomePage() {
                 aria-pressed={persianOnly}
               >
                 <span className="toggle-track" aria-hidden="true"><span /></span>
-                فقط پشتیبانی فارسی
+                {t('home.persianSupportToggle')}
               </button>
             </div>
 
             {stats && (
-              <div className="hero-stats" aria-label="آمار مینی‌بازار">
-                <span><strong>{formatFaNumber(stats.apps)}</strong> اپ و ربات</span>
-                <span><strong>{formatFaNumber(stats.persianApps)}</strong> پشتیبانی فارسی</span>
-                <span><strong>{formatFaNumber(stats.iranApps)}</strong> ساخته‌شده در ایران</span>
-                <span><strong>{formatFaNumber(stats.globalApps)}</strong> جهانی فارسی‌زبان</span>
-                <span><strong>{formatMonthlyUsers(stats.totalUsers)}</strong></span>
+              <div className="hero-stats" aria-label={t('home.statsAria')}>
+                <span><strong>{formatNumber(locale, stats.apps)}</strong> {t('home.statApps')}</span>
+                <span><strong>{formatNumber(locale, stats.persianApps)}</strong> {t('home.statPersian')}</span>
+                <span><strong>{formatNumber(locale, stats.iranApps)}</strong> {t('home.statIran')}</span>
+                <span><strong>{formatNumber(locale, stats.globalApps)}</strong> {t('home.statGlobal')}</span>
+                <span><strong>{formatMonthlyUsersLocale(locale, stats.totalUsers, { million: t('common.monthlyUsersMillion'), thousand: t('common.monthlyUsersThousand'), plain: t('common.monthlyUsers') })}</strong></span>
               </div>
             )}
           </div>
@@ -117,15 +117,15 @@ export function HomePage() {
           <div className="hero-visual" aria-hidden="true">
             <div className="hero-phone">
               <div className="phone-top"><span /> <span /> <span /></div>
-              <div className="phone-brand">مینی‌بازار</div>
-              <div className="phone-search">جستجوی اپ فارسی…</div>
+              <div className="phone-brand">{t('brand.name')}</div>
+              <div className="phone-search">{t('home.phoneSearch')}</div>
               <div className="phone-icons">
                 {heroIcons.map((app) => (
                   <span key={app.id} style={{ background: app.iconColor }}>{app.iconEmoji}</span>
                 ))}
               </div>
-              <div className="phone-card"><strong>کلمه</strong><small>بازی روزانه حدس کلمه</small></div>
-              <div className="phone-card"><strong>ابزارهای مدیریت</strong><small>مدیریت حرفه‌ای گروه</small></div>
+              <div className="phone-card"><strong>{t('home.phoneCard1Title')}</strong><small>{t('home.phoneCard1Sub')}</small></div>
+              <div className="phone-card"><strong>{t('home.phoneCard2Title')}</strong><small>{t('home.phoneCard2Sub')}</small></div>
             </div>
             <span className="hero-orb orb-one">🎮</span>
             <span className="hero-orb orb-two">🛡️</span>
@@ -135,7 +135,7 @@ export function HomePage() {
       </section>
 
       <main className="container page-main">
-        {loading && <LoadingState message="در حال آماده‌سازی ویترین مینی‌بازار…" />}
+        {loading && <LoadingState message={t('home.loading')} />}
         {!loading && error && <ErrorState message={error} onRetry={() => setReloadKey((key) => key + 1)} />}
 
         {!loading && !error && (
@@ -143,20 +143,20 @@ export function HomePage() {
             <section className="section-block" aria-labelledby="categories-title">
               <div className="section-heading">
                 <div>
-                  <span className="section-kicker">کشف سریع</span>
-                  <h2 id="categories-title">دسته‌بندی‌ها</h2>
+                  <span className="section-kicker">{t('home.kickerDiscover')}</span>
+                  <h2 id="categories-title">{t('common.categories')}</h2>
                 </div>
-                <Link to={persianOnly ? '/search' : '/search?persian=0'}>مشاهده همه ←</Link>
+                <Link to={lp(persianOnly ? '/search' : '/search?persian=0')}>{t('common.viewAll')}</Link>
               </div>
               <div className="category-grid">
                 {categories.map((category) => (
-                  <Link className="category-card" key={category.slug} to={`/category/${category.slug}`}>
+                  <Link className="category-card" key={category.slug} to={lp(`/category/${category.slug}`)}>
                     <span className="category-icon" aria-hidden="true">{category.icon}</span>
                     <span className="category-copy">
-                      <strong>{category.name}</strong>
-                      <small>{category.descriptionFa}</small>
+                      <strong>{categoryName(category.slug, category.name)}</strong>
+                      <small>{categoryDesc(category.slug, category.descriptionFa)}</small>
                     </span>
-                    <span className="category-count">{formatFaNumber(category.count)} اپ</span>
+                    <span className="category-count">{t('common.appsCount', { count: formatNumber(locale, category.count) })}</span>
                   </Link>
                 ))}
               </div>
@@ -166,10 +166,10 @@ export function HomePage() {
               <section className="section-block hero-slot-section" aria-labelledby="hero-slot-title">
                 <div className="section-heading">
                   <div>
-                    <span className="section-kicker">اسلات صفحه اصلی</span>
-                    <h2 id="hero-slot-title">👑 ویترین اصلی</h2>
+                    <span className="section-kicker">{t('home.kickerHeroSlot')}</span>
+                    <h2 id="hero-slot-title">{t('home.heroSlotTitle')}</h2>
                   </div>
-                  <Link to="/promote?package=hero">رزرو این جایگاه ←</Link>
+                  <Link to={lp('/promote?package=hero')}>{t('home.reserveSlot')}</Link>
                 </div>
                 <div className="featured-grid">
                   {heroSlotApps.map((app) => <AppCard key={app.id} app={app} featured />)}
@@ -181,8 +181,8 @@ export function HomePage() {
               <section className="section-block featured-section" aria-labelledby="featured-title">
                 <div className="section-heading">
                   <div>
-                    <span className="section-kicker">پیشنهاد مینی‌بازار</span>
-                    <h2 id="featured-title">ویژه‌ها</h2>
+                    <span className="section-kicker">{t('home.kickerFeatured')}</span>
+                    <h2 id="featured-title">{t('home.featuredTitle')}</h2>
                   </div>
                 </div>
                 <div className="featured-grid">
@@ -194,10 +194,10 @@ export function HomePage() {
             <section className="section-block" aria-labelledby="top-title">
               <div className="section-heading">
                 <div>
-                  <span className="section-kicker">محبوب کاربران</span>
-                  <h2 id="top-title">برترین‌ها</h2>
+                  <span className="section-kicker">{t('home.kickerTop')}</span>
+                  <h2 id="top-title">{t('home.topTitle')}</h2>
                 </div>
-                <Link to="/search?sort=top">رتبه‌بندی کامل ←</Link>
+                <Link to={lp('/search?sort=top')}>{t('home.fullRanking')}</Link>
               </div>
               <div className="app-grid">
                 {topRated.map((app) => <AppCard key={app.id} app={app} />)}
@@ -206,20 +206,20 @@ export function HomePage() {
 
             <section className="trust-panel">
               <div>
-                <span className="section-kicker light">امن‌تر انتخاب کن</span>
-                <h2>قبل از پرداخت، نام کاربری را بررسی کن</h2>
-                <p>نشان تأیید، سابقه اپ و گزارش‌های هشدار را ببین تا ربات‌های جعلی و قرعه‌کشی‌های ساختگی را زودتر تشخیص بدهی.</p>
+                <span className="section-kicker light">{t('home.kickerTrust')}</span>
+                <h2>{t('home.trustTitle')}</h2>
+                <p>{t('home.trustText')}</p>
               </div>
-              <Link className="button button-light" to="/scam-check">شروع بررسی کلاهبرداری</Link>
+              <Link className="button button-light" to={lp('/scam-check')}>{t('home.trustCta')}</Link>
             </section>
 
             <section className="section-block" aria-labelledby="latest-title">
               <div className="section-heading">
                 <div>
-                  <span className="section-kicker">تازه رسیده‌ها</span>
-                  <h2 id="latest-title">تازه‌ها</h2>
+                  <span className="section-kicker">{t('home.kickerLatest')}</span>
+                  <h2 id="latest-title">{t('home.latestTitle')}</h2>
                 </div>
-                <Link to="/search?sort=new">جدیدترین‌ها ←</Link>
+                <Link to={lp('/search?sort=new')}>{t('home.newest')}</Link>
               </div>
               <div className="app-grid">
                 {latest.map((app) => <AppCard key={app.id} app={app} />)}
@@ -228,60 +228,49 @@ export function HomePage() {
 
             <section className="developer-panel">
               <div>
-                <span className="section-kicker">برای توسعه‌دهندگان فارسی</span>
-                <h2>مینی‌اپ یا ربات ساخته‌ای؟ رایگان ثبتش کن</h2>
-                <p>صفحه اختصاصی، دسته‌بندی فارسی، امتیاز کاربران و لینک رسمی تلگرام؛ بدون هزینه ثبت و بدون نیاز به اشتراک‌گذاری توکن ربات.</p>
+                <span className="section-kicker">{t('home.kickerDevs')}</span>
+                <h2>{t('home.devTitle')}</h2>
+                <p>{t('home.devText')}</p>
               </div>
-              <Link className="button button-primary" to="/submit">ثبت اپ در مینی‌بازار</Link>
+              <Link className="button button-primary" to={lp('/submit')}>{t('home.devCta')}</Link>
             </section>
 
             <section className="section-block seo-content" aria-labelledby="about-minibazaar-title">
               <div className="section-heading">
                 <div>
-                  <span className="section-kicker">درباره بازار</span>
-                  <h2 id="about-minibazaar-title">مینی‌بازار؛ بازار مینی‌اپ‌های فارسی تلگرام</h2>
+                  <span className="section-kicker">{t('home.kickerAbout')}</span>
+                  <h2 id="about-minibazaar-title">{t('home.seoTitle')}</h2>
                 </div>
               </div>
-              <p>
-                مینی‌بازار جایی است برای پیدا کردن مینی‌اپ‌ها و ربات‌های فارسی تلگرام: اپ‌های
-                ساخته‌شده در ایران و مینی‌اپ‌های جهانیِ دارای پشتیبانی فارسی، همه در یک بازار
-                فارسی. هر مینی‌اپ صفحه اختصاصی با توضیح فارسی، قابلیت‌ها، اسکرین‌شات، امتیاز و
-                نظر کاربران و نشان تأیید دارد تا پیش از باز کردن یا پرداخت، انتخاب آگاهانه‌تری
-                داشته باشید.
-              </p>
-              <p>
-                تلگرام پر از مینی‌اپ و ربات است، اما پیدا کردن نمونه‌های فارسیِ سالم میان انبوه
-                ربات‌های جعلی آسان نیست. همه اپ‌های مینی‌بازار پیش از انتشار از بررسی امنیتی
-                عبور می‌کنند تا ربات‌های کلاهبردار و درینرها به بازار نرسند. اگر دنبال بهترین
-                مینی‌اپ‌های تلگرام به زبان فارسی هستید، از دسته‌بندی‌ها شروع کنید:
-              </p>
+              <p>{t('home.seoP1')}</p>
+              <p>{t('home.seoP2')}</p>
               <ul className="seo-category-links">
                 {categories.map((category) => (
                   <li key={category.slug}>
-                    <Link to={`/category/${category.slug}`}>
-                      مینی‌اپ‌های {category.name} تلگرام
+                    <Link to={lp(`/category/${category.slug}`)}>
+                      {t('home.seoCategoryLink', { category: categoryName(category.slug, category.name) })}
                     </Link>
                     {' — '}
-                    {category.descriptionFa} ({formatFaNumber(category.count)} اپ)
+                    {categoryDesc(category.slug, category.descriptionFa)} ({t('common.appsCount', { count: formatNumber(locale, category.count) })})
                   </li>
                 ))}
               </ul>
               <p>
-                پیش از پرداخت یا وصل کردن کیف پول در هر مینی‌اپی، نام کاربری ربات را در{' '}
-                <Link to="/scam-check">بررسی کلاهبرداری مینی‌بازار</Link> چک کنید. توسعه‌دهندگان
-                هم می‌توانند مینی‌اپ یا رباتشان را <Link to="/submit">رایگان ثبت</Link> کنند و
-                با استارز یا TON <Link to="/promote">جایگاهشان را ارتقا</Link> دهند.
+                {t('home.seoP3a')}{' '}
+                <Link to={lp('/scam-check')}>{t('home.seoP3b')}</Link> {t('home.seoP3c')}{' '}
+                <Link to={lp('/submit')}>{t('home.seoP3d')}</Link> {t('home.seoP3e')}{' '}
+                <Link to={lp('/promote')}>{t('home.seoP3f')}</Link> {t('home.seoP3g')}
               </p>
             </section>
 
             <section className="section-block seo-faq" aria-labelledby="faq-title">
               <div className="section-heading">
                 <div>
-                  <span className="section-kicker">پرسش و پاسخ</span>
-                  <h2 id="faq-title">پرسش‌های پرتکرار درباره مینی‌اپ‌های فارسی تلگرام</h2>
+                  <span className="section-kicker">{t('home.kickerFaq')}</span>
+                  <h2 id="faq-title">{t('home.faqTitle')}</h2>
                 </div>
               </div>
-              {seoFaq.faqs.map((item) => (
+              {(locale === 'ar' ? seoFaq.faqsAr : seoFaq.faqs).map((item) => (
                 <details className="faq-item" key={item.q}>
                   <summary>{item.q}</summary>
                   <p>{item.a}</p>

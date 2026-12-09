@@ -1,57 +1,85 @@
 import { Link, NavLink } from 'react-router-dom';
+import { useI18n, type Locale } from '../i18n';
+import type { MessageKey } from '../i18n/fa';
 
-const links = [
-  { to: '/', label: 'خانه', icon: '⌂' },
-  { to: '/search', label: 'کشف اپ', icon: '⌕' },
-  { to: '/submit', label: 'ثبت اپ', icon: '＋' },
-  { to: '/my-apps', label: 'اپ‌های من', icon: '✎' },
-  { to: '/promote', label: 'ارتقای اپ', icon: '★' },
-  { to: '/scam-check', label: 'بررسی کلاهبرداری', icon: '🛡️' },
-  { to: '/about', label: 'درباره', icon: '؟' },
+const links: Array<{ to: string; labelKey: MessageKey; icon: string }> = [
+  { to: '/', labelKey: 'nav.home', icon: '⌂' },
+  { to: '/search', labelKey: 'nav.discover', icon: '⌕' },
+  { to: '/submit', labelKey: 'nav.submit', icon: '＋' },
+  { to: '/my-apps', labelKey: 'nav.myApps', icon: '✎' },
+  { to: '/promote', labelKey: 'nav.promote', icon: '★' },
+  { to: '/scam-check', labelKey: 'nav.scamCheck', icon: '🛡️' },
+  { to: '/about', labelKey: 'nav.about', icon: '؟' },
 ];
 
+function LanguageSwitcher() {
+  const { locale, setLocale, t } = useI18n();
+  const options: Array<{ value: Locale; labelKey: MessageKey }> = [
+    { value: 'fa', labelKey: 'lang.fa' },
+    { value: 'ar', labelKey: 'lang.ar' },
+  ];
+  return (
+    <div className="lang-switcher" role="group" aria-label={t('lang.switcher')}>
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          className={locale === option.value ? 'lang-option active' : 'lang-option'}
+          aria-pressed={locale === option.value}
+          onClick={() => setLocale(option.value)}
+        >
+          {t(option.labelKey)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function Header() {
+  const { t, lp } = useI18n();
   return (
     <>
       <header className="site-header">
         <div className="container header-inner">
-          <Link className="brand" to="/" aria-label="مینی‌بازار — خانه">
-            <span className="brand-mark" aria-hidden="true">م</span>
+          <Link className="brand" to={lp('/')} aria-label={t('brand.homeAria')}>
+            <span className="brand-mark" aria-hidden="true">{t('brand.mark')}</span>
             <span className="brand-text">
-              <strong>مینی‌بازار</strong>
-              <small>بازار مینی‌اپ‌های فارسی تلگرام</small>
+              <strong>{t('brand.name')}</strong>
+              <small>{t('brand.tagline')}</small>
             </span>
           </Link>
 
-          <nav className="desktop-nav" aria-label="ناوبری اصلی">
+          <nav className="desktop-nav" aria-label={t('nav.main')}>
             {links.map((link) => (
               <NavLink
                 key={link.to}
-                to={link.to}
+                to={lp(link.to)}
                 end={link.to === '/'}
                 className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
               >
-                {link.label}
+                {t(link.labelKey)}
               </NavLink>
             ))}
           </nav>
 
-          <Link className="header-cta" to="/submit">
-            اپت را ثبت کن
+          <LanguageSwitcher />
+
+          <Link className="header-cta" to={lp('/submit')}>
+            {t('nav.cta')}
           </Link>
         </div>
       </header>
 
-      <nav className="mobile-nav" aria-label="ناوبری موبایل">
+      <nav className="mobile-nav" aria-label={t('nav.mobile')}>
         {links.map((link) => (
           <NavLink
             key={link.to}
-            to={link.to}
+            to={lp(link.to)}
             end={link.to === '/'}
             className={({ isActive }) => (isActive ? 'mobile-nav-link active' : 'mobile-nav-link')}
           >
             <span aria-hidden="true">{link.icon}</span>
-            <small>{link.label}</small>
+            <small>{t(link.labelKey)}</small>
           </NavLink>
         ))}
       </nav>

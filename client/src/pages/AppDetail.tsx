@@ -2,20 +2,23 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AppCard, AppIcon, OriginBadge, PersianBadge, Stars, VerifiedBadge } from '../components/AppCard';
 import { ErrorState, LoadingState } from '../components/States';
+import { useI18n } from '../i18n';
 import { fetchApp, fetchReviews, postReview, upvoteApp } from '../lib/api';
-import { formatDateFa, formatFaNumber, formatMonthlyUsers, formatRating, languageLabel, originLabel } from '../lib/format';
+import { formatDateLocale, formatMonthlyUsersLocale, formatNumber, formatRatingLocale, languageLabelLocale } from '../lib/format';
 import { getTelegramDisplayName, isTelegramMiniApp } from '../lib/telegram';
 import type { AppDetail as AppDetailType, AppReview } from '../types';
 
 function ReviewStars({ value }: { value: number }) {
+  const { locale, t } = useI18n();
   return (
-    <span className="review-stars" aria-label={`امتیاز ${formatRating(value)} از ۵`}>
+    <span className="review-stars" aria-label={t('common.ratingOf', { rating: formatRatingLocale(locale, value) })}>
       <span aria-hidden="true">{'★'.repeat(value)}{'☆'.repeat(Math.max(0, 5 - value))}</span>
     </span>
   );
 }
 
 export function AppDetailPage() {
+  const { locale, t, lp, categoryNameByFa, serverMessage, errorMessage } = useI18n();
   const { slug = '' } = useParams();
   const [app, setApp] = useState<AppDetailType | null>(null);
   const [loading, setLoading] = useState(true);
@@ -44,7 +47,7 @@ export function AppDetailPage() {
         setVoted(window.localStorage.getItem(`minibazaar-voted-${detail.slug}`) === '1');
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'صفحه اپ بارگذاری نشد.');
+        if (!cancelled) setError(errorMessage(err, 'detail.loadError'));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -52,6 +55,7 @@ export function AppDetailPage() {
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reloadKey, slug]);
 
   useEffect(() => {
@@ -88,7 +92,7 @@ export function AppDetailPage() {
     setReviewError('');
     setReviewNotice('');
     if (!reviewName.trim() || !reviewText.trim()) {
-      setReviewError('نام و متن نظر را کامل کنید.');
+      setReviewError(t('detail.reviewFields'));
       return;
     }
     setReviewSubmitting(true);
@@ -98,14 +102,14 @@ export function AppDetailPage() {
         rating: reviewRating,
         text: reviewText.trim(),
       });
-      setReviewNotice(result.messageFa);
+      setReviewNotice(serverMessage(result.messageFa));
       setReviewText('');
       if (result.review.status === 'approved') {
         setReviews((current) => [result.review, ...current]);
         setReloadKey((key) => key + 1);
       }
     } catch (err) {
-      setReviewError(err instanceof Error ? err.message : 'ثبت نظر انجام نشد. لطفاً دوباره تلاش کنید.');
+      setReviewError(errorMessage(err, 'detail.reviewError'));
     } finally {
       setReviewSubmitting(false);
     }
@@ -120,7 +124,7 @@ export function AppDetailPage() {
       setVoted(true);
       window.localStorage.setItem(`minibazaar-voted-${app.slug}`, '1');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'ثبت رأی انجام نشد.');
+      setError(errorMessage(err, 'detail.voteError'));
     } finally {
       setVoting(false);
     }
@@ -129,7 +133,7 @@ export function AppDetailPage() {
   if (loading) {
     return (
       <main className="container page-main">
-        <LoadingState message="در حال بارگذاری صفحه اپ…" />
+        <LoadingState message={t('detail.loading')} />
       </main>
     );
   }
@@ -137,21 +141,21 @@ export function AppDetailPage() {
   if (error || !app) {
     return (
       <main className="container page-main">
-        <ErrorState message={error || 'این اپ پیدا نشد.'} onRetry={() => setReloadKey((key) => key + 1)} />
+        <ErrorState message={error || t('detail.notFound')} onRetry={() => setReloadKey((key) => key + 1)} />
       </main>
     );
   }
 
   return (
     <main className="container page-main detail-page">
-      <Link className="back-link" to="/search">← بازگشت به همه اپ‌ها</Link>
+      <Link className="back-link" to={lp('/search')}>{t('detail.back')}</Link>
 
       <section className="detail-hero">
         <AppIcon app={app} size="xl" />
         <div className="detail-title">
           <div className="detail-badges">
-            <span className="chip">{app.category}</span>
-            <span className="chip chip-soft">{app.isMiniApp ? 'مینی‌اپ تلگرام' : 'ربات تلگرام'}</span>
+            <span className="chip">{categoryNameByFa(app.category)}</span>
+            <span className="chip chip-soft">{app.isMiniApp ? t('detail.miniAppTelegram') : t('detail.botTelegram')}</span>
             {app.supportsPersian && <PersianBadge />}
             <OriginBadge origin={app.origin} />
             {app.verified && <VerifiedBadge />}
@@ -161,15 +165,15 @@ export function AppDetailPage() {
           <p className="detail-short">{app.shortFa}</p>
           <div className="detail-metrics">
             <Stars rating={app.rating} />
-            {app.reviewCount > 0 && <span>({formatFaNumber(app.reviewCount)} نظر)</span>}
-            <span>👥 {formatMonthlyUsers(app.monthlyUsers)}</span>
-            <span>♥ {formatFaNumber(app.upvotes)} رأی</span>
+            {app.reviewCount > 0 && <span>{t('detail.reviewsCount', { count: formatNumber(locale, app.reviewCount) })}</span>}
+            <span>👥 {formatMonthlyUsersLocale(locale, app.monthlyUsers, { million: t('common.monthlyUsersMillion'), thousand: t('common.monthlyUsersThousand'), plain: t('common.monthlyUsers') })}</span>
+            <span>{t('detail.votes', { count: formatNumber(locale, app.upvotes) })}</span>
           </div>
         </div>
       </section>
 
       {app.screenshots.length > 0 && (
-        <section className="screenshot-gallery" aria-label="تصاویر اپ">
+        <section className="screenshot-gallery" aria-label={t('detail.screenshotsAria')}>
           {app.screenshots.map((src, index) => (
             <a
               key={src}
@@ -177,9 +181,9 @@ export function AppDetailPage() {
               href={src}
               target="_blank"
               rel="noreferrer"
-              aria-label={`تصویر ${formatFaNumber(index + 1)} از اپ ${app.nameFa}`}
+              aria-label={t('detail.screenshotAria', { index: formatNumber(locale, index + 1), name: app.nameFa })}
             >
-              <img src={src} alt={`اسکرین‌شات ${app.nameFa}`} loading="lazy" />
+              <img src={src} alt={t('detail.screenshotAlt', { name: app.nameFa })} loading="lazy" />
             </a>
           ))}
         </section>
@@ -188,7 +192,7 @@ export function AppDetailPage() {
       <div className="detail-layout">
         <article className="detail-content">
           <section>
-            <h2>درباره این اپ</h2>
+            <h2>{t('detail.aboutApp')}</h2>
             <p>{app.descriptionFa}</p>
             {app.descriptionEn && (
               <p className="detail-english-desc" dir="ltr">{app.descriptionEn}</p>
@@ -196,7 +200,7 @@ export function AppDetailPage() {
           </section>
 
           <section>
-            <h2>قابلیت‌ها</h2>
+            <h2>{t('detail.features')}</h2>
             <ul className="feature-list">
               {app.featuresFa.map((feature) => (
                 <li key={feature}><span aria-hidden="true">✓</span>{feature}</li>
@@ -205,22 +209,19 @@ export function AppDetailPage() {
           </section>
 
           <section className="safety-note">
-            <h2>نکته امنیتی</h2>
-            <p>
-              برای باز کردن این اپ فقط از دکمه رسمی همین صفحه استفاده کنید. هیچ‌وقت عبارت بازیابی کیف پول،
-              رمز عبور یا کد ورود تلگرام را داخل یک مینی‌اپ یا ربات وارد نکنید.
-            </p>
-            <Link to={`/scam-check?username=${encodeURIComponent(app.username)}`}>بررسی نام کاربری در ابزار کلاهبرداری ←</Link>
+            <h2>{t('detail.safetyTitle')}</h2>
+            <p>{t('detail.safetyText')}</p>
+            <Link to={lp(`/scam-check?username=${encodeURIComponent(app.username)}`)}>{t('detail.scamCheckLink')}</Link>
           </section>
 
           <section className="reviews-section" aria-labelledby="reviews-title">
-            <h2 id="reviews-title">نظر کاربران</h2>
+            <h2 id="reviews-title">{t('detail.reviews')}</h2>
             {reviewsLoaded && reviewAverage !== null ? (
               <p className="reviews-summary">
-                <Stars rating={reviewAverage} /> میانگین امتیاز از {formatFaNumber(reviews.length)} نظر
+                <Stars rating={reviewAverage} /> {t('detail.reviewAverage', { count: formatNumber(locale, reviews.length) })}
               </p>
             ) : (
-              <p className="reviews-summary">هنوز نظری برای این اپ ثبت نشده است؛ اولین نظر را شما بنویسید.</p>
+              <p className="reviews-summary">{t('detail.noReviews')}</p>
             )}
 
             {reviews.length > 0 && (
@@ -230,7 +231,7 @@ export function AppDetailPage() {
                     <div className="review-head">
                       <strong>{review.authorName}</strong>
                       <ReviewStars value={review.rating} />
-                      <small>{formatDateFa(review.createdAt)}</small>
+                      <small>{formatDateLocale(locale, review.createdAt)}</small>
                     </div>
                     <p>{review.text}</p>
                   </li>
@@ -239,20 +240,20 @@ export function AppDetailPage() {
             )}
 
             <form className="review-form" onSubmit={handleReviewSubmit}>
-              <h3>ثبت نظر</h3>
+              <h3>{t('detail.writeReview')}</h3>
               {reviewError && <div className="notice error" role="alert">{reviewError}</div>}
               {reviewNotice && <div className="notice success" role="status">✓ {reviewNotice}</div>}
               <label>
-                نام شما *
+                {t('detail.yourName')}
                 <input
                   value={reviewName}
                   onChange={(e) => setReviewName(e.target.value)}
-                  placeholder="نام یا نام مستعار"
+                  placeholder={t('detail.namePlaceholder')}
                   maxLength={60}
                   required
                 />
               </label>
-              <div className="star-picker" role="radiogroup" aria-label="امتیاز شما">
+              <div className="star-picker" role="radiogroup" aria-label={t('detail.yourRating')}>
                 {[1, 2, 3, 4, 5].map((value) => (
                   <button
                     key={value}
@@ -265,27 +266,25 @@ export function AppDetailPage() {
                     ★
                   </button>
                 ))}
-                <span>{formatRating(reviewRating)} از ۵</span>
+                <span>{t('detail.ratingOfFive', { rating: formatRatingLocale(locale, reviewRating) })}</span>
               </div>
               <label>
-                نظر شما *
+                {t('detail.yourReview')}
                 <textarea
                   value={reviewText}
                   onChange={(e) => setReviewText(e.target.value)}
-                  placeholder="تجربه‌تان از این اپ را بنویسید…"
+                  placeholder={t('detail.reviewPlaceholder')}
                   rows={4}
                   maxLength={500}
                   required
                 />
               </label>
               <button className="button button-primary" type="submit" disabled={reviewSubmitting}>
-                {reviewSubmitting ? 'در حال ثبت…' : 'ثبت نظر'}
+                {reviewSubmitting ? t('detail.reviewSending') : t('detail.writeReview')}
               </button>
               <p className="form-note">
-                نظرهای دارای نشانه‌های تبلیغاتی یا مشکوک پیش از انتشار بررسی می‌شوند.
-                {isTelegramMiniApp()
-                  ? ' نظر شما با حساب تلگرامتان ثبت می‌شود.'
-                  : ' برای ثبت نظر با حساب تلگرام، مینی‌بازار را از ربات @minibazaar_bot باز کنید.'}
+                {t('detail.reviewNote')}
+                {isTelegramMiniApp() ? t('detail.reviewNoteTelegram') : t('detail.reviewNoteWeb')}
               </p>
             </form>
           </section>
@@ -293,7 +292,7 @@ export function AppDetailPage() {
 
         <aside className="detail-actions">
           <a className="button button-primary button-block" href={app.link} target="_blank" rel="noreferrer">
-            باز کردن در تلگرام
+            {t('detail.openTelegram')}
           </a>
           <button
             className="button button-secondary button-block"
@@ -301,23 +300,23 @@ export function AppDetailPage() {
             onClick={handleUpvote}
             disabled={voted || voting}
           >
-            {voted ? '✓ رأی شما ثبت شد' : voting ? 'در حال ثبت رأی…' : `♥ رأی بده (${formatFaNumber(app.upvotes)})`}
+            {voted ? t('detail.voted') : voting ? t('detail.voting') : t('detail.vote', { count: formatNumber(locale, app.upvotes) })}
           </button>
-          <Link className="button button-outline button-block" to={`/promote?app=${app.slug}`}>
-            ارتقای این اپ
+          <Link className="button button-outline button-block" to={lp(`/promote?app=${app.slug}`)}>
+            {t('detail.promoteThis')}
           </Link>
 
           <dl className="info-table">
-            <div><dt>توسعه‌دهنده</dt><dd>{app.developer}</dd></div>
-            <div><dt>نام کاربری</dt><dd dir="ltr">@{app.username}</dd></div>
-            <div><dt>نوع</dt><dd>{app.isMiniApp ? 'مینی‌اپ' : 'ربات'}</dd></div>
-            <div><dt>پشتیبانی فارسی</dt><dd>{app.supportsPersian ? 'دارد' : 'ندارد'}</dd></div>
-            <div><dt>خاستگاه</dt><dd>{originLabel(app.origin)}</dd></div>
-            <div><dt>زبان‌ها</dt><dd>{languageLabel(app.languages)}</dd></div>
-            <div><dt>دسته‌بندی</dt><dd>{app.category}</dd></div>
-            <div><dt>ثبت در مینی‌بازار</dt><dd>{formatDateFa(app.createdAt)}</dd></div>
-            <div><dt>آخرین به‌روزرسانی</dt><dd>{formatDateFa(app.updatedAt)}</dd></div>
-            <div><dt>وضعیت تأیید</dt><dd>{app.verified ? 'تأییدشده' : 'در انتظار تأیید'}</dd></div>
+            <div><dt>{t('detail.infoDeveloper')}</dt><dd>{app.developer}</dd></div>
+            <div><dt>{t('detail.infoUsername')}</dt><dd dir="ltr">@{app.username}</dd></div>
+            <div><dt>{t('detail.infoType')}</dt><dd>{app.isMiniApp ? t('common.miniApp') : t('common.bot')}</dd></div>
+            <div><dt>{t('detail.infoPersian')}</dt><dd>{app.supportsPersian ? t('detail.yes') : t('detail.no')}</dd></div>
+            <div><dt>{t('detail.infoOrigin')}</dt><dd>{t(app.origin === 'iran' ? 'common.originIran' : 'common.originGlobal')}</dd></div>
+            <div><dt>{t('detail.infoLanguages')}</dt><dd>{languageLabelLocale(locale, app.languages)}</dd></div>
+            <div><dt>{t('detail.infoCategory')}</dt><dd>{categoryNameByFa(app.category)}</dd></div>
+            <div><dt>{t('detail.infoListedSince')}</dt><dd>{formatDateLocale(locale, app.createdAt)}</dd></div>
+            <div><dt>{t('common.lastUpdated')}</dt><dd>{formatDateLocale(locale, app.updatedAt)}</dd></div>
+            <div><dt>{t('detail.infoVerification')}</dt><dd>{app.verified ? t('common.verified') : t('detail.pendingVerification')}</dd></div>
           </dl>
         </aside>
       </div>
@@ -326,8 +325,8 @@ export function AppDetailPage() {
         <section className="section-block similar-section">
           <div className="section-heading">
             <div>
-              <span className="section-kicker">شاید این‌ها هم دوست داشته باشی</span>
-              <h2>اپ‌های مشابه</h2>
+              <span className="section-kicker">{t('detail.similarKicker')}</span>
+              <h2>{t('detail.similarTitle')}</h2>
             </div>
           </div>
           <div className="app-grid">

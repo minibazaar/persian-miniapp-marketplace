@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
+import { I18nProvider } from './i18n';
 import { AboutPage } from './pages/About';
 import { AppDetailPage } from './pages/AppDetail';
 import { BrowsePage } from './pages/Browse';
@@ -20,25 +21,38 @@ function ScrollToTop() {
   return null;
 }
 
+/** Route tree shared by the fa (unprefixed) and ar (/ar) locales. */
+function AppRoutes() {
+  return (
+    <Routes>
+      <Route index element={<HomePage />} />
+      <Route path="search" element={<BrowsePage />} />
+      <Route path="browse" element={<BrowsePage />} />
+      <Route path="category/:slug" element={<BrowsePage />} />
+      <Route path="app/:slug" element={<AppDetailPage />} />
+      <Route path="submit" element={<SubmitPage />} />
+      <Route path="my-apps" element={<MyAppsPage />} />
+      <Route path="rules" element={<RulesPage />} />
+      <Route path="promote" element={<PromotePage />} />
+      <Route path="scam-check" element={<ScamCheckPage />} />
+      <Route path="about" element={<AboutPage />} />
+      <Route path="*" element={<Navigate to=".." replace />} />
+    </Routes>
+  );
+}
+
 export default function App() {
   return (
-    <div className="app-shell">
-      <ScrollToTop />
-      <Header />
-      <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/search" element={<BrowsePage />} />
-        <Route path="/category/:slug" element={<BrowsePage />} />
-        <Route path="/app/:slug" element={<AppDetailPage />} />
-        <Route path="/submit" element={<SubmitPage />} />
-        <Route path="/my-apps" element={<MyAppsPage />} />
-        <Route path="/rules" element={<RulesPage />} />
-        <Route path="/promote" element={<PromotePage />} />
-        <Route path="/scam-check" element={<ScamCheckPage />} />
-        <Route path="/about" element={<AboutPage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
-      <Footer />
-    </div>
+    <I18nProvider>
+      <div className="app-shell">
+        <ScrollToTop />
+        <Header />
+        <Routes>
+          <Route path="/ar/*" element={<AppRoutes />} />
+          <Route path="/*" element={<AppRoutes />} />
+        </Routes>
+        <Footer />
+      </div>
+    </I18nProvider>
   );
 }

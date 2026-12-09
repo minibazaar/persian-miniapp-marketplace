@@ -136,6 +136,42 @@ img { max-width: 100%; }
 }
 .mobile-nav { display: none; }
 
+/* Language switcher (fa/ar) */
+.lang-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid rgba(229, 224, 213, 0.95);
+  border-radius: 999px;
+  background: var(--surface-2, #f3efe4);
+  flex-shrink: 0;
+}
+.lang-option {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #3f4a5d;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.lang-option:hover { color: var(--teal-dark); }
+.lang-option.active {
+  background: linear-gradient(135deg, var(--teal), var(--violet));
+  color: #fff;
+}
+
+/* Arabic locale: Vazirmatn covers Arabic script; prefer it with
+   Arabic-friendly fallbacks and slightly looser leading. */
+[lang="ar"] body,
+[lang="ar"] .app-shell {
+  font-family: 'Vazirmatn', 'Segoe UI', Tahoma, Arial, sans-serif;
+}
+[lang="ar"] p, [lang="ar"] li { line-height: 1.9; }
+
 /* Buttons and generic UI */
 .button {
   display: inline-flex;
@@ -601,6 +637,7 @@ img { max-width: 100%; }
   .container { width: min(100% - 24px, 1180px); }
   .header-inner { min-height: 66px; }
   .desktop-nav, .header-cta { display: none; }
+  .lang-switcher { margin-inline-start: auto; }
   .brand-text small { display: none; }
   .mobile-nav {
     position: fixed;

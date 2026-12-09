@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AppCard } from '../components/AppCard';
 import { EmptyState, ErrorState, LoadingState } from '../components/States';
+import { useI18n } from '../i18n';
 import { fetchApps, fetchCategories } from '../lib/api';
-import { formatFaNumber } from '../lib/format';
+import { formatNumber } from '../lib/format';
 import type { CategorySummary, MarketplaceApp, SortMode } from '../types';
 
 function parseSort(value: string | null): SortMode {
@@ -11,6 +12,7 @@ function parseSort(value: string | null): SortMode {
 }
 
 export function BrowsePage() {
+  const { locale, t, lp, categoryName, categoryDesc, errorMessage } = useI18n();
   const { slug } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -53,7 +55,7 @@ export function BrowsePage() {
         if (!cancelled) setApps(rows);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'فهرست اپ‌ها بارگذاری نشد.');
+        if (!cancelled) setError(errorMessage(err, 'browse.loadError'));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -61,6 +63,7 @@ export function BrowsePage() {
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeCategory?.name, persianOnly, query, reloadKey, sort]);
 
   function handleSearch(event: FormEvent) {
@@ -84,51 +87,55 @@ export function BrowsePage() {
     setSearchParams(next);
   }
 
-  const title = activeCategory ? activeCategory.name : query ? `نتایج جستجو برای «${query}»` : 'همه اپ‌ها';
+  const title = activeCategory
+    ? categoryName(activeCategory.slug, activeCategory.name)
+    : query
+      ? t('browse.searchTitle', { query })
+      : t('browse.title');
   const subtitle = activeCategory
-    ? activeCategory.descriptionFa
-    : 'مینی‌اپ‌ها و ربات‌های فارسی را بر اساس امتیاز، تازگی یا تعداد کاربر مرتب کن.';
+    ? categoryDesc(activeCategory.slug, activeCategory.descriptionFa)
+    : t('browse.subtitle');
 
   return (
     <main className="container page-main browse-page">
       <div className="page-heading">
-        <span className="section-kicker">{activeCategory ? 'دسته‌بندی' : 'کشف اپ'}</span>
+        <span className="section-kicker">{activeCategory ? t('browse.kickerCategory') : t('nav.discover')}</span>
         <h1>{title}</h1>
         <p>{subtitle}</p>
       </div>
 
       <form className="browse-search" onSubmit={handleSearch} role="search">
-        <label className="sr-only" htmlFor="browse-search">جستجو در مینی‌بازار</label>
+        <label className="sr-only" htmlFor="browse-search">{t('browse.searchLabel')}</label>
         <input
           id="browse-search"
           value={searchInput}
           onChange={(event) => setSearchInput(event.target.value)}
-          placeholder="نام اپ، ربات، توسعه‌دهنده یا یک قابلیت را جستجو کن…"
+          placeholder={t('browse.searchPlaceholder')}
         />
-        <button type="submit">جستجو</button>
+        <button type="submit">{t('common.search')}</button>
       </form>
 
-      <div className="category-chips" aria-label="دسته‌بندی‌ها">
+      <div className="category-chips" aria-label={t('common.categories')}>
         <button
           type="button"
           className={!slug ? 'category-chip active' : 'category-chip'}
-          onClick={() => navigate(`/search?sort=${sort}${query ? `&q=${encodeURIComponent(query)}` : ''}${persianOnly ? '' : '&persian=0'}`)}
+          onClick={() => navigate(lp(`/search?sort=${sort}${query ? `&q=${encodeURIComponent(query)}` : ''}${persianOnly ? '' : '&persian=0'}`))}
         >
-          همه
+          {t('browse.all')}
         </button>
         {categories.map((category) => (
           <Link
             key={category.slug}
             className={category.slug === slug ? 'category-chip active' : 'category-chip'}
-            to={`/category/${category.slug}?sort=${sort}${query ? `&q=${encodeURIComponent(query)}` : ''}${persianOnly ? '' : '&persian=0'}`}
+            to={lp(`/category/${category.slug}?sort=${sort}${query ? `&q=${encodeURIComponent(query)}` : ''}${persianOnly ? '' : '&persian=0'}`)}
           >
-            <span aria-hidden="true">{category.icon}</span> {category.name}
+            <span aria-hidden="true">{category.icon}</span> {categoryName(category.slug, category.name)}
           </Link>
         ))}
       </div>
 
       <div className="browse-toolbar">
-        <p>{loading ? 'در حال جستجو…' : `${formatFaNumber(apps.length)} نتیجه پیدا شد`}</p>
+        <p>{loading ? t('browse.searching') : t('browse.results', { count: formatNumber(locale, apps.length) })}</p>
         <div className="browse-controls">
           <button
             type="button"
@@ -137,26 +144,23 @@ export function BrowsePage() {
             aria-pressed={persianOnly}
           >
             <span className="toggle-track" aria-hidden="true"><span /></span>
-            فقط پشتیبانی فارسی
+            {t('home.persianSupportToggle')}
           </button>
           <label>
-            مرتب‌سازی
+            {t('browse.sortLabel')}
             <select value={sort} onChange={(event) => handleSort(event.target.value as SortMode)}>
-              <option value="top">برترین امتیاز</option>
-              <option value="users">بیشترین کاربر</option>
-              <option value="new">تازه‌ترین</option>
+              <option value="top">{t('browse.sort.top')}</option>
+              <option value="users">{t('browse.sort.users')}</option>
+              <option value="new">{t('browse.sort.new')}</option>
             </select>
           </label>
         </div>
       </div>
 
-      {loading && <LoadingState message="در حال پیدا کردن اپ‌های مناسب…" />}
+      {loading && <LoadingState message={t('browse.loading')} />}
       {!loading && error && <ErrorState message={error} onRetry={() => setReloadKey((key) => key + 1)} />}
       {!loading && !error && apps.length === 0 && (
-        <EmptyState
-          title="اپی پیدا نشد"
-          message="عبارت دیگری را امتحان کن یا دسته‌بندی را تغییر بده. اگر اپ فارسی خوبی می‌شناسی، آن را در مینی‌بازار ثبت کن."
-        />
+        <EmptyState title={t('browse.emptyTitle')} message={t('browse.empty')} />
       )}
       {!loading && !error && apps.length > 0 && (
         <div className="app-grid">

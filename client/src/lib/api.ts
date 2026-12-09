@@ -30,11 +30,14 @@ const API_BASE = ((import.meta.env.VITE_API_URL as string | undefined) ?? '').re
 
 export class ApiError extends Error {
   status: number;
+  /** Machine-readable server error code, for localized display. */
+  code?: string;
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, code?: string) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -56,9 +59,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError('اتصال به سرور مینی‌بازار برقرار نشد. لطفاً دوباره تلاش کنید.', 0);
   }
 
-  const payload = (await response.json().catch(() => ({}))) as { messageFa?: string };
+  const payload = (await response.json().catch(() => ({}))) as { messageFa?: string; error?: string };
   if (!response.ok) {
-    throw new ApiError(payload.messageFa ?? 'درخواست انجام نشد. لطفاً دوباره تلاش کنید.', response.status);
+    throw new ApiError(
+      payload.messageFa ?? 'درخواست انجام نشد. لطفاً دوباره تلاش کنید.',
+      response.status,
+      payload.error,
+    );
   }
   return payload as T;
 }
