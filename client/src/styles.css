@@ -640,6 +640,49 @@ img { max-width: 100%; }
 .about-story { margin-top: 22px; padding: 28px; border-radius: var(--radius-lg); background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow-sm); }
 .about-story h2 { margin-top: 0; font-weight: 900; }
 .about-story p { color: #3f4a5d; }
+.social-links { display: flex; flex-wrap: wrap; gap: 10px; }
+.social-links-footer { margin-top: 18px; }
+.social-links-footer .social-link {
+  width: 42px;
+  height: 42px;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid rgba(255,255,255,0.18);
+  border-radius: 50%;
+  color: #dbe7e3;
+  background: rgba(255,255,255,0.06);
+  transition: transform 160ms ease, border-color 160ms ease, background 160ms ease, color 160ms ease;
+}
+.social-links-footer .social-link:hover,
+.social-links-footer .social-link:focus-visible {
+  color: #5eead4;
+  border-color: rgba(94,234,212,0.55);
+  background: rgba(94,234,212,0.1);
+  transform: translateY(-2px);
+}
+.social-link svg { width: 21px; height: 21px; flex: none; }
+.social-links-about { margin-top: 18px; }
+.social-links-about .social-link {
+  min-width: min(100%, 220px);
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #f8fbfa;
+  color: var(--teal-dark);
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+.social-links-about .social-link:hover,
+.social-links-about .social-link:focus-visible {
+  border-color: rgba(15,118,110,0.45);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-2px);
+}
+.social-links-about .social-link span { display: grid; gap: 1px; line-height: 1.35; }
+.social-links-about .social-link strong { color: #12201f; }
+.social-links-about .social-link small { color: var(--muted); font-weight: 800; }
 
 /* States */
 .state-card {

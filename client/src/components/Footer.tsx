@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Logo } from './Logo';
+import { SocialLinks } from './SocialLinks';
 import { useI18n } from '../i18n';
 
 export function Footer() {
@@ -16,6 +17,7 @@ export function Footer() {
             </span>
           </Link>
           <p>{t('footer.about')}</p>
+          <SocialLinks />
         </div>
 
         <div>

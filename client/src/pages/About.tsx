@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { SocialLinks } from '../components/SocialLinks';
 import { useI18n } from '../i18n';
 
 export function AboutPage() {
@@ -35,6 +36,12 @@ export function AboutPage() {
         <p>
           {t('about.whyP2a')} <Link to={lp('/rules')}>{t('footer.rules')}</Link> {t('about.whyP2b')}
         </p>
+      </section>
+
+      <section className="about-story about-social">
+        <h2>{t('social.follow')}</h2>
+        <p>{t('social.followText')}</p>
+        <SocialLinks variant="about" />
       </section>
 
       <section className="about-story" id="supporters">

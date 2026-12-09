@@ -167,6 +167,7 @@ function buildShell({ path, title, description, body, jsonLd = [], robots = 'ind
   html = setTag(html, /<meta property="og:image"[^>]*\/>/, `<meta property="og:image" content="${ogImage}" />`);
   html = setTag(html, /<meta property="og:locale"[^>]*\/>/, `<meta property="og:locale" content="${locale === 'ar' ? 'ar_AR' : 'fa_IR'}" />`);
   html = setTag(html, /<meta property="og:site_name"[^>]*\/>/, `<meta property="og:site_name" content="${locale === 'ar' ? 'ميني بازار' : 'مینی‌بازار'}" />`);
+  html = setTag(html, /<meta name="twitter:site"[^>]*\/>/, '<meta name="twitter:site" content="@minibazaarapp" />');
   html = setTag(html, /<meta name="twitter:title"[^>]*\/>/, `<meta name="twitter:title" content="${esc(title)}" />`);
   html = setTag(html, /<meta name="twitter:description"[^>]*\/>/, `<meta name="twitter:description" content="${esc(description)}" />`);
   html = setTag(html, /<meta name="twitter:image"[^>]*\/>/, `<meta name="twitter:image" content="${ogImage}" />`);
@@ -202,6 +203,8 @@ const organization = {
   logo: OG_IMAGE,
   description: 'بازار مینی‌اپ برای کاربران ایرانی و عربی؛ کشف، بررسی و باز کردن مینی‌اپ‌های فارسی و عربی داخل تلگرام.',
   sameAs: [
+    'https://www.instagram.com/minibazaarapp',
+    'https://x.com/minibazaarapp',
     'https://t.me/minibazaar_fa',
     'https://tg.app/apps/minibazaar/',
     'https://github.com/mohammad-modares/persian-miniapp-marketplace',
