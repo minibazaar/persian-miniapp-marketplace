@@ -21,6 +21,12 @@ export function formatTon(value: number): string {
   return `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 3 }).format(value)} TON`;
 }
 
+/** Card price from EUR cents (e.g. 1900 → «۱۹ €»). */
+export function formatEur(cents: number): string {
+  if (cents === 0) return 'رایگان';
+  return `${new Intl.NumberFormat('fa-IR', { maximumFractionDigits: 2 }).format(cents / 100)} €`;
+}
+
 export function originLabel(origin: 'iran' | 'global'): string {
   return origin === 'iran' ? 'ساخته‌شده در ایران' : 'جهانی با پشتیبانی فارسی';
 }

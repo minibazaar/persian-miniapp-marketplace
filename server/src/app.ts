@@ -1,13 +1,15 @@
 import { timingSafeEqual } from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { CATEGORIES } from './categories.js';
-import type { Config } from './config.js';
+import { stripeEnabled, type Config } from './config.js';
 import { FAST_TRACK_PACKAGE, isPackageId, isSlotPackage, packageById, PROMOTION_PACKAGES } from './packages.js';
 import {
   answerPreCheckoutQuery,
   buildStarsInvoicePayload,
   buildStarsInvoicePayloadFor,
+  constructStripeEvent,
   createRealStarsInvoiceLink,
+  createStripeCheckoutSession,
   makePaymentMemo,
   tonAmountNano,
   tonWalletForConfig,
@@ -156,6 +158,9 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
   // Behind Render/Netlify-style proxies the first X-Forwarded-For hop is
   // the client; rate limiting keys on req.ip, so trust exactly one hop.
   app.set('trust proxy', 1);
+  // Stripe webhook signatures are computed over the exact raw body, so
+  // that route must bypass the JSON parser below.
+  app.use('/api/payments/stripe-webhook', express.raw({ type: 'application/json', limit: '256kb' }));
   app.use(express.json({ limit: '256kb' }));
 
   // Baseline security headers for the JSON API. Payment, webhook and
@@ -582,8 +587,10 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
                 packageId: FAST_TRACK_PACKAGE.id,
                 starsAmount: FAST_TRACK_PACKAGE.starsAmount,
                 tonAmount: FAST_TRACK_PACKAGE.tonAmount,
-                messageFa:
-                  'برای بررسی سریع، پرداخت را با استارز یا TON کامل کنید تا درخواست شما در ابتدای صف بررسی قرار بگیرد. تأیید نهایی همچنان پس از بررسی امنیتی انجام می‌شود.',
+                eurAmount: FAST_TRACK_PACKAGE.eurAmount,
+                messageFa: stripeEnabled(config)
+                  ? 'برای بررسی سریع، پرداخت را با استارز، TON یا کارت کامل کنید تا درخواست شما در ابتدای صف بررسی قرار بگیرد. تأیید نهایی همچنان پس از بررسی امنیتی انجام می‌شود.'
+                  : 'برای بررسی سریع، پرداخت را با استارز یا TON کامل کنید تا درخواست شما در ابتدای صف بررسی قرار بگیرد. تأیید نهایی همچنان پس از بررسی امنیتی انجام می‌شود.',
               },
             }
           : {}),
@@ -600,10 +607,12 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
         nameFa: FAST_TRACK_PACKAGE.nameFa,
         starsAmount: FAST_TRACK_PACKAGE.starsAmount,
         tonAmount: FAST_TRACK_PACKAGE.tonAmount,
+        eurAmount: FAST_TRACK_PACKAGE.eurAmount,
       },
       paymentModes: {
         starsDemo: !config.botToken,
         tonDemo: !config.tonWalletAddress,
+        stripeEnabled: stripeEnabled(config),
       },
     });
   });
@@ -720,6 +729,71 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
           ? 'درخواست پرداخت نمایشی TON ساخته شد. آدرس نمایشی است و نباید پول واقعی به آن ارسال شود.'
           : 'درخواست پرداخت TON ساخته شد. مبلغ دقیق را با همین یادداشت پرداخت کنید.',
       });
+    }),
+  );
+
+  app.post(
+    '/api/payments/stripe-checkout',
+    paymentRateLimit,
+    asyncHandler(async (req, res) => {
+      if (!stripeEnabled(config)) {
+        res.status(503).json({
+          error: 'stripe_not_configured',
+          messageFa: 'پرداخت با کارت هنوز فعال نشده است. با استارز یا TON پرداخت کنید.',
+        });
+        return;
+      }
+      const parsed = parsePaymentBody((req.body ?? {}) as Record<string, unknown>);
+      if (!parsed) {
+        res.status(400).json({ error: 'invalid_payment', messageFa: 'اپ و پکیج معتبر را انتخاب کنید.' });
+        return;
+      }
+      const resolution = resolvePaymentTarget(parsed);
+      if (!resolution.ok) {
+        res.status(resolution.status).json({ error: resolution.error, messageFa: resolution.messageFa });
+        return;
+      }
+      const { pkg, appSlug, submissionId, memoSubject, displayName } = resolution.resolved;
+
+      const memo = makePaymentMemo(memoSubject, pkg.id, 'stripe');
+      let payment = store.createPayment({
+        appSlug,
+        submissionId,
+        packageId: pkg.id,
+        method: 'stripe',
+        amount: pkg.eurAmount,
+        currency: 'EUR',
+        memo,
+        demo: false,
+      });
+
+      try {
+        const session = await createStripeCheckoutSession(config, {
+          pkg,
+          displayName,
+          memo,
+          paymentId: payment.id,
+          appSlug,
+          submissionId,
+        });
+        if (!session.url) throw new Error('Stripe Checkout session has no URL');
+        payment = store.updatePayment(payment.id, { providerRef: session.id }) ?? payment;
+        res.status(201).json({
+          ok: true,
+          demo: false,
+          payment,
+          checkoutUrl: session.url,
+          messageFa: 'صفحه پرداخت کارت ساخته شد. پس از پرداخت، وضعیت پرداخت برای تأیید نهایی بررسی می‌شود.',
+        });
+      } catch (error) {
+        payment = store.updatePayment(payment.id, { status: 'failed' }) ?? payment;
+        console.error('[minibazaar] Stripe checkout creation failed:', error instanceof Error ? error.message : error);
+        res.status(502).json({
+          error: 'stripe_checkout_failed',
+          payment,
+          messageFa: 'ساخت صفحه پرداخت کارت انجام نشد. لطفاً کمی بعد دوباره تلاش کنید.',
+        });
+      }
     }),
   );
 
@@ -929,6 +1003,60 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       res.json({ ok: true });
     }),
   );
+
+  // Stripe settlement webhook. The raw body was preserved by the
+  // express.raw parser registered for this path; signature verification
+  // happens before any state change. Settlement reuses
+  // confirmPaidPayment, which is idempotent, so Stripe retries and
+  // duplicate deliveries are safe.
+  app.post('/api/payments/stripe-webhook', (req, res) => {
+    if (!stripeEnabled(config) || !config.stripeWebhookSecret) {
+      res.status(503).json({ error: 'stripe_not_configured' });
+      return;
+    }
+    const signature = req.header('stripe-signature') ?? '';
+    const rawBody = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    let event;
+    try {
+      event = constructStripeEvent(config, rawBody, signature);
+    } catch (error) {
+      console.error(
+        '[minibazaar] stripe webhook signature verification failed:',
+        error instanceof Error ? error.message : error,
+      );
+      res.status(400).json({ error: 'invalid_signature' });
+      return;
+    }
+
+    try {
+      if (event.type === 'checkout.session.completed') {
+        const session = event.data.object;
+        const memo = session.client_reference_id ?? '';
+        const payment = memo ? store.getPaymentByMemo(memo) : null;
+        if (
+          payment &&
+          payment.method === 'stripe' &&
+          payment.status === 'pending' &&
+          session.currency === 'eur' &&
+          Number(session.amount_total) === payment.amount
+        ) {
+          const paymentIntent =
+            typeof session.payment_intent === 'string' ? session.payment_intent : session.id;
+          store.confirmPaidPayment(payment.id, paymentIntent);
+        }
+      }
+    } catch (error) {
+      // Stripe retries non-200 responses; settlement problems are
+      // logged and the event is still acknowledged to avoid retry loops,
+      // matching the Telegram webhook behavior above.
+      console.error(
+        '[minibazaar] stripe webhook handling failed:',
+        error instanceof Error ? error.message : error,
+      );
+    }
+
+    res.json({ received: true });
+  });
 
   app.get(
     '/api/scam-check',

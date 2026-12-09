@@ -21,6 +21,7 @@ interface TelegramWebApp {
   initData?: string;
   initDataUnsafe?: { user?: TelegramWebAppUser };
   openInvoice?: (url: string) => void;
+  openLink?: (url: string) => void;
   ready?: () => void;
 }
 
@@ -55,4 +56,18 @@ export function openTelegramInvoice(invoiceLink: string): boolean {
     return true;
   }
   return false;
+}
+
+/**
+ * Opens an external checkout URL (e.g. Stripe). Inside Telegram the
+ * link opens in the system browser so the Mini App stays put; on the
+ * plain web it navigates the current tab.
+ */
+export function openExternalCheckout(url: string): void {
+  const app = webApp();
+  if (app?.openLink) {
+    app.openLink(url);
+    return;
+  }
+  window.location.href = url;
 }

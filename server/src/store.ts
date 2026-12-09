@@ -267,9 +267,10 @@ function rowToPayment(row: SqlRow): PaymentRow {
       pkg === 'fast-track'
         ? pkg
         : 'featured',
-    method: method === 'ton' ? 'ton' : 'stars',
+    method: method === 'ton' ? 'ton' : method === 'stripe' ? 'stripe' : 'stars',
     amount: number(row.amount),
-    currency: text(row.currency) === 'TON' ? 'TON' : 'XTR',
+    currency:
+      text(row.currency) === 'TON' ? 'TON' : text(row.currency) === 'EUR' ? 'EUR' : 'XTR',
     memo: text(row.memo),
     status: status === 'paid' || status === 'failed' ? status : 'pending',
     demo: bool(row.demo),
@@ -320,9 +321,11 @@ function normalizeSearch(input: string): string {
 export class MiniBazaarStore {
   private db: import('node:sqlite').DatabaseSync;
 
-  constructor() {
-    mkdirSync(DATA_DIR, { recursive: true });
-    this.db = new DatabaseSync(DB_PATH);
+  constructor(dbPath: string = DB_PATH) {
+    if (dbPath !== ':memory:') {
+      mkdirSync(dirname(dbPath), { recursive: true });
+    }
+    this.db = new DatabaseSync(dbPath);
     this.db.exec(SCHEMA);
     this.ensureColumns();
     this.seedIfEmpty();
@@ -1131,6 +1134,6 @@ export class MiniBazaarStore {
   }
 }
 
-export function createStore(): MiniBazaarStore {
-  return new MiniBazaarStore();
+export function createStore(dbPath?: string): MiniBazaarStore {
+  return new MiniBazaarStore(dbPath);
 }

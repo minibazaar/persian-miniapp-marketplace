@@ -9,6 +9,9 @@ import { createHash } from 'node:crypto';
  *   placeholder address (no real funds should be sent).
  * - With BOT_TOKEN and PUBLIC_URL, the server registers a Telegram webhook
  *   for real Stars settlement (pre-checkout + successful payment updates).
+ * - Without STRIPE_SECRET_KEY, card payments are disabled entirely:
+ *   the Stripe endpoints return 503 and the client hides the card option.
+ *   STRIPE_WEBHOOK_SECRET is additionally required for webhook settlement.
  */
 export interface Config {
   port: number;
@@ -30,6 +33,23 @@ export interface Config {
   adminToken: string;
   /** Google Safe Browsing API key. Empty = URL safety checks are skipped. */
   googleSafeBrowsingKey: string;
+  /** Stripe secret key (STRIPE_SECRET_KEY). Empty = card payments disabled. */
+  stripeSecretKey: string;
+  /**
+   * Stripe webhook signing secret (STRIPE_WEBHOOK_SECRET) for
+   * /api/payments/stripe-webhook. Empty = webhook settlement disabled.
+   */
+  stripeWebhookSecret: string;
+  /**
+   * Public website base URL (no trailing slash) used for Stripe Checkout
+   * success/cancel redirects. Defaults to the production site.
+   */
+  siteUrl: string;
+}
+
+/** True when card payments can be created (Stripe secret key present). */
+export function stripeEnabled(config: Config): boolean {
+  return config.stripeSecretKey.length > 0;
 }
 
 function envInt(name: string, fallback: number): number {
@@ -60,5 +80,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     webhookSecret,
     adminToken: (env.ADMIN_TOKEN ?? '').trim(),
     googleSafeBrowsingKey: (env.GOOGLE_SAFE_BROWSING_KEY ?? '').trim(),
+    stripeSecretKey: (env.STRIPE_SECRET_KEY ?? '').trim(),
+    stripeWebhookSecret: (env.STRIPE_WEBHOOK_SECRET ?? '').trim(),
+    siteUrl: (env.SITE_URL ?? 'https://minibazaar.app').trim().replace(/\/+$/, ''),
   };
 }

@@ -20,6 +20,7 @@ import type {
   SlotsInfo,
   SortMode,
   StarsInvoiceResult,
+  StripeCheckoutResult,
   SubmitPayload,
   SubmitResult,
   TonIntentResult,
@@ -141,6 +142,13 @@ export async function createStarsInvoice(target: PaymentTarget): Promise<StarsIn
 
 export async function createTonIntent(target: PaymentTarget): Promise<TonIntentResult> {
   return request<TonIntentResult>('/api/payments/ton-intent', {
+    method: 'POST',
+    body: JSON.stringify(target),
+  });
+}
+
+export async function createStripeCheckout(target: PaymentTarget): Promise<StripeCheckoutResult> {
+  return request<StripeCheckoutResult>('/api/payments/stripe-checkout', {
     method: 'POST',
     body: JSON.stringify(target),
   });

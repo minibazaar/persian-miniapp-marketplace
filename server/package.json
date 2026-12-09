@@ -1,1 +1,24 @@
-{"dependencies":{"express":"^5.1.0"},"description":"MiniBazaar API — Express + node:sqlite","devDependencies":{"@types/express":"^5.0.3","@types/node":"^24.0.0","tsx":"^4.20.3","typescript":"^5.8.3"},"name":"minibazaar-server","private":true,"scripts":{"build":"tsc","dev":"tsx watch src/index.ts","start":"node dist/index.js","typecheck":"tsc --noEmit"},"type":"module","version":"0.1.0"}
+{
+  "dependencies": {
+    "express": "^5.1.0",
+    "stripe": "^23.3.0"
+  },
+  "description": "MiniBazaar API \u2014 Express + node:sqlite",
+  "devDependencies": {
+    "@types/express": "^5.0.3",
+    "@types/node": "^24.0.0",
+    "tsx": "^4.20.3",
+    "typescript": "^5.8.3"
+  },
+  "name": "minibazaar-server",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/*.test.ts"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}

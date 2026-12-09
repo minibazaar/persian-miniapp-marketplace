@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import Stripe from 'stripe';
 import type { Config } from './config.js';
 import type { AppRow, PaymentRow, PromotionPackage } from './types.js';
 
@@ -182,4 +183,84 @@ export async function verifyTonPayment(
     }
   }
   return { verified: false };
+}
+
+// ---------------------------------------------------------------------------
+// Stripe card payments. Fully inert until STRIPE_SECRET_KEY is set: the
+// checkout endpoint 503s and the client hides the card option. Settlement
+// arrives via POST /api/payments/stripe-webhook (signature-verified with
+// STRIPE_WEBHOOK_SECRET) and reuses store.confirmPaidPayment, exactly like
+// Stars webhook settlement.
+// ---------------------------------------------------------------------------
+
+let stripeClient: Stripe | null = null;
+let stripeClientKey = '';
+
+/** Lazily built Stripe client for the configured secret key. */
+export function stripeForConfig(config: Config): Stripe {
+  if (!stripeClient || stripeClientKey !== config.stripeSecretKey) {
+    stripeClient = new Stripe(config.stripeSecretKey);
+    stripeClientKey = config.stripeSecretKey;
+  }
+  return stripeClient;
+}
+
+export interface StripeCheckoutInput {
+  pkg: PromotionPackage;
+  displayName: string;
+  memo: string;
+  paymentId: number;
+  appSlug: string | null;
+  submissionId: number | null;
+}
+
+/**
+ * Creates a Stripe Checkout Session (mode=payment, EUR) for a package.
+ * The payment memo rides in client_reference_id so the webhook can find
+ * the local payment row; package/target details go in metadata.
+ */
+export async function createStripeCheckoutSession(
+  config: Config,
+  input: StripeCheckoutInput,
+): Promise<Stripe.Checkout.Session> {
+  const stripe = stripeForConfig(config);
+  return stripe.checkout.sessions.create({
+    mode: 'payment',
+    line_items: [
+      {
+        quantity: 1,
+        price_data: {
+          currency: 'eur',
+          unit_amount: input.pkg.eurAmount,
+          product_data: {
+            name: `MiniBazaar — ${input.pkg.nameFa}`,
+            description: `${input.pkg.nameFa} برای «${input.displayName}» در مینی‌بازار`,
+          },
+        },
+      },
+    ],
+    success_url: `${config.siteUrl}/promote?stripe=success`,
+    cancel_url: `${config.siteUrl}/promote?stripe=cancel`,
+    client_reference_id: input.memo,
+    metadata: {
+      paymentId: String(input.paymentId),
+      packageId: input.pkg.id,
+      memo: input.memo,
+      ...(input.appSlug ? { appSlug: input.appSlug } : {}),
+      ...(input.submissionId !== null ? { submissionId: String(input.submissionId) } : {}),
+    },
+  });
+}
+
+/**
+ * Verifies a Stripe webhook signature against the raw request body and
+ * returns the parsed event. Throws on any signature/payload problem.
+ */
+export function constructStripeEvent(
+  config: Config,
+  rawBody: Buffer,
+  signature: string,
+): Stripe.Event {
+  const stripe = stripeForConfig(config);
+  return stripe.webhooks.constructEvent(rawBody, signature, config.stripeWebhookSecret);
 }

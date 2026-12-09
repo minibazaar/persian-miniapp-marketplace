@@ -134,6 +134,7 @@ export interface FastTrackOffer {
   packageId: 'fast-track';
   starsAmount: number;
   tonAmount: number;
+  eurAmount: number;
   messageFa: string;
 }
 
@@ -151,6 +152,7 @@ export interface FastTrackPricing {
   nameFa: string;
   starsAmount: number;
   tonAmount: number;
+  eurAmount: number;
 }
 
 export interface SlotsInfo {
@@ -169,7 +171,7 @@ export interface ScamCheckResult {
 }
 
 export type PackageId = 'free' | 'featured' | 'verified' | 'hero' | 'category-top' | 'fast-track';
-export type PaymentMethod = 'stars' | 'ton';
+export type PaymentMethod = 'stars' | 'ton' | 'stripe';
 export type PaymentStatus = 'pending' | 'paid' | 'failed';
 
 export interface PromotionPackage {
@@ -178,6 +180,8 @@ export interface PromotionPackage {
   descriptionFa: string;
   starsAmount: number;
   tonAmount: number;
+  /** Card price in EUR cents. 0 = free. */
+  eurAmount: number;
   durationDays: number | null;
   featuresFa: string[];
 }
@@ -185,6 +189,7 @@ export interface PromotionPackage {
 export interface PaymentModes {
   starsDemo: boolean;
   tonDemo: boolean;
+  stripeEnabled: boolean;
 }
 
 export interface Payment {
@@ -194,7 +199,7 @@ export interface Payment {
   packageId: PackageId;
   method: PaymentMethod;
   amount: number;
-  currency: 'XTR' | 'TON';
+  currency: 'XTR' | 'TON' | 'EUR';
   memo: string;
   status: PaymentStatus;
   demo: boolean;
@@ -215,6 +220,14 @@ export interface StarsInvoiceResult {
   payment: Payment;
   invoiceRef?: string;
   invoiceLink?: string;
+  messageFa: string;
+}
+
+export interface StripeCheckoutResult {
+  ok: boolean;
+  demo: boolean;
+  payment: Payment;
+  checkoutUrl: string;
   messageFa: string;
 }
 

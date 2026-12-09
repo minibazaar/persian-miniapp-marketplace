@@ -6,6 +6,7 @@ import { ErrorState, LoadingState } from '../components/States';
 import {
   claimPayment,
   createStarsInvoice,
+  createStripeCheckout,
   createTonIntent,
   demoConfirmPayment,
   fetchApps,
@@ -13,7 +14,8 @@ import {
   fetchPayment,
   fetchSlots,
 } from '../lib/api';
-import { formatFaNumber, formatStars, formatTon } from '../lib/format';
+import { formatEur, formatFaNumber, formatStars, formatTon } from '../lib/format';
+import { openExternalCheckout } from '../lib/telegram';
 import type {
   MarketplaceApp,
   PackageId,
@@ -23,6 +25,7 @@ import type {
   PromotionPackage,
   SlotsInfo,
   StarsInvoiceResult,
+  StripeCheckoutResult,
   TonIntentResult,
 } from '../types';
 
@@ -37,7 +40,12 @@ export function PromotePage() {
   const [apps, setApps] = useState<MarketplaceApp[]>([]);
   const [packages, setPackages] = useState<PromotionPackage[]>([]);
   const [slots, setSlots] = useState<SlotsInfo | null>(null);
-  const [paymentModes, setPaymentModes] = useState<PaymentModes>({ starsDemo: true, tonDemo: true });
+  const [paymentModes, setPaymentModes] = useState<PaymentModes>({
+    starsDemo: true,
+    tonDemo: true,
+    stripeEnabled: false,
+  });
+  const stripeReturn = searchParams.get('stripe');
   const [selectedAppSlug, setSelectedAppSlug] = useState(searchParams.get('app') ?? '');
   const [selectedPackage, setSelectedPackage] = useState<PackageId>(parsePackage(searchParams.get('package')));
   const [method, setMethod] = useState<PaymentMethod>('stars');
@@ -47,6 +55,7 @@ export function PromotePage() {
   const [message, setMessage] = useState('');
   const [starsResult, setStarsResult] = useState<StarsInvoiceResult | null>(null);
   const [tonResult, setTonResult] = useState<TonIntentResult | null>(null);
+  const [stripeResult, setStripeResult] = useState<StripeCheckoutResult | null>(null);
   const [payment, setPayment] = useState<Payment | null>(null);
   const [walletConnected, setWalletConnected] = useState(false);
   const [copied, setCopied] = useState('');
@@ -61,6 +70,9 @@ export function PromotePage() {
         setPackages(packageData.packages);
         setSlots(slotData);
         setPaymentModes(packageData.paymentModes);
+        if (stripeReturn && packageData.paymentModes.stripeEnabled) {
+          setMethod('stripe');
+        }
         setSelectedAppSlug((current) =>
           appRows.some((app) => app.slug === current) ? current : (appRows[0]?.slug ?? ''),
         );
@@ -102,6 +114,7 @@ export function PromotePage() {
   function resetPaymentState() {
     setStarsResult(null);
     setTonResult(null);
+    setStripeResult(null);
     setPayment(null);
     setWalletConnected(false);
     setMessage('');
@@ -153,6 +166,24 @@ export function PromotePage() {
       setMessage(result.messageFa);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'ساخت درخواست پرداخت TON انجام نشد.');
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  async function handleStripe() {
+    if (!selectedApp || !isPaidPackage) return;
+    setWorking(true);
+    setError('');
+    setMessage('');
+    try {
+      const result = await createStripeCheckout({ appSlug: selectedApp.slug, packageId: selectedPackage });
+      setStripeResult(result);
+      setPayment(result.payment);
+      setMessage(result.messageFa);
+      openExternalCheckout(result.checkoutUrl);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'ساخت صفحه پرداخت کارت انجام نشد.');
     } finally {
       setWorking(false);
     }
@@ -233,12 +264,24 @@ export function PromotePage() {
     <main className="container page-main promote-page">
       <div className="page-heading narrow">
         <span className="section-kicker">ارتقای اپ</span>
-        <h1>اپت را با استارز یا TON ارتقا بده</h1>
+        <h1>{paymentModes.stripeEnabled ? 'اپت را با استارز، TON یا کارت ارتقا بده' : 'اپت را با استارز یا TON ارتقا بده'}</h1>
         <p>
-          بدون ریال و بدون کارت بانکی: پکیج ویژه یا نشان تأییدشده را با Telegram Stars یا TON بخر.
-          در حالت دمو، پرداخت‌ها فقط به‌صورت intent ثبت می‌شوند و پول واقعی جابه‌جا نمی‌شود.
+          {paymentModes.stripeEnabled
+            ? 'پکیج ویژه یا نشان تأییدشده را با Telegram Stars، ‏TON یا کارت بانکی (یورو) بخر. پرداخت کارتی از طریق Stripe انجام می‌شود و پس از تأیید نهایی، اثر پکیج روی اپ اعمال می‌شود.'
+            : 'بدون ریال و بدون کارت بانکی: پکیج ویژه یا نشان تأییدشده را با Telegram Stars یا TON بخر. در حالت دمو، پرداخت‌ها فقط به‌صورت intent ثبت می‌شوند و پول واقعی جابه‌جا نمی‌شود.'}
         </p>
       </div>
+
+      {stripeReturn === 'success' && (
+        <div className="notice success" role="status">
+          پرداخت کارت شما دریافت شد. پس از تأیید نهایی Stripe، اثر پکیج روی اپ اعمال می‌شود؛ اگر نشان یا اسلات را هنوز نمی‌بینید، چند دقیقه بعد صفحه اپ را دوباره بررسی کنید.
+        </div>
+      )}
+      {stripeReturn === 'cancel' && (
+        <div className="notice error" role="alert">
+          پرداخت کارت لغو شد و مبلغی کسر نشده است. می‌توانید دوباره تلاش کنید یا با استارز و TON پرداخت کنید.
+        </div>
+      )}
 
       <section className="promote-step">
         <h2>۱. اپ را انتخاب کن</h2>
@@ -276,6 +319,9 @@ export function PromotePage() {
           <p className="checkout-summary">
             پکیج «{selectedPkg.nameFa}» برای «{selectedApp?.nameFa}»:
             {' '}<strong>{formatStars(selectedPkg.starsAmount)}</strong> یا <strong dir="ltr">{formatTon(selectedPkg.tonAmount)}</strong>
+            {paymentModes.stripeEnabled && selectedPkg.eurAmount > 0 && (
+              <> یا <strong dir="ltr">{formatEur(selectedPkg.eurAmount)}</strong></>
+            )}
           </p>
         )}
 
@@ -297,6 +343,11 @@ export function PromotePage() {
               <button type="button" className={method === 'ton' ? 'active' : ''} onClick={() => chooseMethod('ton')}>
                 💎 پرداخت با TON
               </button>
+              {paymentModes.stripeEnabled && (
+                <button type="button" className={method === 'stripe' ? 'active' : ''} onClick={() => chooseMethod('stripe')}>
+                  💳 پرداخت با کارت
+                </button>
+              )}
             </div>
 
             {error && <div className="notice error" role="alert">{error}</div>}
@@ -395,6 +446,35 @@ export function PromotePage() {
                     <p className="payment-status">
                       وضعیت: {payment?.status === 'paid' ? 'پرداخت‌شده' : payment?.claimedAt ? 'در انتظار بررسی' : 'در انتظار پرداخت'}
                     </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {method === 'stripe' && paymentModes.stripeEnabled && (
+              <div className="payment-box">
+                <h3>پرداخت با کارت بانکی</h3>
+                <p>
+                  مبلغ: <strong dir="ltr">{selectedPkg ? formatEur(selectedPkg.eurAmount) : ''}</strong>
+                  {' '}— پرداخت امن از طریق Stripe انجام می‌شود و اطلاعات کارت شما نزد مینی‌بازار ذخیره نمی‌شود.
+                </p>
+                {!stripeResult && (
+                  <button className="button button-primary" type="button" onClick={handleStripe} disabled={working}>
+                    {working ? 'در حال ساخت صفحه پرداخت…' : 'ادامه به پرداخت کارت'}
+                  </button>
+                )}
+                {stripeResult && (
+                  <div className="payment-result">
+                    <p>شماره پرداخت: <strong>{formatFaNumber(stripeResult.payment.id)}</strong></p>
+                    <p className="payment-status">
+                      وضعیت: {payment?.status === 'paid' ? 'پرداخت‌شده' : 'در انتظار تأیید پرداخت'}
+                    </p>
+                    <a className="button button-primary" href={stripeResult.checkoutUrl} target="_blank" rel="noreferrer">
+                      باز کردن صفحه پرداخت Stripe
+                    </a>
+                    <button className="button button-secondary" type="button" onClick={refreshPayment} disabled={working}>
+                      بررسی وضعیت پرداخت
+                    </button>
                   </div>
                 )}
               </div>

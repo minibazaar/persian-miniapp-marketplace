@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { PricingCards } from '../components/PricingCards';
 import {
   createStarsInvoice,
+  createStripeCheckout,
   createTonIntent,
   demoConfirmPayment,
   fetchCategories,
@@ -11,8 +12,8 @@ import {
   submitApp,
   verifyTonPayment,
 } from '../lib/api';
-import { formatFaNumber, formatStars, formatTon } from '../lib/format';
-import { isTelegramMiniApp, openTelegramInvoice } from '../lib/telegram';
+import { formatEur, formatFaNumber, formatStars, formatTon } from '../lib/format';
+import { isTelegramMiniApp, openExternalCheckout, openTelegramInvoice } from '../lib/telegram';
 import type {
   AppOrigin,
   CategorySummary,
@@ -23,6 +24,7 @@ import type {
   PaymentModes,
   PromotionPackage,
   StarsInvoiceResult,
+  StripeCheckoutResult,
   SubmitPayload,
   TonIntentResult,
 } from '../types';
@@ -45,6 +47,7 @@ const FALLBACK_FAST_TRACK: FastTrackPricing = {
   nameFa: 'بررسی سریع',
   starsAmount: 100,
   tonAmount: 0.6,
+  eurAmount: 200,
 };
 
 /** Opens a Stars invoice inside Telegram when running as a Mini App. */
@@ -68,6 +71,7 @@ export function SubmitPage() {
   const [ftMessage, setFtMessage] = useState('');
   const [ftStarsResult, setFtStarsResult] = useState<StarsInvoiceResult | null>(null);
   const [ftTonResult, setFtTonResult] = useState<TonIntentResult | null>(null);
+  const [ftStripeResult, setFtStripeResult] = useState<StripeCheckoutResult | null>(null);
   const [ftPayment, setFtPayment] = useState<Payment | null>(null);
   const [copied, setCopied] = useState('');
 
@@ -126,6 +130,7 @@ export function SubmitPage() {
       setFastTrackOffer(result.fastTrack ?? null);
       setFtStarsResult(null);
       setFtTonResult(null);
+      setFtStripeResult(null);
       setFtPayment(null);
       setFtError('');
       setFtMessage('');
@@ -171,6 +176,26 @@ export function SubmitPage() {
       setFtMessage(result.messageFa);
     } catch (err) {
       setFtError(err instanceof Error ? err.message : 'ساخت درخواست پرداخت TON انجام نشد.');
+    } finally {
+      setFtWorking(false);
+    }
+  }
+
+  async function handleFastTrackStripe() {
+    if (!fastTrackOffer) return;
+    setFtWorking(true);
+    setFtError('');
+    try {
+      const result = await createStripeCheckout({
+        submissionId: fastTrackOffer.submissionId,
+        packageId: 'fast-track',
+      });
+      setFtStripeResult(result);
+      setFtPayment(result.payment);
+      setFtMessage(result.messageFa);
+      openExternalCheckout(result.checkoutUrl);
+    } catch (err) {
+      setFtError(err instanceof Error ? err.message : 'ساخت صفحه پرداخت کارت انجام نشد.');
     } finally {
       setFtWorking(false);
     }
@@ -367,6 +392,9 @@ export function SubmitPage() {
           <p className="checkout-summary">
             مبلغ بررسی سریع: <strong>{formatStars(fastTrackOffer.starsAmount)}</strong> یا{' '}
             <strong dir="ltr">{formatTon(fastTrackOffer.tonAmount)}</strong>
+            {paymentModes?.stripeEnabled && (
+              <> یا <strong dir="ltr">{formatEur(fastTrackOffer.eurAmount)}</strong></>
+            )}
             {' '}— شماره درخواست: {formatFaNumber(fastTrackOffer.submissionId)}
           </p>
 
@@ -386,6 +414,11 @@ export function SubmitPage() {
                 <button type="button" className={ftMethod === 'ton' ? 'active' : ''} onClick={() => setFtMethod('ton')}>
                   💎 پرداخت با TON
                 </button>
+                {paymentModes?.stripeEnabled && (
+                  <button type="button" className={ftMethod === 'stripe' ? 'active' : ''} onClick={() => setFtMethod('stripe')}>
+                    💳 پرداخت با کارت
+                  </button>
+                )}
               </div>
 
               {ftMethod === 'stars' && (
@@ -416,6 +449,32 @@ export function SubmitPage() {
                           </button>
                         </>
                       )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {ftMethod === 'stripe' && paymentModes?.stripeEnabled && (
+                <div className="payment-box">
+                  <h3>پرداخت با کارت بانکی</h3>
+                  <p>
+                    مبلغ: <strong dir="ltr">{formatEur(fastTrackOffer.eurAmount)}</strong>
+                    {' '}— پرداخت امن از طریق Stripe انجام می‌شود و اطلاعات کارت شما نزد مینی‌بازار ذخیره نمی‌شود.
+                  </p>
+                  {!ftStripeResult && (
+                    <button className="button button-primary" type="button" onClick={handleFastTrackStripe} disabled={ftWorking}>
+                      {ftWorking ? 'در حال ساخت صفحه پرداخت…' : 'ادامه به پرداخت کارت'}
+                    </button>
+                  )}
+                  {ftStripeResult && (
+                    <div className="payment-result">
+                      <p>شماره پرداخت: <strong>{formatFaNumber(ftStripeResult.payment.id)}</strong></p>
+                      <a className="button button-primary" href={ftStripeResult.checkoutUrl} target="_blank" rel="noreferrer">
+                        باز کردن صفحه پرداخت Stripe
+                      </a>
+                      <button className="button button-secondary" type="button" onClick={handleFastTrackRefresh} disabled={ftWorking}>
+                        بررسی وضعیت پرداخت
+                      </button>
                     </div>
                   )}
                 </div>
@@ -470,14 +529,15 @@ export function SubmitPage() {
       <section className="pricing-section" aria-labelledby="pricing-title">
         <div className="section-heading">
           <div>
-            <span className="section-kicker">درآمدزایی با استارز و TON</span>
+            <span className="section-kicker">{paymentModes?.stripeEnabled ? 'درآمدزایی با استارز، TON و کارت' : 'درآمدزایی با استارز و TON'}</span>
             <h2 id="pricing-title">پکیج‌های ارتقای اپ</h2>
           </div>
           <Link to="/promote">رفتن به صفحه ارتقا ←</Link>
         </div>
         <p className="pricing-intro">
-          ثبت استاندارد رایگان است. برای دیده‌شدن بیشتر می‌توانید پکیج ویژه یا نشان تأییدشده را با
-          Telegram Stars یا TON بخرید؛ بدون ریال و بدون کارت بانکی.
+          {paymentModes?.stripeEnabled
+            ? 'ثبت استاندارد رایگان است. برای دیده‌شدن بیشتر می‌توانید پکیج ویژه یا نشان تأییدشده را با Telegram Stars، ‏TON یا کارت بانکی (یورو) بخرید.'
+            : 'ثبت استاندارد رایگان است. برای دیده‌شدن بیشتر می‌توانید پکیج ویژه یا نشان تأییدشده را با Telegram Stars یا TON بخرید؛ بدون ریال و بدون کارت بانکی.'}
         </p>
         {packages.length > 0 && <PricingCards packages={packages} paymentModes={paymentModes} compact />}
       </section>

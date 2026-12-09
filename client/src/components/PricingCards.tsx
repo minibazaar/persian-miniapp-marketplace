@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { formatFaNumber, formatStars, formatTon } from '../lib/format';
+import { formatEur, formatFaNumber, formatStars, formatTon } from '../lib/format';
 import type { PackageId, PaymentModes, PromotionPackage } from '../types';
 
 export interface SlotNote {
@@ -53,6 +53,12 @@ export function PricingCards({
               <strong>{formatStars(pkg.starsAmount)}</strong>
               <span>یا</span>
               <strong dir="ltr">{formatTon(pkg.tonAmount)}</strong>
+              {paymentModes?.stripeEnabled && pkg.eurAmount > 0 && (
+                <>
+                  <span>یا</span>
+                  <strong dir="ltr">{formatEur(pkg.eurAmount)}</strong>
+                </>
+              )}
             </div>
             {pkg.durationDays && <p className="pricing-duration">مدت نمایش: {pkg.durationDays} روز</p>}
             {slot && (

@@ -144,7 +144,7 @@ export interface MarketplaceStats {
 }
 
 export type PackageId = 'free' | 'featured' | 'verified' | 'hero' | 'category-top' | 'fast-track';
-export type PaymentMethod = 'stars' | 'ton';
+export type PaymentMethod = 'stars' | 'ton' | 'stripe';
 export type PaymentStatus = 'pending' | 'paid' | 'failed';
 
 export interface PromotionPackage {
@@ -153,6 +153,8 @@ export interface PromotionPackage {
   descriptionFa: string;
   starsAmount: number;
   tonAmount: number;
+  /** Card price in EUR cents (Stripe Checkout unit_amount). 0 = free. */
+  eurAmount: number;
   durationDays: number | null;
   featuresFa: string[];
 }
@@ -166,7 +168,7 @@ export interface PaymentRow {
   packageId: PackageId;
   method: PaymentMethod;
   amount: number;
-  currency: 'XTR' | 'TON';
+  currency: 'XTR' | 'TON' | 'EUR';
   memo: string;
   status: PaymentStatus;
   demo: boolean;
@@ -182,7 +184,7 @@ export interface CreatePaymentInput {
   packageId: PackageId;
   method: PaymentMethod;
   amount: number;
-  currency: 'XTR' | 'TON';
+  currency: 'XTR' | 'TON' | 'EUR';
   memo: string;
   demo: boolean;
   providerRef?: string;
