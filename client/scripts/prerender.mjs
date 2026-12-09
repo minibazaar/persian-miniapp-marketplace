@@ -203,7 +203,6 @@ const organization = {
   logo: OG_IMAGE,
   description: 'بازار مینی‌اپ برای کاربران ایرانی و عربی؛ کشف، بررسی و باز کردن مینی‌اپ‌های فارسی و عربی داخل تلگرام.',
   sameAs: [
-    'https://www.instagram.com/minibazaarapp',
     'https://x.com/minibazaarapp',
     'https://t.me/minibazaar_fa',
     'https://tg.app/apps/minibazaar/',
