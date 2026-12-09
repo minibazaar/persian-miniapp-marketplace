@@ -27,7 +27,12 @@ import type {
 } from '../types';
 import { getTelegramInitData } from './telegram';
 
-const API_BASE = ((import.meta.env.VITE_API_URL as string | undefined) ?? '').replace(/\/$/, '');
+// Production: same-origin /api proxied by Cloudflare Pages to the Render
+// server (see public/_redirects) — avoids direct onrender.com reachability
+// issues (VPN/ISP blocking) and CORS. Local dev keeps VITE_API_URL.
+const API_BASE = import.meta.env.DEV
+  ? ((import.meta.env.VITE_API_URL as string | undefined) ?? '').replace(/\/$/, '')
+  : '';
 
 export class ApiError extends Error {
   status: number;
