@@ -138,6 +138,7 @@ export const fa = {
   'home.statIran': 'ساخته‌شده در ایران',
   'home.statGlobal': 'جهانی فارسی‌زبان',
   'home.phoneSearch': 'جستجوی اپ فارسی…',
+  'home.heroTopApps': 'پرکاربرترین‌ها',
   'home.phoneCard1Title': 'کلمه',
   'home.phoneCard1Sub': 'بازی روزانه حدس کلمه',
   'home.phoneCard2Title': 'ابزارهای مدیریت',

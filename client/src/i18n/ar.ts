@@ -140,6 +140,7 @@ export const ar: Record<MessageKey, string> = {
   'home.statIran': 'صُنع في إيران',
   'home.statGlobal': 'عالمي بالفارسية',
   'home.phoneSearch': 'البحث عن تطبيق فارسي…',
+  'home.heroTopApps': 'الأكثر استخدامًا',
   'home.phoneCard1Title': 'كلمة',
   'home.phoneCard1Sub': 'لعبة تخمين الكلمات اليومية',
   'home.phoneCard2Title': 'أدوات الإدارة',

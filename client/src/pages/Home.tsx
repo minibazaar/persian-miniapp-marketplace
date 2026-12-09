@@ -5,9 +5,21 @@ import { Logo } from '../components/Logo';
 import { ErrorState, LoadingState } from '../components/States';
 import { useI18n } from '../i18n';
 import { fetchApps, fetchCategories, fetchStats } from '../lib/api';
-import { formatMonthlyUsersLocale, formatNumber } from '../lib/format';
+import { formatCompactUsersLocale, formatMonthlyUsersLocale, formatNumber } from '../lib/format';
 import seoFaq from '../lib/seo-faq.json';
 import type { CategorySummary, MarketplaceApp, MarketplaceStats } from '../types';
+
+/** Static hero tiles used only if the catalog fails to load, so the hero never breaks. */
+const FALLBACK_PHONE_TILES = [
+  { emoji: '🎮', color: '#2563eb' },
+  { emoji: '👛', color: '#0ea5e9' },
+  { emoji: '🔤', color: '#16a34a' },
+  { emoji: '🛠️', color: '#7c3aed' },
+  { emoji: '💹', color: '#15803d' },
+  { emoji: '🃏', color: '#f59e0b' },
+  { emoji: '🖼️', color: '#db2777' },
+  { emoji: '🎵', color: '#be185d' },
+];
 
 export function HomePage() {
   const navigate = useNavigate();
@@ -61,7 +73,16 @@ export function HomePage() {
     () => [...apps].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id).slice(0, 6),
     [apps],
   );
-  const heroIcons = useMemo(() => apps.slice(0, 8), [apps]);
+  // Hero phone mockup: most-used apps first (monthlyUsers is the catalog's
+  // popularity signal; upvotes/reviews break ties).
+  const heroTopApps = useMemo(
+    () =>
+      [...apps]
+        .sort((a, b) => b.monthlyUsers - a.monthlyUsers || b.upvotes - a.upvotes || b.reviewCount - a.reviewCount)
+        .slice(0, 8),
+    [apps],
+  );
+  const heroFeaturedApp = heroTopApps[0];
 
   function handleSearch(event: FormEvent) {
     event.preventDefault();
@@ -115,22 +136,74 @@ export function HomePage() {
             )}
           </div>
 
-          <div className="hero-visual" aria-hidden="true">
+          <div className="hero-visual">
             <div className="hero-phone">
-              <div className="phone-top"><span /> <span /> <span /></div>
+              <div className="phone-top" aria-hidden="true"><span /> <span /> <span /></div>
               <div className="phone-brand"><Logo size={38} className="phone-logo" /><span>{t('brand.name')} <span className="phone-brand-alt">{t('brand.nameAlt')}</span></span></div>
               <div className="phone-search">{t('home.phoneSearch')}</div>
+              <div className="phone-top-apps-label">{t('home.heroTopApps')}</div>
               <div className="phone-icons">
-                {heroIcons.map((app) => (
-                  <span key={app.id} style={{ background: app.iconColor }}>{app.iconEmoji}</span>
-                ))}
+                {loading &&
+                  Array.from({ length: 8 }, (_, index) => (
+                    <span className="phone-app-tile phone-skeleton" key={index} aria-hidden="true">
+                      <span className="phone-app-icon skeleton-block" />
+                      <span className="phone-app-name skeleton-block" />
+                    </span>
+                  ))}
+                {!loading &&
+                  heroTopApps.map((app) => (
+                    <Link key={app.id} className="phone-app-tile" to={lp(`/app/${app.slug}`)} aria-label={app.nameFa}>
+                      <span
+                        className="phone-app-icon"
+                        style={{ background: `linear-gradient(145deg, ${app.iconColor}, ${app.iconColor}bb)` }}
+                        aria-hidden="true"
+                      >
+                        {app.iconEmoji}
+                      </span>
+                      <span className="phone-app-name">{app.nameFa}</span>
+                    </Link>
+                  ))}
+                {!loading &&
+                  heroTopApps.length === 0 &&
+                  FALLBACK_PHONE_TILES.map((tile) => (
+                    <span key={tile.emoji} className="phone-static-tile" style={{ background: tile.color }} aria-hidden="true">
+                      {tile.emoji}
+                    </span>
+                  ))}
               </div>
-              <div className="phone-card"><strong>{t('home.phoneCard1Title')}</strong><small>{t('home.phoneCard1Sub')}</small></div>
-              <div className="phone-card"><strong>{t('home.phoneCard2Title')}</strong><small>{t('home.phoneCard2Sub')}</small></div>
+              {loading ? (
+                <div className="phone-card phone-featured phone-skeleton" aria-hidden="true">
+                  <span className="phone-app-icon phone-featured-icon skeleton-block" />
+                  <span className="phone-featured-copy">
+                    <span className="phone-app-name skeleton-block" />
+                    <span className="phone-app-name skeleton-block" />
+                  </span>
+                </div>
+              ) : heroFeaturedApp ? (
+                <Link className="phone-card phone-featured" to={lp(`/app/${heroFeaturedApp.slug}`)}>
+                  <span
+                    className="phone-app-icon phone-featured-icon"
+                    style={{ background: `linear-gradient(145deg, ${heroFeaturedApp.iconColor}, ${heroFeaturedApp.iconColor}bb)` }}
+                    aria-hidden="true"
+                  >
+                    {heroFeaturedApp.iconEmoji}
+                  </span>
+                  <span className="phone-featured-copy">
+                    <strong>{heroFeaturedApp.nameFa}</strong>
+                    <small>{heroFeaturedApp.shortFa}</small>
+                  </span>
+                  <span className="phone-featured-users">👥 {formatCompactUsersLocale(locale, heroFeaturedApp.monthlyUsers)}</span>
+                </Link>
+              ) : (
+                <>
+                  <div className="phone-card"><strong>{t('home.phoneCard1Title')}</strong><small>{t('home.phoneCard1Sub')}</small></div>
+                  <div className="phone-card"><strong>{t('home.phoneCard2Title')}</strong><small>{t('home.phoneCard2Sub')}</small></div>
+                </>
+              )}
             </div>
-            <span className="hero-orb orb-one">🎮</span>
-            <span className="hero-orb orb-two">🛡️</span>
-            <span className="hero-orb orb-three">📚</span>
+            <span className="hero-orb orb-one" aria-hidden="true">🎮</span>
+            <span className="hero-orb orb-two" aria-hidden="true">🛡️</span>
+            <span className="hero-orb orb-three" aria-hidden="true">📚</span>
           </div>
         </div>
       </section>
