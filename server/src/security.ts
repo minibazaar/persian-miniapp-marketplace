@@ -310,7 +310,16 @@ export async function verifyBotExists(
       if (process.env.BOT_CHECK_DEBUG) {
         console.log(`[bot-check] @${username} getChat type=${data.result.type ?? '(none)'}`);
       }
-      return data.result.type === 'bot' ? 'bot' : 'not-bot';
+      // Bot API quirk (verified live 10 Dec 2026): getChat reports bots
+      // with chat type "private", not "bot". Existence is proven by the
+      // ok result; bot-ness follows from the username suffix, which
+      // Telegram reserves for bot accounts. Channels/groups/supergroups
+      // and plain users are not bots.
+      if (data.result.type === 'bot') return 'bot';
+      if (data.result.type === 'private') {
+        return /bot$/i.test(username) ? 'bot' : 'not-bot';
+      }
+      return 'not-bot';
     }
     if (process.env.BOT_CHECK_DEBUG) {
       console.log(

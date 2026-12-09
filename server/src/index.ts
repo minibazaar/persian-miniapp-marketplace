@@ -17,7 +17,6 @@ const server = app.listen(config.port, () => {
   // Sequential with a small delay to stay well inside Bot API limits;
   // 'unknown' (outage) leaves the stored flag untouched.
   if (config.botToken) {
-    process.env.BOT_CHECK_DEBUG = '1';
     void (async () => {
       let verified = 0;
       const tally: Record<string, number> = {};
