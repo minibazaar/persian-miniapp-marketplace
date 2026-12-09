@@ -307,7 +307,15 @@ export async function verifyBotExists(
       description?: string;
     };
     if (data.ok && data.result) {
+      if (process.env.BOT_CHECK_DEBUG) {
+        console.log(`[bot-check] @${username} getChat type=${data.result.type ?? '(none)'}`);
+      }
       return data.result.type === 'bot' ? 'bot' : 'not-bot';
+    }
+    if (process.env.BOT_CHECK_DEBUG) {
+      console.log(
+        `[bot-check] @${username} getChat ok=${data.ok} description=${data.description ?? '(none)'}`,
+      );
     }
     if ((data.description ?? '').toLowerCase().includes('chat not found')) {
       // Bot API quirk: getChat by @username answers "chat not found" for
