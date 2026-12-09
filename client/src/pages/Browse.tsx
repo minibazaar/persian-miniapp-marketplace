@@ -19,6 +19,7 @@ export function BrowsePage() {
   const query = searchParams.get('q') ?? '';
   const sort = parseSort(searchParams.get('sort'));
   const persianOnly = searchParams.get('persian') !== '0';
+  const greenCheckOnly = searchParams.get('green') === '1';
 
   const [categories, setCategories] = useState<CategorySummary[]>([]);
   const [apps, setApps] = useState<MarketplaceApp[]>([]);
@@ -86,6 +87,15 @@ export function BrowsePage() {
     else next.delete('persian');
     setSearchParams(next);
   }
+
+  function handleGreenCheckToggle() {
+    const next = new URLSearchParams(searchParams);
+    if (greenCheckOnly) next.delete('green');
+    else next.set('green', '1');
+    setSearchParams(next);
+  }
+
+  const visibleApps = greenCheckOnly ? apps.filter((app) => app.security?.greenCheck) : apps;
 
   function categoryGuidePath(categorySlug: string): string {
     if (categorySlug === 'games') return '/guides/best-mini-apps';
@@ -155,8 +165,17 @@ export function BrowsePage() {
       </div>
 
       <div className="browse-toolbar">
-        <p>{loading ? t('browse.searching') : t('browse.results', { count: formatNumber(locale, apps.length) })}</p>
+        <p>{loading ? t('browse.searching') : t('browse.results', { count: formatNumber(locale, visibleApps.length) })}</p>
         <div className="browse-controls">
+          <button
+            type="button"
+            className={greenCheckOnly ? 'persian-toggle dark active' : 'persian-toggle dark'}
+            onClick={handleGreenCheckToggle}
+            aria-pressed={greenCheckOnly}
+          >
+            <span className="toggle-track" aria-hidden="true"><span /></span>
+            {t('browse.greenCheckOnly')}
+          </button>
           <button
             type="button"
             className={persianOnly ? 'persian-toggle dark active' : 'persian-toggle dark'}
@@ -179,12 +198,12 @@ export function BrowsePage() {
 
       {loading && <LoadingState message={t('browse.loading')} />}
       {!loading && error && <ErrorState message={error} onRetry={() => setReloadKey((key) => key + 1)} />}
-      {!loading && !error && apps.length === 0 && (
+      {!loading && !error && visibleApps.length === 0 && (
         <EmptyState title={t('browse.emptyTitle')} message={t('browse.empty')} />
       )}
-      {!loading && !error && apps.length > 0 && (
+      {!loading && !error && visibleApps.length > 0 && (
         <div className="app-grid">
-          {apps.map((app) => <AppCard key={app.id} app={app} />)}
+          {visibleApps.map((app) => <AppCard key={app.id} app={app} />)}
         </div>
       )}
     </main>

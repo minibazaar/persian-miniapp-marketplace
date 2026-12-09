@@ -241,6 +241,55 @@ img { max-width: 100%; }
   font-weight: 900;
   flex-shrink: 0;
 }
+.green-check-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1px solid #16a34a;
+  border-radius: 999px;
+  color: #15803d;
+  background: #dcfce7;
+  font-size: 0.78rem;
+  font-weight: 900;
+  line-height: 1.4;
+  flex-shrink: 0;
+}
+.green-check-badge svg { width: 15px; height: 15px; flex-shrink: 0; }
+.green-check-badge.compact {
+  padding: 2px;
+  border-radius: 50%;
+  background: #f0fdf4;
+}
+.green-check-badge.compact svg { width: 18px; height: 18px; }
+.security-steps {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.security-steps li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 0.95rem;
+}
+.security-steps .step-mark {
+  width: 22px;
+  height: 22px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 0.78rem;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+.security-steps li.passed .step-mark { color: #fff; background: #16a34a; }
+.security-steps li.failed { color: var(--muted, #64748b); }
+.security-steps li.failed .step-mark { color: #fff; background: #94a3b8; }
+.security-status { margin-top: 12px; font-weight: 800; }
+.security-status.earned { color: #15803d; }
 .stars { display: inline-flex; align-items: center; gap: 6px; color: #d97706; font-weight: 900; }
 .stars span { letter-spacing: 1px; font-size: 0.92rem; }
 .stars strong { color: var(--ink); }

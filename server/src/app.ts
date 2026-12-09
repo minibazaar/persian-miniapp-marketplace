@@ -608,6 +608,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       // "not a bot" rejects; an API outage only flags for review so
       // legitimate submissions are never blocked by our downtime.
       const reviewReasons = [...scan.soft];
+      let botVerified = false;
       if (config.botToken) {
         const botCheck = await verifyBotExists(config, submission.username);
         if (botCheck === 'not-found' || botCheck === 'not-bot') {
@@ -618,11 +619,13 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
           return;
         }
         if (botCheck === 'unknown') reviewReasons.push('bot_unverified');
+        botVerified = botCheck === 'bot';
       }
 
       const id = store.createSubmission(submission, {
         needsReview: reviewReasons.length > 0,
         reviewReasons,
+        botVerified,
       });
 
       // Fast-track is an optional paid queue jump: the submission is
@@ -1661,7 +1664,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
   app.post(
     '/api/admin/submissions/:id/approve',
     adminGuard,
-    asyncHandler((req, res) => {
+    asyncHandler(async (req, res) => {
       const id = parsePaymentId(req.params.id);
       const submission = id ? store.getSubmission(id) : null;
       if (!submission) {
@@ -1694,10 +1697,18 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
         res.status(409).json({ error: 'submission_not_pending', messageFa: 'این درخواست قبلاً بررسی شده است.' });
         return;
       }
+
+      // Refresh the Bot-API flag at approval time when it was unknown
+      // at submission, so the green check reflects a live verification.
+      if (!approved.app.security.steps.find((step) => step.key === 'bot_verified')?.passed && config.botToken) {
+        const botCheck = await verifyBotExists(config, approved.app.username);
+        if (botCheck === 'bot') store.setBotVerified(approved.app.username, true);
+      }
+      const finalApp = store.getApp(approved.app.slug) ?? approved.app;
       res.json({
         ok: true,
         submission: approved.submission,
-        app: approved.app,
+        app: finalApp,
         messageFa: 'اپ تأیید و در مینی‌بازار منتشر شد.',
       });
     }),

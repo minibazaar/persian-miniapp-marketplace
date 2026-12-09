@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { AppCard, AppIcon, OriginBadge, PersianBadge, Stars, VerifiedBadge } from '../components/AppCard';
+import { AppCard, AppIcon, GreenCheckBadge, OriginBadge, PersianBadge, Stars, VerifiedBadge } from '../components/AppCard';
 import { ErrorState, LoadingState } from '../components/States';
 import { useI18n } from '../i18n';
 import { fetchApp, fetchReviews, postReview, upvoteApp } from '../lib/api';
@@ -158,6 +158,7 @@ export function AppDetailPage() {
             <span className="chip chip-soft">{app.isMiniApp ? t('detail.miniAppTelegram') : t('detail.botTelegram')}</span>
             {app.supportsPersian && <PersianBadge />}
             <OriginBadge origin={app.origin} />
+            {app.security?.greenCheck && <GreenCheckBadge />}
             {app.verified && <VerifiedBadge />}
           </div>
           <h1>{locale === 'en' ? app.nameEn || app.nameFa : app.nameFa}</h1>
@@ -221,6 +222,29 @@ export function AppDetailPage() {
             {' · '}
             <Link to={lp('/guides/stay-safe')}>{t('detail.safetyGuideLink')}</Link>
           </section>
+
+          {app.security && (
+            <section className="security-section" aria-labelledby="security-title">
+              <h2 id="security-title">{t('security.title')}</h2>
+              <p>{t('security.intro')}</p>
+              <ul className="security-steps">
+                {app.security.steps.map((step) => (
+                  <li key={step.key} className={step.passed ? 'passed' : 'failed'}>
+                    <span className="step-mark" aria-hidden="true">{step.passed ? '✓' : '—'}</span>
+                    <span>{t(`security.step.${step.key}`)}</span>
+                    <span className="sr-only">{step.passed ? t('security.passed') : t('security.failed')}</span>
+                  </li>
+                ))}
+              </ul>
+              {app.security.greenCheck ? (
+                <p className="security-status earned">
+                  <GreenCheckBadge /> {t('security.earnedText')}
+                </p>
+              ) : (
+                <p className="security-status">{t('security.notEarnedText')}</p>
+              )}
+            </section>
+          )}
 
           <section className="reviews-section" aria-labelledby="reviews-title">
             <h2 id="reviews-title">{t('detail.reviews')}</h2>

@@ -1,6 +1,30 @@
 export type SortMode = 'top' | 'new' | 'users';
 export type AppOrigin = 'iran' | 'global';
 
+/** One step of the green-check security pipeline. `key` is localized
+ * by the client (`security.step.<key>`). */
+export type SecurityStepKey =
+  | 'link_valid'
+  | 'scan_clean'
+  | 'bot_verified'
+  | 'no_reports'
+  | 'no_impersonation'
+  | 'screenshots_valid';
+
+export interface SecurityStep {
+  key: SecurityStepKey;
+  passed: boolean;
+}
+
+/**
+ * Green check (تیک سبز امنیتی): granted only when every security
+ * step passes. Computed on read; see green-check.ts.
+ */
+export interface SecurityBadge {
+  greenCheck: boolean;
+  steps: SecurityStep[];
+}
+
 export interface AppRow {
   id: number;
   slug: string;
@@ -49,6 +73,8 @@ export interface AppRow {
   createdAt: string;
   /** Last content edit (admin/dev). Package purchases do not move this. */
   updatedAt: string;
+  /** Green-check security badge (all steps must pass). */
+  security: SecurityBadge;
 }
 
 export interface AppDetail extends AppRow {
@@ -123,6 +149,8 @@ export type SubmissionStatus = 'pending' | 'approved' | 'rejected';
 export interface SubmissionRow extends SubmissionInput {
   id: number;
   status: SubmissionStatus;
+  /** Bot API confirmed at submission time that the username is a bot. */
+  botVerified: boolean;
   /** True when soft security checks flagged this submission for closer review. */
   needsReview: boolean;
   /** Machine-readable flag codes (e.g. 'airdrop', 'bot_unverified'). */
@@ -146,7 +174,10 @@ export interface ScamCheckResult {
   status: 'verified' | 'warning' | 'unknown';
   messageFa: string;
   username: string;
-  app?: Pick<AppRow, 'slug' | 'nameFa' | 'username' | 'verified' | 'isMiniApp' | 'supportsPersian' | 'origin'>;
+  app?: Pick<AppRow, 'slug' | 'nameFa' | 'username' | 'verified' | 'isMiniApp' | 'supportsPersian' | 'origin'> & {
+    /** Green-check security badge state for the matched app. */
+    greenCheck: boolean;
+  };
   /** Risk score 0–100, higher = riskier. */
   score: number;
   level: ScamRiskLevel;

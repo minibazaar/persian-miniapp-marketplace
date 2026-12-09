@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { GreenCheckBadge } from '../components/AppCard';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/fa';
 import { ApiError, checkScam, fetchScamWarnings, submitScamReport } from '../lib/api';
@@ -261,6 +262,11 @@ export function ScamCheckPage() {
                   </p>
                   <p>{t(level.descKey)}</p>
                   <p>{scamMessage(result)}</p>
+                  {result.app?.greenCheck && (
+                    <p>
+                      <GreenCheckBadge /> {t('security.earnedText')}
+                    </p>
+                  )}
                   {result.app && (
                     <Link to={lp(`/app/${result.app.slug}`)}>
                       {t('scam.viewApp', { name: result.app.nameFa })}

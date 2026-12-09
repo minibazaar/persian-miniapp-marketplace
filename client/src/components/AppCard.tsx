@@ -23,6 +23,42 @@ export function VerifiedBadge() {
   );
 }
 
+/**
+ * Green check (تیک سبز امنیتی): the app passed every MiniBazaar
+ * security step. Distinct from the paid "verified" badge — it is
+ * earned by checks, never bought.
+ */
+export function GreenCheckBadge({ compact = false }: { compact?: boolean }) {
+  const { t } = useI18n();
+  return (
+    <span className={compact ? 'green-check-badge compact' : 'green-check-badge'} title={t('security.greenCheckTitle')}>
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path
+          d="M12 2.5 20 5.8v5.4c0 5-3.4 8.6-8 10.3C7.4 19.8 4 16.2 4 11.2V5.8L12 2.5Z"
+          fill="currentColor"
+          opacity="0.16"
+        />
+        <path
+          d="M12 2.5 20 5.8v5.4c0 5-3.4 8.6-8 10.3C7.4 19.8 4 16.2 4 11.2V5.8L12 2.5Z"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinejoin="round"
+        />
+        <path
+          d="m8.6 12.1 2.3 2.3 4.5-4.7"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.1"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      {!compact && t('security.greenCheck')}
+    </span>
+  );
+}
+
 export function PersianBadge() {
   const { t } = useI18n();
   return <span className="persian-badge">{t('common.persianSupport')}</span>;
@@ -74,6 +110,7 @@ export function AppCard({ app, featured = false }: { app: MarketplaceApp; featur
         <div className="app-card-heading">
           <div className="app-name-row">
             <h3>{locale === 'en' ? app.nameEn || app.nameFa : app.nameFa}</h3>
+            {app.security?.greenCheck && <GreenCheckBadge compact />}
             {app.verified && <span className="verified-dot" title={t('common.verified')} aria-label={t('common.verified')}>✓</span>}
           </div>
           <span className="app-username" dir="ltr">@{app.username}</span>
@@ -84,6 +121,7 @@ export function AppCard({ app, featured = false }: { app: MarketplaceApp; featur
       <p className="app-short">{app.shortFa}</p>
 
       <div className="app-card-meta">
+        {app.security?.greenCheck && <GreenCheckBadge />}
         <SlotBadge app={app} />
         <span className="chip">{categoryNameByFa(app.category)}</span>
         <span className="chip chip-soft">{app.isMiniApp ? t('common.miniApp') : t('common.bot')}</span>

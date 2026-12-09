@@ -1,6 +1,7 @@
 import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 import { setTelegramWebhook } from './payments.js';
+import { verifyBotExists } from './security.js';
 import { createStore } from './store.js';
 
 const config = loadConfig();
@@ -10,6 +11,32 @@ const app = createApp(config, store);
 const server = app.listen(config.port, () => {
   console.log(`[minibazaar] server listening on http://localhost:${config.port}`);
   console.log('[minibazaar] SQLite database: server/data/minibazaar.db');
+
+  // Green-check upkeep: re-verify every listed bot against the Bot API
+  // so the bot_verified step reflects live reality after each deploy.
+  // Sequential with a small delay to stay well inside Bot API limits;
+  // 'unknown' (outage) leaves the stored flag untouched.
+  if (config.botToken) {
+    void (async () => {
+      let verified = 0;
+      for (const username of store.listAppUsernames()) {
+        const result = await verifyBotExists(config, username);
+        if (result === 'bot') {
+          store.setBotVerified(username, true);
+          verified += 1;
+        } else if (result === 'not-found' || result === 'not-bot') {
+          store.setBotVerified(username, false);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 350));
+      }
+      console.log(`[minibazaar] bot re-verification sweep done: ${verified} bots confirmed`);
+    })().catch((error: unknown) => {
+      console.error(
+        '[minibazaar] bot re-verification sweep failed:',
+        error instanceof Error ? error.message : error,
+      );
+    });
+  }
 
   if (config.botToken && config.publicUrl) {
     setTelegramWebhook(config)

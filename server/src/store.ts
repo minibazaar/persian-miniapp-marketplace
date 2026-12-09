@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { CATEGORIES } from './categories.js';
 import { CATEGORY_TOP_SLOT_LIMIT, HERO_SLOT_LIMIT, SUBSCRIPTION_PERIOD_DAYS } from './packages.js';
 import { SEED_APPS, SEED_SCAM_REPORTS } from './seed.js';
+import { computeSecurityBadge } from './green-check.js';
 import { DEMO_SCAM_USERNAMES, scoreScamRisk } from './scam-risk.js';
 import type {
   AppDetail,
@@ -240,11 +241,20 @@ function rowToScamReportSubmission(row: SqlRow): ScamReportSubmission {
   };
 }
 
-function rowToApp(row: SqlRow): AppRow {
+/** Live facts the green-check computation needs beyond the app row. */
+interface SecurityContext {
+  /** Confirmed scam-report counts keyed by lowercase username. */
+  reportCounts: Map<string, number>;
+  catalogUsernames: string[];
+}
+
+function rowToApp(row: SqlRow, security: SecurityContext): AppRow {
   const reviewCount = number(row.review_count);
   const reviewAvgRaw = typeof row.review_avg === 'number' ? row.review_avg : null;
   const reviewAverage = reviewCount > 0 && reviewAvgRaw !== null ? round1(reviewAvgRaw) : null;
   const createdAt = text(row.created_at);
+  const username = text(row.username);
+  const screenshots = parseStringArray(row.screenshots);
   return {
     id: number(row.id),
     slug: text(row.slug),
@@ -281,16 +291,34 @@ function rowToApp(row: SqlRow): AppRow {
     origin: text(row.origin) === 'global' ? 'global' : 'iran',
     languages: text(row.languages),
     developer: text(row.developer),
-    screenshots: parseStringArray(row.screenshots),
+    screenshots,
     createdAt,
     updatedAt: text(row.updated_at) || createdAt,
+    security: computeSecurityBadge(
+      {
+        username,
+        link: text(row.link),
+        nameFa: text(row.name_fa),
+        nameEn: text(row.name_en),
+        shortFa: text(row.short_fa),
+        descriptionFa: text(row.description_fa),
+        descriptionEn: text(row.description_en),
+        featuresFa: parseStringArray(row.features_fa),
+        screenshots,
+        botVerified: bool(row.bot_verified),
+      },
+      {
+        reportCount: security.reportCounts.get(username.toLowerCase()) ?? 0,
+        catalogUsernames: security.catalogUsernames,
+      },
+    ),
   };
 }
 
-function rowToOwnerView(row: SqlRow): AppOwnerView {
+function rowToOwnerView(row: SqlRow, security: SecurityContext): AppOwnerView {
   const ownerTgId = number(row.owner_tg_id);
   return {
-    ...rowToApp(row),
+    ...rowToApp(row, security),
     ownerTgId: ownerTgId > 0 ? ownerTgId : null,
     pendingEdit: parsePendingEdit(row.pending_edit),
   };
@@ -389,6 +417,7 @@ function rowToSubmission(row: SqlRow): SubmissionRow {
     screenshots: parseStringArray(row.screenshots),
     submitterTgId: submitterTgId > 0 ? submitterTgId : null,
     status: status === 'approved' || status === 'rejected' ? status : 'pending',
+    botVerified: bool(row.bot_verified),
     needsReview: bool(row.needs_review),
     reviewReasons: parseStringArray(row.review_reasons),
     priority: bool(row.priority),
@@ -459,6 +488,8 @@ export class MiniBazaarStore {
     addColumnIfMissing('payments', 'submission_id', 'INTEGER');
     addColumnIfMissing('payments', 'billing', "TEXT NOT NULL DEFAULT 'one_off'");
     addColumnIfMissing('apps', 'verified_until', 'TEXT');
+    addColumnIfMissing('apps', 'bot_verified', 'INTEGER NOT NULL DEFAULT 0');
+    addColumnIfMissing('submissions', 'bot_verified', 'INTEGER NOT NULL DEFAULT 0');
 
     // Indexes on columns that may have just been added by the migration
     // above (or created by SCHEMA on a fresh DB) — safe to run last.
@@ -550,9 +581,21 @@ export class MiniBazaarStore {
     ) r ON r.app_slug = a.slug
   `;
 
+  /** Live green-check inputs: confirmed-report counts + catalog names. */
+  private securityContext(): SecurityContext {
+    const reportRows = this.db
+      .prepare('SELECT lower(username) AS username, COUNT(*) AS count FROM scam_reports GROUP BY lower(username)')
+      .all() as SqlRow[];
+    const reportCounts = new Map<string, number>();
+    for (const row of reportRows) reportCounts.set(text(row.username), number(row.count));
+    const catalogRows = this.db.prepare('SELECT username FROM apps').all() as SqlRow[];
+    return { reportCounts, catalogUsernames: catalogRows.map((row) => text(row.username)) };
+  }
+
   private allApps(): AppRow[] {
     const rows = this.db.prepare(MiniBazaarStore.APP_SELECT).all() as SqlRow[];
-    return rows.map(rowToApp);
+    const security = this.securityContext();
+    return rows.map((row) => rowToApp(row, security));
   }
 
   private appRowBySlug(slug: string): SqlRow | undefined {
@@ -607,7 +650,7 @@ export class MiniBazaarStore {
   getApp(slug: string): AppDetail | null {
     const row = this.appRowBySlug(slug);
     if (!row) return null;
-    const app = rowToApp(row);
+    const app = rowToApp(row, this.securityContext());
     const similar = this.listApps({ category: app.category, sort: 'top' })
       .filter((candidate) => candidate.slug !== app.slug)
       .slice(0, 4);
@@ -620,7 +663,7 @@ export class MiniBazaarStore {
       .run(slug);
     if (Number(result.changes) === 0) return null;
     const row = this.appRowBySlug(slug);
-    return row ? rowToApp(row) : null;
+    return row ? rowToApp(row, this.securityContext()) : null;
   }
 
   listCategories(supportsPersian = false): CategorySummary[] {
@@ -640,7 +683,7 @@ export class MiniBazaarStore {
 
   createSubmission(
     input: SubmissionInput,
-    review: { needsReview: boolean; reviewReasons: string[] } = {
+    review: { needsReview: boolean; reviewReasons: string[]; botVerified?: boolean } = {
       needsReview: false,
       reviewReasons: [],
     },
@@ -650,9 +693,9 @@ export class MiniBazaarStore {
         INSERT INTO submissions (
           name, username, link, category, description, contact, origin,
           supports_persian, status, needs_review, review_reasons, screenshots,
-          submitter_tg_id, created_at
+          submitter_tg_id, bot_verified, created_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?)
       `)
       .run(
         input.name,
@@ -667,6 +710,7 @@ export class MiniBazaarStore {
         JSON.stringify(review.reviewReasons),
         JSON.stringify(input.screenshots),
         input.submitterTgId,
+        review.botVerified ? 1 : 0,
         new Date().toISOString(),
       );
     return Number(result.lastInsertRowid);
@@ -711,6 +755,19 @@ export class MiniBazaarStore {
       )
       .get(normalized) as SqlRow | undefined;
     return submissionRow !== undefined;
+  }
+
+  /** All listed app usernames (for Bot-API re-verification sweeps). */
+  listAppUsernames(): string[] {
+    const rows = this.db.prepare('SELECT username FROM apps').all() as SqlRow[];
+    return rows.map((row) => text(row.username));
+  }
+
+  /** Records the latest Bot-API existence result for a listed app. */
+  setBotVerified(username: string, verified: boolean): void {
+    this.db
+      .prepare('UPDATE apps SET bot_verified = ? WHERE lower(username) = ?')
+      .run(verified ? 1 : 0, normalizeUsername(username));
   }
 
   /** True when the username appears in scam_reports (the blocklist). */
@@ -762,8 +819,8 @@ export class MiniBazaarStore {
             description_fa, features_fa, icon_emoji, icon_color,
             monthly_users, rating, upvotes, verified, is_miniapp, featured,
             featured_until, supports_persian, origin, languages, developer,
-            screenshots, owner_tg_id, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            screenshots, owner_tg_id, bot_verified, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `)
         .run(
           slug,
@@ -790,6 +847,7 @@ export class MiniBazaarStore {
           'توسعه‌دهنده مستقل',
           JSON.stringify(submission.screenshots),
           submission.submitterTgId,
+          submission.botVerified ? 1 : 0,
           now,
           now,
         );
@@ -1269,7 +1327,7 @@ export class MiniBazaarStore {
     const appRow = this.db
       .prepare(`${MiniBazaarStore.APP_SELECT} WHERE lower(a.username) = ? LIMIT 1`)
       .get(username) as SqlRow | undefined;
-    const app = appRow ? rowToApp(appRow) : undefined;
+    const app = appRow ? rowToApp(appRow, this.securityContext()) : undefined;
     const appSummary = app
       ? {
           slug: app.slug,
@@ -1279,6 +1337,7 @@ export class MiniBazaarStore {
           isMiniApp: app.isMiniApp,
           supportsPersian: app.supportsPersian,
           origin: app.origin,
+          greenCheck: app.security.greenCheck,
         }
       : undefined;
 
@@ -1539,14 +1598,15 @@ export class MiniBazaarStore {
 
   getAppOwnerView(slug: string): AppOwnerView | null {
     const row = this.appRowBySlug(slug);
-    return row ? rowToOwnerView(row) : null;
+    return row ? rowToOwnerView(row, this.securityContext()) : null;
   }
 
   listAppsByOwner(tgUserId: number): AppOwnerView[] {
     const rows = this.db
       .prepare(`${MiniBazaarStore.APP_SELECT} WHERE a.owner_tg_id = ? ORDER BY a.created_at DESC`)
       .all(tgUserId) as SqlRow[];
-    return rows.map(rowToOwnerView);
+    const security = this.securityContext();
+    return rows.map((row) => rowToOwnerView(row, security));
   }
 
   /** Apps with a developer edit waiting for admin review, oldest first. */
@@ -1556,7 +1616,8 @@ export class MiniBazaarStore {
         `${MiniBazaarStore.APP_SELECT} WHERE a.pending_edit IS NOT NULL ORDER BY a.updated_at ASC`,
       )
       .all() as SqlRow[];
-    return rows.map(rowToOwnerView);
+    const security = this.securityContext();
+    return rows.map((row) => rowToOwnerView(row, security));
   }
 
   /**

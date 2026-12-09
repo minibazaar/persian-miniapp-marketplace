@@ -34,6 +34,20 @@ export function RulesPage() {
         </section>
 
         <section>
+          <h2>{t('rules.greenCheckTitle')}</h2>
+          <p>{t('rules.greenCheckBody')}</p>
+          <ul>
+            <li>{t('security.step.link_valid')}</li>
+            <li>{t('security.step.scan_clean')}</li>
+            <li>{t('security.step.bot_verified')}</li>
+            <li>{t('security.step.no_reports')}</li>
+            <li>{t('security.step.no_impersonation')}</li>
+            <li>{t('security.step.screenshots_valid')}</li>
+          </ul>
+          <p>{t('rules.greenCheckNote')}</p>
+        </section>
+
+        <section>
           <h2>{t('rules.removalTitle')}</h2>
           <p>
             {t('rules.removalA')} <Link to={lp('/scam-check')}>{t('rules.removalLink')}</Link>{' '}

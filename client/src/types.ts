@@ -1,6 +1,25 @@
 export type SortMode = 'top' | 'new' | 'users';
 export type AppOrigin = 'iran' | 'global';
 
+export type SecurityStepKey =
+  | 'link_valid'
+  | 'scan_clean'
+  | 'bot_verified'
+  | 'no_reports'
+  | 'no_impersonation'
+  | 'screenshots_valid';
+
+export interface SecurityStep {
+  key: SecurityStepKey;
+  passed: boolean;
+}
+
+/** Green check (تیک سبز امنیتی): all security steps passed. */
+export interface SecurityBadge {
+  greenCheck: boolean;
+  steps: SecurityStep[];
+}
+
 export interface MarketplaceApp {
   id: number;
   slug: string;
@@ -33,6 +52,7 @@ export interface MarketplaceApp {
   screenshots: string[];
   createdAt: string;
   updatedAt: string;
+  security: SecurityBadge;
 }
 
 export interface AppDetail extends MarketplaceApp {
@@ -175,7 +195,9 @@ export interface ScamCheckResult {
   status: 'verified' | 'warning' | 'unknown';
   messageFa: string;
   username: string;
-  app?: Pick<MarketplaceApp, 'slug' | 'nameFa' | 'username' | 'verified' | 'isMiniApp' | 'supportsPersian' | 'origin'>;
+  app?: Pick<MarketplaceApp, 'slug' | 'nameFa' | 'username' | 'verified' | 'isMiniApp' | 'supportsPersian' | 'origin'> & {
+    greenCheck: boolean;
+  };
   score: number;
   level: ScamRiskLevel;
   factors: ScamRiskFactor[];
