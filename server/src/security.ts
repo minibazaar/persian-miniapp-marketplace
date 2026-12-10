@@ -328,7 +328,13 @@ export async function verifyBotExists(
       // and plain users are not bots.
       if (data.result.type === 'bot') return 'bot';
       if (data.result.type === 'private') {
-        return /bot$/i.test(username) ? 'bot' : 'not-bot';
+        // getChat cannot tell a bot from a user (both are "private").
+        // The bot username suffix is one proof, but Telegram main-app
+        // bots (e.g. @major, @notpixel, @tribute) carry plain
+        // usernames — their public t.me page shows a "Start Bot"
+        // action where a user page shows "Send Message".
+        if (/bot$/i.test(username)) return 'bot';
+        return verifyBotExistsViaPublicPage(username);
       }
       return 'not-bot';
     }
@@ -374,7 +380,11 @@ export async function verifyBotExistsViaPublicPage(
     if (!hasProfile) {
       return html.includes('you can contact') ? 'not-found' : 'unknown';
     }
-    return /bot$/i.test(username) ? 'bot' : 'not-bot';
+    // Bot pages carry a "Start Bot" action button; plain user pages
+    // show "Send Message" instead. The suffix check covers bots
+    // whose page layout differs.
+    const isBotPage = /bot$/i.test(username) || html.includes('>Start Bot<');
+    return isBotPage ? 'bot' : 'not-bot';
   } catch {
     return 'unknown';
   }
