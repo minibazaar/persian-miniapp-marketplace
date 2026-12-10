@@ -37,6 +37,17 @@ import {
   verifyBotExists,
 } from './security.js';
 import { DdXyzProvider, HeuristicProvider, type RiskProvider } from './check-v2.js';
+import {
+  AuthStore,
+  normalizeEmail,
+  sendMagicLinkEmail,
+  telegramProfileFromInitData,
+  telegramProfileFromWidget,
+  verifyAppleIdToken,
+  verifyGoogleIdToken,
+  type AuthUser,
+  type ProviderIdentity,
+} from './auth.js';
 import { normalizeUsername, type MiniBazaarStore } from './store.js';
 import { parseTelegramUsername, SCAM_REPORT_CATEGORIES } from './scam-risk.js';
 import type {
@@ -260,6 +271,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       req.path.startsWith('/api/payments') ||
       req.path.startsWith('/api/telegram') ||
       req.path.startsWith('/api/admin') ||
+      req.path.startsWith('/api/auth') ||
       req.path.startsWith('/api/dev')
     ) {
       res.setHeader('Cache-Control', 'no-store');
@@ -287,10 +299,10 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       res.setHeader('Access-Control-Allow-Origin', origin ?? '*');
       res.setHeader('Vary', 'Origin');
     }
-    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS');
     res.setHeader(
       'Access-Control-Allow-Headers',
-      'Content-Type, X-Telegram-Init-Data, X-Admin-Token, X-Client-Token, X-Session-Token',
+      'Content-Type, X-Telegram-Init-Data, X-Admin-Token, X-Client-Token, X-Session-Token, Authorization, X-Minibazaar-Csrf',
     );
     if (req.method === 'OPTIONS') {
       res.status(allowed ? 204 : 403).end();
@@ -432,6 +444,433 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, service: 'minibazaar' });
   });
+
+  // -------------------------------------------------------------------
+  // Accounts (Play-style sign-in: Telegram, Google, Apple, email)
+  // -------------------------------------------------------------------
+
+  const auth = new AuthStore(store.authDb());
+  const authRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 30 });
+  const authStrictRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 10 });
+  const SESSION_COOKIE = 'mb_session';
+
+  function sessionTokenFromRequest(req: Request): string {
+    const header = req.header('authorization');
+    if (header?.startsWith('Bearer ')) return header.slice('Bearer '.length).trim();
+    const cookie = req.header('cookie') ?? '';
+    for (const part of cookie.split(';')) {
+      const [name, ...rest] = part.trim().split('=');
+      if (name === SESSION_COOKIE) return decodeURIComponent(rest.join('='));
+    }
+    return '';
+  }
+
+  function setSessionCookie(res: Response, token: string, expiresAt: string): void {
+    const maxAge = Math.max(0, Math.floor((Date.parse(expiresAt) - Date.now()) / 1000));
+    res.setHeader(
+      'Set-Cookie',
+      `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`,
+    );
+  }
+
+  function clearSessionCookie(res: Response): void {
+    res.setHeader(
+      'Set-Cookie',
+      `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`,
+    );
+  }
+
+  /**
+   * Cookie-authenticated mutations must carry the custom CSRF header
+   * (a cross-site form cannot set it). Bearer-authenticated requests
+   * are exempt — the token itself is not ambient authority.
+   */
+  function csrfOk(req: Request): boolean {
+    if (req.header('authorization')?.startsWith('Bearer ')) return true;
+    return req.header('x-minibazaar-csrf') === '1';
+  }
+
+  async function sessionUser(req: Request): Promise<AuthUser | null> {
+    return auth.userForSession(sessionTokenFromRequest(req));
+  }
+
+  async function requireSessionUser(req: Request, res: Response): Promise<AuthUser | null> {
+    const user = await sessionUser(req);
+    if (!user) {
+      res.status(401).json({
+        error: 'auth_required',
+        messageFa: 'برای ادامه وارد حساب کاربری شوید.',
+      });
+      return null;
+    }
+    if (req.method !== 'GET' && !csrfOk(req)) {
+      res.status(403).json({ error: 'csrf_check_failed', messageFa: 'درخواست نامعتبر است.' });
+      return null;
+    }
+    return user;
+  }
+
+  /** Issues a fresh session (rotation: any prior session token is dropped). */
+  async function respondWithSession(req: Request, res: Response, user: AuthUser): Promise<void> {
+    const prior = sessionTokenFromRequest(req);
+    if (prior) await auth.deleteSession(prior);
+    const { token, expiresAt } = await auth.createSession(user.id, req.header('user-agent') ?? '');
+    setSessionCookie(res, token, expiresAt);
+    res.json({ user, token, expiresAt });
+  }
+
+  /**
+   * Shared provider sign-in: when already signed in, the verified
+   * identity links to the current account; otherwise it finds or
+   * creates the account and starts a session.
+   */
+  async function handleProviderIdentity(
+    req: Request,
+    res: Response,
+    identity: ProviderIdentity,
+  ): Promise<void> {
+    const current = await sessionUser(req);
+    if (current) {
+      if (!csrfOk(req)) {
+        res.status(403).json({ error: 'csrf_check_failed', messageFa: 'درخواست نامعتبر است.' });
+        return;
+      }
+      const linked = await auth.linkIdentity(current.id, identity);
+      if ('error' in linked) {
+        res.status(409).json({
+          error: linked.error,
+          messageFa: 'این روش ورود به حساب دیگری متصل است و ادغام ممکن نیست.',
+        });
+        return;
+      }
+      res.json({ user: linked.user, linked: true });
+      return;
+    }
+    const user = await auth.findOrCreateUser(identity);
+    await respondWithSession(req, res, user);
+  }
+
+  app.get('/api/auth/config', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      googleClientId: config.googleClientId || null,
+      appleClientId: config.appleClientId || null,
+      telegramBotUsername: config.telegramBotUsername,
+      telegramLoginEnabled: Boolean(config.botToken),
+      magicLinkEnabled: Boolean(config.resendApiKey),
+      emailPasswordEnabled: true,
+    });
+  });
+
+  app.post(
+    '/api/auth/telegram/initdata',
+    authRateLimit,
+    asyncHandler(async (req, res) => {
+      const initData = cleanText((req.body as Record<string, unknown>)?.initData, 8192);
+      const profile = initData ? telegramProfileFromInitData(initData, config.botToken) : null;
+      if (!profile) {
+        res.status(401).json({ error: 'invalid_init_data', messageFa: INVALID_INIT_DATA.messageFa });
+        return;
+      }
+      await handleProviderIdentity(req, res, {
+        provider: 'telegram',
+        telegramId: profile.telegramId,
+        displayName: profile.displayName,
+        username: profile.username,
+        avatarUrl: profile.avatarUrl,
+        locale: profile.locale,
+      });
+    }),
+  );
+
+  app.post(
+    '/api/auth/telegram/widget',
+    authRateLimit,
+    asyncHandler(async (req, res) => {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const profile = telegramProfileFromWidget(body, config.botToken);
+      if (!profile) {
+        res.status(401).json({
+          error: 'invalid_telegram_auth',
+          messageFa: 'اعتبارسنجی ورود تلگرام ناموفق بود.',
+        });
+        return;
+      }
+      await handleProviderIdentity(req, res, {
+        provider: 'telegram',
+        telegramId: profile.telegramId,
+        displayName: profile.displayName,
+        username: profile.username,
+        avatarUrl: profile.avatarUrl,
+        locale: profile.locale,
+      });
+    }),
+  );
+
+  app.post(
+    '/api/auth/google',
+    authRateLimit,
+    asyncHandler(async (req, res) => {
+      if (!config.googleClientId) {
+        res.status(503).json({ error: 'google_not_configured', messageFa: 'ورود با گوگل هنوز فعال نشده است.' });
+        return;
+      }
+      const credential = cleanText((req.body as Record<string, unknown>)?.credential, 8192);
+      const claims = credential ? await verifyGoogleIdToken(credential, config.googleClientId) : null;
+      if (!claims) {
+        res.status(401).json({ error: 'invalid_google_token', messageFa: 'اعتبارسنجی ورود گوگل ناموفق بود.' });
+        return;
+      }
+      await handleProviderIdentity(req, res, {
+        provider: 'google',
+        providerId: claims.sub,
+        email: claims.email,
+        emailVerified: claims.emailVerified,
+        displayName: claims.displayName,
+        avatarUrl: claims.avatarUrl,
+        locale: claims.locale,
+      });
+    }),
+  );
+
+  app.post(
+    '/api/auth/apple',
+    authRateLimit,
+    asyncHandler(async (req, res) => {
+      if (!config.appleClientId) {
+        res.status(503).json({ error: 'apple_not_configured', messageFa: 'ورود با اپل هنوز فعال نشده است.' });
+        return;
+      }
+      const idToken = cleanText((req.body as Record<string, unknown>)?.idToken, 8192);
+      const claims = idToken ? await verifyAppleIdToken(idToken, config.appleClientId) : null;
+      if (!claims) {
+        res.status(401).json({ error: 'invalid_apple_token', messageFa: 'اعتبارسنجی ورود اپل ناموفق بود.' });
+        return;
+      }
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const givenName = cleanText((body.user as Record<string, unknown> | undefined)?.name, 120);
+      await handleProviderIdentity(req, res, {
+        provider: 'apple',
+        providerId: claims.sub,
+        email: claims.email,
+        emailVerified: claims.emailVerified,
+        displayName: claims.displayName || givenName,
+      });
+    }),
+  );
+
+  app.post(
+    '/api/auth/email/register',
+    authStrictRateLimit,
+    asyncHandler(async (req, res) => {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const email = normalizeEmail(body.email);
+      const password = typeof body.password === 'string' ? body.password : '';
+      if (!email || password.length < 8 || password.length > 200) {
+        res.status(400).json({
+          error: 'invalid_credentials',
+          messageFa: 'ایمیل معتبر و رمز عبور حداقل ۸ نویسه لازم است.',
+        });
+        return;
+      }
+      const current = await sessionUser(req);
+      if (current) {
+        if (!csrfOk(req)) {
+          res.status(403).json({ error: 'csrf_check_failed', messageFa: 'درخواست نامعتبر است.' });
+          return;
+        }
+        const linked = await auth.linkIdentity(current.id, { provider: 'email', email });
+        if ('error' in linked) {
+          res.status(409).json({ error: linked.error, messageFa: 'این ایمیل به حساب دیگری متصل است.' });
+          return;
+        }
+        await auth.setPassword(current.id, password);
+        const user = await auth.getUser(current.id);
+        res.json({ user, linked: true });
+        return;
+      }
+      const result = await auth.registerWithEmail(email, password, cleanText(body.displayName, 120));
+      if ('error' in result) {
+        res.status(409).json({ error: result.error, messageFa: 'حسابی با این ایمیل وجود دارد؛ وارد شوید.' });
+        return;
+      }
+      await respondWithSession(req, res, result.user);
+    }),
+  );
+
+  app.post(
+    '/api/auth/email/login',
+    authStrictRateLimit,
+    asyncHandler(async (req, res) => {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const email = normalizeEmail(body.email);
+      const password = typeof body.password === 'string' ? body.password : '';
+      const user = email && password ? await auth.loginWithEmail(email, password) : null;
+      if (!user) {
+        res.status(401).json({ error: 'invalid_credentials', messageFa: 'ایمیل یا رمز عبور نادرست است.' });
+        return;
+      }
+      await respondWithSession(req, res, user);
+    }),
+  );
+
+  app.post(
+    '/api/auth/email/magic',
+    authStrictRateLimit,
+    asyncHandler(async (req, res) => {
+      const email = normalizeEmail((req.body as Record<string, unknown>)?.email);
+      if (!email) {
+        res.status(400).json({ error: 'invalid_email', messageFa: 'ایمیل معتبر وارد کنید.' });
+        return;
+      }
+      if (!config.resendApiKey) {
+        res.status(503).json({ error: 'magic_link_not_configured', messageFa: 'ورود با لینک ایمیلی هنوز فعال نشده است.' });
+        return;
+      }
+      const token = await auth.createMagicToken(email);
+      const locale = cleanText((req.body as Record<string, unknown>)?.locale, 8);
+      const prefix = locale === 'ar' || locale === 'en' ? `/${locale}` : '';
+      const link = `${config.siteUrl}${prefix}/signin?magic=${encodeURIComponent(token)}`;
+      const sent = await sendMagicLinkEmail({
+        resendApiKey: config.resendApiKey,
+        from: config.emailFrom,
+        to: email,
+        link,
+      });
+      if (!sent) {
+        res.status(502).json({ error: 'email_send_failed', messageFa: 'ارسال ایمیل ناموفق بود.' });
+        return;
+      }
+      res.json({ ok: true });
+    }),
+  );
+
+  app.post(
+    '/api/auth/email/magic/verify',
+    authRateLimit,
+    asyncHandler(async (req, res) => {
+      const token = cleanText((req.body as Record<string, unknown>)?.token, 512);
+      const user = token ? await auth.consumeMagicToken(token) : null;
+      if (!user) {
+        res.status(401).json({ error: 'invalid_magic_token', messageFa: 'لینک ورود نامعتبر یا منقضی شده است.' });
+        return;
+      }
+      const current = await sessionUser(req);
+      if (current && current.id !== user.id) {
+        const linked = await auth.linkIdentity(current.id, {
+          provider: 'email',
+          email: user.email,
+          emailVerified: true,
+        });
+        if ('error' in linked) {
+          res.status(409).json({ error: linked.error, messageFa: 'ادغام حساب‌ها ممکن نیست.' });
+          return;
+        }
+        res.json({ user: linked.user, linked: true });
+        return;
+      }
+      await respondWithSession(req, res, user);
+    }),
+  );
+
+  app.get(
+    '/api/auth/me',
+    asyncHandler(async (req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      const user = await sessionUser(req);
+      res.json({ user });
+    }),
+  );
+
+  app.post(
+    '/api/auth/logout',
+    asyncHandler(async (req, res) => {
+      await auth.deleteSession(sessionTokenFromRequest(req));
+      clearSessionCookie(res);
+      res.json({ ok: true });
+    }),
+  );
+
+  app.post(
+    '/api/auth/logout-all',
+    asyncHandler(async (req, res) => {
+      const user = await requireSessionUser(req, res);
+      if (!user) return;
+      await auth.deleteAllSessions(user.id);
+      clearSessionCookie(res);
+      res.json({ ok: true });
+    }),
+  );
+
+  app.patch(
+    '/api/auth/profile',
+    asyncHandler(async (req, res) => {
+      const user = await requireSessionUser(req, res);
+      if (!user) return;
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const locale = cleanText(body.locale, 8);
+      const updated = await auth.updateProfile(user.id, {
+        displayName: typeof body.displayName === 'string' ? cleanText(body.displayName, 120) : undefined,
+        locale: ['fa', 'ar', 'en'].includes(locale) ? locale : undefined,
+      });
+      res.json({ user: updated });
+    }),
+  );
+
+  app.get(
+    '/api/auth/my-activity',
+    asyncHandler(async (req, res) => {
+      const user = await requireSessionUser(req, res);
+      if (!user) return;
+      res.json(await auth.myActivity(user));
+    }),
+  );
+
+  app.get(
+    '/api/auth/wishlist',
+    asyncHandler(async (req, res) => {
+      const user = await requireSessionUser(req, res);
+      if (!user) return;
+      res.json({ slugs: await auth.wishlistSlugs(user.id) });
+    }),
+  );
+
+  app.post(
+    '/api/auth/wishlist',
+    asyncHandler(async (req, res) => {
+      const user = await requireSessionUser(req, res);
+      if (!user) return;
+      const slug = cleanText((req.body as Record<string, unknown>)?.slug, 160);
+      if (!slug) {
+        res.status(400).json({ error: 'invalid_slug', messageFa: 'اپ نامعتبر است.' });
+        return;
+      }
+      res.json({ slugs: await auth.addWishlist(user.id, slug) });
+    }),
+  );
+
+  app.post(
+    '/api/auth/wishlist/merge',
+    asyncHandler(async (req, res) => {
+      const user = await requireSessionUser(req, res);
+      if (!user) return;
+      const slugs = Array.isArray((req.body as Record<string, unknown>)?.slugs)
+        ? ((req.body as Record<string, unknown>).slugs as unknown[]).filter(
+            (item): item is string => typeof item === 'string',
+          )
+        : [];
+      res.json({ slugs: await auth.mergeWishlist(user.id, slugs) });
+    }),
+  );
+
+  app.delete(
+    '/api/auth/wishlist/:slug',
+    asyncHandler(async (req, res) => {
+      const user = await requireSessionUser(req, res);
+      if (!user) return;
+      res.json({ slugs: await auth.removeWishlist(user.id, routeParam(req.params.slug)) });
+    }),
+  );
 
   app.get(
     '/api/apps',

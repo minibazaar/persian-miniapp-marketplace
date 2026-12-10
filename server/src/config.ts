@@ -59,6 +59,16 @@ export interface Config {
   dbMode: 'sqlite' | 'pg';
   /** PostgreSQL connection string (DATABASE_URL). Empty in sqlite mode. */
   databaseUrl: string;
+  /** Google OAuth Web client ID (GOOGLE_CLIENT_ID). Public; empty = Google sign-in disabled. */
+  googleClientId: string;
+  /** Apple Services ID (APPLE_CLIENT_ID). Empty = Sign in with Apple disabled. */
+  appleClientId: string;
+  /** Resend API key (RESEND_API_KEY) for email magic links. Empty = magic links disabled. */
+  resendApiKey: string;
+  /** From address for magic-link mail (EMAIL_FROM). */
+  emailFrom: string;
+  /** Telegram bot username for the Login Widget (TELEGRAM_BOT_USERNAME). */
+  telegramBotUsername: string;
 }
 
 /** True when card payments can be created (Stripe secret key present). */
@@ -100,5 +110,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ddXyzProviderEnabled: (env.DD_XYZ_ENABLED ?? '').trim().toLowerCase() === 'true',
     dbMode: (env.DB_MODE ?? '').trim().toLowerCase() === 'pg' ? 'pg' : 'sqlite',
     databaseUrl: (env.DATABASE_URL ?? '').trim(),
+    googleClientId: (env.GOOGLE_CLIENT_ID ?? '').trim(),
+    appleClientId: (env.APPLE_CLIENT_ID ?? '').trim(),
+    resendApiKey: (env.RESEND_API_KEY ?? '').trim(),
+    emailFrom: (env.EMAIL_FROM ?? 'MiniBazaar <login@minibazaar.app>').trim(),
+    telegramBotUsername: (env.TELEGRAM_BOT_USERNAME ?? 'minibazaar_bot').trim().replace(/^@/, ''),
   };
 }

@@ -34,6 +34,7 @@ export interface Db {
 /** Tables whose `id` is an identity column (RETURNING id applies). */
 const ID_TABLES = new Set([
   'apps',
+  'users',
   'submissions',
   'reviews',
   'scam_reports',

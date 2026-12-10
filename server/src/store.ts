@@ -405,6 +405,11 @@ export class MiniBazaarStore {
     return this.txContext.getStore() ?? this.rootDb;
   }
 
+  /** Root DB handle for sibling stores (auth) sharing this database. */
+  authDb(): Db {
+    return this.rootDb;
+  }
+
   static async create(db: Db, options: StoreCreateOptions = {}): Promise<MiniBazaarStore> {
     const store = new MiniBazaarStore(db);
     await store.init(options);
