@@ -71,7 +71,7 @@ test('confirmed report scores 100 / confirmed-scam', () => {
   assert.equal(result.factors[0].data?.count, 1);
 });
 
-test('verified established catalog app scores safe', () => {
+test('verified established catalog app scores safe', async () => {
   const result = scoreScamRisk({
     username: 'grouptoolkitbot',
     reports: [],
@@ -92,7 +92,7 @@ test('verified established catalog app scores safe', () => {
   assert.equal(result.impersonation, null);
 });
 
-test('unverified new catalog app scores higher than verified one', () => {
+test('unverified new catalog app scores higher than verified one', async () => {
   const result = scoreScamRisk({
     username: 'newappbot',
     reports: [],
@@ -111,7 +111,7 @@ test('unverified new catalog app scores higher than verified one', () => {
   assert.ok(result.factors.some((f) => f.key === 'new_listing'));
 });
 
-test('unknown name gets medium baseline; typosquat goes high', () => {
+test('unknown name gets medium baseline; typosquat goes high', async () => {
   const unknown = scoreScamRisk({
     username: 'some_random_bot',
     reports: [],
@@ -133,7 +133,7 @@ test('unknown name gets medium baseline; typosquat goes high', () => {
   assert.equal(squat.impersonation?.target, 'grouptoolkitbot');
 });
 
-test('risky tokens add capped points', () => {
+test('risky tokens add capped points', async () => {
   const result = scoreScamRisk({
     username: 'free_gift_claim_bot',
     reports: [],
@@ -147,36 +147,36 @@ test('risky tokens add capped points', () => {
   assert.ok(result.score > 55);
 });
 
-test('store.checkScam returns structured risk for seeded data', () => {
-  const store = createStore(':memory:');
+test('store.checkScam returns structured risk for seeded data', async () => {
+  const store = await createStore(':memory:');
   try {
-    const scam = store.checkScam('example_scam_bot');
+    const scam = await store.checkScam('example_scam_bot');
     assert.equal(scam.status, 'warning');
     assert.equal(scam.score, 100);
     assert.equal(scam.level, 'confirmed-scam');
     assert.equal(scam.reportCount, 1);
 
-    const verified = store.checkScam('grouptoolkitbot');
+    const verified = await store.checkScam('grouptoolkitbot');
     assert.equal(verified.status, 'verified');
     assert.ok(verified.score < 40, `score ${verified.score}`);
     assert.ok(verified.factors.length > 0);
 
-    const squat = store.checkScam('grouptoolkitb0t');
+    const squat = await store.checkScam('grouptoolkitb0t');
     assert.equal(squat.level, 'high');
     assert.equal(squat.impersonation?.target, 'grouptoolkitbot');
 
-    const unknown = store.checkScam('never_seen_bot');
+    const unknown = await store.checkScam('never_seen_bot');
     assert.equal(unknown.status, 'unknown');
     assert.equal(unknown.level, 'medium');
   } finally {
-    store.close();
+    await store.close();
   }
 });
 
-test('scam report lifecycle: submit → approve → blocklist + warnings wall', () => {
-  const store = createStore(':memory:');
+test('scam report lifecycle: submit → approve → blocklist + warnings wall', async () => {
+  const store = await createStore(':memory:');
   try {
-    const submission = store.createScamReportSubmission({
+    const submission = await store.createScamReportSubmission({
       username: 'evil_drainer_bot',
       category: 'drainer',
       description: 'Asks users to connect wallet and drains funds.',
@@ -185,34 +185,34 @@ test('scam report lifecycle: submit → approve → blocklist + warnings wall', 
     });
     assert.equal(submission.status, 'pending');
     // Pending reports never affect checks or the wall.
-    assert.equal(store.checkScam('evil_drainer_bot').reportCount, 0);
-    assert.equal(store.listScamWarnings().length, 0);
+    assert.equal((await store.checkScam('evil_drainer_bot')).reportCount, 0);
+    assert.equal((await store.listScamWarnings()).length, 0);
 
-    const approved = store.approveScamReportSubmission(submission.id);
+    const approved = await store.approveScamReportSubmission(submission.id);
     assert.equal(approved?.status, 'approved');
-    const check = store.checkScam('evil_drainer_bot');
+    const check = await store.checkScam('evil_drainer_bot');
     assert.equal(check.score, 100);
     assert.equal(check.level, 'confirmed-scam');
 
-    const warnings = store.listScamWarnings();
+    const warnings = await store.listScamWarnings();
     assert.equal(warnings.length, 1);
     assert.equal(warnings[0].username, 'evil_drainer_bot');
     assert.equal(warnings[0].category, 'drainer');
     // Seeded demos stay off the wall.
     assert.ok(!warnings.some((w) => w.username === 'example_scam_bot'));
 
-    const second = store.createScamReportSubmission({
+    const second = await store.createScamReportSubmission({
       username: 'maybe_bad_bot',
       category: 'other',
       description: 'Suspicious behavior reported by a user.',
       evidenceUrl: '',
       reporterContact: '',
     });
-    assert.equal(store.rejectScamReportSubmission(second.id)?.status, 'rejected');
-    assert.equal(store.checkScam('maybe_bad_bot').reportCount, 0);
+    assert.equal((await store.rejectScamReportSubmission(second.id))?.status, 'rejected');
+    assert.equal((await store.checkScam('maybe_bad_bot')).reportCount, 0);
     // Double-review is refused.
-    assert.equal(store.approveScamReportSubmission(second.id), null);
+    assert.equal(await store.approveScamReportSubmission(second.id), null);
   } finally {
-    store.close();
+    await store.close();
   }
 });

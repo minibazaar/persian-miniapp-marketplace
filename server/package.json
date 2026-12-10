@@ -1,12 +1,15 @@
 {
   "dependencies": {
     "express": "^5.1.0",
+    "pg": "^8.23.1",
     "stripe": "^23.3.0"
   },
-  "description": "MiniBazaar API \u2014 Express + node:sqlite",
+  "description": "MiniBazaar API — Express + node:sqlite",
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@types/express": "^5.0.3",
     "@types/node": "^24.0.0",
+    "@types/pg": "^8.23.1",
     "tsx": "^4.20.3",
     "typescript": "^5.8.3"
   },

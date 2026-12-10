@@ -1,8 +1,10 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createDb, type Db, type DbOptions, type SqlRow } from './db.js';
+import { MIGRATED_COLUMNS, PG_SCHEMA, POST_MIGRATION_INDEXES, SQLITE_SCHEMA } from './schema.js';
 import { CATEGORIES } from './categories.js';
 import { CATEGORY_TOP_SLOT_LIMIT, HERO_SLOT_LIMIT, SUBSCRIPTION_PERIOD_DAYS } from './packages.js';
 import { SEED_APPS, SEED_SCAM_REPORTS } from './seed.js';
@@ -49,182 +51,10 @@ import type {
   SubmissionStatus,
 } from './types.js';
 
-const require = createRequire(import.meta.url);
-const { DatabaseSync } = require('node:sqlite') as typeof import('node:sqlite');
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = join(HERE, '..', 'data');
 const DB_PATH = join(DATA_DIR, 'minibazaar.db');
-
-const SCHEMA = `
-  CREATE TABLE IF NOT EXISTS apps (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    slug TEXT NOT NULL UNIQUE,
-    name_fa TEXT NOT NULL,
-    name_en TEXT NOT NULL,
-    username TEXT NOT NULL,
-    link TEXT NOT NULL,
-    category TEXT NOT NULL,
-    short_fa TEXT NOT NULL,
-    description_fa TEXT NOT NULL,
-    description_en TEXT NOT NULL DEFAULT '',
-    features_fa TEXT NOT NULL DEFAULT '[]',
-    icon_emoji TEXT NOT NULL,
-    icon_color TEXT NOT NULL,
-    monthly_users INTEGER NOT NULL DEFAULT 0,
-    rating REAL NOT NULL DEFAULT 0,
-    upvotes INTEGER NOT NULL DEFAULT 0,
-    verified INTEGER NOT NULL DEFAULT 0,
-    is_miniapp INTEGER NOT NULL DEFAULT 1,
-    featured INTEGER NOT NULL DEFAULT 0,
-    featured_until TEXT,
-    hero_until TEXT,
-    category_top_until TEXT,
-    supports_persian INTEGER NOT NULL DEFAULT 1,
-    origin TEXT NOT NULL DEFAULT 'iran',
-    languages TEXT NOT NULL DEFAULT 'fa',
-    developer TEXT NOT NULL,
-    screenshots TEXT NOT NULL DEFAULT '[]',
-    owner_tg_id INTEGER,
-    pending_edit TEXT,
-    edit_needs_review INTEGER NOT NULL DEFAULT 0,
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL DEFAULT ''
-  );
-
-  CREATE TABLE IF NOT EXISTS submissions (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL,
-    username TEXT NOT NULL,
-    link TEXT NOT NULL,
-    category TEXT NOT NULL,
-    description TEXT NOT NULL,
-    contact TEXT NOT NULL,
-    origin TEXT NOT NULL DEFAULT 'iran',
-    supports_persian INTEGER NOT NULL DEFAULT 1,
-    status TEXT NOT NULL DEFAULT 'pending',
-    needs_review INTEGER NOT NULL DEFAULT 0,
-    review_reasons TEXT NOT NULL DEFAULT '[]',
-    priority INTEGER NOT NULL DEFAULT 0,
-    screenshots TEXT NOT NULL DEFAULT '[]',
-    submitter_tg_id INTEGER,
-    created_at TEXT NOT NULL
-  );
-
-  CREATE TABLE IF NOT EXISTS reviews (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    app_slug TEXT NOT NULL,
-    tg_user_id INTEGER,
-    author_name TEXT NOT NULL,
-    rating INTEGER NOT NULL,
-    text TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'approved',
-    created_at TEXT NOT NULL
-  );
-
-  CREATE TABLE IF NOT EXISTS scam_reports (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    username TEXT NOT NULL,
-    reason TEXT NOT NULL,
-    category TEXT NOT NULL DEFAULT 'other',
-    created_at TEXT NOT NULL
-  );
-
-  CREATE TABLE IF NOT EXISTS scam_report_submissions (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    username TEXT NOT NULL,
-    category TEXT NOT NULL,
-    description TEXT NOT NULL,
-    evidence_url TEXT NOT NULL DEFAULT '',
-    reporter_contact TEXT NOT NULL DEFAULT '',
-    status TEXT NOT NULL DEFAULT 'pending',
-    created_at TEXT NOT NULL,
-    reviewed_at TEXT
-  );
-
-  CREATE TABLE IF NOT EXISTS payments (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    app_slug TEXT NOT NULL DEFAULT '',
-    submission_id INTEGER,
-    package TEXT NOT NULL,
-    method TEXT NOT NULL,
-    amount REAL NOT NULL,
-    currency TEXT NOT NULL,
-    memo TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'pending',
-    demo INTEGER NOT NULL DEFAULT 1,
-    provider_ref TEXT NOT NULL DEFAULT '',
-    claimed_at TEXT,
-    paid_at TEXT,
-    created_at TEXT NOT NULL,
-    billing TEXT NOT NULL DEFAULT 'one_off'
-  );
-
-  CREATE TABLE IF NOT EXISTS subscriptions (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    payment_id INTEGER NOT NULL,
-    app_slug TEXT NOT NULL,
-    package TEXT NOT NULL,
-    stripe_subscription_id TEXT NOT NULL UNIQUE,
-    stripe_customer_id TEXT NOT NULL DEFAULT '',
-    status TEXT NOT NULL DEFAULT 'incomplete',
-    current_period_end TEXT,
-    cancel_at_period_end INTEGER NOT NULL DEFAULT 0,
-    last_invoice_id TEXT NOT NULL DEFAULT '',
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-  );
-
-  CREATE TABLE IF NOT EXISTS stripe_events (
-    event_id TEXT PRIMARY KEY,
-    type TEXT NOT NULL,
-    created_at TEXT NOT NULL
-  );
-
-  CREATE TABLE IF NOT EXISTS scam_checks (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    slug TEXT NOT NULL,
-    input_hash TEXT NOT NULL,
-    input_type TEXT NOT NULL,
-    normalized TEXT NOT NULL,
-    score INTEGER NOT NULL,
-    verdict TEXT NOT NULL,
-    result_json TEXT NOT NULL,
-    session_hash TEXT NOT NULL DEFAULT '',
-    cached INTEGER NOT NULL DEFAULT 0,
-    created_at TEXT NOT NULL
-  );
-
-  CREATE TABLE IF NOT EXISTS review_helpful (
-    review_id INTEGER NOT NULL,
-    token_hash TEXT NOT NULL,
-    created_at TEXT NOT NULL,
-    PRIMARY KEY (review_id, token_hash)
-  );
-
-  CREATE TABLE IF NOT EXISTS trust_counters (
-    key TEXT PRIMARY KEY,
-    value INTEGER NOT NULL DEFAULT 0
-  );
-
-  CREATE TABLE IF NOT EXISTS store_meta (
-    key TEXT PRIMARY KEY,
-    value TEXT NOT NULL
-  );
-
-  CREATE INDEX IF NOT EXISTS idx_apps_category ON apps(category);
-  CREATE INDEX IF NOT EXISTS idx_apps_username ON apps(username);
-  CREATE INDEX IF NOT EXISTS idx_apps_persian_origin ON apps(supports_persian, origin);
-  CREATE INDEX IF NOT EXISTS idx_payments_app ON payments(app_slug, created_at);
-  CREATE INDEX IF NOT EXISTS idx_scam_username ON scam_reports(username);
-  CREATE INDEX IF NOT EXISTS idx_submissions_username ON submissions(username);
-  CREATE INDEX IF NOT EXISTS idx_submissions_status ON submissions(status, created_at);
-  CREATE INDEX IF NOT EXISTS idx_scam_checks_slug ON scam_checks(slug, created_at);
-  CREATE INDEX IF NOT EXISTS idx_scam_checks_hash ON scam_checks(input_hash, created_at);
-  CREATE INDEX IF NOT EXISTS idx_scam_checks_session ON scam_checks(session_hash, created_at);
-`;
-
-type SqlRow = Record<string, unknown>;
 
 function bool(value: unknown): boolean {
   return value === 1 || value === true;
@@ -235,7 +65,13 @@ function text(value: unknown): string {
 }
 
 function number(value: unknown): number {
-  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  // PostgreSQL returns int8/numeric aggregates as strings.
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  return 0;
 }
 
 function parseStringArray(value: unknown): string[] {
@@ -298,7 +134,7 @@ interface SecurityContext {
 
 function rowToApp(row: SqlRow, security: SecurityContext): AppRow {
   const reviewCount = number(row.review_count);
-  const reviewAvgRaw = typeof row.review_avg === 'number' ? row.review_avg : null;
+  const reviewAvgRaw = row.review_avg == null ? null : number(row.review_avg);
   const reviewAverage = reviewCount > 0 && reviewAvgRaw !== null ? round1(reviewAvgRaw) : null;
   const createdAt = text(row.created_at);
   const username = text(row.username);
@@ -508,130 +344,121 @@ function normalizeSearch(input: string): string {
 }
 
 export class MiniBazaarStore {
-  private db: import('node:sqlite').DatabaseSync;
+  private rootDb: Db;
+  private txContext = new AsyncLocalStorage<Db>();
 
-  constructor(dbPath: string = DB_PATH) {
-    if (dbPath !== ':memory:') {
-      mkdirSync(dirname(dbPath), { recursive: true });
-    }
-    this.db = new DatabaseSync(dbPath);
-    this.db.exec(SCHEMA);
-    this.ensureColumns();
-    this.seedIfEmpty();
+  private constructor(db: Db) {
+    this.rootDb = db;
+  }
+
+  /** Active DB handle: the transaction client inside `transaction()`. */
+  private get db(): Db {
+    return this.txContext.getStore() ?? this.rootDb;
+  }
+
+  static async create(db: Db): Promise<MiniBazaarStore> {
+    const store = new MiniBazaarStore(db);
+    await store.init();
+    return store;
+  }
+
+  private async init(): Promise<void> {
+    await this.db.exec(this.db.mode === 'pg' ? PG_SCHEMA : SQLITE_SCHEMA);
+    await this.ensureColumns();
+    await this.seedIfEmpty();
     // Intake-reject counters start when this schema first lands;
     // earlier intake rejects left no stored record.
-    this.db
-      .prepare("INSERT OR IGNORE INTO store_meta (key, value) VALUES ('intake_counters_since', ?)")
-      .run(new Date().toISOString());
+    await this.db.run(
+      "INSERT OR IGNORE INTO store_meta (key, value) VALUES ('intake_counters_since', ?)",
+      [new Date().toISOString()],
+    );
   }
 
-  close(): void {
-    this.db.close();
+  async close(): Promise<void> {
+    await this.rootDb.close();
   }
 
-  private ensureColumns(): void {
-    const addColumnIfMissing = (table: string, column: string, definition: string) => {
-      const rows = this.db.prepare(`PRAGMA table_info(${table})`).all() as SqlRow[];
-      if (!rows.some((row) => text(row.name) === column)) {
-        this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  private async transaction<T>(fn: () => Promise<T>): Promise<T> {
+    return this.rootDb.transaction((tx) => this.txContext.run(tx, fn));
+  }
+
+  private async ensureColumns(): Promise<void> {
+    if (this.db.mode === 'pg') {
+      for (const { table, column, definition } of MIGRATED_COLUMNS) {
+        await this.db.exec(
+          `ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS ${column} ${definition}`,
+        );
       }
-    };
-
-    addColumnIfMissing('apps', 'supports_persian', 'INTEGER NOT NULL DEFAULT 1');
-    addColumnIfMissing('apps', 'origin', "TEXT NOT NULL DEFAULT 'iran'");
-    addColumnIfMissing('apps', 'featured_until', 'TEXT');
-    addColumnIfMissing('apps', 'hero_until', 'TEXT');
-    addColumnIfMissing('apps', 'category_top_until', 'TEXT');
-    addColumnIfMissing('apps', 'screenshots', "TEXT NOT NULL DEFAULT '[]'");
-    addColumnIfMissing('apps', 'description_en', "TEXT NOT NULL DEFAULT ''");
-    addColumnIfMissing('apps', 'owner_tg_id', 'INTEGER');
-    addColumnIfMissing('apps', 'pending_edit', 'TEXT');
-    addColumnIfMissing('apps', 'edit_needs_review', 'INTEGER NOT NULL DEFAULT 0');
-    addColumnIfMissing('apps', 'updated_at', "TEXT NOT NULL DEFAULT ''");
+    } else {
+      for (const { table, column, definition } of MIGRATED_COLUMNS) {
+        const rows = (await this.db.query(`PRAGMA table_info(${table})`)) as SqlRow[];
+        if (!rows.some((row) => text(row.name) === column)) {
+          await this.db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+        }
+      }
+    }
     // Rows that predate updated_at count as last edited at creation time.
-    this.db.exec("UPDATE apps SET updated_at = created_at WHERE updated_at = ''");
-    addColumnIfMissing('submissions', 'origin', "TEXT NOT NULL DEFAULT 'iran'");
-    addColumnIfMissing('submissions', 'supports_persian', 'INTEGER NOT NULL DEFAULT 1');
-    addColumnIfMissing('submissions', 'needs_review', 'INTEGER NOT NULL DEFAULT 0');
-    addColumnIfMissing('submissions', 'review_reasons', "TEXT NOT NULL DEFAULT '[]'");
-    addColumnIfMissing('submissions', 'priority', 'INTEGER NOT NULL DEFAULT 0');
-    addColumnIfMissing('submissions', 'screenshots', "TEXT NOT NULL DEFAULT '[]'");
-    addColumnIfMissing('submissions', 'submitter_tg_id', 'INTEGER');
-    addColumnIfMissing('scam_reports', 'category', "TEXT NOT NULL DEFAULT 'other'");
-    addColumnIfMissing('payments', 'submission_id', 'INTEGER');
-    addColumnIfMissing('payments', 'billing', "TEXT NOT NULL DEFAULT 'one_off'");
-    addColumnIfMissing('apps', 'verified_until', 'TEXT');
-    addColumnIfMissing('apps', 'bot_verified', 'INTEGER NOT NULL DEFAULT 0');
-    addColumnIfMissing('submissions', 'bot_verified', 'INTEGER NOT NULL DEFAULT 0');
-
+    await this.db.exec("UPDATE apps SET updated_at = created_at WHERE updated_at = ''");
     // Indexes on columns that may have just been added by the migration
-    // above (or created by SCHEMA on a fresh DB) — safe to run last.
-    this.db.exec(`
-      CREATE INDEX IF NOT EXISTS idx_apps_owner ON apps(owner_tg_id);
-      CREATE INDEX IF NOT EXISTS idx_reviews_app ON reviews(app_slug, status, created_at);
-      CREATE INDEX IF NOT EXISTS idx_reviews_user ON reviews(app_slug, tg_user_id);
-      CREATE INDEX IF NOT EXISTS idx_subscriptions_app ON subscriptions(app_slug, package);
-    `);
+    // above (or created by the schema on a fresh DB) — safe to run last.
+    await this.db.exec(POST_MIGRATION_INDEXES);
   }
 
-  private seedIfEmpty(): void {
-    const appCount = this.db.prepare('SELECT COUNT(*) AS count FROM apps').get() as SqlRow;
+  private async seedIfEmpty(): Promise<void> {
+    const appCount = (await this.db.get('SELECT COUNT(*) AS count FROM apps')) as SqlRow;
     if (number(appCount.count) === 0) {
-      const insert = this.db.prepare(`
+      await this.transaction(async () => {
+        for (const app of SEED_APPS) {
+          await this.db.run(
+            `
         INSERT INTO apps (
           slug, name_fa, name_en, username, link, category, short_fa,
           description_fa, description_en, features_fa, icon_emoji, icon_color,
           monthly_users, rating, upvotes, verified, is_miniapp, featured, featured_until,
           supports_persian, origin, languages, developer, screenshots, created_at, updated_at
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `);
-
-      this.db.exec('BEGIN');
-      try {
-        for (const app of SEED_APPS) {
-          insert.run(
-            app.slug,
-            app.nameFa,
-            app.nameEn,
-            app.username,
-            app.link,
-            app.category,
-            app.shortFa,
-            app.descriptionFa,
-            app.descriptionEn,
-            JSON.stringify(app.featuresFa),
-            app.iconEmoji,
-            app.iconColor,
-            app.monthlyUsers,
-            app.rating,
-            app.upvotes,
-            app.verified ? 1 : 0,
-            app.isMiniApp ? 1 : 0,
-            app.featured ? 1 : 0,
-            app.featuredUntil,
-            app.supportsPersian ? 1 : 0,
-            app.origin,
-            app.languages,
-            app.developer,
-            JSON.stringify(app.screenshots),
-            app.createdAt,
-            app.updatedAt,
+      `,
+            [
+              app.slug,
+              app.nameFa,
+              app.nameEn,
+              app.username,
+              app.link,
+              app.category,
+              app.shortFa,
+              app.descriptionFa,
+              app.descriptionEn,
+              JSON.stringify(app.featuresFa),
+              app.iconEmoji,
+              app.iconColor,
+              app.monthlyUsers,
+              app.rating,
+              app.upvotes,
+              app.verified ? 1 : 0,
+              app.isMiniApp ? 1 : 0,
+              app.featured ? 1 : 0,
+              app.featuredUntil,
+              app.supportsPersian ? 1 : 0,
+              app.origin,
+              app.languages,
+              app.developer,
+              JSON.stringify(app.screenshots),
+              app.createdAt,
+              app.updatedAt,
+            ],
           );
         }
-        this.db.exec('COMMIT');
-      } catch (error) {
-        this.db.exec('ROLLBACK');
-        throw error;
-      }
+      });
     }
 
-    const scamCount = this.db.prepare('SELECT COUNT(*) AS count FROM scam_reports').get() as SqlRow;
+    const scamCount = (await this.db.get('SELECT COUNT(*) AS count FROM scam_reports')) as SqlRow;
     if (number(scamCount.count) === 0) {
-      const insert = this.db.prepare(
-        'INSERT INTO scam_reports (username, reason, created_at) VALUES (?, ?, ?)',
-      );
       for (const report of SEED_SCAM_REPORTS) {
-        insert.run(normalizeUsername(report.username), report.reason, report.createdAt);
+        await this.db.run('INSERT INTO scam_reports (username, reason, created_at) VALUES (?, ?, ?)', [
+          normalizeUsername(report.username),
+          report.reason,
+          report.createdAt,
+        ]);
       }
     }
   }
@@ -655,34 +482,30 @@ export class MiniBazaarStore {
   `;
 
   /** Live green-check inputs: confirmed-report counts + catalog names. */
-  private securityContext(): SecurityContext {
-    const reportRows = this.db
-      .prepare('SELECT lower(username) AS username, COUNT(*) AS count FROM scam_reports GROUP BY lower(username)')
-      .all() as SqlRow[];
+  private async securityContext(): Promise<SecurityContext> {
+    const reportRows = await this.db.query('SELECT lower(username) AS username, COUNT(*) AS count FROM scam_reports GROUP BY lower(username)') as SqlRow[];
     const reportCounts = new Map<string, number>();
     for (const row of reportRows) reportCounts.set(text(row.username), number(row.count));
-    const catalogRows = this.db.prepare('SELECT username FROM apps').all() as SqlRow[];
+    const catalogRows = await this.db.query('SELECT username FROM apps') as SqlRow[];
     return { reportCounts, catalogUsernames: catalogRows.map((row) => text(row.username)) };
   }
 
-  private allApps(): AppRow[] {
-    const rows = this.db.prepare(MiniBazaarStore.APP_SELECT).all() as SqlRow[];
-    const security = this.securityContext();
+  private async allApps(): Promise<AppRow[]> {
+    const rows = await this.db.query(MiniBazaarStore.APP_SELECT) as SqlRow[];
+    const security = await this.securityContext();
     return rows.map((row) => rowToApp(row, security));
   }
 
-  private appRowBySlug(slug: string): SqlRow | undefined {
-    return this.db
-      .prepare(`${MiniBazaarStore.APP_SELECT} WHERE a.slug = ?`)
-      .get(slug) as SqlRow | undefined;
+  private async appRowBySlug(slug: string): Promise<SqlRow | undefined> {
+    return await this.db.get(`${MiniBazaarStore.APP_SELECT} WHERE a.slug = ?`, [slug]) as SqlRow | undefined;
   }
 
-  listApps(options: { search?: string; category?: string; sort?: SortMode; supportsPersian?: boolean; origin?: 'iran' | 'global' } = {}): AppRow[] {
+  async listApps(options: { search?: string; category?: string; sort?: SortMode; supportsPersian?: boolean; origin?: 'iran' | 'global' } = {}): Promise<AppRow[]> {
     const sort = options.sort ?? 'top';
     const search = normalizeSearch(options.search ?? '');
     const category = options.category?.trim();
 
-    let apps = this.allApps();
+    let apps = await this.allApps();
     if (options.supportsPersian) {
       apps = apps.filter((app) => app.supportsPersian);
     }
@@ -720,33 +543,29 @@ export class MiniBazaarStore {
     return apps;
   }
 
-  getApp(slug: string): AppDetail | null {
-    const row = this.appRowBySlug(slug);
+  async getApp(slug: string): Promise<AppDetail | null> {
+    const row = await this.appRowBySlug(slug);
     if (!row) return null;
-    const app = rowToApp(row, this.securityContext());
-    const similar = this.listApps({ category: app.category, sort: 'top' })
+    const app = rowToApp(row, await this.securityContext());
+    const similar = (await this.listApps({ category: app.category, sort: 'top' }))
       .filter((candidate) => candidate.slug !== app.slug)
       .slice(0, 4);
     return { ...app, similar };
   }
 
-  upvoteApp(slug: string): AppRow | null {
-    const result = this.db
-      .prepare('UPDATE apps SET upvotes = upvotes + 1 WHERE slug = ?')
-      .run(slug);
+  async upvoteApp(slug: string): Promise<AppRow | null> {
+    const result = await this.db.run('UPDATE apps SET upvotes = upvotes + 1 WHERE slug = ?', [slug]);
     if (Number(result.changes) === 0) return null;
-    const row = this.appRowBySlug(slug);
-    return row ? rowToApp(row, this.securityContext()) : null;
+    const row = await this.appRowBySlug(slug);
+    return row ? rowToApp(row, await this.securityContext()) : null;
   }
 
-  listCategories(supportsPersian = false): CategorySummary[] {
-    const rows = this.db
-      .prepare(
+  async listCategories(supportsPersian = false): Promise<CategorySummary[]> {
+    const rows = await this.db.query(
         supportsPersian
           ? 'SELECT category, COUNT(*) AS count FROM apps WHERE supports_persian = 1 GROUP BY category'
           : 'SELECT category, COUNT(*) AS count FROM apps GROUP BY category',
-      )
-      .all() as SqlRow[];
+      ) as SqlRow[];
     const counts = new Map(rows.map((row) => [text(row.category), number(row.count)]));
     return CATEGORIES.map((category) => ({
       ...category,
@@ -754,24 +573,21 @@ export class MiniBazaarStore {
     }));
   }
 
-  createSubmission(
+  async createSubmission(
     input: SubmissionInput,
     review: { needsReview: boolean; reviewReasons: string[]; botVerified?: boolean } = {
       needsReview: false,
       reviewReasons: [],
     },
-  ): number {
-    const result = this.db
-      .prepare(`
+  ): Promise<number> {
+    const result = await this.db.run(`
         INSERT INTO submissions (
           name, username, link, category, description, contact, origin,
           supports_persian, status, needs_review, review_reasons, screenshots,
           submitter_tg_id, bot_verified, created_at
         )
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?)
-      `)
-      .run(
-        input.name,
+      `, [input.name,
         normalizeUsername(input.username),
         input.link,
         input.category,
@@ -784,79 +600,66 @@ export class MiniBazaarStore {
         JSON.stringify(input.screenshots),
         input.submitterTgId,
         review.botVerified ? 1 : 0,
-        new Date().toISOString(),
-      );
+        new Date().toISOString(),]);
     return Number(result.lastInsertRowid);
   }
 
-  getSubmission(id: number): SubmissionRow | null {
-    const row = this.db.prepare('SELECT * FROM submissions WHERE id = ?').get(id) as
+  async getSubmission(id: number): Promise<SubmissionRow | null> {
+    const row = await this.db.get('SELECT * FROM submissions WHERE id = ?', [id]) as
       | SqlRow
       | undefined;
     return row ? rowToSubmission(row) : null;
   }
 
-  listSubmissions(status: SubmissionStatus = 'pending'): SubmissionRow[] {
+  async listSubmissions(status: SubmissionStatus = 'pending'): Promise<SubmissionRow[]> {
     // Fast-track (priority) submissions lead the review queue; within
     // each group the oldest request is reviewed first.
-    const rows = this.db
-      .prepare(
+    const rows = await this.db.query(
         'SELECT * FROM submissions WHERE status = ? ORDER BY priority DESC, created_at ASC, id ASC',
-      )
-      .all(status) as SqlRow[];
+      [status]) as SqlRow[];
     return rows.map(rowToSubmission);
   }
 
-  setSubmissionStatus(id: number, status: SubmissionStatus): SubmissionRow | null {
-    const result = this.db
-      .prepare('UPDATE submissions SET status = ? WHERE id = ?')
-      .run(status, id);
+  async setSubmissionStatus(id: number, status: SubmissionStatus): Promise<SubmissionRow | null> {
+    const result = await this.db.run('UPDATE submissions SET status = ? WHERE id = ?', [status, id]);
     if (Number(result.changes) === 0) return null;
-    return this.getSubmission(id);
+    return await this.getSubmission(id);
   }
 
   /** True when the username is already listed or has a live submission. */
-  usernameTaken(username: string): boolean {
+  async usernameTaken(username: string): Promise<boolean> {
     const normalized = normalizeUsername(username);
-    const appRow = this.db
-      .prepare('SELECT id FROM apps WHERE lower(username) = ? LIMIT 1')
-      .get(normalized) as SqlRow | undefined;
+    const appRow = await this.db.get('SELECT id FROM apps WHERE lower(username) = ? LIMIT 1', [normalized]) as SqlRow | undefined;
     if (appRow) return true;
-    const submissionRow = this.db
-      .prepare(
+    const submissionRow = await this.db.get(
         "SELECT id FROM submissions WHERE lower(username) = ? AND status IN ('pending', 'approved') LIMIT 1",
-      )
-      .get(normalized) as SqlRow | undefined;
+      [normalized]) as SqlRow | undefined;
     return submissionRow !== undefined;
   }
 
   /** All listed app usernames (for Bot-API re-verification sweeps). */
-  listAppUsernames(): string[] {
-    const rows = this.db.prepare('SELECT username FROM apps').all() as SqlRow[];
+  async listAppUsernames(): Promise<string[]> {
+    const rows = await this.db.query('SELECT username FROM apps') as SqlRow[];
     return rows.map((row) => text(row.username));
   }
 
   /** Records the latest Bot-API existence result for a listed app. */
-  setBotVerified(username: string, verified: boolean): void {
-    this.db
-      .prepare('UPDATE apps SET bot_verified = ? WHERE lower(username) = ?')
-      .run(verified ? 1 : 0, normalizeUsername(username));
+  async setBotVerified(username: string, verified: boolean): Promise<void> {
+    await this.db.run('UPDATE apps SET bot_verified = ? WHERE lower(username) = ?', [verified ? 1 : 0, normalizeUsername(username)]);
   }
 
   /** True when the username appears in scam_reports (the blocklist). */
-  isScamBlocked(username: string): boolean {
-    const row = this.db
-      .prepare('SELECT id FROM scam_reports WHERE lower(username) = ? LIMIT 1')
-      .get(normalizeUsername(username)) as SqlRow | undefined;
+  async isScamBlocked(username: string): Promise<boolean> {
+    const row = await this.db.get('SELECT id FROM scam_reports WHERE lower(username) = ? LIMIT 1', [normalizeUsername(username)]) as SqlRow | undefined;
     return row !== undefined;
   }
 
-  private uniqueSlugForUsername(username: string): string {
+  private async uniqueSlugForUsername(username: string): Promise<string> {
     const base =
       normalizeUsername(username).replace(/_/g, '-').replace(/[^a-z0-9-]/g, '') || 'app';
     let slug = base;
     let suffix = 2;
-    while (this.db.prepare('SELECT id FROM apps WHERE slug = ?').get(slug)) {
+    while (await this.db.get('SELECT id FROM apps WHERE slug = ?', [slug])) {
       slug = `${base}-${suffix}`;
       suffix += 1;
     }
@@ -869,11 +672,11 @@ export class MiniBazaarStore {
    * submission is missing or no longer pending. Callers must re-run the
    * hard security checks before calling this.
    */
-  approveSubmission(id: number): { submission: SubmissionRow; app: AppRow } | null {
-    const submission = this.getSubmission(id);
+  async approveSubmission(id: number): Promise<{ submission: SubmissionRow; app: AppRow } | null> {
+    const submission = await this.getSubmission(id);
     if (!submission || submission.status !== 'pending') return null;
 
-    const slug = this.uniqueSlugForUsername(submission.username);
+    const slug = await this.uniqueSlugForUsername(submission.username);
     const linkPathSegments = (() => {
       try {
         return new URL(submission.link).pathname.split('/').filter(Boolean).length;
@@ -882,11 +685,9 @@ export class MiniBazaarStore {
       }
     })();
 
-    this.db.exec('BEGIN');
-    try {
+    await this.transaction(async () => {
       const now = new Date().toISOString();
-      this.db
-        .prepare(`
+      await this.db.run(`
           INSERT INTO apps (
             slug, name_fa, name_en, username, link, category, short_fa,
             description_fa, features_fa, icon_emoji, icon_color,
@@ -894,9 +695,7 @@ export class MiniBazaarStore {
             featured_until, supports_persian, origin, languages, developer,
             screenshots, owner_tg_id, bot_verified, created_at, updated_at
           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        `)
-        .run(
-          slug,
+        `, [slug,
           submission.name,
           submission.name,
           submission.username,
@@ -922,29 +721,21 @@ export class MiniBazaarStore {
           submission.submitterTgId,
           submission.botVerified ? 1 : 0,
           now,
-          now,
-        );
-      this.db.prepare("UPDATE submissions SET status = 'approved' WHERE id = ?").run(id);
-      this.db.exec('COMMIT');
-    } catch (error) {
-      this.db.exec('ROLLBACK');
-      throw error;
-    }
+          now,]);
+      await this.db.run("UPDATE submissions SET status = 'approved' WHERE id = ?", [id]);
+    });
 
-    const approved = this.getSubmission(id);
-    const app = this.getApp(slug);
+    const approved = await this.getSubmission(id);
+    const app = await this.getApp(slug);
     if (!approved || !app) throw new Error('Approved submission could not be reloaded');
     return { submission: approved, app };
   }
 
-  createPayment(input: CreatePaymentInput): PaymentRow {
-    const result = this.db
-      .prepare(`
+  async createPayment(input: CreatePaymentInput): Promise<PaymentRow> {
+    const result = await this.db.run(`
         INSERT INTO payments (app_slug, submission_id, package, method, billing, amount, currency, memo, status, demo, provider_ref, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)
-      `)
-      .run(
-        input.appSlug ?? '',
+      `, [input.appSlug ?? '',
         input.submissionId ?? null,
         input.packageId,
         input.method,
@@ -954,62 +745,55 @@ export class MiniBazaarStore {
         input.memo,
         input.demo ? 1 : 0,
         input.providerRef ?? '',
-        new Date().toISOString(),
-      );
-    const payment = this.getPayment(Number(result.lastInsertRowid));
+        new Date().toISOString(),]);
+    const payment = await this.getPayment(Number(result.lastInsertRowid));
     if (!payment) throw new Error('Payment could not be created');
     return payment;
   }
 
-  getPayment(id: number): PaymentRow | null {
-    const row = this.db.prepare('SELECT * FROM payments WHERE id = ?').get(id) as SqlRow | undefined;
+  async getPayment(id: number): Promise<PaymentRow | null> {
+    const row = await this.db.get('SELECT * FROM payments WHERE id = ?', [id]) as SqlRow | undefined;
     return row ? rowToPayment(row) : null;
   }
 
-  getPaymentByMemo(memo: string): PaymentRow | null {
-    const row = this.db
-      .prepare('SELECT * FROM payments WHERE memo = ? ORDER BY id DESC LIMIT 1')
-      .get(memo) as SqlRow | undefined;
+  async getPaymentByMemo(memo: string): Promise<PaymentRow | null> {
+    const row = await this.db.get('SELECT * FROM payments WHERE memo = ? ORDER BY id DESC LIMIT 1', [memo]) as SqlRow | undefined;
     return row ? rowToPayment(row) : null;
   }
 
-  updatePayment(
+  async updatePayment(
     id: number,
     patch: Partial<Pick<PaymentRow, 'status' | 'providerRef' | 'claimedAt' | 'paidAt'>>,
-  ): PaymentRow | null {
-    const current = this.getPayment(id);
+  ): Promise<PaymentRow | null> {
+    const current = await this.getPayment(id);
     if (!current) return null;
     const next: PaymentRow = { ...current, ...patch };
-    this.db
-      .prepare(`
+    await this.db.run(`
         UPDATE payments
         SET status = ?, provider_ref = ?, claimed_at = ?, paid_at = ?
         WHERE id = ?
-      `)
-      .run(next.status, next.providerRef, next.claimedAt, next.paidAt, id);
-    return this.getPayment(id);
+      `, [next.status, next.providerRef, next.claimedAt, next.paidAt, id]);
+    return await this.getPayment(id);
   }
 
-  claimPayment(id: number): PaymentRow | null {
-    const payment = this.getPayment(id);
+  async claimPayment(id: number): Promise<PaymentRow | null> {
+    const payment = await this.getPayment(id);
     if (!payment || payment.status !== 'pending') return payment;
-    return this.updatePayment(id, { claimedAt: new Date().toISOString() });
+    return await this.updatePayment(id, { claimedAt: new Date().toISOString() });
   }
 
-  private applyPaidPackage(
+  private async applyPaidPackage(
     payment: PaymentRow,
     durationDays?: number,
-  ): {
+  ): Promise<{
     app: AppRow | null;
     submission: SubmissionRow | null;
-  } {
+  }> {
     // Fast-track payments target a submission: paid priority moves it to
     // the front of the admin queue. It never approves the submission.
     if (payment.submissionId !== null) {
-      this.db
-        .prepare('UPDATE submissions SET priority = 1 WHERE id = ?')
-        .run(payment.submissionId);
-      return { app: null, submission: this.getSubmission(payment.submissionId) };
+      await this.db.run('UPDATE submissions SET priority = 1 WHERE id = ?', [payment.submissionId]);
+      return { app: null, submission: await this.getSubmission(payment.submissionId) };
     }
 
     const appSlug = payment.appSlug ?? '';
@@ -1022,50 +806,38 @@ export class MiniBazaarStore {
         ? extendExpiryIso(current, days)
         : new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
     if (payment.packageId === 'featured') {
-      const until = expiryFor(this.getApp(appSlug)?.featuredUntil ?? null);
-      this.db
-        .prepare('UPDATE apps SET featured = 1, featured_until = ? WHERE slug = ?')
-        .run(until, appSlug);
+      const until = expiryFor((await this.getApp(appSlug))?.featuredUntil ?? null);
+      await this.db.run('UPDATE apps SET featured = 1, featured_until = ? WHERE slug = ?', [until, appSlug]);
     } else if (payment.packageId === 'verified') {
       if (subscription) {
-        const app = this.getApp(appSlug);
+        const app = await this.getApp(appSlug);
         // Never downgrade a permanent one-off badge to a lapsing one.
         if (!(app?.verified && app.verifiedUntil === null)) {
           const until = extendExpiryIso(app?.verifiedUntil ?? null, days);
-          this.db
-            .prepare('UPDATE apps SET verified = 1, verified_until = ? WHERE slug = ?')
-            .run(until, appSlug);
+          await this.db.run('UPDATE apps SET verified = 1, verified_until = ? WHERE slug = ?', [until, appSlug]);
         }
       } else {
-        this.db
-          .prepare('UPDATE apps SET verified = 1, verified_until = NULL WHERE slug = ?')
-          .run(appSlug);
+        await this.db.run('UPDATE apps SET verified = 1, verified_until = NULL WHERE slug = ?', [appSlug]);
       }
     } else if (payment.packageId === 'hero') {
-      const until = expiryFor(this.getApp(appSlug)?.heroUntil ?? null);
-      this.db.prepare('UPDATE apps SET hero_until = ? WHERE slug = ?').run(until, appSlug);
+      const until = expiryFor((await this.getApp(appSlug))?.heroUntil ?? null);
+      await this.db.run('UPDATE apps SET hero_until = ? WHERE slug = ?', [until, appSlug]);
     } else if (payment.packageId === 'category-top') {
-      const until = expiryFor(this.getApp(appSlug)?.categoryTopUntil ?? null);
-      this.db
-        .prepare('UPDATE apps SET category_top_until = ? WHERE slug = ?')
-        .run(until, appSlug);
+      const until = expiryFor((await this.getApp(appSlug))?.categoryTopUntil ?? null);
+      await this.db.run('UPDATE apps SET category_top_until = ? WHERE slug = ?', [until, appSlug]);
     }
-    return { app: this.getApp(appSlug), submission: null };
+    return { app: await this.getApp(appSlug), submission: null };
   }
 
   /** Current premium-slot inventory (active placements vs limits). */
-  slotAvailability(): SlotAvailability {
+  async slotAvailability(): Promise<SlotAvailability> {
     const nowIso = new Date().toISOString();
-    const heroRow = this.db
-      .prepare('SELECT COUNT(*) AS count FROM apps WHERE hero_until > ?')
-      .get(nowIso) as SqlRow;
+    const heroRow = await this.db.get('SELECT COUNT(*) AS count FROM apps WHERE hero_until > ?', [nowIso]) as SqlRow;
     const heroActive = number(heroRow.count);
 
-    const categoryRows = this.db
-      .prepare(
+    const categoryRows = await this.db.query(
         'SELECT category, COUNT(*) AS count FROM apps WHERE category_top_until > ? GROUP BY category',
-      )
-      .all(nowIso) as SqlRow[];
+      [nowIso]) as SqlRow[];
     const activeByCategory = new Map(
       categoryRows.map((row) => [text(row.category), number(row.count)]),
     );
@@ -1095,16 +867,16 @@ export class MiniBazaarStore {
    * An app that already holds the slot may renew it. Checked at payment
    * creation time.
    */
-  slotFullFor(packageId: PackageId, app: AppRow): boolean {
+  async slotFullFor(packageId: PackageId, app: AppRow): Promise<boolean> {
     const now = Date.now();
     const isActive = (until: string | null) => !!until && Date.parse(until) > now;
     if (packageId === 'hero') {
       if (isActive(app.heroUntil)) return false;
-      return this.slotAvailability().hero.remaining <= 0;
+      return (await this.slotAvailability()).hero.remaining <= 0;
     }
     if (packageId === 'category-top') {
       if (isActive(app.categoryTopUntil)) return false;
-      const entry = this.slotAvailability().categoryTop.byCategory.find(
+      const entry = (await this.slotAvailability()).categoryTop.byCategory.find(
         (item) => item.category === app.category,
       );
       return (entry?.remaining ?? 0) <= 0;
@@ -1120,51 +892,46 @@ export class MiniBazaarStore {
    * Used by demo confirmation, the Telegram Stars webhook, and TON
    * on-chain verification.
    */
-  confirmPaidPayment(
+  async confirmPaidPayment(
     id: number,
     providerRef?: string,
     options?: { durationDays?: number },
-  ): { payment: PaymentRow; app: AppRow | null; submission: SubmissionRow | null } | null {
-    const payment = this.getPayment(id);
+  ): Promise<{ payment: PaymentRow; app: AppRow | null; submission: SubmissionRow | null } | null> {
+    const payment = await this.getPayment(id);
     if (!payment || payment.status === 'failed') return null;
     if (payment.status === 'paid') {
       return {
         payment,
-        app: payment.appSlug ? this.getApp(payment.appSlug) : null,
+        app: payment.appSlug ? await this.getApp(payment.appSlug) : null,
         submission:
-          payment.submissionId !== null ? this.getSubmission(payment.submissionId) : null,
+          payment.submissionId !== null ? await this.getSubmission(payment.submissionId) : null,
       };
     }
 
-    this.db.exec('BEGIN');
-    try {
-      const paid = this.updatePayment(id, {
+    return this.transaction(async () => {
+      const paid = await this.updatePayment(id, {
         status: 'paid' as PaymentStatus,
         paidAt: new Date().toISOString(),
         ...(providerRef ? { providerRef } : {}),
       });
       if (!paid) throw new Error('Payment disappeared during confirmation');
-      const applied = this.applyPaidPackage(paid, options?.durationDays);
+      const applied = await this.applyPaidPackage(paid, options?.durationDays);
       if (paid.submissionId !== null && !applied.submission) {
         throw new Error('Submission disappeared during payment confirmation');
       }
       if (paid.submissionId === null && !applied.app) {
         throw new Error('App disappeared during payment confirmation');
       }
-      this.db.exec('COMMIT');
       return { payment: paid, app: applied.app, submission: applied.submission };
-    } catch (error) {
-      this.db.exec('ROLLBACK');
-      throw error;
-    }
+    });
   }
 
-  demoConfirmPayment(
+  async demoConfirmPayment(
     id: number,
-  ): { payment: PaymentRow; app: AppRow | null; submission: SubmissionRow | null } | null {
-    const payment = this.getPayment(id);
+  ): Promise<{ payment: PaymentRow; app: AppRow | null; submission: SubmissionRow | null } | null> {
+    const payment = await this.getPayment(id);
     if (!payment || !payment.demo) return null;
-    return this.confirmPaidPayment(id);
+    return await this.confirmPaidPayment(id);
   }
 
   // ---------------------------------------------------------------------
@@ -1176,20 +943,16 @@ export class MiniBazaarStore {
   // ---------------------------------------------------------------------
 
   /** True when this Stripe event was already fully handled. */
-  isStripeEventProcessed(eventId: string): boolean {
-    const row = this.db
-      .prepare('SELECT event_id FROM stripe_events WHERE event_id = ?')
-      .get(eventId) as SqlRow | undefined;
+  async isStripeEventProcessed(eventId: string): Promise<boolean> {
+    const row = await this.db.get('SELECT event_id FROM stripe_events WHERE event_id = ?', [eventId]) as SqlRow | undefined;
     return !!row;
   }
 
-  markStripeEventProcessed(eventId: string, type: string): void {
-    this.db
-      .prepare('INSERT OR IGNORE INTO stripe_events (event_id, type, created_at) VALUES (?, ?, ?)')
-      .run(eventId, type, new Date().toISOString());
+  async markStripeEventProcessed(eventId: string, type: string): Promise<void> {
+    await this.db.run('INSERT OR IGNORE INTO stripe_events (event_id, type, created_at) VALUES (?, ?, ?)', [eventId, type, new Date().toISOString()]);
   }
 
-  createSubscriptionRecord(input: {
+  async createSubscriptionRecord(input: {
     paymentId: number;
     appSlug: string;
     packageId: PackageId;
@@ -1197,17 +960,14 @@ export class MiniBazaarStore {
     stripeCustomerId: string;
     status: SubscriptionStatus;
     currentPeriodEnd: string | null;
-  }): SubscriptionRow {
-    const existing = this.getSubscriptionByStripeId(input.stripeSubscriptionId);
+  }): Promise<SubscriptionRow> {
+    const existing = await this.getSubscriptionByStripeId(input.stripeSubscriptionId);
     if (existing) return existing;
     const now = new Date().toISOString();
-    const result = this.db
-      .prepare(`
+    const result = await this.db.run(`
         INSERT INTO subscriptions (payment_id, app_slug, package, stripe_subscription_id, stripe_customer_id, status, current_period_end, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `)
-      .run(
-        input.paymentId,
+      `, [input.paymentId,
         input.appSlug,
         input.packageId,
         input.stripeSubscriptionId,
@@ -1215,35 +975,28 @@ export class MiniBazaarStore {
         input.status,
         input.currentPeriodEnd,
         now,
-        now,
-      );
-    const created = this.getSubscriptionByStripeId(input.stripeSubscriptionId);
+        now,]);
+    const created = await this.getSubscriptionByStripeId(input.stripeSubscriptionId);
     if (!created) throw new Error(`Subscription ${result.lastInsertRowid} could not be created`);
     return created;
   }
 
-  getSubscriptionByStripeId(stripeSubscriptionId: string): SubscriptionRow | null {
-    const row = this.db
-      .prepare('SELECT * FROM subscriptions WHERE stripe_subscription_id = ?')
-      .get(stripeSubscriptionId) as SqlRow | undefined;
+  async getSubscriptionByStripeId(stripeSubscriptionId: string): Promise<SubscriptionRow | null> {
+    const row = await this.db.get('SELECT * FROM subscriptions WHERE stripe_subscription_id = ?', [stripeSubscriptionId]) as SqlRow | undefined;
     return row ? rowToSubscription(row) : null;
   }
 
   /** Latest subscription for an app+package in a live state, if any. */
-  activeSubscriptionFor(appSlug: string, packageId: PackageId): SubscriptionRow | null {
-    const row = this.db
-      .prepare(
+  async activeSubscriptionFor(appSlug: string, packageId: PackageId): Promise<SubscriptionRow | null> {
+    const row = await this.db.get(
         "SELECT * FROM subscriptions WHERE app_slug = ? AND package = ? AND status IN ('active', 'past_due') ORDER BY id DESC LIMIT 1",
-      )
-      .get(appSlug, packageId) as SqlRow | undefined;
+      [appSlug, packageId]) as SqlRow | undefined;
     return row ? rowToSubscription(row) : null;
   }
 
   /** Public status views for every subscription an app ever bought. */
-  subscriptionStatusesForApp(appSlug: string): SubscriptionStatusView[] {
-    const rows = this.db
-      .prepare('SELECT * FROM subscriptions WHERE app_slug = ? ORDER BY id DESC')
-      .all(appSlug) as SqlRow[];
+  async subscriptionStatusesForApp(appSlug: string): Promise<SubscriptionStatusView[]> {
+    const rows = await this.db.query('SELECT * FROM subscriptions WHERE app_slug = ? ORDER BY id DESC', [appSlug]) as SqlRow[];
     const seen = new Set<string>();
     const views: SubscriptionStatusView[] = [];
     for (const row of rows) {
@@ -1260,7 +1013,7 @@ export class MiniBazaarStore {
     return views;
   }
 
-  updateSubscription(
+  async updateSubscription(
     id: number,
     patch: Partial<
       Pick<
@@ -1268,34 +1021,30 @@ export class MiniBazaarStore {
         'status' | 'currentPeriodEnd' | 'cancelAtPeriodEnd' | 'lastInvoiceId' | 'stripeCustomerId'
       >
     >,
-  ): SubscriptionRow | null {
-    const row = this.db.prepare('SELECT * FROM subscriptions WHERE id = ?').get(id) as
+  ): Promise<SubscriptionRow | null> {
+    const row = await this.db.get('SELECT * FROM subscriptions WHERE id = ?', [id]) as
       | SqlRow
       | undefined;
     if (!row) return null;
     const next: SubscriptionRow = { ...rowToSubscription(row), ...patch };
-    this.db
-      .prepare(`
+    await this.db.run(`
         UPDATE subscriptions
         SET status = ?, current_period_end = ?, cancel_at_period_end = ?, last_invoice_id = ?, stripe_customer_id = ?, updated_at = ?
         WHERE id = ?
-      `)
-      .run(
-        next.status,
+      `, [next.status,
         next.currentPeriodEnd,
         next.cancelAtPeriodEnd ? 1 : 0,
         next.lastInvoiceId,
         next.stripeCustomerId,
         new Date().toISOString(),
-        id,
-      );
-    const updated = this.db.prepare('SELECT * FROM subscriptions WHERE id = ?').get(id) as SqlRow;
+        id,]);
+    const updated = await this.db.get('SELECT * FROM subscriptions WHERE id = ?', [id]) as SqlRow;
     return rowToSubscription(updated);
   }
 
   /** Current promotion expiry for a subscription's package, ISO or null. */
-  private subscriptionExpiryFor(sub: SubscriptionRow): string | null {
-    const app = this.getApp(sub.appSlug);
+  private async subscriptionExpiryFor(sub: SubscriptionRow): Promise<string | null> {
+    const app = await this.getApp(sub.appSlug);
     if (!app) return null;
     if (sub.packageId === 'featured') return app.featuredUntil;
     if (sub.packageId === 'hero') return app.heroUntil;
@@ -1304,23 +1053,17 @@ export class MiniBazaarStore {
     return null;
   }
 
-  private setSubscriptionExpiry(sub: SubscriptionRow, untilIso: string): void {
+  private async setSubscriptionExpiry(sub: SubscriptionRow, untilIso: string): Promise<void> {
     if (sub.packageId === 'featured') {
-      this.db
-        .prepare('UPDATE apps SET featured = 1, featured_until = ? WHERE slug = ?')
-        .run(untilIso, sub.appSlug);
+      await this.db.run('UPDATE apps SET featured = 1, featured_until = ? WHERE slug = ?', [untilIso, sub.appSlug]);
     } else if (sub.packageId === 'hero') {
-      this.db.prepare('UPDATE apps SET hero_until = ? WHERE slug = ?').run(untilIso, sub.appSlug);
+      await this.db.run('UPDATE apps SET hero_until = ? WHERE slug = ?', [untilIso, sub.appSlug]);
     } else if (sub.packageId === 'category-top') {
-      this.db
-        .prepare('UPDATE apps SET category_top_until = ? WHERE slug = ?')
-        .run(untilIso, sub.appSlug);
+      await this.db.run('UPDATE apps SET category_top_until = ? WHERE slug = ?', [untilIso, sub.appSlug]);
     } else if (sub.packageId === 'verified') {
-      const app = this.getApp(sub.appSlug);
+      const app = await this.getApp(sub.appSlug);
       if (app?.verified && app.verifiedUntil === null) return; // permanent badge
-      this.db
-        .prepare('UPDATE apps SET verified = 1, verified_until = ? WHERE slug = ?')
-        .run(untilIso, sub.appSlug);
+      await this.db.run('UPDATE apps SET verified = 1, verified_until = ? WHERE slug = ?', [untilIso, sub.appSlug]);
     }
   }
 
@@ -1330,30 +1073,25 @@ export class MiniBazaarStore {
    * period from max(now, current expiry). Idempotent per invoice id.
    * Returns false when the invoice was already applied.
    */
-  applySubscriptionRenewal(
+  async applySubscriptionRenewal(
     sub: SubscriptionRow,
     invoiceId: string,
     periodEndIso: string | null,
-  ): boolean {
+  ): Promise<boolean> {
     if (invoiceId && sub.lastInvoiceId === invoiceId) return false;
-    const current = this.subscriptionExpiryFor(sub);
+    const current = await this.subscriptionExpiryFor(sub);
     const until =
       periodEndIso && (!current || Date.parse(periodEndIso) > Date.parse(current))
         ? periodEndIso
         : extendExpiryIso(current, SUBSCRIPTION_PERIOD_DAYS);
-    this.db.exec('BEGIN');
-    try {
-      this.setSubscriptionExpiry(sub, until);
-      this.updateSubscription(sub.id, {
+    await this.transaction(async () => {
+      await this.setSubscriptionExpiry(sub, until);
+      await this.updateSubscription(sub.id, {
         status: 'active',
         currentPeriodEnd: until,
         lastInvoiceId: invoiceId || sub.lastInvoiceId,
       });
-      this.db.exec('COMMIT');
-    } catch (error) {
-      this.db.exec('ROLLBACK');
-      throw error;
-    }
+    });
     return true;
   }
 
@@ -1362,45 +1100,36 @@ export class MiniBazaarStore {
    * the paid period end (it then lapses on its own; slots free up via
    * the existing expiry checks).
    */
-  endSubscription(sub: SubscriptionRow, periodEndIso: string | null): void {
+  async endSubscription(sub: SubscriptionRow, periodEndIso: string | null): Promise<void> {
     const periodEnd = periodEndIso ?? sub.currentPeriodEnd;
-    this.db.exec('BEGIN');
-    try {
+    await this.transaction(async () => {
       if (periodEnd) {
-        const current = this.subscriptionExpiryFor(sub);
+        const current = await this.subscriptionExpiryFor(sub);
         if (current && Date.parse(current) > Date.parse(periodEnd)) {
-          this.setSubscriptionExpiry(sub, periodEnd);
+          await this.setSubscriptionExpiry(sub, periodEnd);
         }
       }
-      this.updateSubscription(sub.id, {
+      await this.updateSubscription(sub.id, {
         status: 'canceled',
         cancelAtPeriodEnd: false,
         currentPeriodEnd: periodEnd,
       });
-      this.db.exec('COMMIT');
-    } catch (error) {
-      this.db.exec('ROLLBACK');
-      throw error;
-    }
+    });
   }
 
-  checkScam(rawUsername: string): ScamCheckResult {
+  async checkScam(rawUsername: string): Promise<ScamCheckResult> {
     const username = normalizeUsername(rawUsername);
-    const reportRows = this.db
-      .prepare(
+    const reportRows = await this.db.query(
         'SELECT reason, category, created_at FROM scam_reports WHERE lower(username) = ? ORDER BY created_at DESC',
-      )
-      .all(username) as SqlRow[];
+      [username]) as SqlRow[];
     const reports = reportRows.map((row) => ({
       reason: text(row.reason),
       category: text(row.category) || 'other',
       createdAt: text(row.created_at),
     }));
 
-    const appRow = this.db
-      .prepare(`${MiniBazaarStore.APP_SELECT} WHERE lower(a.username) = ? LIMIT 1`)
-      .get(username) as SqlRow | undefined;
-    const app = appRow ? rowToApp(appRow, this.securityContext()) : undefined;
+    const appRow = await this.db.get(`${MiniBazaarStore.APP_SELECT} WHERE lower(a.username) = ? LIMIT 1`, [username]) as SqlRow | undefined;
+    const app = appRow ? rowToApp(appRow, await this.securityContext()) : undefined;
     const appSummary = app
       ? {
           slug: app.slug,
@@ -1415,7 +1144,7 @@ export class MiniBazaarStore {
       : undefined;
 
     const catalogUsernames = (
-      this.db.prepare('SELECT username FROM apps').all() as SqlRow[]
+      await this.db.query('SELECT username FROM apps') as SqlRow[]
     ).map((row) => text(row.username).toLowerCase());
 
     const risk = scoreScamRisk({
@@ -1485,45 +1214,37 @@ export class MiniBazaarStore {
   // Public scam reports + warnings wall
   // -------------------------------------------------------------------
 
-  createScamReportSubmission(input: {
+  async createScamReportSubmission(input: {
     username: string;
     category: string;
     description: string;
     evidenceUrl: string;
     reporterContact: string;
-  }): ScamReportSubmission {
-    const result = this.db
-      .prepare(
+  }): Promise<ScamReportSubmission> {
+    const result = await this.db.run(
         `INSERT INTO scam_report_submissions
           (username, category, description, evidence_url, reporter_contact, status, created_at)
          VALUES (?, ?, ?, ?, ?, 'pending', ?)`,
-      )
-      .run(
-        normalizeUsername(input.username),
+      [normalizeUsername(input.username),
         input.category,
         input.description,
         input.evidenceUrl,
         input.reporterContact,
-        new Date().toISOString(),
-      );
-    const created = this.getScamReportSubmission(Number(result.lastInsertRowid));
+        new Date().toISOString(),]);
+    const created = await this.getScamReportSubmission(Number(result.lastInsertRowid));
     if (!created) throw new Error('Scam report could not be created');
     return created;
   }
 
-  getScamReportSubmission(id: number): ScamReportSubmission | null {
-    const row = this.db
-      .prepare('SELECT * FROM scam_report_submissions WHERE id = ?')
-      .get(id) as SqlRow | undefined;
+  async getScamReportSubmission(id: number): Promise<ScamReportSubmission | null> {
+    const row = await this.db.get('SELECT * FROM scam_report_submissions WHERE id = ?', [id]) as SqlRow | undefined;
     return row ? rowToScamReportSubmission(row) : null;
   }
 
-  listScamReportSubmissions(status: ScamReportStatus): ScamReportSubmission[] {
-    const rows = this.db
-      .prepare(
+  async listScamReportSubmissions(status: ScamReportStatus): Promise<ScamReportSubmission[]> {
+    const rows = await this.db.query(
         'SELECT * FROM scam_report_submissions WHERE status = ? ORDER BY created_at DESC LIMIT 200',
-      )
-      .all(status) as SqlRow[];
+      [status]) as SqlRow[];
     return rows.map(rowToScamReportSubmission);
   }
 
@@ -1532,33 +1253,22 @@ export class MiniBazaarStore {
    * scam-check and the warnings wall pick it up immediately. The
    * blocklist reason is the report description, trimmed for display.
    */
-  approveScamReportSubmission(id: number): ScamReportSubmission | null {
-    const submission = this.getScamReportSubmission(id);
+  async approveScamReportSubmission(id: number): Promise<ScamReportSubmission | null> {
+    const submission = await this.getScamReportSubmission(id);
     if (!submission || submission.status !== 'pending') return null;
     const now = new Date().toISOString();
-    this.db.exec('BEGIN');
-    try {
-      this.db
-        .prepare('INSERT INTO scam_reports (username, reason, category, created_at) VALUES (?, ?, ?, ?)')
-        .run(submission.username, submission.description.slice(0, 300), submission.category, now);
-      this.db
-        .prepare("UPDATE scam_report_submissions SET status = 'approved', reviewed_at = ? WHERE id = ?")
-        .run(now, id);
-      this.db.exec('COMMIT');
-    } catch (error) {
-      this.db.exec('ROLLBACK');
-      throw error;
-    }
-    return this.getScamReportSubmission(id);
+    await this.transaction(async () => {
+      await this.db.run('INSERT INTO scam_reports (username, reason, category, created_at) VALUES (?, ?, ?, ?)', [submission.username, submission.description.slice(0, 300), submission.category, now]);
+      await this.db.run("UPDATE scam_report_submissions SET status = 'approved', reviewed_at = ? WHERE id = ?", [now, id]);
+    });
+    return await this.getScamReportSubmission(id);
   }
 
-  rejectScamReportSubmission(id: number): ScamReportSubmission | null {
-    const submission = this.getScamReportSubmission(id);
+  async rejectScamReportSubmission(id: number): Promise<ScamReportSubmission | null> {
+    const submission = await this.getScamReportSubmission(id);
     if (!submission || submission.status !== 'pending') return null;
-    this.db
-      .prepare("UPDATE scam_report_submissions SET status = 'rejected', reviewed_at = ? WHERE id = ?")
-      .run(new Date().toISOString(), id);
-    return this.getScamReportSubmission(id);
+    await this.db.run("UPDATE scam_report_submissions SET status = 'rejected', reviewed_at = ? WHERE id = ?", [new Date().toISOString(), id]);
+    return await this.getScamReportSubmission(id);
   }
 
   /**
@@ -1566,16 +1276,14 @@ export class MiniBazaarStore {
    * first, one row per username with its total report count. Seeded
    * demo entries are excluded — they exist only as check examples.
    */
-  listScamWarnings(limit = 30): ScamWarning[] {
-    const rows = this.db
-      .prepare(
+  async listScamWarnings(limit = 30): Promise<ScamWarning[]> {
+    const rows = await this.db.query(
         `SELECT username, category, reason, created_at,
                 (SELECT COUNT(*) FROM scam_reports s2 WHERE lower(s2.username) = lower(s.username)) AS report_count
          FROM scam_reports s
          ORDER BY created_at DESC
          LIMIT 200`,
-      )
-      .all() as SqlRow[];
+      ) as SqlRow[];
     const seen = new Set<string>();
     const warnings: ScamWarning[] = [];
     for (const row of rows) {
@@ -1598,46 +1306,38 @@ export class MiniBazaarStore {
   // Text reviews
   // -------------------------------------------------------------------
 
-  createReview(input: CreateReviewInput): ReviewRow {
-    const result = this.db
-      .prepare(`
+  async createReview(input: CreateReviewInput): Promise<ReviewRow> {
+    const result = await this.db.run(`
         INSERT INTO reviews (app_slug, tg_user_id, author_name, rating, text, status, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?)
-      `)
-      .run(
-        input.appSlug,
+      `, [input.appSlug,
         input.tgUserId,
         input.authorName,
         input.rating,
         input.text,
         input.status,
-        new Date().toISOString(),
-      );
-    const review = this.getReview(Number(result.lastInsertRowid));
+        new Date().toISOString(),]);
+    const review = await this.getReview(Number(result.lastInsertRowid));
     if (!review) throw new Error('Review could not be created');
     return review;
   }
 
-  getReview(id: number): ReviewRow | null {
-    const row = this.db
-      .prepare(
+  async getReview(id: number): Promise<ReviewRow | null> {
+    const row = await this.db.get(
         `SELECT r.*, (SELECT COUNT(*) FROM review_helpful h WHERE h.review_id = r.id) AS helpful_count
          FROM reviews r WHERE r.id = ?`,
-      )
-      .get(id) as SqlRow | undefined;
+      [id]) as SqlRow | undefined;
     return row ? rowToReview(row) : null;
   }
 
   /** Approved reviews for an app, newest first, with the rating aggregate. */
-  listAppReviews(slug: string): { reviews: ReviewRow[]; count: number; average: number | null } {
-    const rows = this.db
-      .prepare(
+  async listAppReviews(slug: string): Promise<{ reviews: ReviewRow[]; count: number; average: number | null }> {
+    const rows = await this.db.query(
         `SELECT r.*, (SELECT COUNT(*) FROM review_helpful h WHERE h.review_id = r.id) AS helpful_count
          FROM reviews r
          WHERE r.app_slug = ? AND r.status = 'approved'
          ORDER BY r.created_at DESC, r.id DESC`,
-      )
-      .all(slug) as SqlRow[];
+      [slug]) as SqlRow[];
     const reviews = rows.map(rowToReview);
     const average =
       reviews.length > 0
@@ -1646,56 +1346,46 @@ export class MiniBazaarStore {
     return { reviews, count: reviews.length, average };
   }
 
-  listReviewsByStatus(status: ReviewStatus): ReviewRow[] {
-    const rows = this.db
-      .prepare('SELECT * FROM reviews WHERE status = ? ORDER BY created_at ASC, id ASC')
-      .all(status) as SqlRow[];
+  async listReviewsByStatus(status: ReviewStatus): Promise<ReviewRow[]> {
+    const rows = await this.db.query('SELECT * FROM reviews WHERE status = ? ORDER BY created_at ASC, id ASC', [status]) as SqlRow[];
     return rows.map(rowToReview);
   }
 
   /** True when this Telegram user already reviewed the app (any status). */
-  hasReviewFromUser(slug: string, tgUserId: number): boolean {
-    const row = this.db
-      .prepare(
+  async hasReviewFromUser(slug: string, tgUserId: number): Promise<boolean> {
+    const row = await this.db.get(
         "SELECT id FROM reviews WHERE app_slug = ? AND tg_user_id = ? AND status != 'rejected' LIMIT 1",
-      )
-      .get(slug, tgUserId) as SqlRow | undefined;
+      [slug, tgUserId]) as SqlRow | undefined;
     return row !== undefined;
   }
 
-  setReviewStatus(id: number, status: ReviewStatus): ReviewRow | null {
-    const result = this.db
-      .prepare('UPDATE reviews SET status = ? WHERE id = ?')
-      .run(status, id);
+  async setReviewStatus(id: number, status: ReviewStatus): Promise<ReviewRow | null> {
+    const result = await this.db.run('UPDATE reviews SET status = ? WHERE id = ?', [status, id]);
     if (Number(result.changes) === 0) return null;
-    return this.getReview(id);
+    return await this.getReview(id);
   }
 
   // -------------------------------------------------------------------
   // Developer self-management + admin edit review
   // -------------------------------------------------------------------
 
-  getAppOwnerView(slug: string): AppOwnerView | null {
-    const row = this.appRowBySlug(slug);
-    return row ? rowToOwnerView(row, this.securityContext()) : null;
+  async getAppOwnerView(slug: string): Promise<AppOwnerView | null> {
+    const row = await this.appRowBySlug(slug);
+    return row ? rowToOwnerView(row, await this.securityContext()) : null;
   }
 
-  listAppsByOwner(tgUserId: number): AppOwnerView[] {
-    const rows = this.db
-      .prepare(`${MiniBazaarStore.APP_SELECT} WHERE a.owner_tg_id = ? ORDER BY a.created_at DESC`)
-      .all(tgUserId) as SqlRow[];
-    const security = this.securityContext();
+  async listAppsByOwner(tgUserId: number): Promise<AppOwnerView[]> {
+    const rows = await this.db.query(`${MiniBazaarStore.APP_SELECT} WHERE a.owner_tg_id = ? ORDER BY a.created_at DESC`, [tgUserId]) as SqlRow[];
+    const security = await this.securityContext();
     return rows.map((row) => rowToOwnerView(row, security));
   }
 
   /** Apps with a developer edit waiting for admin review, oldest first. */
-  listPendingEdits(): AppOwnerView[] {
-    const rows = this.db
-      .prepare(
+  async listPendingEdits(): Promise<AppOwnerView[]> {
+    const rows = await this.db.query(
         `${MiniBazaarStore.APP_SELECT} WHERE a.pending_edit IS NOT NULL ORDER BY a.updated_at ASC`,
-      )
-      .all() as SqlRow[];
-    const security = this.securityContext();
+      ) as SqlRow[];
+    const security = await this.securityContext();
     return rows.map((row) => rowToOwnerView(row, security));
   }
 
@@ -1703,43 +1393,35 @@ export class MiniBazaarStore {
    * Applies a content edit to a live listing and stamps updated_at.
    * Only the editable fields are touched; username/link never change.
    */
-  applyAppEdit(slug: string, edit: Omit<PendingEdit, 'reviewReasons' | 'submittedAt'>): AppOwnerView | null {
-    const current = this.getAppOwnerView(slug);
+  async applyAppEdit(slug: string, edit: Omit<PendingEdit, 'reviewReasons' | 'submittedAt'>): Promise<AppOwnerView | null> {
+    const current = await this.getAppOwnerView(slug);
     if (!current) return null;
-    this.db
-      .prepare(`
+    await this.db.run(`
         UPDATE apps
         SET description_fa = ?, description_en = ?, category = ?, screenshots = ?,
             pending_edit = NULL, edit_needs_review = 0, updated_at = ?
         WHERE slug = ?
-      `)
-      .run(
-        edit.descriptionFa ?? current.descriptionFa,
+      `, [edit.descriptionFa ?? current.descriptionFa,
         edit.descriptionEn ?? current.descriptionEn,
         edit.category ?? current.category,
         JSON.stringify(edit.screenshots ?? current.screenshots),
         new Date().toISOString(),
-        slug,
-      );
-    return this.getAppOwnerView(slug);
+        slug,]);
+    return await this.getAppOwnerView(slug);
   }
 
   /** Stores a flagged developer edit without touching the live listing. */
-  setPendingEdit(slug: string, edit: PendingEdit): AppOwnerView | null {
-    const result = this.db
-      .prepare('UPDATE apps SET pending_edit = ?, edit_needs_review = 1 WHERE slug = ?')
-      .run(JSON.stringify(edit), slug);
+  async setPendingEdit(slug: string, edit: PendingEdit): Promise<AppOwnerView | null> {
+    const result = await this.db.run('UPDATE apps SET pending_edit = ?, edit_needs_review = 1 WHERE slug = ?', [JSON.stringify(edit), slug]);
     if (Number(result.changes) === 0) return null;
-    return this.getAppOwnerView(slug);
+    return await this.getAppOwnerView(slug);
   }
 
   /** Discards a pending developer edit; the live listing is unchanged. */
-  clearPendingEdit(slug: string): AppOwnerView | null {
-    const result = this.db
-      .prepare('UPDATE apps SET pending_edit = NULL, edit_needs_review = 0 WHERE slug = ?')
-      .run(slug);
+  async clearPendingEdit(slug: string): Promise<AppOwnerView | null> {
+    const result = await this.db.run('UPDATE apps SET pending_edit = NULL, edit_needs_review = 0 WHERE slug = ?', [slug]);
     if (Number(result.changes) === 0) return null;
-    return this.getAppOwnerView(slug);
+    return await this.getAppOwnerView(slug);
   }
 
   // -------------------------------------------------------------------
@@ -1747,8 +1429,8 @@ export class MiniBazaarStore {
   // -------------------------------------------------------------------
 
   /** Catalog facts for the v2 engine (name = Persian display name). */
-  catalogEntryFacts(): CatalogEntryFacts[] {
-    return this.allApps().map((app) => ({
+  async catalogEntryFacts(): Promise<CatalogEntryFacts[]> {
+    return (await this.allApps()).map((app) => ({
       slug: app.slug,
       name: app.nameFa,
       username: app.username.toLowerCase(),
@@ -1762,23 +1444,17 @@ export class MiniBazaarStore {
    * blocklist. EVM and TON-raw addresses compare case-insensitively;
    * case-sensitive encodings (TON friendly, Solana) compare exactly.
    */
-  isWalletBlocklisted(normalized: string, inputType: ScamCheckInputType): boolean {
+  async isWalletBlocklisted(normalized: string, inputType: ScamCheckInputType): Promise<boolean> {
     const caseInsensitive =
       inputType === 'wallet-evm' || (inputType === 'wallet-ton' && normalized.includes(':'));
     const row = caseInsensitive
-      ? (this.db
-          .prepare('SELECT id FROM scam_reports WHERE lower(username) = ? LIMIT 1')
-          .get(normalized.toLowerCase()) as SqlRow | undefined)
-      : (this.db
-          .prepare('SELECT id FROM scam_reports WHERE username = ? LIMIT 1')
-          .get(normalized) as SqlRow | undefined);
+      ? (await this.db.get('SELECT id FROM scam_reports WHERE lower(username) = ? LIMIT 1', [normalized.toLowerCase()]) as SqlRow | undefined)
+      : (await this.db.get('SELECT id FROM scam_reports WHERE username = ? LIMIT 1', [normalized]) as SqlRow | undefined);
     return row !== undefined;
   }
 
-  private confirmedReportCount(username: string): number {
-    const row = this.db
-      .prepare('SELECT COUNT(*) AS count FROM scam_reports WHERE lower(username) = ?')
-      .get(username.toLowerCase()) as SqlRow;
+  private async confirmedReportCount(username: string): Promise<number> {
+    const row = await this.db.get('SELECT COUNT(*) AS count FROM scam_reports WHERE lower(username) = ?', [username.toLowerCase()]) as SqlRow;
     return number(row.count);
   }
 
@@ -1788,7 +1464,7 @@ export class MiniBazaarStore {
    * exists and the input matched a catalog app, checks of other apps
    * in the same category. Empty when neither applies.
    */
-  relatedChecksFor(slug: string, sessionHash: string, catalogSlug: string | null): RelatedCheck[] {
+  async relatedChecksFor(slug: string, sessionHash: string, catalogSlug: string | null): Promise<RelatedCheck[]> {
     const collect = (rows: SqlRow[]): RelatedCheck[] => {
       const seen = new Set<string>();
       const related: RelatedCheck[] = [];
@@ -1809,28 +1485,25 @@ export class MiniBazaarStore {
     };
 
     if (sessionHash) {
-      const rows = this.db
-        .prepare(
+      const rows = await this.db.query(
           'SELECT slug, normalized, verdict FROM scam_checks WHERE session_hash = ? ORDER BY created_at DESC, id DESC LIMIT 50',
-        )
-        .all(sessionHash) as SqlRow[];
+        [sessionHash]) as SqlRow[];
       const related = collect(rows);
       if (related.length > 0) return related;
     }
 
     if (catalogSlug) {
-      const app = this.getApp(catalogSlug);
+      const app = await this.getApp(catalogSlug);
       if (app) {
-        const siblingSlugs = this.listApps({ category: app.category })
+        const siblingSlugs = (await this.listApps({ category: app.category }))
           .filter((sibling) => sibling.slug !== catalogSlug)
           .map((sibling) => sibling.slug);
         if (siblingSlugs.length > 0) {
           const placeholders = siblingSlugs.map(() => '?').join(', ');
-          const rows = this.db
-            .prepare(
+          const rows = await this.db.query(
               `SELECT slug, normalized, verdict FROM scam_checks WHERE slug IN (${placeholders}) ORDER BY created_at DESC, id DESC LIMIT 50`,
-            )
-            .all(...siblingSlugs) as SqlRow[];
+              siblingSlugs,
+            ) as SqlRow[];
           return collect(rows);
         }
       }
@@ -1838,7 +1511,7 @@ export class MiniBazaarStore {
     return [];
   }
 
-  private recordScamCheck(input: {
+  private async recordScamCheck(input: {
     slug: string;
     inputHash: string;
     inputType: ScamCheckInputType;
@@ -1849,15 +1522,12 @@ export class MiniBazaarStore {
     sessionHash: string;
     cached: boolean;
     createdAt: string;
-  }): void {
-    this.db
-      .prepare(
+  }): Promise<void> {
+    await this.db.run(
         `INSERT INTO scam_checks
           (slug, input_hash, input_type, normalized, score, verdict, result_json, session_hash, cached, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
-        input.slug,
+      [input.slug,
         input.inputHash,
         input.inputType,
         input.normalized,
@@ -1866,8 +1536,7 @@ export class MiniBazaarStore {
         input.resultJson,
         input.sessionHash,
         input.cached ? 1 : 0,
-        input.createdAt,
-      );
+        input.createdAt,]);
   }
 
   /**
@@ -1902,27 +1571,25 @@ export class MiniBazaarStore {
     const telegramUsername =
       preliminary.inputType === 'telegram' ? preliminary.normalized : null;
     const hasConfirmedReport =
-      telegramUsername !== null && this.confirmedReportCount(telegramUsername) > 0;
+      telegramUsername !== null && await this.confirmedReportCount(telegramUsername) > 0;
 
     if (!hasConfirmedReport) {
       // Cache expiry is anchored to the last real (non-cached)
       // assessment so cache hits cannot extend the window forever.
-      const cachedRow = this.db
-        .prepare(
+      const cachedRow = await this.db.get(
           'SELECT result_json, slug, input_type, normalized, score, verdict, created_at FROM scam_checks WHERE input_hash = ? AND cached = 0 ORDER BY created_at DESC, id DESC LIMIT 1',
-        )
-        .get(inputHash) as SqlRow | undefined;
+        [inputHash]) as SqlRow | undefined;
       if (cachedRow) {
         const cachedAt = Date.parse(text(cachedRow.created_at));
         if (Number.isFinite(cachedAt) && now - cachedAt < 60 * 60 * 1000) {
           const response = JSON.parse(text(cachedRow.result_json)) as ScamCheckResponse;
           response.checkedAt = checkedAt;
-          response.relatedChecks = this.relatedChecksFor(
+          response.relatedChecks = await this.relatedChecksFor(
             response.slug,
             sessionHash,
             response.catalogMatch?.slug ?? null,
           );
-          this.recordScamCheck({
+          await this.recordScamCheck({
             slug: response.slug,
             inputHash,
             inputType: response.inputType,
@@ -1940,9 +1607,9 @@ export class MiniBazaarStore {
     }
 
     const assessment = await assessScamCheck(rawInput, {
-      catalog: this.catalogEntryFacts(),
-      legacyCheck: (username) => {
-        const legacy = this.checkScam(username);
+      catalog: await this.catalogEntryFacts(),
+      legacyCheck: async (username) => {
+        const legacy = await this.checkScam(username);
         return {
           score: legacy.score,
           factors: legacy.factors,
@@ -1956,8 +1623,8 @@ export class MiniBazaarStore {
       now: () => now,
     });
 
-    const response = this.buildScamCheckResponse(assessment, sessionHash);
-    this.recordScamCheck({
+    const response = await this.buildScamCheckResponse(assessment, sessionHash);
+    await this.recordScamCheck({
       slug: response.slug,
       inputHash,
       inputType: response.inputType,
@@ -1973,11 +1640,11 @@ export class MiniBazaarStore {
   }
 
   /** Merges the v2 assessment with the legacy response fields. */
-  private buildScamCheckResponse(
+  private async buildScamCheckResponse(
     assessment: Awaited<ReturnType<typeof assessScamCheck>>,
     sessionHash: string,
-  ): ScamCheckResponse {
-    const relatedChecks = this.relatedChecksFor(
+  ): Promise<ScamCheckResponse> {
+    const relatedChecks = await this.relatedChecksFor(
       assessment.slug,
       sessionHash,
       assessment.catalogMatch?.slug ?? null,
@@ -1998,7 +1665,7 @@ export class MiniBazaarStore {
     // Homoglyph clones get synthesized legacy fields: the genuine
     // account's legacy verdict must never attach to its clone.
     if (assessment.parsed.inputType === 'telegram' && !assessment.parsed.homoglyph) {
-      const legacy = this.checkScam(assessment.normalized);
+      const legacy = await this.checkScam(assessment.normalized);
       return {
         ...base,
         status: legacy.status,
@@ -2041,22 +1708,18 @@ export class MiniBazaarStore {
    * Latest stored check for a slug (catalog usernames resolve to
    * their app slug). Null when the input was never checked.
    */
-  getScamCheckBySlug(slug: string): ScamCheckResponse | null {
-    const lookup = (candidate: string): SqlRow | undefined =>
-      this.db
-        .prepare('SELECT result_json, session_hash FROM scam_checks WHERE slug = ? ORDER BY created_at DESC, id DESC LIMIT 1')
-        .get(candidate) as SqlRow | undefined;
+  async getScamCheckBySlug(slug: string): Promise<ScamCheckResponse | null> {
+    const lookup = async (candidate: string): Promise<SqlRow | undefined> =>
+      (await this.db.get('SELECT result_json, session_hash FROM scam_checks WHERE slug = ? ORDER BY created_at DESC, id DESC LIMIT 1', [candidate])) as SqlRow | undefined;
 
-    let row = lookup(slug);
+    let row = await lookup(slug);
     if (!row) {
-      const appRow = this.db
-        .prepare('SELECT slug FROM apps WHERE lower(username) = ? LIMIT 1')
-        .get(slug.toLowerCase()) as SqlRow | undefined;
-      if (appRow) row = lookup(text(appRow.slug));
+      const appRow = await this.db.get('SELECT slug FROM apps WHERE lower(username) = ? LIMIT 1', [slug.toLowerCase()]) as SqlRow | undefined;
+      if (appRow) row = await lookup(text(appRow.slug));
     }
     if (!row) return null;
     const response = JSON.parse(text(row.result_json)) as ScamCheckResponse;
-    response.relatedChecks = this.relatedChecksFor(
+    response.relatedChecks = await this.relatedChecksFor(
       response.slug,
       text(row.session_hash),
       response.catalogMatch?.slug ?? null,
@@ -2065,31 +1728,27 @@ export class MiniBazaarStore {
   }
 
   /** Increments a persistent trust counter (intake rejects etc.). */
-  bumpIntakeCounter(key: string): void {
-    this.db
-      .prepare(
-        'INSERT INTO trust_counters (key, value) VALUES (?, 1) ON CONFLICT(key) DO UPDATE SET value = value + 1',
-      )
-      .run(key);
+  async bumpIntakeCounter(key: string): Promise<void> {
+    await this.db.run(
+        'INSERT INTO trust_counters (key, value) VALUES (?, 1) ON CONFLICT(key) DO UPDATE SET value = trust_counters.value + 1',
+      [key]);
   }
 
-  private intakeCounter(key: string): number {
-    const row = this.db.prepare('SELECT value FROM trust_counters WHERE key = ?').get(key) as
+  private async intakeCounter(key: string): Promise<number> {
+    const row = await this.db.get('SELECT value FROM trust_counters WHERE key = ?', [key]) as
       | SqlRow
       | undefined;
     return row ? number(row.value) : 0;
   }
 
   /** GET /api/scam-stats + /api/trust-stats payload. */
-  scamStats(): ScamStats {
+  async scamStats(): Promise<ScamStats> {
     const checksRun = number(
-      (this.db.prepare('SELECT COUNT(*) AS count FROM scam_checks').get() as SqlRow).count,
+      (await this.db.get('SELECT COUNT(*) AS count FROM scam_checks') as SqlRow).count,
     );
-    const flaggedRows = this.db
-      .prepare(
+    const flaggedRows = await this.db.query(
         "SELECT slug, normalized, verdict, created_at FROM scam_checks WHERE verdict = 'danger' AND input_type != 'unknown' ORDER BY created_at DESC, id DESC LIMIT 200",
-      )
-      .all() as SqlRow[];
+      ) as SqlRow[];
     const seenSlugs = new Set<string>();
     const recentlyFlagged: ScamStats['recentlyFlagged'] = [];
     for (const row of flaggedRows) {
@@ -2108,43 +1767,35 @@ export class MiniBazaarStore {
     }
 
     const reportsReceived = number(
-      (this.db.prepare('SELECT COUNT(*) AS count FROM scam_report_submissions').get() as SqlRow).count,
+      (await this.db.get('SELECT COUNT(*) AS count FROM scam_report_submissions') as SqlRow).count,
     );
     const reportsConfirmed = number(
       (
-        this.db
-          .prepare(
+        await this.db.get(
             "SELECT COUNT(*) AS count FROM scam_reports WHERE lower(username) NOT IN ('example_scam_bot', 'fake_prize_claim')",
-          )
-          .get() as SqlRow
+          ) as SqlRow
       ).count,
     );
     const submissionsTotal = number(
-      (this.db.prepare('SELECT COUNT(*) AS count FROM submissions').get() as SqlRow).count,
+      (await this.db.get('SELECT COUNT(*) AS count FROM submissions') as SqlRow).count,
     );
     const submissionsRejected = number(
-      (this.db.prepare("SELECT COUNT(*) AS count FROM submissions WHERE status = 'rejected'").get() as SqlRow).count,
+      (await this.db.get("SELECT COUNT(*) AS count FROM submissions WHERE status = 'rejected'") as SqlRow).count,
     );
-    const blocklistedRow = this.db
-      .prepare('SELECT lower(username) AS username FROM scam_reports GROUP BY lower(username)')
-      .all() as SqlRow[];
+    const blocklistedRow = await this.db.query('SELECT lower(username) AS username FROM scam_reports GROUP BY lower(username)') as SqlRow[];
     const blocklistedCount = blocklistedRow.filter(
       (row) => !DEMO_SCAM_USERNAMES.has(text(row.username)),
     ).length;
-    const intakeScamRejected = this.intakeCounter('intake_scam_rejected');
+    const intakeScamRejected = await this.intakeCounter('intake_scam_rejected');
 
-    const apps = this.allApps();
-    const sinceRow = this.db
-      .prepare("SELECT value FROM store_meta WHERE key = 'intake_counters_since'")
-      .get() as SqlRow | undefined;
+    const apps = await this.allApps();
+    const sinceRow = await this.db.get("SELECT value FROM store_meta WHERE key = 'intake_counters_since'") as SqlRow | undefined;
 
     const scamsFlagged = number(
       (
-        this.db
-          .prepare(
+        await this.db.get(
             "SELECT COUNT(DISTINCT slug) AS count FROM scam_checks WHERE verdict = 'danger' AND input_type != 'unknown' AND lower(normalized) NOT IN ('example_scam_bot', 'fake_prize_claim')",
-          )
-          .get() as SqlRow
+          ) as SqlRow
       ).count,
     );
 
@@ -2171,18 +1822,14 @@ export class MiniBazaarStore {
    * new count, or null when the review does not exist / is not
    * publicly approved.
    */
-  voteReviewHelpful(
+  async voteReviewHelpful(
     reviewId: number,
     tokenHash: string,
-  ): { helpful: number; alreadyVoted: boolean } | null {
-    const review = this.getReview(reviewId);
+  ): Promise<{ helpful: number; alreadyVoted: boolean } | null> {
+    const review = await this.getReview(reviewId);
     if (!review || review.status !== 'approved') return null;
-    const result = this.db
-      .prepare('INSERT OR IGNORE INTO review_helpful (review_id, token_hash, created_at) VALUES (?, ?, ?)')
-      .run(reviewId, tokenHash, new Date().toISOString());
-    const countRow = this.db
-      .prepare('SELECT COUNT(*) AS count FROM review_helpful WHERE review_id = ?')
-      .get(reviewId) as SqlRow;
+    const result = await this.db.run('INSERT OR IGNORE INTO review_helpful (review_id, token_hash, created_at) VALUES (?, ?, ?)', [reviewId, tokenHash, new Date().toISOString()]);
+    const countRow = await this.db.get('SELECT COUNT(*) AS count FROM review_helpful WHERE review_id = ?', [reviewId]) as SqlRow;
     return { helpful: number(countRow.count), alreadyVoted: Number(result.changes) === 0 };
   }
 
@@ -2193,8 +1840,8 @@ export class MiniBazaarStore {
    * (apps.owner_tg_id, set from the submission's submitter_tg_id at
    * approval). Generic placeholder names have no page.
    */
-  getDeveloper(slug: string): DeveloperProfile | null {
-    const apps = this.allApps().filter((app) => app.developerSlug === slug);
+  async getDeveloper(slug: string): Promise<DeveloperProfile | null> {
+    const apps = (await this.allApps()).filter((app) => app.developerSlug === slug);
     if (apps.length === 0) return null;
     const sorted = [...apps].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     const isGeneric = GENERIC_DEVELOPER_NAMES.has(sorted[0].developer.trim().toLowerCase());
@@ -2220,9 +1867,8 @@ export class MiniBazaarStore {
     };
   }
 
-  stats(): MarketplaceStats {
-    const row = this.db
-      .prepare(`
+  async stats(): Promise<MarketplaceStats> {
+    const row = await this.db.get(`
         SELECT
           COUNT(*) AS apps,
           COUNT(DISTINCT category) AS categories,
@@ -2231,8 +1877,7 @@ export class MiniBazaarStore {
           COALESCE(SUM(CASE WHEN origin = 'iran' THEN 1 ELSE 0 END), 0) AS iran_apps,
           COALESCE(SUM(CASE WHEN origin = 'global' THEN 1 ELSE 0 END), 0) AS global_apps
         FROM apps
-      `)
-      .get() as SqlRow;
+      `) as SqlRow;
     return {
       apps: number(row.apps),
       categories: number(row.categories),
@@ -2244,6 +1889,20 @@ export class MiniBazaarStore {
   }
 }
 
-export function createStore(dbPath?: string): MiniBazaarStore {
-  return new MiniBazaarStore(dbPath);
+export async function createStore(
+  options: string | Partial<DbOptions> = {},
+): Promise<MiniBazaarStore> {
+  const sqlitePath = typeof options === 'string' ? options : (options.sqlitePath ?? DB_PATH);
+  const mode = typeof options === 'string' ? 'sqlite' : (options.mode ?? 'sqlite');
+  if (mode === 'sqlite' && sqlitePath !== ':memory:') {
+    mkdirSync(dirname(sqlitePath), { recursive: true });
+  }
+  const db = createDb({
+    mode,
+    sqlitePath,
+    databaseUrl: typeof options === 'string' ? undefined : options.databaseUrl,
+    pgQueryFn: typeof options === 'string' ? undefined : options.pgQueryFn,
+    pgCloseFn: typeof options === 'string' ? undefined : options.pgCloseFn,
+  });
+  return MiniBazaarStore.create(db);
 }

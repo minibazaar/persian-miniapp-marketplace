@@ -51,6 +51,14 @@ export interface Config {
    * factors until a real integration (with keys) is configured.
    */
   ddXyzProviderEnabled: boolean;
+  /**
+   * Database backend (DB_MODE). 'sqlite' (default) keeps the
+   * historical ephemeral file; 'pg' uses DATABASE_URL (Enzonic
+   * PostgreSQL pooler). Flipping back to 'sqlite' is the rollback.
+   */
+  dbMode: 'sqlite' | 'pg';
+  /** PostgreSQL connection string (DATABASE_URL). Empty in sqlite mode. */
+  databaseUrl: string;
 }
 
 /** True when card payments can be created (Stripe secret key present). */
@@ -90,5 +98,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     stripeWebhookSecret: (env.STRIPE_WEBHOOK_SECRET ?? '').trim(),
     siteUrl: (env.SITE_URL ?? 'https://minibazaar.app').trim().replace(/\/+$/, ''),
     ddXyzProviderEnabled: (env.DD_XYZ_ENABLED ?? '').trim().toLowerCase() === 'true',
+    dbMode: (env.DB_MODE ?? '').trim().toLowerCase() === 'pg' ? 'pg' : 'sqlite',
+    databaseUrl: (env.DATABASE_URL ?? '').trim(),
   };
 }

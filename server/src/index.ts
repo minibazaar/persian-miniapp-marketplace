@@ -5,12 +5,16 @@ import { verifyBotExists } from './security.js';
 import { createStore } from './store.js';
 
 const config = loadConfig();
-const store = createStore();
+const store = await createStore({ mode: config.dbMode, databaseUrl: config.databaseUrl });
 const app = createApp(config, store);
 
 const server = app.listen(config.port, () => {
   console.log(`[minibazaar] server listening on http://localhost:${config.port}`);
-  console.log('[minibazaar] SQLite database: server/data/minibazaar.db');
+  console.log(
+    config.dbMode === 'pg'
+      ? '[minibazaar] PostgreSQL database (DB_MODE=pg)'
+      : '[minibazaar] SQLite database: server/data/minibazaar.db',
+  );
 
   // Green-check upkeep: re-verify every listed bot against the Bot API
   // so the bot_verified step reflects live reality after each deploy.
@@ -20,14 +24,14 @@ const server = app.listen(config.port, () => {
     void (async () => {
       let verified = 0;
       const tally: Record<string, number> = {};
-      for (const username of store.listAppUsernames()) {
+      for (const username of await store.listAppUsernames()) {
         const result = await verifyBotExists(config, username);
         tally[result] = (tally[result] ?? 0) + 1;
         if (result === 'bot') {
-          store.setBotVerified(username, true);
+          await store.setBotVerified(username, true);
           verified += 1;
         } else if (result === 'not-found' || result === 'not-bot') {
-          store.setBotVerified(username, false);
+          await store.setBotVerified(username, false);
         }
         await new Promise((resolve) => setTimeout(resolve, 350));
       }
@@ -57,8 +61,10 @@ const server = app.listen(config.port, () => {
 function shutdown(signal: string): void {
   console.log(`[minibazaar] ${signal} received; shutting down`);
   server.close(() => {
-    store.close();
-    process.exit(0);
+    void store
+      .close()
+      .catch(() => {})
+      .finally(() => process.exit(0));
   });
 }
 

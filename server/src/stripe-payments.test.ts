@@ -55,7 +55,7 @@ function signedHeaders(payload: string, secret: string = WEBHOOK_SECRET): Record
 }
 
 test('stripe endpoints are inert (503) when Stripe is not configured', async () => {
-  const store = createStore(':memory:');
+  const store = await createStore(':memory:');
   const server = await startServer(testConfig(), store);
   try {
     const packagesRes = await fetch(`${server.baseUrl}/api/packages`);
@@ -98,12 +98,12 @@ test('stripe endpoints are inert (503) when Stripe is not configured', async () 
     assert.equal(webhookRes.status, 503);
   } finally {
     await server.close();
-    store.close();
+    await store.close();
   }
 });
 
 test('stripe-checkout validates the target before any Stripe call', async () => {
-  const store = createStore(':memory:');
+  const store = await createStore(':memory:');
   const server = await startServer(testConfig({ stripeSecretKey: 'sk_test_fake' }), store);
   try {
     const invalidRes = await fetch(`${server.baseUrl}/api/payments/stripe-checkout`, {
@@ -145,21 +145,21 @@ test('stripe-checkout validates the target before any Stripe call', async () => 
     assert.deepEqual(((await subsRes.json()) as { subscriptions: unknown[] }).subscriptions, []);
   } finally {
     await server.close();
-    store.close();
+    await store.close();
   }
 });
 
 test('stripe webhook settles a payment once and is idempotent on redelivery', async () => {
-  const store = createStore(':memory:');
+  const store = await createStore(':memory:');
   const config = testConfig({
     stripeSecretKey: 'sk_test_fake',
     stripeWebhookSecret: WEBHOOK_SECRET,
   });
   const server = await startServer(config, store);
   try {
-    const app = store.listApps({})[0];
+    const app = (await store.listApps({}))[0];
     assert.ok(app, 'seed apps exist');
-    const payment = store.createPayment({
+    const payment = await store.createPayment({
       appSlug: app.slug,
       packageId: 'featured',
       method: 'stripe',
@@ -177,10 +177,10 @@ test('stripe webhook settles a payment once and is idempotent on redelivery', as
     });
     assert.equal(first.status, 200);
 
-    const paid = store.getPayment(payment.id);
+    const paid = await store.getPayment(payment.id);
     assert.equal(paid?.status, 'paid');
     assert.equal(paid?.providerRef, 'pi_test_intent');
-    const featuredUntilAfterFirst = store.getApp(app.slug)?.featuredUntil;
+    const featuredUntilAfterFirst = (await store.getApp(app.slug))?.featuredUntil;
     assert.ok(featuredUntilAfterFirst, 'featured slot activated');
 
     // Stripe redelivers the same event: still 200, no double-apply.
@@ -190,26 +190,26 @@ test('stripe webhook settles a payment once and is idempotent on redelivery', as
       body: payload,
     });
     assert.equal(second.status, 200);
-    assert.equal(store.getPayment(payment.id)?.status, 'paid');
-    assert.equal(store.getApp(app.slug)?.featuredUntil, featuredUntilAfterFirst);
+    assert.equal((await store.getPayment(payment.id))?.status, 'paid');
+    assert.equal((await store.getApp(app.slug))?.featuredUntil, featuredUntilAfterFirst);
   } finally {
     await server.close();
-    store.close();
+    await store.close();
   }
 });
 
 test('stripe webhook rejects bad signatures and ignores amount mismatches', async () => {
-  const store = createStore(':memory:');
+  const store = await createStore(':memory:');
   const config = testConfig({
     stripeSecretKey: 'sk_test_fake',
     stripeWebhookSecret: WEBHOOK_SECRET,
   });
   const server = await startServer(config, store);
   try {
-    const app = store.listApps({})[0];
+    const app = (await store.listApps({}))[0];
     assert.ok(app);
     const verifiedBefore = app.verified;
-    const payment = store.createPayment({
+    const payment = await store.createPayment({
       appSlug: app.slug,
       packageId: 'verified',
       method: 'stripe',
@@ -226,7 +226,7 @@ test('stripe webhook rejects bad signatures and ignores amount mismatches', asyn
       body: payload,
     });
     assert.equal(badSig.status, 400);
-    assert.equal(store.getPayment(payment.id)?.status, 'pending');
+    assert.equal((await store.getPayment(payment.id))?.status, 'pending');
 
     const wrongAmountPayload = checkoutCompletedPayload(payment.memo, 100);
     const wrongAmount = await fetch(`${server.baseUrl}/api/payments/stripe-webhook`, {
@@ -235,11 +235,11 @@ test('stripe webhook rejects bad signatures and ignores amount mismatches', asyn
       body: wrongAmountPayload,
     });
     assert.equal(wrongAmount.status, 200);
-    assert.equal(store.getPayment(payment.id)?.status, 'pending');
-    assert.equal(store.getApp(app.slug)?.verified, verifiedBefore);
+    assert.equal((await store.getPayment(payment.id))?.status, 'pending');
+    assert.equal((await store.getApp(app.slug))?.verified, verifiedBefore);
   } finally {
     await server.close();
-    store.close();
+    await store.close();
   }
 });
 
@@ -248,7 +248,7 @@ function stripeEventPayload(eventId: string, type: string, object: Record<string
 }
 
 test('stripe subscription lifecycle: activation, renewal, failure, deletion', async () => {
-  const store = createStore(':memory:');
+  const store = await createStore(':memory:');
   const config = testConfig({
     stripeSecretKey: 'sk_test_fake',
     stripeWebhookSecret: WEBHOOK_SECRET,
@@ -261,9 +261,9 @@ test('stripe subscription lifecycle: activation, renewal, failure, deletion', as
       body: payload,
     });
   try {
-    const app = store.listApps({})[0];
+    const app = (await store.listApps({}))[0];
     assert.ok(app, 'seed apps exist');
-    const payment = store.createPayment({
+    const payment = await store.createPayment({
       appSlug: app.slug,
       packageId: 'featured',
       method: 'stripe',
@@ -287,15 +287,15 @@ test('stripe subscription lifecycle: activation, renewal, failure, deletion', as
       customer: 'cus_test_123',
     });
     assert.equal((await postEvent(checkoutPayload)).status, 200);
-    assert.equal(store.getPayment(payment.id)?.status, 'paid');
-    const firstUntil = store.getApp(app.slug)?.featuredUntil;
+    assert.equal((await store.getPayment(payment.id))?.status, 'paid');
+    const firstUntil = (await store.getApp(app.slug))?.featuredUntil;
     assert.ok(firstUntil, 'featured activated');
     const firstMs = Date.parse(firstUntil);
     assert.ok(firstMs > Date.now() + 29 * 24 * 3600 * 1000, 'roughly 30 days granted');
-    const sub = store.getSubscriptionByStripeId('sub_test_123');
+    const sub = await store.getSubscriptionByStripeId('sub_test_123');
     assert.equal(sub?.status, 'active');
     assert.equal(sub?.stripeCustomerId, 'cus_test_123');
-    assert.equal(store.activeSubscriptionFor(app.slug, 'featured')?.id, sub?.id);
+    assert.equal((await store.activeSubscriptionFor(app.slug, 'featured'))?.id, sub?.id);
 
     // Duplicate subscription checkout is refused while one is live.
     const dupRes = await fetch(`${server.baseUrl}/api/payments/stripe-subscription-checkout`, {
@@ -317,7 +317,7 @@ test('stripe subscription lifecycle: activation, renewal, failure, deletion', as
       lines: { data: [{ period: { end: Math.floor(firstMs / 1000) } }] },
     });
     assert.equal((await postEvent(createInvoice)).status, 200);
-    assert.equal(store.getApp(app.slug)?.featuredUntil, firstUntil);
+    assert.equal((await store.getApp(app.slug))?.featuredUntil, firstUntil);
 
     // 3) A renewal invoice extends to its period end.
     const renewalEndSec = Math.floor(firstMs / 1000) + 30 * 24 * 3600;
@@ -331,12 +331,12 @@ test('stripe subscription lifecycle: activation, renewal, failure, deletion', as
       lines: { data: [{ period: { end: renewalEndSec } }] },
     });
     assert.equal((await postEvent(renewalPayload)).status, 200);
-    const renewedUntil = store.getApp(app.slug)?.featuredUntil;
+    const renewedUntil = (await store.getApp(app.slug))?.featuredUntil;
     assert.equal(renewedUntil, new Date(renewalEndSec * 1000).toISOString());
 
     // 4) Redelivery of the same event does not extend again.
     assert.equal((await postEvent(renewalPayload)).status, 200);
-    assert.equal(store.getApp(app.slug)?.featuredUntil, renewedUntil);
+    assert.equal((await store.getApp(app.slug))?.featuredUntil, renewedUntil);
 
     // 5) A failed renewal payment flags past_due but keeps the promotion.
     const failedPayload = stripeEventPayload('evt_inv_failed', 'invoice.payment_failed', {
@@ -348,8 +348,8 @@ test('stripe subscription lifecycle: activation, renewal, failure, deletion', as
       subscription: 'sub_test_123',
     });
     assert.equal((await postEvent(failedPayload)).status, 200);
-    assert.equal(store.getSubscriptionByStripeId('sub_test_123')?.status, 'past_due');
-    assert.equal(store.getApp(app.slug)?.featuredUntil, renewedUntil);
+    assert.equal((await store.getSubscriptionByStripeId('sub_test_123'))?.status, 'past_due');
+    assert.equal((await store.getApp(app.slug))?.featuredUntil, renewedUntil);
 
     // 6) Deletion cancels and clamps the promotion to the period end.
     const clampSec = Math.floor(firstMs / 1000) + 10 * 24 * 3600;
@@ -360,10 +360,10 @@ test('stripe subscription lifecycle: activation, renewal, failure, deletion', as
       current_period_end: clampSec,
     });
     assert.equal((await postEvent(deletedPayload)).status, 200);
-    const ended = store.getSubscriptionByStripeId('sub_test_123');
+    const ended = await store.getSubscriptionByStripeId('sub_test_123');
     assert.equal(ended?.status, 'canceled');
-    assert.equal(store.getApp(app.slug)?.featuredUntil, new Date(clampSec * 1000).toISOString());
-    assert.equal(store.activeSubscriptionFor(app.slug, 'featured'), null);
+    assert.equal((await store.getApp(app.slug))?.featuredUntil, new Date(clampSec * 1000).toISOString());
+    assert.equal(await store.activeSubscriptionFor(app.slug, 'featured'), null);
 
     // Public status view reflects the canceled subscription.
     const statusRes = await fetch(
@@ -379,12 +379,12 @@ test('stripe subscription lifecycle: activation, renewal, failure, deletion', as
     );
   } finally {
     await server.close();
-    store.close();
+    await store.close();
   }
 });
 
 test('stripe subscription verified badge lapses at period end', async () => {
-  const store = createStore(':memory:');
+  const store = await createStore(':memory:');
   const config = testConfig({
     stripeSecretKey: 'sk_test_fake',
     stripeWebhookSecret: WEBHOOK_SECRET,
@@ -397,9 +397,9 @@ test('stripe subscription verified badge lapses at period end', async () => {
       body: payload,
     });
   try {
-    const app = store.listApps({}).find((row) => !row.verified) ?? store.listApps({})[0];
+    const app = (await store.listApps({})).find((row) => !row.verified) ?? (await store.listApps({}))[0];
     assert.ok(app);
-    const payment = store.createPayment({
+    const payment = await store.createPayment({
       appSlug: app.slug,
       packageId: 'verified',
       method: 'stripe',
@@ -420,7 +420,7 @@ test('stripe subscription verified badge lapses at period end', async () => {
       customer: 'cus_test_verified',
     });
     assert.equal((await postEvent(checkoutPayload)).status, 200);
-    const verifiedApp = store.getApp(app.slug);
+    const verifiedApp = await store.getApp(app.slug);
     assert.equal(verifiedApp?.verified, true);
     assert.ok(verifiedApp?.verifiedUntil, 'subscription badge has an expiry');
 
@@ -433,9 +433,9 @@ test('stripe subscription verified badge lapses at period end', async () => {
       current_period_end: pastSec,
     });
     assert.equal((await postEvent(deletedPayload)).status, 200);
-    assert.equal(store.getApp(app.slug)?.verified, false);
+    assert.equal((await store.getApp(app.slug))?.verified, false);
   } finally {
     await server.close();
-    store.close();
+    await store.close();
   }
 });

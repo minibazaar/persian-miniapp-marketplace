@@ -324,11 +324,11 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
    * submission. Returns an error descriptor instead of throwing so both
    * payment endpoints share identical responses.
    */
-  function resolvePaymentTarget(
+  async function resolvePaymentTarget(
     target: PaymentTarget,
-  ): { ok: true; resolved: ResolvedPaymentTarget } | { ok: false; status: number; error: string; messageFa: string } {
+  ): Promise<{ ok: true; resolved: ResolvedPaymentTarget } | { ok: false; status: number; error: string; messageFa: string }> {
     if (target.kind === 'submission') {
-      const submission = store.getSubmission(target.submissionId);
+      const submission = await store.getSubmission(target.submissionId);
       if (!submission) {
         return { ok: false, status: 404, error: 'submission_not_found', messageFa: 'این درخواست ثبت پیدا نشد.' };
       }
@@ -350,7 +350,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       };
     }
 
-    const appDetail = store.getApp(target.appSlug);
+    const appDetail = await store.getApp(target.appSlug);
     const pkg = packageById(target.packageId);
     if (!appDetail || !pkg) {
       return { ok: false, status: 404, error: 'app_not_found', messageFa: 'اپ یا پکیج پیدا نشد.' };
@@ -358,7 +358,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
     if (pkg.id === 'free') {
       return { ok: false, status: 400, error: 'free_package', messageFa: 'پکیج رایگان نیازی به پرداخت ندارد.' };
     }
-    if (isSlotPackage(pkg.id) && store.slotFullFor(pkg.id, appDetail)) {
+    if (isSlotPackage(pkg.id) && await store.slotFullFor(pkg.id, appDetail)) {
       return {
         ok: false,
         status: 409,
@@ -392,8 +392,8 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
     if (!pkg) return payment;
     const result = await verifyTonPayment(config, payment, pkg);
     if (!result.verified) return payment;
-    const confirmed = store.confirmPaidPayment(payment.id, result.txHash);
-    return confirmed?.payment ?? store.getPayment(payment.id) ?? payment;
+    const confirmed = await store.confirmPaidPayment(payment.id, result.txHash);
+    return confirmed?.payment ?? await store.getPayment(payment.id) ?? payment;
   }
 
   app.get('/api/health', (_req, res) => {
@@ -402,8 +402,8 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
 
   app.get(
     '/api/apps',
-    asyncHandler((req, res) => {
-      const apps = store.listApps({
+    asyncHandler(async (req, res) => {
+      const apps = await store.listApps({
         search: typeof req.query.search === 'string' ? req.query.search : undefined,
         category: typeof req.query.category === 'string' ? req.query.category : undefined,
         sort: parseSort(req.query.sort),
@@ -416,8 +416,8 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
 
   app.get(
     '/api/apps/:slug',
-    asyncHandler((req, res) => {
-      const appDetail = store.getApp(routeParam(req.params.slug));
+    asyncHandler(async (req, res) => {
+      const appDetail = await store.getApp(routeParam(req.params.slug));
       if (!appDetail) {
         res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
         return;
@@ -429,7 +429,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
   app.post(
     '/api/apps/:slug/upvote',
     upvoteRateLimit,
-    asyncHandler((req, res) => {
+    asyncHandler(async (req, res) => {
       // Telegram Mini App clients send initData in x-telegram-init-data.
       // When present and a bot token is configured, it must validate
       // (HMAC + freshness) or the vote is rejected. Plain web visitors
@@ -447,7 +447,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
           return;
         }
       }
-      const appRow = store.upvoteApp(routeParam(req.params.slug));
+      const appRow = await store.upvoteApp(routeParam(req.params.slug));
       if (!appRow) {
         res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
         return;
@@ -456,9 +456,9 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
     }),
   );
 
-  app.get('/api/categories', (req, res) => {
-    res.json({ categories: store.listCategories(parseBoolean(req.query.supportsPersian ?? req.query.persian)) });
-  });
+  app.get('/api/categories', asyncHandler(async (req, res) => {
+    res.json({ categories: await store.listCategories(parseBoolean(req.query.supportsPersian ?? req.query.persian)) });
+  }));
 
   // ---------------------------------------------------------------------
   // Text reviews. Approved reviews drive the displayed app rating.
@@ -467,22 +467,22 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
   // ---------------------------------------------------------------------
   app.get(
     '/api/apps/:slug/reviews',
-    asyncHandler((req, res) => {
+    asyncHandler(async (req, res) => {
       const slug = routeParam(req.params.slug);
-      if (!store.getApp(slug)) {
+      if (!await store.getApp(slug)) {
         res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
         return;
       }
-      res.json(store.listAppReviews(slug));
+      res.json(await store.listAppReviews(slug));
     }),
   );
 
   app.post(
     '/api/apps/:slug/reviews',
     reviewRateLimit,
-    asyncHandler((req, res) => {
+    asyncHandler(async (req, res) => {
       const slug = routeParam(req.params.slug);
-      if (!store.getApp(slug)) {
+      if (!await store.getApp(slug)) {
         res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
         return;
       }
@@ -515,7 +515,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
         return;
       }
 
-      if (tgUserId !== null && store.hasReviewFromUser(slug, tgUserId)) {
+      if (tgUserId !== null && await store.hasReviewFromUser(slug, tgUserId)) {
         res.status(409).json({
           error: 'duplicate_review',
           messageFa: 'شما قبلاً برای این اپ نظر ثبت کرده‌اید.',
@@ -524,7 +524,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       }
 
       const status: ReviewStatus = scan.soft.length > 0 ? 'pending' : 'approved';
-      const review = store.createReview({ appSlug: slug, tgUserId, authorName, rating, text, status });
+      const review = await store.createReview({ appSlug: slug, tgUserId, authorName, rating, text, status });
       res.status(201).json({
         ok: true,
         review,
@@ -542,7 +542,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
   app.post(
     '/api/reviews/:id/helpful',
     helpfulRateLimit,
-    asyncHandler((req, res) => {
+    asyncHandler(async (req, res) => {
       const reviewId = Number.parseInt(routeParam(req.params.id), 10);
       if (!Number.isInteger(reviewId) || reviewId <= 0) {
         res.status(404).json({ error: 'review_not_found', messageFa: 'این نظر پیدا نشد.' });
@@ -558,7 +558,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
         return;
       }
       const tokenHash = createHash('sha256').update(token).digest('hex');
-      const result = store.voteReviewHelpful(reviewId, tokenHash);
+      const result = await store.voteReviewHelpful(reviewId, tokenHash);
       if (!result) {
         res.status(404).json({ error: 'review_not_found', messageFa: 'این نظر پیدا نشد.' });
         return;
@@ -571,8 +571,8 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
   app.get(
     '/api/developers/:slug',
     scamCheckReadRateLimit,
-    asyncHandler((req, res) => {
-      const developer = store.getDeveloper(routeParam(req.params.slug));
+    asyncHandler(async (req, res) => {
+      const developer = await store.getDeveloper(routeParam(req.params.slug));
       if (!developer) {
         res.status(404).json({ error: 'developer_not_found', messageFa: 'این توسعه‌دهنده پیدا نشد.' });
         return;
@@ -615,7 +615,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       // Hard scam-pattern scan: drainer phrasing is rejected outright.
       const scan = scanSubmissionText(submission.name, submission.description);
       if (scan.hard.length > 0) {
-        store.bumpIntakeCounter('intake_scam_rejected');
+        await store.bumpIntakeCounter('intake_scam_rejected');
         res.status(400).json({
           error: 'submission_rejected_security',
           messageFa: 'این درخواست به دلیل نشانه‌های کلاهبرداری (مانند درخواست عبارت بازیابی، وعده سود تضمینی یا دو برابر کردن پول) رد شد.',
@@ -624,8 +624,8 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       }
 
       // Blocklist: usernames with scam reports can never be listed.
-      if (store.isScamBlocked(submission.username)) {
-        store.bumpIntakeCounter('intake_scam_rejected');
+      if (await store.isScamBlocked(submission.username)) {
+        await store.bumpIntakeCounter('intake_scam_rejected');
         res.status(400).json({
           error: 'submission_blocklisted',
           messageFa: 'برای این نام کاربری گزارش کلاهبرداری ثبت شده است و امکان ثبت آن در مینی‌بازار وجود ندارد.',
@@ -634,7 +634,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       }
 
       // One listing per bot: reject duplicates of listed/pending apps.
-      if (store.usernameTaken(submission.username)) {
+      if (await store.usernameTaken(submission.username)) {
         res.status(409).json({
           error: 'duplicate_username',
           messageFa: 'این اپ قبلاً در مینی‌بازار ثبت شده یا در حال بررسی است.',
@@ -651,7 +651,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       ];
       const urlSafety = await checkUrlsSafety(config, urlsToCheck);
       if (urlSafety === 'blocked') {
-        store.bumpIntakeCounter('intake_scam_rejected');
+        await store.bumpIntakeCounter('intake_scam_rejected');
         res.status(400).json({
           error: 'submission_rejected_url_safety',
           messageFa: 'لینک ارسال‌شده در فهرست لینک‌های خطرناک (بدافزار یا فیشینگ) قرار دارد و درخواست رد شد.',
@@ -677,7 +677,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
         botVerified = botCheck === 'bot';
       }
 
-      const id = store.createSubmission(submission, {
+      const id = await store.createSubmission(submission, {
         needsReview: reviewReasons.length > 0,
         reviewReasons,
         botVerified,
@@ -732,9 +732,9 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
     });
   });
 
-  app.get('/api/slots', (_req, res) => {
-    res.json({ ok: true, ...store.slotAvailability() });
-  });
+  app.get('/api/slots', asyncHandler(async (_req, res) => {
+    res.json({ ok: true, ...(await store.slotAvailability()) });
+  }));
 
   app.post(
     '/api/payments/stars-invoice',
@@ -745,7 +745,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
         res.status(400).json({ error: 'invalid_payment', messageFa: 'اپ و پکیج معتبر را انتخاب کنید.' });
         return;
       }
-      const resolution = resolvePaymentTarget(parsed);
+      const resolution = await resolvePaymentTarget(parsed);
       if (!resolution.ok) {
         res.status(resolution.status).json({ error: resolution.error, messageFa: resolution.messageFa });
         return;
@@ -755,7 +755,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       const demo = !config.botToken;
       const memo = makePaymentMemo(memoSubject, pkg.id, 'stars');
       const invoicePayload = buildStarsInvoicePayloadFor(displayName, pkg, memo);
-      let payment = store.createPayment({
+      let payment = await store.createPayment({
         appSlug,
         submissionId,
         packageId: pkg.id,
@@ -767,7 +767,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       });
 
       if (demo) {
-        payment = store.updatePayment(payment.id, { providerRef: `DEMO-STARS-${payment.id}` }) ?? payment;
+        payment = await store.updatePayment(payment.id, { providerRef: `DEMO-STARS-${payment.id}` }) ?? payment;
         res.status(201).json({
           ok: true,
           demo: true,
@@ -781,7 +781,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
 
       try {
         const invoiceLink = await createRealStarsInvoiceLink(config, invoicePayload);
-        payment = store.updatePayment(payment.id, { providerRef: invoiceLink }) ?? payment;
+        payment = await store.updatePayment(payment.id, { providerRef: invoiceLink }) ?? payment;
         res.status(201).json({
           ok: true,
           demo: false,
@@ -791,7 +791,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
           messageFa: 'لینک پرداخت استارز ساخته شد. پس از پرداخت، وضعیت پرداخت برای تأیید نهایی بررسی می‌شود.',
         });
       } catch (error) {
-        payment = store.updatePayment(payment.id, { status: 'failed' }) ?? payment;
+        payment = await store.updatePayment(payment.id, { status: 'failed' }) ?? payment;
         console.error('[minibazaar] Stars invoice creation failed:', error instanceof Error ? error.message : error);
         res.status(502).json({
           error: 'stars_invoice_failed',
@@ -805,13 +805,13 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
   app.post(
     '/api/payments/ton-intent',
     paymentRateLimit,
-    asyncHandler((req, res) => {
+    asyncHandler(async (req, res) => {
       const parsed = parsePaymentBody((req.body ?? {}) as Record<string, unknown>);
       if (!parsed) {
         res.status(400).json({ error: 'invalid_payment', messageFa: 'اپ و پکیج معتبر را انتخاب کنید.' });
         return;
       }
-      const resolution = resolvePaymentTarget(parsed);
+      const resolution = await resolvePaymentTarget(parsed);
       if (!resolution.ok) {
         res.status(resolution.status).json({ error: resolution.error, messageFa: resolution.messageFa });
         return;
@@ -820,7 +820,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
 
       const wallet = tonWalletForConfig(config);
       const memo = makePaymentMemo(memoSubject, pkg.id, 'ton');
-      const payment = store.createPayment({
+      const payment = await store.createPayment({
         appSlug,
         submissionId,
         packageId: pkg.id,
@@ -863,7 +863,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
         res.status(400).json({ error: 'invalid_payment', messageFa: 'اپ و پکیج معتبر را انتخاب کنید.' });
         return;
       }
-      const resolution = resolvePaymentTarget(parsed);
+      const resolution = await resolvePaymentTarget(parsed);
       if (!resolution.ok) {
         res.status(resolution.status).json({ error: resolution.error, messageFa: resolution.messageFa });
         return;
@@ -871,7 +871,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       const { pkg, appSlug, submissionId, memoSubject, displayName } = resolution.resolved;
 
       const memo = makePaymentMemo(memoSubject, pkg.id, 'stripe');
-      let payment = store.createPayment({
+      let payment = await store.createPayment({
         appSlug,
         submissionId,
         packageId: pkg.id,
@@ -892,7 +892,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
           submissionId,
         });
         if (!session.url) throw new Error('Stripe Checkout session has no URL');
-        payment = store.updatePayment(payment.id, { providerRef: session.id }) ?? payment;
+        payment = await store.updatePayment(payment.id, { providerRef: session.id }) ?? payment;
         res.status(201).json({
           ok: true,
           demo: false,
@@ -901,7 +901,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
           messageFa: 'صفحه پرداخت کارت ساخته شد. پس از پرداخت، وضعیت پرداخت برای تأیید نهایی بررسی می‌شود.',
         });
       } catch (error) {
-        payment = store.updatePayment(payment.id, { status: 'failed' }) ?? payment;
+        payment = await store.updatePayment(payment.id, { status: 'failed' }) ?? payment;
         console.error('[minibazaar] Stripe checkout creation failed:', error instanceof Error ? error.message : error);
         res.status(502).json({
           error: 'stripe_checkout_failed',
@@ -936,7 +936,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
         });
         return;
       }
-      const resolution = resolvePaymentTarget(parsed);
+      const resolution = await resolvePaymentTarget(parsed);
       if (!resolution.ok) {
         res.status(resolution.status).json({ error: resolution.error, messageFa: resolution.messageFa });
         return;
@@ -946,7 +946,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
         res.status(400).json({ error: 'invalid_payment', messageFa: 'اپ و پکیج معتبر را انتخاب کنید.' });
         return;
       }
-      if (store.activeSubscriptionFor(appSlug, pkg.id)) {
+      if (await store.activeSubscriptionFor(appSlug, pkg.id)) {
         res.status(409).json({
           error: 'already_subscribed',
           messageFa: 'اشتراک ماهانه این پکیج برای این اپ فعال است.',
@@ -955,7 +955,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       }
 
       const memo = makePaymentMemo(memoSubject, pkg.id, 'stripe');
-      let payment = store.createPayment({
+      let payment = await store.createPayment({
         appSlug,
         submissionId: null,
         packageId: pkg.id,
@@ -977,7 +977,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
           submissionId: null,
         });
         if (!session.url) throw new Error('Stripe Checkout session has no URL');
-        payment = store.updatePayment(payment.id, { providerRef: session.id }) ?? payment;
+        payment = await store.updatePayment(payment.id, { providerRef: session.id }) ?? payment;
         res.status(201).json({
           ok: true,
           demo: false,
@@ -986,7 +986,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
           messageFa: 'صفحه پرداخت اشتراک ماهانه ساخته شد. پس از پرداخت، اشتراک فعال و هر ماه به‌صورت خودکار تمدید می‌شود.',
         });
       } catch (error) {
-        payment = store.updatePayment(payment.id, { status: 'failed' }) ?? payment;
+        payment = await store.updatePayment(payment.id, { status: 'failed' }) ?? payment;
         console.error('[minibazaar] Stripe subscription checkout creation failed:', error instanceof Error ? error.message : error);
         res.status(502).json({
           error: 'stripe_checkout_failed',
@@ -999,13 +999,13 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
 
   app.get(
     '/api/payments/subscriptions',
-    asyncHandler((req, res) => {
+    asyncHandler(async (req, res) => {
       const appSlug = cleanText(typeof req.query.appSlug === 'string' ? req.query.appSlug : '', 160);
-      if (!appSlug || !store.getApp(appSlug)) {
+      if (!appSlug || !await store.getApp(appSlug)) {
         res.status(404).json({ error: 'app_not_found', messageFa: 'اپ پیدا نشد.' });
         return;
       }
-      res.json({ ok: true, subscriptions: store.subscriptionStatusesForApp(appSlug) });
+      res.json({ ok: true, subscriptions: await store.subscriptionStatusesForApp(appSlug) });
     }),
   );
 
@@ -1027,14 +1027,14 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
         res.status(400).json({ error: 'invalid_request', messageFa: 'درخواست معتبر نیست.' });
         return;
       }
-      const subscription = store.activeSubscriptionFor(appSlug, body.packageId);
+      const subscription = await store.activeSubscriptionFor(appSlug, body.packageId);
       if (!subscription) {
         res.status(404).json({ error: 'subscription_not_found', messageFa: 'اشتراک فعالی برای این اپ پیدا نشد.' });
         return;
       }
       // The checkout memo is the subscriber's proof of purchase; it is
       // handed back only in the post-checkout redirect to their browser.
-      const payment = store.getPayment(subscription.paymentId);
+      const payment = await store.getPayment(subscription.paymentId);
       if (!payment || payment.memo !== memo) {
         res.status(403).json({ error: 'memo_mismatch', messageFa: 'این اشتراک با اطلاعات پرداخت شما مطابقت ندارد.' });
         return;
@@ -1057,7 +1057,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
     '/api/payments/:id',
     asyncHandler(async (req, res) => {
       const id = parsePaymentId(req.params.id);
-      let payment = id ? store.getPayment(id) : null;
+      let payment = id ? await store.getPayment(id) : null;
       if (!payment) {
         res.status(404).json({ error: 'payment_not_found', messageFa: 'این پرداخت پیدا نشد.' });
         return;
@@ -1076,9 +1076,9 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
 
   app.post(
     '/api/payments/:id/claim',
-    asyncHandler((req, res) => {
+    asyncHandler(async (req, res) => {
       const id = parsePaymentId(req.params.id);
-      const payment = id ? store.getPayment(id) : null;
+      const payment = id ? await store.getPayment(id) : null;
       if (!payment) {
         res.status(404).json({ error: 'payment_not_found', messageFa: 'این پرداخت پیدا نشد.' });
         return;
@@ -1087,7 +1087,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
         res.status(400).json({ error: 'claim_not_supported', messageFa: 'ثبت ادعای پرداخت فقط برای TON است.' });
         return;
       }
-      const claimed = store.claimPayment(payment.id) ?? payment;
+      const claimed = await store.claimPayment(payment.id) ?? payment;
       res.json({
         ok: true,
         payment: claimed,
@@ -1098,9 +1098,9 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
 
   app.post(
     '/api/payments/:id/demo-confirm',
-    asyncHandler((req, res) => {
+    asyncHandler(async (req, res) => {
       const id = parsePaymentId(req.params.id);
-      const payment = id ? store.getPayment(id) : null;
+      const payment = id ? await store.getPayment(id) : null;
       if (!payment) {
         res.status(404).json({ error: 'payment_not_found', messageFa: 'این پرداخت پیدا نشد.' });
         return;
@@ -1109,7 +1109,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
         res.status(403).json({ error: 'demo_confirm_unavailable', messageFa: 'تأیید نمایشی فقط برای پرداخت‌های دمو فعال است.' });
         return;
       }
-      const confirmed = store.demoConfirmPayment(payment.id);
+      const confirmed = await store.demoConfirmPayment(payment.id);
       if (!confirmed) {
         res.status(409).json({ error: 'payment_not_confirmable', messageFa: 'این پرداخت قابل تأیید نمایشی نیست.' });
         return;
@@ -1130,7 +1130,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
     '/api/payments/:id/verify-ton',
     asyncHandler(async (req, res) => {
       const id = parsePaymentId(req.params.id);
-      const payment = id ? store.getPayment(id) : null;
+      const payment = id ? await store.getPayment(id) : null;
       if (!payment) {
         res.status(404).json({ error: 'payment_not_found', messageFa: 'این پرداخت پیدا نشد.' });
         return;
@@ -1148,9 +1148,9 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
           ok: true,
           verified: true,
           payment,
-          app: payment.appSlug ? store.getApp(payment.appSlug) : null,
+          app: payment.appSlug ? await store.getApp(payment.appSlug) : null,
           submission:
-            payment.submissionId !== null ? store.getSubmission(payment.submissionId) : null,
+            payment.submissionId !== null ? await store.getSubmission(payment.submissionId) : null,
           messageFa: 'این پرداخت قبلاً تأیید شده است.',
         });
         return;
@@ -1167,10 +1167,10 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
             ok: true,
             verified: true,
             payment: updated,
-            app: updated.appSlug ? store.getApp(updated.appSlug) : null,
+            app: updated.appSlug ? await store.getApp(updated.appSlug) : null,
             submission:
               updated.submissionId !== null
-                ? store.getSubmission(updated.submissionId)
+                ? await store.getSubmission(updated.submissionId)
                 : null,
             messageFa:
               updated.submissionId !== null
@@ -1212,7 +1212,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
         const preCheckout = update.pre_checkout_query as TelegramPreCheckoutQuery | undefined;
         if (preCheckout?.id) {
           const payment = preCheckout.invoice_payload
-            ? store.getPaymentByMemo(preCheckout.invoice_payload)
+            ? await store.getPaymentByMemo(preCheckout.invoice_payload)
             : null;
           const ok =
             payment !== null &&
@@ -1233,7 +1233,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
           | undefined;
         const successfulPayment = message?.successful_payment;
         if (successfulPayment?.invoice_payload) {
-          const payment = store.getPaymentByMemo(successfulPayment.invoice_payload);
+          const payment = await store.getPaymentByMemo(successfulPayment.invoice_payload);
           if (
             payment &&
             payment.method === 'stars' &&
@@ -1241,7 +1241,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
             successfulPayment.currency === 'XTR' &&
             Number(successfulPayment.total_amount) === payment.amount
           ) {
-            store.confirmPaidPayment(
+            await store.confirmPaidPayment(
               payment.id,
               successfulPayment.telegram_payment_charge_id,
             );
@@ -1270,7 +1270,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
    * promotion to the paid period end. Every branch is idempotent
    * (payment status, last-invoice guard, processed-event table).
    */
-  function handleStripeEvent(event: { type: string; data: { object: unknown } }): void {
+  async function handleStripeEvent(event: { type: string; data: { object: unknown } }): Promise<void> {
     if (event.type === 'checkout.session.completed') {
       const session = event.data.object as {
         id: string;
@@ -1283,7 +1283,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
         customer?: unknown;
       };
       const memo = session.client_reference_id ?? '';
-      const payment = memo ? store.getPaymentByMemo(memo) : null;
+      const payment = memo ? await store.getPaymentByMemo(memo) : null;
       if (
         !payment ||
         payment.method !== 'stripe' ||
@@ -1295,7 +1295,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       }
       if (session.mode === 'subscription' && payment.billing === 'subscription') {
         const stripeSubscriptionId = stripeIdOf(session.subscription);
-        const confirmed = store.confirmPaidPayment(
+        const confirmed = await store.confirmPaidPayment(
           payment.id,
           stripeSubscriptionId || session.id,
           { durationDays: SUBSCRIPTION_PERIOD_DAYS },
@@ -1312,7 +1312,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
                   : payment.packageId === 'verified'
                     ? app?.verifiedUntil
                     : null;
-          store.createSubscriptionRecord({
+          await store.createSubscriptionRecord({
             paymentId: payment.id,
             appSlug: payment.appSlug,
             packageId: payment.packageId,
@@ -1325,7 +1325,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
         return;
       }
       const paymentIntent = stripeIdOf(session.payment_intent) || session.id;
-      store.confirmPaidPayment(payment.id, paymentIntent);
+      await store.confirmPaidPayment(payment.id, paymentIntent);
       return;
     }
 
@@ -1335,20 +1335,20 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       if (!stripeSubscriptionId || invoice.currency !== 'eur' || !(Number(invoice.amount_paid) > 0)) {
         return;
       }
-      let subscription = store.getSubscriptionByStripeId(stripeSubscriptionId);
+      let subscription = await store.getSubscriptionByStripeId(stripeSubscriptionId);
       if (!subscription) {
         // Checkout event was missed: rebuild from subscription metadata.
         const memo = invoiceMetadata(invoice).memo ?? '';
-        const payment = memo ? store.getPaymentByMemo(memo) : null;
+        const payment = memo ? await store.getPaymentByMemo(memo) : null;
         if (!payment || payment.method !== 'stripe' || payment.billing !== 'subscription' || !payment.appSlug) {
           return;
         }
         if (payment.status === 'pending') {
-          store.confirmPaidPayment(payment.id, stripeSubscriptionId, {
+          await store.confirmPaidPayment(payment.id, stripeSubscriptionId, {
             durationDays: SUBSCRIPTION_PERIOD_DAYS,
           });
         }
-        subscription = store.createSubscriptionRecord({
+        subscription = await store.createSubscriptionRecord({
           paymentId: payment.id,
           appSlug: payment.appSlug,
           packageId: payment.packageId,
@@ -1359,7 +1359,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
         });
         // The creating invoice is already covered by the confirmation
         // above; record it so it is never applied twice.
-        store.updateSubscription(subscription.id, {
+        await store.updateSubscription(subscription.id, {
           lastInvoiceId: invoice.id ?? '',
           currentPeriodEnd: invoicePeriodEndIso(invoice),
         });
@@ -1367,24 +1367,24 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       }
       if (invoice.billing_reason === 'subscription_create') {
         // First period was granted by checkout confirmation.
-        store.updateSubscription(subscription.id, {
+        await store.updateSubscription(subscription.id, {
           status: 'active',
           lastInvoiceId: invoice.id ?? subscription.lastInvoiceId,
           currentPeriodEnd: invoicePeriodEndIso(invoice) ?? subscription.currentPeriodEnd,
         });
         return;
       }
-      store.applySubscriptionRenewal(subscription, invoice.id ?? '', invoicePeriodEndIso(invoice));
+      await store.applySubscriptionRenewal(subscription, invoice.id ?? '', invoicePeriodEndIso(invoice));
       return;
     }
 
     if (event.type === 'invoice.payment_failed') {
       const invoice = event.data.object as StripeInvoiceLike;
-      const subscription = store.getSubscriptionByStripeId(invoiceSubscriptionId(invoice));
+      const subscription = await store.getSubscriptionByStripeId(invoiceSubscriptionId(invoice));
       if (subscription && subscription.status === 'active') {
         // Do not cut the promotion: Stripe retries the charge and the
         // promotion lapses at current_period_end if retries fail.
-        store.updateSubscription(subscription.id, { status: 'past_due' });
+        await store.updateSubscription(subscription.id, { status: 'past_due' });
       }
       return;
     }
@@ -1397,7 +1397,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
         cancel_at_period_end?: boolean;
         customer?: unknown;
       };
-      const subscription = store.getSubscriptionByStripeId(stripeSub.id);
+      const subscription = await store.getSubscriptionByStripeId(stripeSub.id);
       if (!subscription) return;
       const status =
         stripeSub.status === 'active' || stripeSub.status === 'trialing'
@@ -1407,7 +1407,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
             : stripeSub.status === 'canceled' || stripeSub.status === 'unpaid' || stripeSub.status === 'incomplete_expired'
               ? 'canceled'
               : subscription.status;
-      store.updateSubscription(subscription.id, {
+      await store.updateSubscription(subscription.id, {
         status,
         currentPeriodEnd: unixToIso(stripeSub.current_period_end) ?? subscription.currentPeriodEnd,
         cancelAtPeriodEnd: stripeSub.cancel_at_period_end === true,
@@ -1420,9 +1420,9 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
 
     if (event.type === 'customer.subscription.deleted') {
       const stripeSub = event.data.object as { id: string; current_period_end?: number };
-      const subscription = store.getSubscriptionByStripeId(stripeSub.id);
+      const subscription = await store.getSubscriptionByStripeId(stripeSub.id);
       if (subscription) {
-        store.endSubscription(subscription, unixToIso(stripeSub.current_period_end));
+        await store.endSubscription(subscription, unixToIso(stripeSub.current_period_end));
       }
     }
   }
@@ -1432,7 +1432,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
   // happens before any state change. Settlement reuses
   // confirmPaidPayment, which is idempotent, so Stripe retries and
   // duplicate deliveries are safe.
-  app.post('/api/payments/stripe-webhook', (req, res) => {
+  app.post('/api/payments/stripe-webhook', async (req, res) => {
     if (!stripeEnabled(config) || !config.stripeWebhookSecret) {
       res.status(503).json({ error: 'stripe_not_configured' });
       return;
@@ -1452,9 +1452,9 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
     }
 
     try {
-      if (!store.isStripeEventProcessed(event.id)) {
-        handleStripeEvent(event);
-        store.markStripeEventProcessed(event.id, event.type);
+      if (!await store.isStripeEventProcessed(event.id)) {
+        await handleStripeEvent(event);
+        await store.markStripeEventProcessed(event.id, event.type);
       }
     } catch (error) {
       // Stripe retries non-200 responses; settlement problems are
@@ -1543,8 +1543,8 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
   app.get(
     '/api/scam-check/:slug',
     scamCheckReadRateLimit,
-    asyncHandler((req, res) => {
-      const result = store.getScamCheckBySlug(routeParam(req.params.slug));
+    asyncHandler(async (req, res) => {
+      const result = await store.getScamCheckBySlug(routeParam(req.params.slug));
       if (!result) {
         res.status(404).json({ error: 'not_found' });
         return;
@@ -1556,16 +1556,16 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
   // Trust stats (scam-check counters + screening totals). The same
   // payload serves both paths; recentlyFlagged entries are automated
   // flags, not confirmed findings.
-  const scamStatsHandler = asyncHandler((_req: Request, res: Response) => {
-    res.json(store.scamStats());
+  const scamStatsHandler = asyncHandler(async (_req: Request, res: Response) => {
+    res.json(await store.scamStats());
   });
   app.get('/api/scam-stats', scamCheckReadRateLimit, scamStatsHandler);
   app.get('/api/trust-stats', scamCheckReadRateLimit, scamStatsHandler);
 
   // Public warnings wall: confirmed (admin-approved) blocklist entries.
-  app.get('/api/scam-warnings', (_req, res) => {
-    res.json({ warnings: store.listScamWarnings() });
-  });
+  app.get('/api/scam-warnings', asyncHandler(async (_req, res) => {
+    res.json({ warnings: await store.listScamWarnings() });
+  }));
 
   // Public scam-report submission. Reports are never auto-published:
   // they wait in a pending queue for admin review. The description is
@@ -1574,7 +1574,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
   app.post(
     '/api/scam-reports',
     scamReportRateLimit,
-    asyncHandler((req, res) => {
+    asyncHandler(async (req, res) => {
       const body = (req.body ?? {}) as Record<string, unknown>;
       const parsed = parseTelegramUsername(cleanText(body.username, 200));
       if (!parsed.ok) {
@@ -1611,7 +1611,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
         res.status(400).json({ error: 'invalid_evidence_url', messageFa: 'لینک مدرک معتبر نیست.' });
         return;
       }
-      const submission = store.createScamReportSubmission({
+      const submission = await store.createScamReportSubmission({
         username: parsed.username,
         category,
         description,
@@ -1626,9 +1626,9 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
     }),
   );
 
-  app.get('/api/stats', (_req, res) => {
-    res.json(store.stats());
-  });
+  app.get('/api/stats', asyncHandler(async (_req, res) => {
+    res.json(await store.stats());
+  }));
 
   // ---------------------------------------------------------------------
   // Developer self-management. Ownership comes from the Telegram user id
@@ -1639,10 +1639,10 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
   // ---------------------------------------------------------------------
   app.get(
     '/api/dev/apps',
-    asyncHandler((req, res) => {
+    asyncHandler(async (req, res) => {
       const userId = requireTelegramUser(req, res);
       if (userId === null) return;
-      res.json({ apps: store.listAppsByOwner(userId) });
+      res.json({ apps: await store.listAppsByOwner(userId) });
     }),
   );
 
@@ -1653,7 +1653,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       if (userId === null) return;
 
       const slug = routeParam(req.params.slug);
-      const current = store.getAppOwnerView(slug);
+      const current = await store.getAppOwnerView(slug);
       if (!current) {
         res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
         return;
@@ -1725,7 +1725,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       }
 
       if (scan.soft.length > 0) {
-        const pending = store.setPendingEdit(slug, {
+        const pending = await store.setPendingEdit(slug, {
           ...edit,
           reviewReasons: scan.soft,
           submittedAt: new Date().toISOString(),
@@ -1740,7 +1740,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
         return;
       }
 
-      const updated = store.applyAppEdit(slug, edit);
+      const updated = await store.applyAppEdit(slug, edit);
       res.json({
         ok: true,
         pending: false,
@@ -1777,11 +1777,11 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
   app.get(
     '/api/admin/submissions',
     adminGuard,
-    asyncHandler((req, res) => {
+    asyncHandler(async (req, res) => {
       const rawStatus = typeof req.query.status === 'string' ? req.query.status : 'pending';
       const status: SubmissionStatus =
         rawStatus === 'approved' || rawStatus === 'rejected' ? rawStatus : 'pending';
-      res.json({ submissions: store.listSubmissions(status) });
+      res.json({ submissions: await store.listSubmissions(status) });
     }),
   );
 
@@ -1790,7 +1790,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
     adminGuard,
     asyncHandler(async (req, res) => {
       const id = parsePaymentId(req.params.id);
-      const submission = id ? store.getSubmission(id) : null;
+      const submission = id ? await store.getSubmission(id) : null;
       if (!submission) {
         res.status(404).json({ error: 'submission_not_found', messageFa: 'این درخواست پیدا نشد.' });
         return;
@@ -1804,7 +1804,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       // been blocklisted, or text edited, after the original submission.
       const scan = scanSubmissionText(submission.name, submission.description);
       const blockReasons: string[] = [...scan.hard];
-      if (store.isScamBlocked(submission.username)) blockReasons.push('blocklisted');
+      if (await store.isScamBlocked(submission.username)) blockReasons.push('blocklisted');
       if (!isValidBotLink(submission.username, submission.link)) blockReasons.push('invalid_link');
       if (!validateScreenshots(submission.screenshots).ok) blockReasons.push('invalid_screenshots');
       if (blockReasons.length > 0) {
@@ -1816,7 +1816,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
         return;
       }
 
-      const approved = store.approveSubmission(submission.id);
+      const approved = await store.approveSubmission(submission.id);
       if (!approved) {
         res.status(409).json({ error: 'submission_not_pending', messageFa: 'این درخواست قبلاً بررسی شده است.' });
         return;
@@ -1826,9 +1826,9 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       // at submission, so the green check reflects a live verification.
       if (!approved.app.security.steps.find((step) => step.key === 'bot_verified')?.passed && config.botToken) {
         const botCheck = await verifyBotExists(config, approved.app.username);
-        if (botCheck === 'bot') store.setBotVerified(approved.app.username, true);
+        if (botCheck === 'bot') await store.setBotVerified(approved.app.username, true);
       }
-      const finalApp = store.getApp(approved.app.slug) ?? approved.app;
+      const finalApp = await store.getApp(approved.app.slug) ?? approved.app;
       res.json({
         ok: true,
         submission: approved.submission,
@@ -1841,9 +1841,9 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
   app.post(
     '/api/admin/submissions/:id/reject',
     adminGuard,
-    asyncHandler((req, res) => {
+    asyncHandler(async (req, res) => {
       const id = parsePaymentId(req.params.id);
-      const submission = id ? store.getSubmission(id) : null;
+      const submission = id ? await store.getSubmission(id) : null;
       if (!submission) {
         res.status(404).json({ error: 'submission_not_found', messageFa: 'این درخواست پیدا نشد.' });
         return;
@@ -1852,7 +1852,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
         res.status(409).json({ error: 'submission_not_pending', messageFa: 'این درخواست قبلاً بررسی شده است.' });
         return;
       }
-      const rejected = store.setSubmissionStatus(submission.id, 'rejected');
+      const rejected = await store.setSubmissionStatus(submission.id, 'rejected');
       res.json({
         ok: true,
         submission: rejected,
@@ -1864,20 +1864,20 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
   app.get(
     '/api/admin/reviews',
     adminGuard,
-    asyncHandler((req, res) => {
+    asyncHandler(async (req, res) => {
       const rawStatus = typeof req.query.status === 'string' ? req.query.status : 'pending';
       const status: ReviewStatus =
         rawStatus === 'approved' || rawStatus === 'rejected' ? rawStatus : 'pending';
-      res.json({ reviews: store.listReviewsByStatus(status) });
+      res.json({ reviews: await store.listReviewsByStatus(status) });
     }),
   );
 
   app.post(
     '/api/admin/reviews/:id/approve',
     adminGuard,
-    asyncHandler((req, res) => {
+    asyncHandler(async (req, res) => {
       const id = parsePaymentId(req.params.id);
-      const review = id ? store.getReview(id) : null;
+      const review = id ? await store.getReview(id) : null;
       if (!review) {
         res.status(404).json({ error: 'review_not_found', messageFa: 'این نظر پیدا نشد.' });
         return;
@@ -1897,7 +1897,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       }
       res.json({
         ok: true,
-        review: store.setReviewStatus(review.id, 'approved'),
+        review: await store.setReviewStatus(review.id, 'approved'),
         messageFa: 'نظر تأیید و منتشر شد.',
       });
     }),
@@ -1906,9 +1906,9 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
   app.post(
     '/api/admin/reviews/:id/reject',
     adminGuard,
-    asyncHandler((req, res) => {
+    asyncHandler(async (req, res) => {
       const id = parsePaymentId(req.params.id);
-      const review = id ? store.getReview(id) : null;
+      const review = id ? await store.getReview(id) : null;
       if (!review) {
         res.status(404).json({ error: 'review_not_found', messageFa: 'این نظر پیدا نشد.' });
         return;
@@ -1919,7 +1919,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       }
       res.json({
         ok: true,
-        review: store.setReviewStatus(review.id, 'rejected'),
+        review: await store.setReviewStatus(review.id, 'rejected'),
         messageFa: 'نظر رد شد.',
       });
     }),
@@ -1928,20 +1928,20 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
   app.get(
     '/api/admin/scam-reports',
     adminGuard,
-    asyncHandler((req, res) => {
+    asyncHandler(async (req, res) => {
       const rawStatus = typeof req.query.status === 'string' ? req.query.status : 'pending';
       const status: ScamReportStatus =
         rawStatus === 'approved' || rawStatus === 'rejected' ? rawStatus : 'pending';
-      res.json({ reports: store.listScamReportSubmissions(status) });
+      res.json({ reports: await store.listScamReportSubmissions(status) });
     }),
   );
 
   app.post(
     '/api/admin/scam-reports/:id/approve',
     adminGuard,
-    asyncHandler((req, res) => {
+    asyncHandler(async (req, res) => {
       const id = parsePaymentId(req.params.id);
-      const existing = id ? store.getScamReportSubmission(id) : null;
+      const existing = id ? await store.getScamReportSubmission(id) : null;
       if (!existing) {
         res.status(404).json({ error: 'scam_report_not_found', messageFa: 'این گزارش پیدا نشد.' });
         return;
@@ -1961,7 +1961,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       }
       res.json({
         ok: true,
-        report: store.approveScamReportSubmission(existing.id),
+        report: await store.approveScamReportSubmission(existing.id),
         messageFa: 'گزارش تأیید و به فهرست هشدارها اضافه شد.',
       });
     }),
@@ -1970,9 +1970,9 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
   app.post(
     '/api/admin/scam-reports/:id/reject',
     adminGuard,
-    asyncHandler((req, res) => {
+    asyncHandler(async (req, res) => {
       const id = parsePaymentId(req.params.id);
-      const existing = id ? store.getScamReportSubmission(id) : null;
+      const existing = id ? await store.getScamReportSubmission(id) : null;
       if (!existing) {
         res.status(404).json({ error: 'scam_report_not_found', messageFa: 'این گزارش پیدا نشد.' });
         return;
@@ -1983,7 +1983,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       }
       res.json({
         ok: true,
-        report: store.rejectScamReportSubmission(existing.id),
+        report: await store.rejectScamReportSubmission(existing.id),
         messageFa: 'گزارش رد شد.',
       });
     }),
@@ -1992,17 +1992,17 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
   app.get(
     '/api/admin/apps/pending-edits',
     adminGuard,
-    asyncHandler((_req, res) => {
-      res.json({ apps: store.listPendingEdits() });
+    asyncHandler(async (_req, res) => {
+      res.json({ apps: await store.listPendingEdits() });
     }),
   );
 
   app.post(
     '/api/admin/apps/:slug/approve-edit',
     adminGuard,
-    asyncHandler((req, res) => {
+    asyncHandler(async (req, res) => {
       const slug = routeParam(req.params.slug);
-      const current = store.getAppOwnerView(slug);
+      const current = await store.getAppOwnerView(slug);
       if (!current) {
         res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
         return;
@@ -2033,7 +2033,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
 
       res.json({
         ok: true,
-        app: store.applyAppEdit(slug, pending),
+        app: await store.applyAppEdit(slug, pending),
         messageFa: 'ویرایش تأیید و منتشر شد.',
       });
     }),
@@ -2042,9 +2042,9 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
   app.post(
     '/api/admin/apps/:slug/reject-edit',
     adminGuard,
-    asyncHandler((req, res) => {
+    asyncHandler(async (req, res) => {
       const slug = routeParam(req.params.slug);
-      const current = store.getAppOwnerView(slug);
+      const current = await store.getAppOwnerView(slug);
       if (!current) {
         res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
         return;
@@ -2055,7 +2055,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       }
       res.json({
         ok: true,
-        app: store.clearPendingEdit(slug),
+        app: await store.clearPendingEdit(slug),
         messageFa: 'ویرایش رد شد؛ نسخه فعلی اپ بدون تغییر می‌ماند.',
       });
     }),

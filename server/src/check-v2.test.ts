@@ -227,7 +227,7 @@ test('resolveRedirects follows chains and blocks private hops', async () => {
   assert.equal(looped.error, 'too_many_redirects');
 });
 
-test('verdictForScore mapping', () => {
+test('verdictForScore mapping', async () => {
   assert.equal(verdictForScore(90, { positiveEvidence: false, hardDanger: false, inputType: 'telegram' }), 'danger');
   assert.equal(verdictForScore(50, { positiveEvidence: false, hardDanger: false, inputType: 'telegram' }), 'caution');
   assert.equal(verdictForScore(10, { positiveEvidence: true, hardDanger: false, inputType: 'telegram' }), 'safe');
@@ -237,9 +237,9 @@ test('verdictForScore mapping', () => {
 });
 
 test('runScamCheck: catalog app returns v2 + legacy shape with app slug', async () => {
-  const store = createStore(':memory:');
+  const store = await createStore(':memory:');
   try {
-    store.setBotVerified('kalameh_game_bot', true);
+    await store.setBotVerified('kalameh_game_bot', true);
     const result = await store.runScamCheck('https://t.me/kalameh_game_bot');
     assert.equal(result.inputType, 'telegram');
     assert.equal(result.normalized, 'kalameh_game_bot');
@@ -261,18 +261,18 @@ test('runScamCheck: catalog app returns v2 + legacy shape with app slug', async 
     assert.equal(green.severity, 'info');
     assert.ok(green.detail.length > 0);
 
-    const bySlug = store.getScamCheckBySlug('kalameh');
+    const bySlug = await store.getScamCheckBySlug('kalameh');
     assert.equal(bySlug?.normalized, 'kalameh_game_bot');
-    const byUsername = store.getScamCheckBySlug('kalameh_game_bot');
+    const byUsername = await store.getScamCheckBySlug('kalameh_game_bot');
     assert.equal(byUsername?.slug, 'kalameh');
-    assert.equal(store.getScamCheckBySlug('never_checked_bot'), null);
+    assert.equal(await store.getScamCheckBySlug('never_checked_bot'), null);
   } finally {
-    store.close();
+    await store.close();
   }
 });
 
 test('runScamCheck: typosquat, brand combos, digit stuffing, exact brand', async () => {
-  const store = createStore(':memory:');
+  const store = await createStore(':memory:');
   try {
     const squat = await store.runScamCheck('grouptoolkitb0t');
     assert.equal(squat.verdict, 'danger');
@@ -312,12 +312,12 @@ test('runScamCheck: typosquat, brand combos, digit stuffing, exact brand', async
     assert.equal(homoglyph.status, 'warning');
     assert.equal(homoglyph.app, undefined);
   } finally {
-    store.close();
+    await store.close();
   }
 });
 
 test('runScamCheck: confirmed report dominates and cache never serves stale', async () => {
-  const store = createStore(':memory:');
+  const store = await createStore(':memory:');
   try {
     const demo = await store.runScamCheck('example_scam_bot');
     assert.equal(demo.score, 100);
@@ -327,42 +327,42 @@ test('runScamCheck: confirmed report dominates and cache never serves stale', as
     const t0 = Date.parse('2026-12-10T00:00:00.000Z');
     const before = await store.runScamCheck('cachetest_bot', { now: t0 });
     assert.equal(before.verdict, 'caution');
-    const submission = store.createScamReportSubmission({
+    const submission = await store.createScamReportSubmission({
       username: 'cachetest_bot',
       category: 'drainer',
       description: 'Drains wallets after connect.',
       evidenceUrl: '',
       reporterContact: '',
     });
-    store.approveScamReportSubmission(submission.id);
+    await store.approveScamReportSubmission(submission.id);
     const after = await store.runScamCheck('cachetest_bot', { now: t0 + 60_000 });
     assert.equal(after.verdict, 'danger');
     assert.equal(after.score, 100);
   } finally {
-    store.close();
+    await store.close();
   }
 });
 
 test('runScamCheck: 1h cache serves identical inputs and still logs hits', async () => {
-  const store = createStore(':memory:');
+  const store = await createStore(':memory:');
   try {
     const t0 = Date.parse('2026-12-10T00:00:00.000Z');
     const first = await store.runScamCheck('kalameh_game_bot', { now: t0 });
     assert.equal(first.catalogMatch?.greenCheck, false); // bot not verified yet
-    store.setBotVerified('kalameh_game_bot', true);
+    await store.setBotVerified('kalameh_game_bot', true);
     const cached = await store.runScamCheck('@kalameh_game_bot', { now: t0 + 10 * 60_000 });
     assert.equal(cached.catalogMatch?.greenCheck, false); // served from cache
     assert.equal(cached.checkedAt, new Date(t0 + 10 * 60_000).toISOString());
     const fresh = await store.runScamCheck('kalameh_game_bot', { now: t0 + 2 * 60 * 60_000 });
     assert.equal(fresh.catalogMatch?.greenCheck, true); // cache expired
-    assert.equal(store.scamStats().checksRun, 3); // hits are logged too
+    assert.equal((await store.scamStats()).checksRun, 3); // hits are logged too
   } finally {
-    store.close();
+    await store.close();
   }
 });
 
 test('runScamCheck: URL handling with injected resolver', async () => {
-  const store = createStore(':memory:');
+  const store = await createStore(':memory:');
   try {
     const toTelegram = async (url: string): Promise<UrlResolution> => ({
       ok: true,
@@ -416,12 +416,12 @@ test('runScamCheck: URL handling with injected resolver', async () => {
     assert.equal(invite.inputType, 'url');
     assert.ok(invite.factors.some((f) => f.id === 'url_telegram_invite_link'));
   } finally {
-    store.close();
+    await store.close();
   }
 });
 
 test('runScamCheck: wallet verdicts and blocklist', async () => {
-  const store = createStore(':memory:');
+  const store = await createStore(':memory:');
   try {
     const evm = await store.runScamCheck(EVM_ADDRESS);
     assert.equal(evm.inputType, 'wallet-evm');
@@ -445,25 +445,25 @@ test('runScamCheck: wallet verdicts and blocklist', async () => {
     assert.equal(solana.verdict, 'unknown');
 
     const blockedAddress = '0x1111111111111111111111111111111111111111';
-    const submission = store.createScamReportSubmission({
+    const submission = await store.createScamReportSubmission({
       username: blockedAddress,
       category: 'drainer',
       description: 'Drainer wallet reported by victims.',
       evidenceUrl: '',
       reporterContact: '',
     });
-    store.approveScamReportSubmission(submission.id);
+    await store.approveScamReportSubmission(submission.id);
     const blocked = await store.runScamCheck(blockedAddress);
     assert.equal(blocked.verdict, 'danger');
     assert.equal(blocked.score, 100);
     assert.ok(blocked.factors.some((f) => f.id === 'wallet_blocklisted'));
   } finally {
-    store.close();
+    await store.close();
   }
 });
 
 test('runScamCheck: unknown and seed-phrase inputs', async () => {
-  const store = createStore(':memory:');
+  const store = await createStore(':memory:');
   try {
     const unknown = await store.runScamCheck('!!!');
     assert.equal(unknown.inputType, 'unknown');
@@ -477,31 +477,31 @@ test('runScamCheck: unknown and seed-phrase inputs', async () => {
     assert.equal(seed.normalized, 'redacted-seed-phrase');
     assert.ok(seed.factors.some((f) => f.id === 'possible_seed_phrase'));
     // The raw phrase never lands in the check log.
-    const stats = store.scamStats();
+    const stats = await store.scamStats();
     assert.ok(!stats.recentlyFlagged.some((entry) => entry.label.includes('alpha')));
   } finally {
-    store.close();
+    await store.close();
   }
 });
 
 test('scamStats aggregates checks, flags, reports and screening counters', async () => {
-  const store = createStore(':memory:');
+  const store = await createStore(':memory:');
   try {
     await store.runScamCheck('grouptoolkitb0t');
     await store.runScamCheck('kalameh_game_bot');
     await store.runScamCheck('example_scam_bot'); // demo: excluded from wall/flags
-    store.bumpIntakeCounter('intake_scam_rejected');
-    store.bumpIntakeCounter('intake_scam_rejected');
-    const submission = store.createScamReportSubmission({
+    await store.bumpIntakeCounter('intake_scam_rejected');
+    await store.bumpIntakeCounter('intake_scam_rejected');
+    const submission = await store.createScamReportSubmission({
       username: 'evil_drainer_bot',
       category: 'drainer',
       description: 'Drains wallets after connect.',
       evidenceUrl: '',
       reporterContact: '',
     });
-    store.approveScamReportSubmission(submission.id);
+    await store.approveScamReportSubmission(submission.id);
 
-    const stats = store.scamStats();
+    const stats = await store.scamStats();
     assert.equal(stats.checksRun, 3);
     assert.equal(stats.scamsFlagged, 1); // only the typosquat; demo excluded
     assert.equal(stats.recentlyFlagged.length, 1);
@@ -515,12 +515,12 @@ test('scamStats aggregates checks, flags, reports and screening counters', async
     assert.ok(stats.intakeCountersSince.length > 0);
     assert.equal(typeof stats.greenCheckCount, 'number');
   } finally {
-    store.close();
+    await store.close();
   }
 });
 
 test('relatedChecks: same-session co-checks and category fallback', async () => {
-  const store = createStore(':memory:');
+  const store = await createStore(':memory:');
   try {
     await store.runScamCheck('kalameh_game_bot', { sessionToken: 'session-token-123' });
     const second = await store.runScamCheck('grouptoolkitbot', { sessionToken: 'session-token-123' });
@@ -533,14 +533,14 @@ test('relatedChecks: same-session co-checks and category fallback', async () => 
     const lonely = await store.runScamCheck('never_seen_bot');
     assert.deepEqual(lonely.relatedChecks, []);
   } finally {
-    store.close();
+    await store.close();
   }
 });
 
-test('helpful votes dedupe per client token', () => {
-  const store = createStore(':memory:');
+test('helpful votes dedupe per client token', async () => {
+  const store = await createStore(':memory:');
   try {
-    const review = store.createReview({
+    const review = await store.createReview({
       appSlug: 'kalameh',
       tgUserId: null,
       authorName: 'Tester',
@@ -551,13 +551,13 @@ test('helpful votes dedupe per client token', () => {
     assert.equal(review.helpful, 0);
     const hashA = createHash('sha256').update('token-a').digest('hex');
     const hashB = createHash('sha256').update('token-b').digest('hex');
-    assert.deepEqual(store.voteReviewHelpful(review.id, hashA), { helpful: 1, alreadyVoted: false });
-    assert.deepEqual(store.voteReviewHelpful(review.id, hashA), { helpful: 1, alreadyVoted: true });
-    assert.deepEqual(store.voteReviewHelpful(review.id, hashB), { helpful: 2, alreadyVoted: false });
-    assert.equal(store.listAppReviews('kalameh').reviews[0].helpful, 2);
-    assert.equal(store.voteReviewHelpful(999999, hashA), null);
+    assert.deepEqual(await store.voteReviewHelpful(review.id, hashA), { helpful: 1, alreadyVoted: false });
+    assert.deepEqual(await store.voteReviewHelpful(review.id, hashA), { helpful: 1, alreadyVoted: true });
+    assert.deepEqual(await store.voteReviewHelpful(review.id, hashB), { helpful: 2, alreadyVoted: false });
+    assert.equal((await store.listAppReviews('kalameh')).reviews[0].helpful, 2);
+    assert.equal(await store.voteReviewHelpful(999999, hashA), null);
 
-    const pending = store.createReview({
+    const pending = await store.createReview({
       appSlug: 'kalameh',
       tgUserId: null,
       authorName: 'Pending',
@@ -565,13 +565,13 @@ test('helpful votes dedupe per client token', () => {
       text: 'Awaiting moderation.',
       status: 'pending',
     });
-    assert.equal(store.voteReviewHelpful(pending.id, hashA), null);
+    assert.equal(await store.voteReviewHelpful(pending.id, hashA), null);
   } finally {
-    store.close();
+    await store.close();
   }
 });
 
-test('developer slugs match the SEO canonical list', () => {
+test('developer slugs match the SEO canonical list', async () => {
   const expected: Array<[string, string]> = [
     ['تله‌ران', 'tlh-ran'],
     ['توسعه‌دهنده مستقل', 'tvsah-dhndh-mstghl'],
@@ -591,10 +591,10 @@ test('developer slugs match the SEO canonical list', () => {
   assert.equal(developerSlugFor(''), null);
 });
 
-test('developer pages and app payload developer fields', () => {
-  const store = createStore(':memory:');
+test('developer pages and app payload developer fields', async () => {
+  const store = await createStore(':memory:');
   try {
-    const nima = store.getDeveloper('nima-mdrs');
+    const nima = await store.getDeveloper('nima-mdrs');
     assert.ok(nima);
     assert.equal(nima.name, 'نیما مدرس');
     assert.equal(nima.verified, false); // seeded listings have no linked owner
@@ -604,25 +604,25 @@ test('developer pages and app payload developer fields', () => {
     );
     assert.ok(nima.joinedAt);
 
-    const generic = store.getDeveloper('tvsah-dhndh-mstghl');
+    const generic = await store.getDeveloper('tvsah-dhndh-mstghl');
     assert.ok(generic);
     assert.equal(generic.verified, false);
     assert.ok(generic.apps.length >= 2);
 
-    assert.equal(store.getDeveloper('no-such-developer'), null);
+    assert.equal(await store.getDeveloper('no-such-developer'), null);
 
-    const app = store.getApp('kalameh');
+    const app = await store.getApp('kalameh');
     assert.equal(app?.developerSlug, 'nima-mdrs');
     assert.equal(app?.developerVerified, false);
   } finally {
-    store.close();
+    await store.close();
   }
 });
 
-test('dataSafety derives honest facts from listing text', () => {
-  const store = createStore(':memory:');
+test('dataSafety derives honest facts from listing text', async () => {
+  const store = await createStore(':memory:');
   try {
-    const app = store.getApp('kalameh');
+    const app = await store.getApp('kalameh');
     assert.ok(app);
     assert.equal(app.dataSafety.greenCheckSteps.length, 6);
     assert.deepEqual(app.dataSafety.greenCheckSteps, app.security.steps);
@@ -633,7 +633,7 @@ test('dataSafety derives honest facts from listing text', () => {
     assert.ok(app.dataSafety.dataCollected.includes('telegram_id'));
     assert.ok(app.dataSafety.dataCollected.includes('unknown'));
   } finally {
-    store.close();
+    await store.close();
   }
 
   const badge = { greenCheck: false, steps: [] };
@@ -698,7 +698,7 @@ async function startServer(store: MiniBazaarStore): Promise<RunningServer> {
 }
 
 test('HTTP: scam-check v2 endpoints, stats, helpful votes, developers', async () => {
-  const store = createStore(':memory:');
+  const store = await createStore(':memory:');
   const server = await startServer(store);
   try {
     const post = async (path: string, body: unknown) => {
@@ -754,7 +754,7 @@ test('HTTP: scam-check v2 endpoints, stats, helpful votes, developers', async ()
     const scamStats = await fetch(`${server.baseUrl}/api/scam-stats`);
     assert.equal(scamStats.status, 200);
 
-    const review = store.createReview({
+    const review = await store.createReview({
       appSlug: 'kalameh',
       tgUserId: null,
       authorName: 'HTTP Tester',
@@ -787,6 +787,6 @@ test('HTTP: scam-check v2 endpoints, stats, helpful votes, developers', async ()
     assert.equal(dataSafety.greenCheckSteps.length, 6);
   } finally {
     await server.close();
-    store.close();
+    await store.close();
   }
 });

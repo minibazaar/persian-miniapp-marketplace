@@ -1218,13 +1218,23 @@ export class DdXyzProvider implements RiskProvider {
 export interface ScamCheckDeps {
   catalog: CatalogEntryFacts[];
   /** Legacy v1 scoring for telegram inputs (store.checkScam). */
-  legacyCheck?: (username: string) => {
-    score: number;
-    factors: ScamRiskFactor[];
-    reportCount: number;
-    impersonation?: { target: string; distance: number; isBrand: boolean };
-  };
-  walletBlocklisted?: (normalized: string, inputType: ScamCheckInputType) => boolean;
+  legacyCheck?: (username: string) =>
+    | {
+        score: number;
+        factors: ScamRiskFactor[];
+        reportCount: number;
+        impersonation?: { target: string; distance: number; isBrand: boolean };
+      }
+    | Promise<{
+        score: number;
+        factors: ScamRiskFactor[];
+        reportCount: number;
+        impersonation?: { target: string; distance: number; isBrand: boolean };
+      }>;
+  walletBlocklisted?: (
+    normalized: string,
+    inputType: ScamCheckInputType,
+  ) => boolean | Promise<boolean>;
   resolveUrl?: (url: string) => Promise<UrlResolution>;
   providers?: RiskProvider[];
   now?: () => number;
@@ -1320,7 +1330,7 @@ export async function assessScamCheck(
 
   const catalogUsernames = deps.catalog.map((entry) => entry.username.toLowerCase());
   let catalogMatch: CatalogEntryFacts | null = null;
-  let legacy: ReturnType<NonNullable<ScamCheckDeps['legacyCheck']>> | null = null;
+  let legacy: Awaited<ReturnType<NonNullable<ScamCheckDeps['legacyCheck']>>> | null = null;
   let lookalike: LookalikeMatch | null = null;
   let exactBrand = false;
   let reportCount = 0;
@@ -1333,7 +1343,7 @@ export async function assessScamCheck(
     catalogMatch = parsed.homoglyph
       ? null
       : (deps.catalog.find((entry) => entry.username.toLowerCase() === username) ?? null);
-    legacy = !parsed.homoglyph && deps.legacyCheck ? deps.legacyCheck(username) : null;
+    legacy = !parsed.homoglyph && deps.legacyCheck ? await deps.legacyCheck(username) : null;
     reportCount = legacy?.reportCount ?? 0;
     exactBrand = !parsed.homoglyph && !catalogMatch && BRAND_TARGETS.includes(username);
     if (parsed.homoglyph) {
@@ -1352,7 +1362,7 @@ export async function assessScamCheck(
 
   const walletBlocklisted =
     parsed.inputType.startsWith('wallet-') && deps.walletBlocklisted
-      ? deps.walletBlocklisted(parsed.normalized, parsed.inputType)
+      ? await deps.walletBlocklisted(parsed.normalized, parsed.inputType)
       : false;
 
   const ctx: AssessContext = {
