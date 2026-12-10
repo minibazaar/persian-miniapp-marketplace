@@ -16,7 +16,11 @@ import type {
   ReviewPayload,
   ReviewsResult,
   ReviewSubmitResult,
+  DeveloperProfile,
   ScamCheckResult,
+  ScamCheckV2,
+  ScamStats,
+  TrustStats,
   ScamReportPayload,
   ScamReportSubmission,
   ScamWarning,
@@ -222,6 +226,81 @@ export async function submitApp(payload: SubmitPayload): Promise<SubmitResult> {
 
 export async function checkScam(username: string): Promise<ScamCheckResult> {
   return request<ScamCheckResult>(`/api/scam-check?username=${encodeURIComponent(username)}`);
+}
+
+/** v2 scam check: accepts a username, t.me link, URL or wallet address. */
+function sessionToken(): string {
+  const KEY = 'mb_session_token';
+  let token = localStorage.getItem(KEY);
+  if (!token) {
+    token = `s-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+    localStorage.setItem(KEY, token);
+  }
+  return token;
+}
+
+export async function postScamCheck(input: string): Promise<ScamCheckV2> {
+  return request<ScamCheckV2>('/api/scam-check', {
+    method: 'POST',
+    body: JSON.stringify({ input, sessionToken: sessionToken() }),
+  });
+}
+
+/** Stored check result by slug; throws ApiError with status 404 when absent. */
+export async function fetchCheckBySlug(slug: string): Promise<ScamCheckV2> {
+  return request<ScamCheckV2>(`/api/scam-check/${encodeURIComponent(slug)}`, {
+    headers: { 'X-Session-Token': sessionToken() },
+  });
+}
+
+export async function fetchScamStats(): Promise<ScamStats> {
+  return request<ScamStats>('/api/scam-stats');
+}
+
+export async function fetchTrustStats(): Promise<TrustStats> {
+  return request<TrustStats>('/api/trust-stats');
+}
+
+/** Developer page data; tolerates {developer, apps} or a flat profile. */
+export async function fetchDeveloper(slug: string): Promise<DeveloperProfile> {
+  const data = await request<DeveloperProfile & { developer?: Partial<DeveloperProfile> }>(
+    `/api/developers/${encodeURIComponent(slug)}`,
+  );
+  const dev = data.developer ?? data;
+  return {
+    slug: dev.slug ?? slug,
+    name: dev.name ?? slug,
+    verified: dev.verified ?? false,
+    apps: data.apps ?? dev.apps ?? [],
+    joinedAt: dev.joinedAt ?? null,
+    telegram: dev.telegram ?? (data as { developerTelegram?: string }).developerTelegram,
+    website: dev.website ?? (data as { developerWebsite?: string }).developerWebsite,
+  };
+}
+
+/** Stable per-device token so one visitor votes "helpful" once per review. */
+export function getClientToken(): string {
+  const KEY = 'mb_client_token';
+  try {
+    const existing = window.localStorage.getItem(KEY);
+    if (existing) return existing;
+    const token =
+      typeof crypto !== 'undefined' && 'randomUUID' in crypto
+        ? crypto.randomUUID()
+        : `mb-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+    window.localStorage.setItem(KEY, token);
+    return token;
+  } catch {
+    return 'mb-anonymous';
+  }
+}
+
+export async function postReviewHelpful(reviewId: number): Promise<number> {
+  const data = await request<{ helpful?: number; helpfulCount?: number; alreadyVoted?: boolean }>(
+    `/api/reviews/${reviewId}/helpful`,
+    { method: 'POST', body: JSON.stringify({ token: getClientToken() }) },
+  );
+  return data.helpful ?? data.helpfulCount ?? 0;
 }
 
 export async function fetchScamWarnings(): Promise<ScamWarning[]> {

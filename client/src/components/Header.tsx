@@ -6,6 +6,8 @@ import type { MessageKey } from '../i18n/fa';
 const links: Array<{ to: string; labelKey: MessageKey; icon: string }> = [
   { to: '/', labelKey: 'nav.home', icon: '⌂' },
   { to: '/search', labelKey: 'nav.discover', icon: '⌕' },
+  { to: '/charts', labelKey: 'nav.charts', icon: '🏆' },
+  { to: '/wishlist', labelKey: 'nav.wishlist', icon: '♥' },
   { to: '/submit', labelKey: 'nav.submit', icon: '＋' },
   { to: '/my-apps', labelKey: 'nav.myApps', icon: '✎' },
   { to: '/promote', labelKey: 'nav.promote', icon: '★' },

@@ -1,14 +1,18 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AppCard } from '../components/AppCard';
-import { EmptyState, ErrorState, LoadingState } from '../components/States';
+import { ErrorState, LoadingState } from '../components/States';
 import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/fa';
 import { fetchApps, fetchCategories } from '../lib/api';
 import { formatNumber } from '../lib/format';
-import type { CategorySummary, MarketplaceApp, SortMode } from '../types';
+import { matchesQuery } from '../lib/search';
+import type { CategorySummary, MarketplaceApp } from '../types';
 
-function parseSort(value: string | null): SortMode {
-  return value === 'new' || value === 'users' ? value : 'top';
+type BrowseSort = 'top' | 'new' | 'users' | 'name';
+
+function parseSort(value: string | null): BrowseSort {
+  return value === 'new' || value === 'users' || value === 'name' ? value : 'top';
 }
 
 export function BrowsePage() {
@@ -27,6 +31,7 @@ export function BrowsePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
+  const debounceRef = useRef<number | null>(null);
 
   useEffect(() => setSearchInput(query), [query]);
 
@@ -47,11 +52,18 @@ export function BrowsePage() {
     [categories, slug],
   );
 
+  // Load the category pool once; text filtering is instant and
+  // client-side (Persian/Arabic-normalized), so typing never waits
+  // on the network.
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setError('');
-    fetchApps({ search: query || undefined, category: activeCategory?.name, sort, supportsPersian: persianOnly })
+    fetchApps({
+      category: activeCategory?.name,
+      sort: sort === 'name' ? 'top' : sort,
+      supportsPersian: persianOnly,
+    })
       .then((rows) => {
         if (!cancelled) setApps(rows);
       })
@@ -65,17 +77,28 @@ export function BrowsePage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeCategory?.name, persianOnly, query, reloadKey, sort]);
+  }, [activeCategory?.name, persianOnly, reloadKey, sort]);
+
+  function syncQuery(value: string) {
+    const next = new URLSearchParams(searchParams);
+    if (value.trim()) next.set('q', value.trim());
+    else next.delete('q');
+    setSearchParams(next, { replace: true });
+  }
+
+  function handleSearchInput(value: string) {
+    setSearchInput(value);
+    if (debounceRef.current) window.clearTimeout(debounceRef.current);
+    debounceRef.current = window.setTimeout(() => syncQuery(value), 300);
+  }
 
   function handleSearch(event: FormEvent) {
     event.preventDefault();
-    const next = new URLSearchParams(searchParams);
-    if (searchInput.trim()) next.set('q', searchInput.trim());
-    else next.delete('q');
-    setSearchParams(next);
+    if (debounceRef.current) window.clearTimeout(debounceRef.current);
+    syncQuery(searchInput);
   }
 
-  function handleSort(nextSort: SortMode) {
+  function handleSort(nextSort: BrowseSort) {
     const next = new URLSearchParams(searchParams);
     next.set('sort', nextSort);
     setSearchParams(next);
@@ -95,7 +118,25 @@ export function BrowsePage() {
     setSearchParams(next);
   }
 
-  const visibleApps = greenCheckOnly ? apps.filter((app) => app.security?.greenCheck) : apps;
+  const visibleApps = useMemo(() => {
+    const filtered = apps.filter(
+      (app) => matchesQuery(app, searchInput) && (!greenCheckOnly || app.security?.greenCheck),
+    );
+    if (sort === 'name') {
+      const nameOf = (app: MarketplaceApp) => (locale === 'en' ? app.nameEn || app.nameFa : app.nameFa);
+      return [...filtered].sort((a, b) => nameOf(a).localeCompare(nameOf(b), locale === 'fa' ? 'fa' : 'en'));
+    }
+    return filtered;
+  }, [apps, searchInput, greenCheckOnly, sort, locale]);
+
+  const popularCategories = useMemo(
+    () => [...categories].sort((a, b) => b.count - a.count).slice(0, 4),
+    [categories],
+  );
+  const suggestedApps = useMemo(
+    () => [...apps].sort((a, b) => b.rating - a.rating || b.reviewCount - a.reviewCount).slice(0, 4),
+    [apps],
+  );
 
   function categoryGuidePath(categorySlug: string): string {
     if (categorySlug === 'games') return '/guides/best-mini-apps';
@@ -117,20 +158,28 @@ export function BrowsePage() {
       ? t('browse.searchTitle', { query })
       : t('browse.title');
   const subtitle = activeCategory
-    ? categoryDesc(activeCategory.slug, activeCategory.descriptionFa)
+    ? t(`cat.${activeCategory.slug}.intro` as MessageKey)
     : t('browse.subtitle');
 
   return (
     <main className="container page-main browse-page">
       <div className="page-heading">
         <span className="section-kicker">{activeCategory ? t('browse.kickerCategory') : t('nav.discover')}</span>
-        <h1>{title}</h1>
+        <h1>
+          {activeCategory && <span aria-hidden="true">{activeCategory.icon} </span>}
+          {title}
+        </h1>
         <p>{subtitle}</p>
         {activeCategory && (
-          <p>
-            {t('browse.categoryGuideText')}{' '}
-            <Link to={lp(categoryGuidePath(activeCategory.slug))}>{t(categoryGuideLabel(activeCategory.slug))}</Link>
-          </p>
+          <>
+            <p>{categoryDesc(activeCategory.slug, activeCategory.descriptionFa)}</p>
+            <p>
+              {t('browse.categoryGuideText')}{' '}
+              <Link to={lp(categoryGuidePath(activeCategory.slug))}>{t(categoryGuideLabel(activeCategory.slug))}</Link>
+              {' · '}
+              <Link to={lp('/charts')}>{t('charts.title')}</Link>
+            </p>
+          </>
         )}
       </div>
 
@@ -139,7 +188,7 @@ export function BrowsePage() {
         <input
           id="browse-search"
           value={searchInput}
-          onChange={(event) => setSearchInput(event.target.value)}
+          onChange={(event) => handleSearchInput(event.target.value)}
           placeholder={t('browse.searchPlaceholder')}
         />
         <button type="submit">{t('common.search')}</button>
@@ -187,10 +236,11 @@ export function BrowsePage() {
           </button>
           <label>
             {t('browse.sortLabel')}
-            <select value={sort} onChange={(event) => handleSort(event.target.value as SortMode)}>
+            <select value={sort} onChange={(event) => handleSort(event.target.value as BrowseSort)}>
               <option value="top">{t('browse.sort.top')}</option>
               <option value="users">{t('browse.sort.users')}</option>
               <option value="new">{t('browse.sort.new')}</option>
+              <option value="name">{t('browse.sort.name')}</option>
             </select>
           </label>
         </div>
@@ -199,7 +249,35 @@ export function BrowsePage() {
       {loading && <LoadingState message={t('browse.loading')} />}
       {!loading && error && <ErrorState message={error} onRetry={() => setReloadKey((key) => key + 1)} />}
       {!loading && !error && visibleApps.length === 0 && (
-        <EmptyState title={t('browse.emptyTitle')} message={t('browse.empty')} />
+        <div className="browse-empty">
+          <h2>{t('browse.emptyTitle')}</h2>
+          <p>{t('browse.empty')}</p>
+          {searchInput.trim() && (
+            <p>
+              <button type="button" className="button button-ghost" onClick={() => handleSearchInput('')}>
+                {t('browse.clearSearch')}
+              </button>
+            </p>
+          )}
+          <h3>{t('browse.popularCategories')}</h3>
+          <div className="category-chips">
+            {popularCategories.map((category) => (
+              <Link key={category.slug} className="category-chip" to={lp(`/category/${category.slug}`)}>
+                <span aria-hidden="true">{category.icon}</span> {categoryName(category.slug, category.name)}
+              </Link>
+            ))}
+          </div>
+          {suggestedApps.length > 0 && (
+            <>
+              <h3>{t('browse.topApps')}</h3>
+              <div className="app-grid">
+                {suggestedApps.map((app) => (
+                  <AppCard key={app.id} app={app} />
+                ))}
+              </div>
+            </>
+          )}
+        </div>
       )}
       {!loading && !error && visibleApps.length > 0 && (
         <div className="app-grid">

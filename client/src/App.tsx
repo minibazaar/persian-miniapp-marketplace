@@ -1,9 +1,9 @@
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
-import { WakingBanner } from './components/States';
-import { I18nProvider } from './i18n';
+import { LoadingState, WakingBanner } from './components/States';
+import { I18nProvider, useI18n } from './i18n';
 import { AboutPage } from './pages/About';
 import { AuditPage, AuditThanksPage } from './pages/Audit';
 import { AppDetailPage } from './pages/AppDetail';
@@ -17,6 +17,24 @@ import { RulesPage } from './pages/Rules';
 import { AdminPage } from './pages/Admin';
 import { ScamCheckPage } from './pages/ScamCheck';
 import { SubmitPage } from './pages/Submit';
+
+// Code-split: trust/discovery pages load on demand, keeping the
+// first paint (home + catalog) light.
+const ChartsPage = lazy(() => import('./pages/Charts').then((m) => ({ default: m.ChartsPage })));
+const CheckResultPage = lazy(() => import('./pages/CheckResult').then((m) => ({ default: m.CheckResultPage })));
+const DeveloperPage = lazy(() => import('./pages/Developer').then((m) => ({ default: m.DeveloperPage })));
+const DevelopersPage = lazy(() => import('./pages/Developers').then((m) => ({ default: m.DevelopersPage })));
+const TrustPage = lazy(() => import('./pages/Trust').then((m) => ({ default: m.TrustPage })));
+const WishlistPage = lazy(() => import('./pages/Wishlist').then((m) => ({ default: m.WishlistPage })));
+
+function LazyFallback() {
+  const { t } = useI18n();
+  return (
+    <main className="container page-main">
+      <LoadingState message={t('common.loading')} />
+    </main>
+  );
+}
 
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
@@ -48,6 +66,12 @@ function AppRoutes() {
       <Route path="promote" element={<PromotePage />} />
       <Route path="pricing" element={<PricingPage />} />
       <Route path="scam-check" element={<ScamCheckPage />} />
+      <Route path="charts" element={<Suspense fallback={<LazyFallback />}><ChartsPage /></Suspense>} />
+      <Route path="check/:slug" element={<Suspense fallback={<LazyFallback />}><CheckResultPage /></Suspense>} />
+      <Route path="wishlist" element={<Suspense fallback={<LazyFallback />}><WishlistPage /></Suspense>} />
+      <Route path="developers" element={<Suspense fallback={<LazyFallback />}><DevelopersPage /></Suspense>} />
+      <Route path="developer/:slug" element={<Suspense fallback={<LazyFallback />}><DeveloperPage /></Suspense>} />
+      <Route path="trust" element={<Suspense fallback={<LazyFallback />}><TrustPage /></Suspense>} />
       <Route path="admin" element={<AdminPage />} />
       <Route path="about" element={<AboutPage />} />
       <Route path="audit" element={<AuditPage />} />

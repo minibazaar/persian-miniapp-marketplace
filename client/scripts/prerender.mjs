@@ -4,13 +4,15 @@
  * MiniBazaar is a client-side SPA, so crawlers would otherwise see one
  * generic, empty shell for every route. This script runs after
  * `vite build` and writes a static HTML shell per public route
- * (home, browse, every category, every app, and the static pages)
- * with:
+ * (home, browse, charts, trust, developers, every category, every
+ * app, a /check/<slug> safety verdict per app, developer profiles,
+ * guides and the static pages) with:
  *   - route-specific <title>, meta description, canonical, hreflang,
  *     robots, Open Graph (fa_IR) and Twitter tags,
  *   - JSON-LD structured data (WebSite/Organization/FAQPage on home,
- *     SoftwareApplication per app, ItemList per category/browse,
- *     BreadcrumbList everywhere),
+ *     SoftwareApplication per app, ItemList per category/browse/
+ *     charts/developer, FAQPage on guides/scam-check/check/trust,
+ *     Organization/Person per developer, BreadcrumbList everywhere),
  *   - real crawlable Persian body content inside #root (headings,
  *     paragraphs, internal links). React's createRoot replaces #root
  *     content on boot, so users get the normal SPA while crawlers and
@@ -199,7 +201,8 @@ function writeShell(path, html) {
 function appListItem(app, locale = 'fa') {
   const prefix = localePrefix(locale);
   const name = locale === 'en' ? app.nameEn || app.nameFa : app.nameFa;
-  return `<li><a href="${prefix}/app/${app.slug}"><strong>${esc(name)}</strong></a> — ${esc(app.shortFa)}</li>`;
+  const checkLabel = locale === 'ar' ? 'فحص الأمان' : locale === 'en' ? 'Safety check' : 'بررسی امنیت';
+  return `<li><a href="${prefix}/app/${app.slug}"><strong>${esc(name)}</strong></a> — ${esc(app.shortFa)} (<a href="${prefix}/check/${app.slug}">${checkLabel}</a>)</li>`;
 }
 
 /* ---------------- shared schema ---------------- */
@@ -273,6 +276,33 @@ const CATEGORY_SCHEMA = {
 
 function appSchema(app, locale = 'fa') {
   const prefix = localePrefix(locale);
+  const languages = Array.isArray(app.languages)
+    ? app.languages
+    : String(app.languages || '')
+        .split(',')
+        .map((lang) => lang.trim())
+        .filter(Boolean);
+  const hasPrice = app.price != null && Number(app.price) > 0;
+  /* Telegram Stars has no ISO 4217 code, so a Stars-priced premium
+   * offer carries the amount in description text instead of a fake
+   * priceCurrency. Free apps keep the conventional price 0 offer. */
+  const isStarsPrice = /^(xtr|stars?|telegram stars)$/i.test(String(app.priceCurrency || ''));
+  const offers = !hasPrice
+    ? { '@type': 'Offer', price: '0', priceCurrency: 'USD', availability: 'https://schema.org/InStock' }
+    : isStarsPrice
+      ? {
+          '@type': 'Offer',
+          description: `Premium: ${app.price} Telegram Stars`,
+          availability: 'https://schema.org/InStock',
+          url: `${SITE}${prefix}/app/${app.slug}`,
+        }
+      : {
+          '@type': 'Offer',
+          price: String(app.price),
+          priceCurrency: app.priceCurrency || 'USD',
+          availability: 'https://schema.org/InStock',
+          url: `${SITE}${prefix}/app/${app.slug}`,
+        };
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
@@ -282,22 +312,79 @@ function appSchema(app, locale = 'fa') {
     url: `${SITE}${prefix}/app/${app.slug}`,
     applicationCategory: CATEGORY_SCHEMA[app.category] || 'UtilitiesApplication',
     operatingSystem: 'Telegram',
-    inLanguage: app.languages?.length ? app.languages : 'fa',
-    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD', availability: 'https://schema.org/InStock' },
-    isAccessibleForFree: true,
+    inLanguage: languages.length ? languages : 'fa',
+    offers,
+    isAccessibleForFree: !hasPrice,
   };
   if (app.link) schema.installUrl = app.link;
-  if (app.screenshots?.length) schema.image = app.screenshots.map((src) => `${SITE}${src}`);
+  /* Cover image: explicit icon/cover URL when the catalog provides
+   * one, else the first screenshot is the cover. */
+  const images = [
+    ...(app.iconUrl ? [app.iconUrl.startsWith('http') ? app.iconUrl : `${SITE}${app.iconUrl}`] : []),
+    ...(app.screenshots || []).map((src) => (src.startsWith('http') ? src : `${SITE}${src}`)),
+  ];
+  if (images.length) schema.image = images;
   if (app.developer) schema.author = { '@type': 'Organization', name: app.developer };
+  if (app.updatedAt) schema.dateModified = String(app.updatedAt).slice(0, 10);
+  /* aggregateRating only from real approved reviews — never from the
+   * curated display rating. */
   if (app.reviewCount > 0 && app.reviewAverage) {
     schema.aggregateRating = {
       '@type': 'AggregateRating',
-      ratingValue: app.reviewAverage,
+      ratingValue: String(app.reviewAverage),
       reviewCount: app.reviewCount,
+      bestRating: '5',
+      worstRating: '1',
     };
   }
   return schema;
 }
+
+/* ---------------- security / green-check helpers ---------------- */
+
+const SECURITY_STEP_KEYS = ['link_valid', 'scan_clean', 'bot_verified', 'no_reports', 'no_impersonation', 'screenshots_valid'];
+
+/** Green-check badge from prerender data; null when the snapshot
+ * predates security capture (shells then explain the steps and link
+ * to the live interactive check instead of inventing a verdict). */
+function securityOf(app) {
+  if (!app.security || !Array.isArray(app.security.steps)) return null;
+  return { greenCheck: Boolean(app.security.greenCheck), steps: app.security.steps };
+}
+
+function faqPageLd(locale, pairs) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    inLanguage: locale,
+    mainEntity: pairs.map((pair) => ({
+      '@type': 'Question',
+      name: pair.q,
+      acceptedAnswer: { '@type': 'Answer', text: pair.a },
+    })),
+  };
+}
+
+function faqBody(locale, pairs, heading) {
+  return `<h2>${esc(heading)}</h2>\n${pairs.map((pair) => `<h3>${esc(pair.q)}</h3>\n<p>${esc(pair.a)}</p>`).join('\n')}`;
+}
+
+/** Display name for an app in a locale (catalog names are Persian;
+ * English name used on /en when present). */
+function appDisplayName(app, locale) {
+  return locale === 'en' ? app.nameEn || app.nameFa : app.nameFa;
+}
+
+function categoryDisplayName(cat, locale) {
+  if (!cat) return '';
+  if (locale === 'ar') return AR_CATEGORY[cat.slug]?.name || cat.name;
+  if (locale === 'en') return gt('en', `cat.${cat.slug}.name`);
+  return cat.name;
+}
+
+const BRAND = { fa: 'مینی‌بازار', ar: 'ميني بازار', en: 'MiniBazaar' };
+const HOME_PATH = { fa: '/', ar: '/ar/', en: '/en/' };
+const NUM = { fa: faNumber, ar: arNumber, en: arNumber };
 
 /* ---------------- home ---------------- */
 
@@ -332,7 +419,10 @@ ${faq.map((item) => `<h3>${esc(item.q)}</h3>\n<p>${esc(item.a)}</p>`).join('\n')
 <h2>دسترسی سریع</h2>
 <ul>
 <li><a href="/browse">همه مینی‌اپ‌ها</a></li>
+<li><a href="/charts">جدول برترین مینی‌اپ‌های تلگرام</a></li>
 <li><a href="/scam-check">بررسی کلاهبرداری ربات و مینی‌اپ</a></li>
+<li><a href="/trust">اعتماد و امنیت در مینی‌بازار؛ آمار بررسی‌ها</a></li>
+<li><a href="/developers">توسعه‌دهندگان مینی‌بازار</a></li>
 <li><a href="/submit">ثبت رایگان مینی‌اپ در مینی‌بازار</a></li>
 <li><a href="/promote">ارتقای اپ با استارز و TON</a></li>
 <li><a href="/about">مینی‌بازار چیست؟</a></li>
@@ -399,7 +489,7 @@ for (const cat of categories) {
   const list = appsInCategory(cat.name);
   const path = `/category/${cat.slug}`;
   const body = `
-${breadcrumbNav([{ name: 'مینی‌بازار', path: '/' }, { name: 'همه مینی‌اپ‌ها', path: '/browse' }, { name: `مینی‌اپ‌های ${cat.name}`, path }])}
+${breadcrumbNav([{ name: 'مینی‌بازار', path: '/' }, { name: `مینی‌اپ‌های ${cat.name}`, path }])}
 <h1>مینی‌اپ‌های ${esc(cat.name)} تلگرام</h1>
 <p>${esc(CATEGORY_INTRO[cat.slug] || cat.descriptionFa)}</p>
 <p>در این دسته ${faNumber(list.length)} مینی‌اپ فارسی‌زبان در مینی‌بازار ثبت شده است. هر اپ پیش از انتشار از بررسی امنیتی مینی‌بازار عبور کرده و صفحه اختصاصی فارسی دارد.</p>
@@ -416,7 +506,7 @@ ${categories.filter((c) => c.slug !== cat.slug).map((c) => `<li><a href="/catego
 <p>در همین صفحه پرامتیازترین مینی‌اپ‌های ${esc(cat.name)} فارسی تلگرام را می‌بینید؛ رتبه‌بندی بر اساس تأیید مینی‌بازار، امتیاز نظر کاربران و رأی جامعه است. فهرست کامل بهترین‌ها در راهنمای بهترین مینی‌اپ‌های تلگرام مینی‌بازار آمده است.</p>
 <h3>چطور مینی‌اپ ${esc(cat.name)} امن را تشخیص دهم؟</h3>
 <p>نشان تأیید مینی‌بازار، نظر کاربران و تطبیق نام کاربری ربات با لینک رسمی سه نشانه اصلی‌اند. اگر اپی عبارت بازیابی کیف پول خواست، فوراً خارج شوید؛ راهنمای تشخیص مینی‌اپ کلاهبرداری چک‌لیست کامل را دارد و ابزار بررسی کلاهبرداری نام کاربری را رایگان چک می‌کند.</p>
-<p><a href="/browse">همه مینی‌اپ‌های فارسی تلگرام</a> · <a href="/">صفحه اصلی مینی‌بازار</a></p>`;
+<p><a href="/browse">همه مینی‌اپ‌های فارسی تلگرام</a> · <a href="/charts">جدول برترین مینی‌اپ‌های تلگرام</a> · <a href="/">صفحه اصلی مینی‌بازار</a></p>`;
   writeShell(
     path,
     buildShell({
@@ -451,7 +541,6 @@ ${categories.filter((c) => c.slug !== cat.slug).map((c) => `<li><a href="/catego
         },
         breadcrumbs([
           { name: 'مینی‌بازار', path: '/' },
-          { name: 'همه مینی‌اپ‌ها', path: '/browse' },
           { name: `مینی‌اپ‌های ${cat.name}`, path },
         ]),
       ],
@@ -462,9 +551,12 @@ ${categories.filter((c) => c.slug !== cat.slug).map((c) => `<li><a href="/catego
 /* ---------------- apps ---------------- */
 
 function relatedApps(app) {
-  const same = apps.filter((a) => a.slug !== app.slug && a.category === app.category);
-  const rest = apps.filter((a) => a.slug !== app.slug && a.category !== app.category);
-  return [...same, ...rest].slice(0, 4);
+  const byPopularity = (a, b) => (b.upvotes || 0) - (a.upvotes || 0) || (b.monthlyUsers || 0) - (a.monthlyUsers || 0);
+  const same = apps.filter((a) => a.slug !== app.slug && a.category === app.category).sort(byPopularity);
+  /* Small categories (music, news) have <3 peers; pad with the most
+   * popular apps overall so shells always carry 3–5 similar links. */
+  const rest = apps.filter((a) => a.slug !== app.slug && a.category !== app.category).sort(byPopularity);
+  return [...same, ...rest].slice(0, 5);
 }
 
 for (const app of apps) {
@@ -482,10 +574,13 @@ for (const app of apps) {
     app.reviewCount > 0 && app.reviewAverage
       ? `<dt>امتیاز کاربران</dt><dd>${faNumber(app.reviewAverage)} از ۵ (${faNumber(app.reviewCount)} نظر)</dd>`
       : '';
+  const sec = securityOf(app);
+  const greenLine = sec
+    ? `<dt>تیک سبز امنیتی</dt><dd>${sec.greenCheck ? 'دارد — همه مراحل بررسی امنیتی را گذرانده است' : 'ندارد — هنوز همه مراحل بررسی امنیتی را نگذرانده است'} (<a href="/check/${app.slug}">نتیجه بررسی امنیت ${esc(app.nameFa)}</a>)</dd>`
+    : `<dt>بررسی امنیت</dt><dd><a href="/check/${app.slug}">آیا ${esc(app.nameFa)} امن است؟ نتیجه بررسی کلاهبرداری</a></dd>`;
   const body = `
 ${breadcrumbNav([
   { name: 'مینی‌بازار', path: '/' },
-  { name: 'همه مینی‌اپ‌ها', path: '/browse' },
   { name: `مینی‌اپ‌های ${app.category}`, path: catPath },
   { name: app.nameFa, path },
 ])}
@@ -498,10 +593,11 @@ ${features}
 <dt>دسته‌بندی</dt><dd><a href="${catPath}">مینی‌اپ‌های ${esc(app.category)} تلگرام</a></dd>
 <dt>پشتیبانی فارسی</dt><dd>${app.supportsPersian ? 'دارد' : 'ندارد'}</dd>
 <dt>وضعیت تأیید در مینی‌بازار</dt><dd>${app.verified ? 'تأییدشده' : 'در انتظار تأیید'}</dd>
+${greenLine}
 ${app.monthlyUsers ? `<dt>کاربران ماهانه</dt><dd>${faNumber(app.monthlyUsers)}</dd>` : ''}
 ${app.upvotes ? `<dt>رأی کاربران مینی‌بازار</dt><dd>${faNumber(app.upvotes)}</dd>` : ''}
 ${ratingLine}
-${app.developer ? `<dt>توسعه‌دهنده</dt><dd>${esc(app.developer)}</dd>` : ''}
+${app.developer ? `<dt>توسعه‌دهنده</dt><dd><a href="/developer/${developerSlugOf(app)}">${esc(app.developer)}</a></dd>` : ''}
 </dl>
 ${screenshots}
 ${app.link ? `<p><a href="${esc(app.link)}" rel="noopener">باز کردن ${esc(app.nameFa)} در تلگرام</a></p>` : ''}
@@ -509,8 +605,8 @@ ${app.link ? `<p><a href="${esc(app.link)}" rel="noopener">باز کردن ${esc
 <ul>
 ${related.map(appListItem).join('\n')}
 </ul>
-<p><a href="${catPath}">همه مینی‌اپ‌های ${esc(app.category)} تلگرام</a> · <a href="/browse">همه مینی‌اپ‌های فارسی</a> · <a href="/">صفحه اصلی مینی‌بازار</a></p>
-<p>پیش از پرداخت یا وصل کردن کیف پول در هر مینی‌اپی، نام کاربری ربات را در <a href="/scam-check">بررسی کلاهبرداری مینی‌بازار</a> چک کنید و <a href="/guides/stay-safe">راهنمای تشخیص مینی‌اپ کلاهبرداری</a> را بخوانید.</p>`;
+<p><a href="${catPath}">همه مینی‌اپ‌های ${esc(app.category)} تلگرام</a> · <a href="/browse">همه مینی‌اپ‌های فارسی</a> · <a href="/charts">جدول برترین مینی‌اپ‌های تلگرام</a> · <a href="/">صفحه اصلی مینی‌بازار</a></p>
+<p>پیش از پرداخت یا وصل کردن کیف پول در ${esc(app.nameFa)} یا هر مینی‌اپ دیگری، <a href="/check/${app.slug}">نتیجه بررسی امنیت ${esc(app.nameFa)}</a> را ببینید، نام کاربری ربات را در <a href="/scam-check">بررسی کلاهبرداری مینی‌بازار</a> چک کنید و <a href="/guides/stay-safe">راهنمای تشخیص مینی‌اپ کلاهبرداری</a> را بخوانید.</p>`;
   writeShell(
     path,
     buildShell({
@@ -524,7 +620,6 @@ ${related.map(appListItem).join('\n')}
         appSchema(app),
         breadcrumbs([
           { name: 'مینی‌بازار', path: '/' },
-          { name: 'همه مینی‌اپ‌ها', path: '/browse' },
           { name: `مینی‌اپ‌های ${app.category}`, path: catPath },
           { name: app.nameFa, path },
         ]),
@@ -570,6 +665,8 @@ const STATIC_PAGES = [
     ],
     bodyExtra: `
 <h2>پرسش‌های پرتکرار</h2>
+<h3>بررسی کلاهبرداری مینی‌بازار چطور کار می‌کند؟</h3>
+<p>نام کاربری ربات یا لینک مینی‌اپ را وارد می‌کنید و ابزار آن را با فهرست اپ‌های مینی‌بازار، گزارش‌های کلاهبرداری تأییدشده و نام‌های برندهای شناخته‌شده مقایسه می‌کند. نتیجه یک امتیاز ریسک از ۰ تا ۱۰۰ با عوامل توضیح‌دهنده است: سابقه اپ در مینی‌بازار و تیک سبز امنیتی امتیاز را پایین می‌آورد و شباهت نزدیک به نام اپ یا برند دیگر (جعل هویت) آن را بالا می‌برد. بررسی خودکار است و تضمین امنیت نیست؛ همیشه پیش از پرداخت یا وصل کردن کیف پول، نام کاربری دقیق را با صفحه اپ در مینی‌بازار تطبیق دهید.</p>
 <h3>امتیاز ریسک بالا یعنی حتماً کلاهبرداری است؟</h3>
 <p>نه؛ امتیاز بر اساس سابقه مینی‌بازار، گزارش‌های تأییدشده و شباهت نام کاربری محاسبه می‌شود و راهنماست، نه حکم قطعی. فقط سطح «کلاهبرداری تأییدشده» یعنی گزارش بررسی و تأییدشده وجود دارد.</p>
 <h3>چرا اپی که می‌شناسم امتیاز متوسط گرفته؟</h3>
@@ -584,6 +681,7 @@ const STATIC_PAGES = [
         '@type': 'FAQPage',
         inLanguage: 'fa',
         mainEntity: [
+          { '@type': 'Question', name: 'بررسی کلاهبرداری مینی‌بازار چطور کار می‌کند؟', acceptedAnswer: { '@type': 'Answer', text: 'نام کاربری ربات یا لینک مینی‌اپ را وارد می‌کنید و ابزار آن را با فهرست اپ‌های مینی‌بازار، گزارش‌های کلاهبرداری تأییدشده و نام‌های برندهای شناخته‌شده مقایسه می‌کند. نتیجه یک امتیاز ریسک از ۰ تا ۱۰۰ با عوامل توضیح‌دهنده است: سابقه اپ در مینی‌بازار و تیک سبز امنیتی امتیاز را پایین می‌آورد و شباهت نزدیک به نام اپ یا برند دیگر (جعل هویت) آن را بالا می‌برد. بررسی خودکار است و تضمین امنیت نیست؛ همیشه پیش از پرداخت یا وصل کردن کیف پول، نام کاربری دقیق را با صفحه اپ در مینی‌بازار تطبیق دهید.' } },
           { '@type': 'Question', name: 'امتیاز ریسک بالا یعنی حتماً کلاهبرداری است؟', acceptedAnswer: { '@type': 'Answer', text: 'نه؛ امتیاز بر اساس سابقه مینی‌بازار، گزارش‌های تأییدشده و شباهت نام کاربری محاسبه می‌شود و راهنماست، نه حکم قطعی. فقط سطح «کلاهبرداری تأییدشده» یعنی گزارش بررسی و تأییدشده وجود دارد.' } },
           { '@type': 'Question', name: 'چرا اپی که می‌شناسم امتیاز متوسط گرفته؟', acceptedAnswer: { '@type': 'Answer', text: 'اگر اپ در مینی‌بازار فهرست نشده باشد، امتیاز از سطح متوسط شروع می‌شود. ثبت رایگان اپ در مینی‌بازار و گرفتن نشان تأیید، امتیاز را پایین می‌آورد.' } },
           { '@type': 'Question', name: 'گزارش من چطور منتشر می‌شود؟', acceptedAnswer: { '@type': 'Answer', text: 'گزارش‌ها خصوصی ثبت می‌شوند و مدیریت آن‌ها را بررسی می‌کند. فقط گزارش تأییدشده به فهرست هشدارها اضافه می‌شود و امتیاز آن نام کاربری را ۱۰۰ می‌کند.' } },
@@ -873,12 +971,24 @@ function guideRelatedBody(locale, currentSlug) {
   return `<h2>${esc(gt(locale, 'guides.common.relatedTitle'))}</h2>\n<ul>\n${links}\n</ul>`;
 }
 
+/* Each guide cross-links to one relevant catalog category plus the
+ * scam check, so guide shells feed crawlable paths into the catalog. */
+const GUIDE_CATEGORY = { build: 'tools', stars: 'finance', safe: 'games', best: 'games' };
+
 function guideCtaBody(locale, def) {
   const prefix = localePrefix(locale);
   const next = def.nextLinks
     .map((link) => `<a href="${prefix}${link.to}">${esc(gt(locale, link.labelKey))}</a>`)
     .join(' · ');
-  return `<h2>${esc(gt(locale, `guides.${def.slugKey}.ctaTitle`))}</h2>\n<p>${esc(gt(locale, `guides.${def.slugKey}.ctaText`))}</p>\n<p><a href="${prefix}${def.ctaTo}">${esc(gt(locale, def.ctaKey))}</a></p>\n<p>${next}</p>`;
+  const cat = categories.find((c) => c.slug === GUIDE_CATEGORY[def.slugKey]) || categories[0];
+  const catLabel =
+    locale === 'ar'
+      ? `تطبيقات ${AR_CATEGORY[cat.slug]?.name || cat.name} المصغّرة`
+      : locale === 'en'
+        ? `${gt('en', `cat.${cat.slug}.name`)} Mini Apps`
+        : `مینی‌اپ‌های ${cat.name} تلگرام`;
+  const exploreLabel = locale === 'ar' ? 'استكشف في السوق' : locale === 'en' ? 'Explore in the marketplace' : 'در بازار ببینید';
+  return `<h2>${esc(gt(locale, `guides.${def.slugKey}.ctaTitle`))}</h2>\n<p>${esc(gt(locale, `guides.${def.slugKey}.ctaText`))}</p>\n<p><a href="${prefix}${def.ctaTo}">${esc(gt(locale, def.ctaKey))}</a></p>\n<p>${next}</p>\n<p>${exploreLabel}: <a href="${prefix}/category/${cat.slug}">${esc(catLabel)}</a> · <a href="${prefix}/charts">${locale === 'ar' ? 'جداول أفضل التطبيقات المصغّرة' : locale === 'en' ? 'Top Mini Apps charts' : 'جدول برترین مینی‌اپ‌ها'}</a> · <a href="${prefix}/scam-check">${esc(gt(locale, 'nav.scamCheck'))}</a> · <a href="${prefix}/trust">${locale === 'ar' ? 'كيف يفحص ميني بازار التطبيقات؟' : locale === 'en' ? 'How MiniBazaar screens apps' : 'مینی‌بازار چطور اپ‌ها را بررسی می‌کند؟'}</a></p>`;
 }
 
 function guideSectionsBody(locale, slug, sections) {
@@ -983,6 +1093,7 @@ ${breadcrumbNav(
 <h1>${esc(gt('en', `guides.${slug}.title`))}</h1>
 <p>${esc(gt('en', `guides.${slug}.subtitle`))}</p>
 ${enMiddle}
+${guideFaqBody('en', slug)}
 ${guideRelatedBody('en', slug)}
 ${guideCtaBody('en', def)}`;
       writeShell(
@@ -1002,6 +1113,7 @@ ${guideCtaBody('en', def)}`;
               inLanguage: 'en',
               isPartOf: { '@type': 'WebSite', name: 'MiniBazaar', url: `${SITE}/en/` },
             },
+            guideFaqLd('en', slug),
             ...extraLd,
             breadcrumbs([
               { name: brand, path: homePath },
@@ -1173,7 +1285,10 @@ ${faqAr.map((item) => `<h3>${esc(item.q)}</h3>\n<p>${esc(item.a)}</p>`).join('\n
 <h2>وصول سريع</h2>
 <ul>
 <li><a href="/ar/browse">جميع التطبيقات المصغّرة</a></li>
+<li><a href="/ar/charts">جداول أفضل تطبيقات تيليغرام المصغّرة</a></li>
 <li><a href="/ar/scam-check">فحص احتيال البوتات والتطبيقات المصغّرة</a></li>
+<li><a href="/ar/trust">الثقة والأمان في ميني بازار؛ إحصاءات الفحص</a></li>
+<li><a href="/ar/developers">مطوّرو ميني بازار</a></li>
 <li><a href="/ar/submit">إضافة تطبيق مصغّر مجانًا إلى ميني بازار</a></li>
 <li><a href="/ar/promote">ترقية التطبيق بالنجوم وTON</a></li>
 <li><a href="/ar/about">ما هو ميني بازار؟</a></li>
@@ -1240,7 +1355,7 @@ for (const cat of categories) {
   const arName = AR_CATEGORY[cat.slug]?.name || cat.name;
   const arDesc = AR_CATEGORY[cat.slug]?.desc || cat.descriptionFa;
   const body = `
-${breadcrumbNav([{ name: 'ميني بازار', path: '/ar/' }, { name: 'جميع التطبيقات المصغّرة', path: '/ar/browse' }, { name: `تطبيقات ${arName} المصغّرة`, path }], 'ar')}
+${breadcrumbNav([{ name: 'ميني بازار', path: '/ar/' }, { name: `تطبيقات ${arName} المصغّرة`, path }], 'ar')}
 <h1>تطبيقات تيليغرام المصغّرة في ${esc(arName)}</h1>
 <p>${esc(AR_CATEGORY_INTRO[cat.slug] || arDesc)}</p>
 <p>يوجد في هذا التصنيف ${arNumber(list.length)} تطبيقًا مصغّرًا ناطقًا بالفارسية في ميني بازار. اجتاز كل تطبيق مراجعة ميني بازار الأمنية قبل النشر وله صفحة مخصّصة بالفارسية.</p>
@@ -1257,7 +1372,7 @@ ${categories.filter((c) => c.slug !== cat.slug).map((c) => `<li><a href="/ar/cat
 <p>تشاهد في هذه الصفحة أعلى تطبيقات ${esc(arName)} المصغّرة بالفارسية تقييمًا في تيليغرام؛ يعتمد الترتيب على توثيق ميني بازار وتقييم آراء المستخدمين وأصوات المجتمع. تجد القائمة الكاملة للأفضل في دليل أفضل تطبيقات تيليغرام المصغّرة في ميني بازار.</p>
 <h3>كيف أميّز تطبيق ${esc(arName)} مصغّرًا آمنًا؟</h3>
 <p>شارة توثيق ميني بازار وآراء المستخدمين ومطابقة اسم مستخدم البوت مع الرابط الرسمي هي العلامات الثلاث الرئيسية. إن طلب تطبيق عبارة استرداد محفظتك فاخرج فورًا؛ يضمّ دليل كشف التطبيقات الاحتيالية القائمة الكاملة وتفحص أداة فحص الاحتيال اسم المستخدم مجانًا.</p>
-<p><a href="/ar/browse">جميع تطبيقات تيليغرام المصغّرة بالفارسية</a> · <a href="/ar/">الصفحة الرئيسية لميني بازار</a></p>`;
+<p><a href="/ar/browse">جميع تطبيقات تيليغرام المصغّرة بالفارسية</a> · <a href="/ar/charts">جداول أفضل تطبيقات تيليغرام المصغّرة</a> · <a href="/ar/">الصفحة الرئيسية لميني بازار</a></p>`;
   writeShell(
     path,
     buildShell({
@@ -1293,7 +1408,6 @@ ${categories.filter((c) => c.slug !== cat.slug).map((c) => `<li><a href="/ar/cat
         },
         breadcrumbs([
           { name: 'ميني بازار', path: '/ar/' },
-          { name: 'جميع التطبيقات المصغّرة', path: '/ar/browse' },
           { name: `تطبيقات ${arName} المصغّرة`, path },
         ]),
       ],
@@ -1317,10 +1431,13 @@ for (const app of apps) {
     app.reviewCount > 0 && app.reviewAverage
       ? `<dt>تقييم المستخدمين</dt><dd>${arNumber(app.reviewAverage)} من 5 (${arNumber(app.reviewCount)} رأي)</dd>`
       : '';
+  const sec = securityOf(app);
+  const greenLine = sec
+    ? `<dt>العلامة الخضراء الأمنية</dt><dd>${sec.greenCheck ? 'يحملها — اجتاز جميع مراحل الفحص الأمني' : 'لا يحملها — لم يجتز بعد جميع مراحل الفحص الأمني'} (<a href="/ar/check/${app.slug}">نتيجة فحص أمان ${esc(app.nameFa)}</a>)</dd>`
+    : `<dt>فحص الأمان</dt><dd><a href="/ar/check/${app.slug}">هل ${esc(app.nameFa)} آمن؟ نتيجة فحص الاحتيال</a></dd>`;
   const body = `
 ${breadcrumbNav([
   { name: 'ميني بازار', path: '/ar/' },
-  { name: 'جميع التطبيقات المصغّرة', path: '/ar/browse' },
   { name: `تطبيقات ${arCatName} المصغّرة`, path: catPath },
   { name: app.nameFa, path },
 ], 'ar')}
@@ -1333,10 +1450,11 @@ ${features}
 <dt>التصنيف</dt><dd><a href="${catPath}">تطبيقات تيليغرام المصغّرة في ${esc(arCatName)}</a></dd>
 <dt>دعم الفارسية</dt><dd>${app.supportsPersian ? 'نعم' : 'لا'}</dd>
 <dt>حالة التوثيق في ميني بازار</dt><dd>${app.verified ? 'موثّق' : 'بانتظار التوثيق'}</dd>
+${greenLine}
 ${app.monthlyUsers ? `<dt>المستخدمون شهريًا</dt><dd>${arNumber(app.monthlyUsers)}</dd>` : ''}
 ${app.upvotes ? `<dt>أصوات مستخدمي ميني بازار</dt><dd>${arNumber(app.upvotes)}</dd>` : ''}
 ${ratingLine}
-${app.developer ? `<dt>المطوّر</dt><dd>${esc(app.developer)}</dd>` : ''}
+${app.developer ? `<dt>المطوّر</dt><dd><a href="/ar/developer/${developerSlugOf(app)}">${esc(app.developer)}</a></dd>` : ''}
 </dl>
 ${screenshots}
 ${app.link ? `<p><a href="${esc(app.link)}" rel="noopener">فتح ${esc(app.nameFa)} في تيليغرام</a></p>` : ''}
@@ -1344,8 +1462,8 @@ ${app.link ? `<p><a href="${esc(app.link)}" rel="noopener">فتح ${esc(app.name
 <ul>
 ${related.map((rel) => appListItem(rel, 'ar')).join('\n')}
 </ul>
-<p><a href="${catPath}">جميع تطبيقات تيليغرام المصغّرة في ${esc(arCatName)}</a> · <a href="/ar/browse">جميع التطبيقات المصغّرة بالفارسية</a> · <a href="/ar/">الصفحة الرئيسية لميني بازار</a></p>
-<p>قبل الدفع أو ربط محفظتك في أي تطبيق مصغّر، افحص اسم مستخدم البوت في <a href="/ar/scam-check">فحص الاحتيال في ميني بازار</a> واقرأ <a href="/ar/guides/stay-safe">دليل كشف تطبيقات تيليغرام الاحتيالية</a>.</p>`;
+<p><a href="${catPath}">جميع تطبيقات تيليغرام المصغّرة في ${esc(arCatName)}</a> · <a href="/ar/browse">جميع التطبيقات المصغّرة بالفارسية</a> · <a href="/ar/charts">جداول أفضل تطبيقات تيليغرام المصغّرة</a> · <a href="/ar/">الصفحة الرئيسية لميني بازار</a></p>
+<p>قبل الدفع أو ربط محفظتك في ${esc(app.nameFa)} أو أي تطبيق مصغّر آخر، شاهد <a href="/ar/check/${app.slug}">نتيجة فحص أمان ${esc(app.nameFa)}</a> وافحص اسم مستخدم البوت في <a href="/ar/scam-check">فحص الاحتيال في ميني بازار</a> واقرأ <a href="/ar/guides/stay-safe">دليل كشف تطبيقات تيليغرام الاحتيالية</a>.</p>`;
   writeShell(
     path,
     buildShell({
@@ -1360,7 +1478,6 @@ ${related.map((rel) => appListItem(rel, 'ar')).join('\n')}
         appSchema(app, 'ar'),
         breadcrumbs([
           { name: 'ميني بازار', path: '/ar/' },
-          { name: 'جميع التطبيقات المصغّرة', path: '/ar/browse' },
           { name: `تطبيقات ${arCatName} المصغّرة`, path: catPath },
           { name: app.nameFa, path },
         ]),
@@ -1404,6 +1521,8 @@ const STATIC_PAGES_AR = [
     ],
     bodyExtra: `
 <h2>أسئلة شائعة</h2>
+<h3>كيف يعمل فحص الاحتيال في ميني بازار؟</h3>
+<p>تُدخل اسم مستخدم البوت أو رابط التطبيق المصغّر، وتقارنه الأداة بقائمة تطبيقات ميني بازار وتقارير الاحتيال المؤكّدة وأسماء العلامات المعروفة. النتيجة درجة خطر من ٠ إلى ١٠٠ مع عوامل مفسّرة: سجلّ التطبيق في ميني بازار والعلامة الخضراء الأمنية يخفضان الدرجة، والتشابه القريب مع اسم تطبيق أو علامة أخرى (انتحال الهوية) يرفعها. الفحص آلي وليس ضمانًا للأمان؛ طابِق دائمًا اسم المستخدم الدقيق مع صفحة التطبيق في ميني بازار قبل الدفع أو ربط محفظتك.</p>
 <h3>هل الدرجة المرتفعة تعني احتيالًا مؤكّدًا؟</h3>
 <p>لا؛ تُحسب الدرجة من سجلّ ميني بازار والتقارير المؤكّدة وتشابه الاسم، وهي إرشادية لا حكم نهائي. مستوى «احتيال مؤكّد» وحده يعني وجود تقرير رُوجع واعتُمد.</p>
 <h3>لماذا حصل تطبيق أعرفه على درجة متوسطة؟</h3>
@@ -1418,6 +1537,7 @@ const STATIC_PAGES_AR = [
         '@type': 'FAQPage',
         inLanguage: 'ar',
         mainEntity: [
+          { '@type': 'Question', name: 'كيف يعمل فحص الاحتيال في ميني بازار؟', acceptedAnswer: { '@type': 'Answer', text: 'تُدخل اسم مستخدم البوت أو رابط التطبيق المصغّر، وتقارنه الأداة بقائمة تطبيقات ميني بازار وتقارير الاحتيال المؤكّدة وأسماء العلامات المعروفة. النتيجة درجة خطر من ٠ إلى ١٠٠ مع عوامل مفسّرة: سجلّ التطبيق في ميني بازار والعلامة الخضراء الأمنية يخفضان الدرجة، والتشابه القريب مع اسم تطبيق أو علامة أخرى (انتحال الهوية) يرفعها. الفحص آلي وليس ضمانًا للأمان؛ طابِق دائمًا اسم المستخدم الدقيق مع صفحة التطبيق في ميني بازار قبل الدفع أو ربط محفظتك.' } },
           { '@type': 'Question', name: 'هل الدرجة المرتفعة تعني احتيالًا مؤكّدًا؟', acceptedAnswer: { '@type': 'Answer', text: 'لا؛ تُحسب الدرجة من سجلّ ميني بازار والتقارير المؤكّدة وتشابه الاسم، وهي إرشادية لا حكم نهائي. مستوى «احتيال مؤكّد» وحده يعني وجود تقرير رُوجع واعتُمد.' } },
           { '@type': 'Question', name: 'لماذا حصل تطبيق أعرفه على درجة متوسطة؟', acceptedAnswer: { '@type': 'Answer', text: 'إن لم يكن التطبيق مدرجًا في ميني بازار تبدأ درجته من المستوى المتوسط. الإدراج المجاني في ميني بازار والحصول على شارة التوثيق يخفضان الدرجة.' } },
           { '@type': 'Question', name: 'كيف يُنشر تقريري؟', acceptedAnswer: { '@type': 'Answer', text: 'تُرسل التقارير بشكل خاص وتراجعها الإدارة. يُضاف التقرير المعتمد فقط إلى قائمة التحذيرات ويجعل درجة ذلك الاسم ١٠٠.' } },
@@ -1661,7 +1781,10 @@ ${faqEn.map((item) => `<h3>${esc(item.q)}</h3>\n<p>${esc(item.a)}</p>`).join('\n
 <h2>Quick access</h2>
 <ul>
 <li><a href="/en/browse">All Mini Apps</a></li>
+<li><a href="/en/charts">Top Telegram Mini Apps charts</a></li>
 <li><a href="/en/scam-check">Bot &amp; Mini App scam check</a></li>
+<li><a href="/en/trust">Trust &amp; safety on MiniBazaar — screening stats</a></li>
+<li><a href="/en/developers">MiniBazaar developers</a></li>
 <li><a href="/en/submit">List your Mini App for free</a></li>
 <li><a href="/en/promote">Promote with Stars &amp; TON</a></li>
 <li><a href="/en/about">What is MiniBazaar?</a></li>
@@ -1728,7 +1851,7 @@ for (const cat of categories) {
   const enName = gt('en', `cat.${cat.slug}.name`);
   const enDesc = gt('en', `cat.${cat.slug}.desc`);
   const body = `
-${breadcrumbNav([{ name: 'MiniBazaar', path: '/en/' }, { name: 'All Mini Apps', path: '/en/browse' }, { name: `${enName} Mini Apps`, path }], 'en')}
+${breadcrumbNav([{ name: 'MiniBazaar', path: '/en/' }, { name: `${enName} Mini Apps`, path }], 'en')}
 <h1>${esc(enName)} Telegram Mini Apps</h1>
 <p>${esc(EN_CATEGORY_INTRO[cat.slug] || enDesc)}</p>
 <p>This category has ${arNumber(list.length)} Persian-speaking Mini Apps on MiniBazaar. Every app passed MiniBazaar’s security review before publication and has its own Persian page.</p>
@@ -1745,7 +1868,7 @@ ${categories.filter((c) => c.slug !== cat.slug).map((c) => `<li><a href="/en/cat
 <p>On this page you will find the top-rated Persian ${esc(enName)} Telegram Mini Apps; ranking is based on MiniBazaar verification, user review ratings and community votes. The full best-of list is in MiniBazaar’s best Telegram Mini Apps guide.</p>
 <h3>How do I recognize a safe ${esc(enName)} Mini App?</h3>
 <p>The MiniBazaar verified badge, user reviews, and matching the bot’s username against the official link are the three main signs. If an app asks for your wallet recovery phrase, leave immediately; the scam-spotting guide has the full checklist and the scam-check tool verifies usernames for free.</p>
-<p><a href="/en/browse">All Persian Telegram Mini Apps</a> · <a href="/en/">MiniBazaar home page</a></p>`;
+<p><a href="/en/browse">All Persian Telegram Mini Apps</a> · <a href="/en/charts">Top Telegram Mini Apps charts</a> · <a href="/en/">MiniBazaar home page</a></p>`;
   writeShell(
     path,
     buildShell({
@@ -1781,7 +1904,6 @@ ${categories.filter((c) => c.slug !== cat.slug).map((c) => `<li><a href="/en/cat
         },
         breadcrumbs([
           { name: 'MiniBazaar', path: '/en/' },
-          { name: 'All Mini Apps', path: '/en/browse' },
           { name: `${enName} Mini Apps`, path },
         ]),
       ],
@@ -1806,10 +1928,13 @@ for (const app of apps) {
     app.reviewCount > 0 && app.reviewAverage
       ? `<dt>User rating</dt><dd>${arNumber(app.reviewAverage)} out of 5 (${arNumber(app.reviewCount)} reviews)</dd>`
       : '';
+  const sec = securityOf(app);
+  const greenLine = sec
+    ? `<dt>Security green check</dt><dd>${sec.greenCheck ? 'Earned — passed every security step' : 'Not earned — has not passed every security step yet'} (<a href="/en/check/${app.slug}">${esc(enName)} safety-check result</a>)</dd>`
+    : `<dt>Safety check</dt><dd><a href="/en/check/${app.slug}">Is ${esc(enName)} safe? Scam-check result</a></dd>`;
   const body = `
 ${breadcrumbNav([
   { name: 'MiniBazaar', path: '/en/' },
-  { name: 'All Mini Apps', path: '/en/browse' },
   { name: `${enCatName} Mini Apps`, path: catPath },
   { name: enName, path },
 ], 'en')}
@@ -1822,10 +1947,11 @@ ${features}
 <dt>Category</dt><dd><a href="${catPath}">${esc(enCatName)} Telegram Mini Apps</a></dd>
 <dt>Persian support</dt><dd>${app.supportsPersian ? 'Yes' : 'No'}</dd>
 <dt>MiniBazaar verification</dt><dd>${app.verified ? 'Verified' : 'Pending verification'}</dd>
+${greenLine}
 ${app.monthlyUsers ? `<dt>Monthly users</dt><dd>${arNumber(app.monthlyUsers)}</dd>` : ''}
 ${app.upvotes ? `<dt>MiniBazaar user votes</dt><dd>${arNumber(app.upvotes)}</dd>` : ''}
 ${ratingLine}
-${app.developer ? `<dt>Developer</dt><dd>${esc(app.developer)}</dd>` : ''}
+${app.developer ? `<dt>Developer</dt><dd><a href="/en/developer/${developerSlugOf(app)}">${esc(app.developer)}</a></dd>` : ''}
 </dl>
 ${screenshots}
 ${app.link ? `<p><a href="${esc(app.link)}" rel="noopener">Open ${esc(enName)} in Telegram</a></p>` : ''}
@@ -1833,8 +1959,8 @@ ${app.link ? `<p><a href="${esc(app.link)}" rel="noopener">Open ${esc(enName)} i
 <ul>
 ${related.map((rel) => appListItem(rel, 'en')).join('\n')}
 </ul>
-<p><a href="${catPath}">All ${esc(enCatName)} Telegram Mini Apps</a> · <a href="/en/browse">All Persian Mini Apps</a> · <a href="/en/">MiniBazaar home page</a></p>
-<p>Before paying or connecting a wallet in any Mini App, check the bot’s username in the <a href="/en/scam-check">MiniBazaar scam check</a> and read the <a href="/en/guides/stay-safe">Mini App scam-spotting guide</a>.</p>`;
+<p><a href="${catPath}">All ${esc(enCatName)} Telegram Mini Apps</a> · <a href="/en/browse">All Persian Mini Apps</a> · <a href="/en/charts">Top Telegram Mini Apps charts</a> · <a href="/en/">MiniBazaar home page</a></p>
+<p>Before paying or connecting a wallet in ${esc(enName)} or any other Mini App, see the <a href="/en/check/${app.slug}">${esc(enName)} safety-check result</a>, check the bot’s username in the <a href="/en/scam-check">MiniBazaar scam check</a> and read the <a href="/en/guides/stay-safe">Mini App scam-spotting guide</a>.</p>`;
   writeShell(
     path,
     buildShell({
@@ -1849,7 +1975,6 @@ ${related.map((rel) => appListItem(rel, 'en')).join('\n')}
         appSchema(app, 'en'),
         breadcrumbs([
           { name: 'MiniBazaar', path: '/en/' },
-          { name: 'All Mini Apps', path: '/en/browse' },
           { name: `${enCatName} Mini Apps`, path: catPath },
           { name: enName, path },
         ]),
@@ -1893,6 +2018,8 @@ const STATIC_PAGES_EN = [
     ],
     bodyExtra: `
 <h2>Frequently asked questions</h2>
+<h3>How does the MiniBazaar scam check work?</h3>
+<p>You enter a bot username or Mini App link, and the tool compares it against the MiniBazaar catalog, confirmed scam reports, and well-known brand usernames. The result is a risk score from 0 to 100 with explainable factors: the app’s MiniBazaar record and security green check lower the score, while a close-but-not-exact match with another app or brand (impersonation) raises it. The check is automated and is not a safety guarantee; always match the exact username against the app’s MiniBazaar page before paying or connecting a wallet.</p>
 <h3>Does a high risk score mean it is definitely a scam?</h3>
 <p>No; the score is calculated from the MiniBazaar record, confirmed reports and name similarity, and it is guidance, not a verdict. Only the “Confirmed scam” level means a reviewed and approved report exists.</p>
 <h3>Why did an app I know get a medium score?</h3>
@@ -1907,6 +2034,7 @@ const STATIC_PAGES_EN = [
         '@type': 'FAQPage',
         inLanguage: 'en',
         mainEntity: [
+          { '@type': 'Question', name: 'How does the MiniBazaar scam check work?', acceptedAnswer: { '@type': 'Answer', text: 'You enter a bot username or Mini App link, and the tool compares it against the MiniBazaar catalog, confirmed scam reports, and well-known brand usernames. The result is a risk score from 0 to 100 with explainable factors: the app’s MiniBazaar record and security green check lower the score, while a close-but-not-exact match with another app or brand (impersonation) raises it. The check is automated and is not a safety guarantee; always match the exact username against the app’s MiniBazaar page before paying or connecting a wallet.' } },
           { '@type': 'Question', name: 'Does a high risk score mean it is definitely a scam?', acceptedAnswer: { '@type': 'Answer', text: 'No; the score is calculated from the MiniBazaar record, confirmed reports and name similarity, and it is guidance, not a verdict. Only the “Confirmed scam” level means a reviewed and approved report exists.' } },
           { '@type': 'Question', name: 'Why did an app I know get a medium score?', acceptedAnswer: { '@type': 'Answer', text: 'If the app is not listed on MiniBazaar, its score starts at medium. Listing the app for free on MiniBazaar and earning the verified badge lowers the score.' } },
           { '@type': 'Question', name: 'How does my report get published?', acceptedAnswer: { '@type': 'Answer', text: 'Reports are submitted privately and reviewed by the admin. Only an approved report is added to the warnings list, and it sets that username’s score to 100.' } },
@@ -2123,6 +2251,718 @@ writeShell(
   }),
 );
 
+/* ---------------- charts, check, trust, developers ----------------
+ * New public routes (fa/ar/en): /charts (ranked catalog),
+ * /check/<slug> (static scam-check verdict per catalog app),
+ * /trust (screening transparency + counters), /developers and
+ * /developer/<slug> (developer profiles). All copy below is
+ * script-owned; verdicts compose from prerender data (green-check
+ * steps, scam-check score) and never claim blanket safety. */
+
+const FA_TRANSLIT = {
+  'ا': 'a', 'آ': 'a', 'ب': 'b', 'پ': 'p', 'ت': 't', 'ث': 's', 'ج': 'j', 'چ': 'ch',
+  'ح': 'h', 'خ': 'kh', 'د': 'd', 'ذ': 'z', 'ر': 'r', 'ز': 'z', 'ژ': 'zh', 'س': 's',
+  'ش': 'sh', 'ص': 's', 'ض': 'z', 'ط': 't', 'ظ': 'z', 'ع': 'a', 'غ': 'gh', 'ف': 'f',
+  'ق': 'gh', 'ک': 'k', 'ك': 'k', 'گ': 'g', 'ل': 'l', 'م': 'm', 'ن': 'n', 'و': 'v',
+  'ه': 'h', 'ة': 'h', 'ی': 'i', 'ي': 'i', 'ئ': 'i', 'ؤ': 'o', 'ء': '', '‌': '-',
+};
+
+/* Identical fallback to refresh-prerender-data.mjs (which writes
+ * developerSlug explicitly; this covers stale snapshots). */
+function slugifyDeveloper(name) {
+  const transliterated = [...String(name || '')]
+    .map((ch) => FA_TRANSLIT[ch] ?? ch)
+    .join('')
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  if (transliterated) return transliterated;
+  let hash = 0;
+  for (const ch of String(name || '')) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
+  return `developer-${hash.toString(36)}`;
+}
+
+function developerSlugOf(app) {
+  return app.developerSlug || (app.developer ? slugifyDeveloper(app.developer) : '');
+}
+
+const developers = (() => {
+  const bySlug = new Map();
+  for (const dev of data.developers || []) {
+    if (dev?.slug) bySlug.set(dev.slug, { ...dev, appSlugs: [...(dev.appSlugs || [])] });
+  }
+  for (const app of apps) {
+    const slug = developerSlugOf(app);
+    if (!slug) continue;
+    if (!bySlug.has(slug)) {
+      bySlug.set(slug, {
+        slug,
+        name: app.developer,
+        nameEn: '',
+        bio: '',
+        telegram: app.developerTelegram || '',
+        website: app.developerWebsite || '',
+        type: '',
+        appSlugs: [],
+      });
+    }
+    const dev = bySlug.get(slug);
+    if (!dev.appSlugs.includes(app.slug)) dev.appSlugs.push(app.slug);
+  }
+  return [...bySlug.values()]
+    .filter((dev) => dev.appSlugs.length)
+    .sort((a, b) => b.appSlugs.length - a.appSlugs.length);
+})();
+
+const appBySlug = new Map(apps.map((app) => [app.slug, app]));
+
+const COPY = {
+  fa: {
+    charts: 'جدول برترین مینی‌اپ‌ها',
+    chartsTitle: 'جدول برترین مینی‌اپ‌های تلگرام | مینی‌بازار',
+    chartsH1: 'جدول برترین مینی‌اپ‌های تلگرام',
+    chartsDesc: (n) => `رتبه‌بندی زنده ${n} مینی‌اپ فارسی تلگرام در مینی‌بازار: برترین‌های کلی، بهترین‌های هر دسته و اپ‌های دارای تیک سبز امنیتی.`,
+    chartsIntro: 'جدول برترین‌های مینی‌بازار رتبه‌بندی مینی‌اپ‌های فارسی تلگرام را نشان می‌دهد. رتبه هر اپ از وضعیت تأیید در مینی‌بازار، امتیاز نظر کاربران و رأی جامعه مینی‌بازار محاسبه می‌شود. رتبه بالا نشانه محبوبیت و سابقه بهتر است، اما تضمین امنیت نیست؛ پیش از پرداخت یا وصل کردن کیف پول، نتیجه بررسی امنیت هر اپ را ببینید.',
+    topOverall: '۱۰ مینی‌اپ برتر تلگرام',
+    byCategory: 'بهترین‌های هر دسته‌بندی',
+    greenList: 'اپ‌های دارای تیک سبز امنیتی',
+    verifiedList: 'اپ‌های تأییدشده مینی‌بازار',
+    mostUsers: 'پُرکاربرترین مینی‌اپ‌ها (کاربران ماهانه)',
+    methodology: 'روش رتبه‌بندی',
+    methodologyP: 'امتیاز رتبه‌بندی از سه عامل ساخته می‌شود: نشان تأیید مینی‌بازار، میانگین امتیاز نظرهای تأییدشده کاربران و تعداد رأی‌های جامعه. جدول با هر به‌روزرسانی داده کاتالوگ دوباره محاسبه می‌شود. جایگاه‌های ارتقای پولی (ویترین و بالای دسته) جدا از این رتبه‌بندی‌اند و ترتیب جدول را تغییر نمی‌دهند.',
+    faqHeading: 'پرسش‌های پرتکرار',
+    trust: 'اعتماد و امنیت',
+    trustTitle: 'اعتماد و امنیت در مینی‌بازار؛ چطور اپ‌ها بررسی می‌شوند؟ | مینی‌بازار',
+    trustH1: 'اعتماد و امنیت در مینی‌بازار',
+    trustDesc: 'مینی‌بازار چطور مینی‌اپ‌های تلگرام را پیش از انتشار بررسی می‌کند؟ مراحل تیک سبز امنیتی، رد خودکار کلاهبرداری و درینر، گزارش کاربران و آمار زنده بررسی‌ها.',
+    developers: 'توسعه‌دهندگان',
+    developersTitle: 'توسعه‌دهندگان مینی‌اپ تلگرام در مینی‌بازار | مینی‌بازار',
+    developersH1: 'توسعه‌دهندگان مینی‌بازار',
+    developersDesc: (n) => `فهرست ${n} توسعه‌دهنده مینی‌اپ و ربات تلگرام در مینی‌بازار، با اپ‌های منتشرشده هر توسعه‌دهنده.`,
+    devApps: (name) => `مینی‌اپ‌های ${name}`,
+    devIntro: (name, n) => `${name} ${n} مینی‌اپ و ربات تلگرام در مینی‌بازار منتشر کرده است. همه اپ‌های زیر پیش از انتشار از بررسی امنیتی مینی‌بازار عبور کرده‌اند؛ برای هر اپ می‌توانید نتیجه بررسی امنیت و تیک سبز آن را جداگانه ببینید.`,
+    scamCheck: 'بررسی کلاهبرداری',
+    checkTitle: (name) => `آیا ${name} امن است؟ بررسی کلاهبرداری و امتیاز ریسک | مینی‌بازار`,
+    checkH1: (name) => `آیا ${name} امن است؟`,
+    checkDesc: (name, verdict) => `بررسی امنیت ${name} در مینی‌بازار: ${verdict} نتیجه مراحل تیک سبز امنیتی، امتیاز ریسک و نکات پیش از پرداخت یا وصل کردن کیف پول.`,
+    verdictHeading: 'نتیجه بررسی امنیت',
+    stepsHeading: 'مراحل بررسی امنیتی (تیک سبز)',
+    passed: 'گذرانده',
+    failed: 'نگذرانده',
+    runLiveCheck: 'اجرای بررسی زنده و تعاملی',
+    viewApp: (name) => `صفحه ${name} در مینی‌بازار`,
+    disclaimer: 'این نتیجه بر اساس بررسی‌های خودکار مینی‌بازار و داده‌های کاتالوگ در زمان ساخت صفحه است و تضمین امنیت نیست. همیشه پیش از پرداخت یا وصل کردن کیف پول، نام کاربری دقیق ربات را با صفحه اپ در مینی‌بازار تطبیق دهید و هرگز عبارت بازیابی یا کلید خصوصی کیف پول را در هیچ اپی وارد نکنید.',
+    catalogStatus: 'وضعیت در کاتالوگ مینی‌بازار',
+    listed: 'فهرست‌شده',
+    verifiedBadge: 'نشان تأیید مینی‌بازار',
+    yes: 'دارد',
+    no: 'ندارد',
+    greenCheck: 'تیک سبز امنیتی',
+    greenEarned: 'دارد — همه مراحل بررسی امنیتی را گذرانده است',
+    greenNotEarned: 'ندارد — هنوز همه مراحل بررسی امنیتی را نگذرانده است',
+    greenUnknown: 'وضعیت مراحل در داده فعلی ثبت نشده است؛ نتیجه زنده را با بررسی تعاملی ببینید',
+    riskScore: 'امتیاز ریسک بررسی کلاهبرداری',
+    username: 'نام کاربری تلگرام',
+    category: 'دسته‌بندی',
+    developer: 'توسعه‌دهنده',
+    similarChecks: 'بررسی امنیت مینی‌اپ‌های مشابه',
+    snapshotNote: 'آمار این بخش از داده کاتالوگ در زمان ساخت صفحه محاسبه شده است.',
+    appsListed: 'مینی‌اپ فهرست‌شده',
+    greenCount: 'اپ دارای تیک سبز امنیتی',
+    verifiedCount: 'اپ تأییدشده',
+    categoriesCount: 'دسته‌بندی',
+    screened: 'ثبت بررسی‌شده پیش از انتشار',
+    rejected: 'ثبت ردشده به‌دلیل الگوی کلاهبرداری',
+    checksRun: 'بررسی کلاهبرداری انجام‌شده',
+    reportsConfirmed: 'گزارش کلاهبرداری تأییدشده',
+    totalUsers: 'مجموع کاربران ماهانه اپ‌ها',
+    iranApps: 'اپ ساخته‌شده در ایران',
+    globalApps: 'اپ جهانی دارای پشتیبانی فارسی یا عربی',
+    wishlistTitle: 'علاقه‌مندی‌های من | مینی‌بازار',
+    searchTitle: 'جستجوی مینی‌اپ | مینی‌بازار',
+  },
+  ar: {
+    charts: 'جداول الأفضل',
+    chartsTitle: 'جداول أفضل تطبيقات تيليغرام المصغّرة | ميني بازار',
+    chartsH1: 'جداول أفضل تطبيقات تيليغرام المصغّرة',
+    chartsDesc: (n) => `ترتيب حيّ لـ ${n} تطبيقًا مصغّرًا بالفارسية في تيليغرام في ميني بازار: الأفضل عمومًا وأفضل كل تصنيف والتطبيقات الحاصلة على العلامة الخضراء الأمنية.`,
+    chartsIntro: 'تعرض جداول ميني بازار ترتيب تطبيقات تيليغرام المصغّرة بالفارسية. تُحسب مرتبة كل تطبيق من حالة توثيقه في ميني بازار وتقييم آراء المستخدمين وأصوات مجتمع ميني بازار. المرتبة العالية علامة شعبية وسجلّ أفضل، لكنها ليست ضمانًا للأمان؛ شاهد نتيجة فحص أمان كل تطبيق قبل الدفع أو ربط محفظتك.',
+    topOverall: 'أفضل ١٠ تطبيقات مصغّرة في تيليغرام',
+    byCategory: 'الأفضل في كل تصنيف',
+    greenList: 'التطبيقات الحاصلة على العلامة الخضراء الأمنية',
+    verifiedList: 'تطبيقات ميني بازار الموثّقة',
+    mostUsers: 'التطبيقات الأكثر مستخدمين (شهريًا)',
+    methodology: 'منهجية الترتيب',
+    methodologyP: 'تتكوّن درجة الترتيب من ثلاثة عوامل: شارة توثيق ميني بازار، ومتوسط تقييم آراء المستخدمين المعتمدة، وعدد أصوات المجتمع. يُعاد حساب الجدول مع كل تحديث لبيانات الكتالوج. مواضع الترقية المدفوعة (الواجهة وأعلى التصنيف) منفصلة عن هذا الترتيب ولا تغيّر ترتيب الجدول.',
+    faqHeading: 'أسئلة شائعة',
+    trust: 'الثقة والأمان',
+    trustTitle: 'الثقة والأمان في ميني بازار؛ كيف تُفحص التطبيقات؟ | ميني بازار',
+    trustH1: 'الثقة والأمان في ميني بازار',
+    trustDesc: 'كيف يفحص ميني بازار تطبيقات تيليغرام المصغّرة قبل النشر؟ مراحل العلامة الخضراء الأمنية والرفض الآلي للاحتيال وبرمجيات السرقة وتقارير المستخدمين وإحصاءات الفحص الحيّة.',
+    developers: 'المطوّرون',
+    developersTitle: 'مطوّرو تطبيقات تيليغرام المصغّرة في ميني بازار | ميني بازار',
+    developersH1: 'مطوّرو ميني بازار',
+    developersDesc: (n) => `قائمة ${n} مطوّرًا لتطبيقات تيليغرام المصغّرة والبوتات في ميني بازار، مع التطبيقات المنشورة لكل مطوّر.`,
+    devApps: (name) => `تطبيقات ${name} المصغّرة`,
+    devIntro: (name, n) => `نشر ${name} ${n} تطبيقًا مصغّرًا وبوتًا في تيليغرام على ميني بازار. اجتازت جميع التطبيقات التالية مراجعة ميني بازار الأمنية قبل النشر؛ ويمكنك مشاهدة نتيجة فحص أمان كل تطبيق وعلامته الخضراء على حدة.`,
+    scamCheck: 'فحص الاحتيال',
+    checkTitle: (name) => `هل ${name} آمن؟ فحص الاحتيال ودرجة الخطر | ميني بازار`,
+    checkH1: (name) => `هل ${name} آمن؟`,
+    checkDesc: (name, verdict) => `فحص أمان ${name} في ميني بازار: ${verdict} نتيجة مراحل العلامة الخضراء الأمنية ودرجة الخطر ونصائح قبل الدفع أو ربط المحفظة.`,
+    verdictHeading: 'نتيجة فحص الأمان',
+    stepsHeading: 'مراحل الفحص الأمني (العلامة الخضراء)',
+    passed: 'اجتاز',
+    failed: 'لم يجتز',
+    runLiveCheck: 'تشغيل الفحص الحيّ والتفاعلي',
+    viewApp: (name) => `صفحة ${name} في ميني بازار`,
+    disclaimer: 'تستند هذه النتيجة إلى فحوص ميني بازار الآلية وبيانات الكتالوج وقت بناء الصفحة، وليست ضمانًا للأمان. طابِق دائمًا اسم مستخدم البوت الدقيق مع صفحة التطبيق في ميني بازار قبل الدفع أو ربط محفظتك، ولا تُدخل عبارة استرداد محفظتك أو مفتاحها الخاص في أي تطبيق أبدًا.',
+    catalogStatus: 'الحالة في كتالوج ميني بازار',
+    listed: 'مدرج',
+    verifiedBadge: 'شارة توثيق ميني بازار',
+    yes: 'نعم',
+    no: 'لا',
+    greenCheck: 'العلامة الخضراء الأمنية',
+    greenEarned: 'يحملها — اجتاز جميع مراحل الفحص الأمني',
+    greenNotEarned: 'لا يحملها — لم يجتز بعد جميع مراحل الفحص الأمني',
+    greenUnknown: 'حالة المراحل غير مسجّلة في البيانات الحالية؛ شاهد النتيجة الحيّة بالفحص التفاعلي',
+    riskScore: 'درجة خطر فحص الاحتيال',
+    username: 'اسم مستخدم تيليغرام',
+    category: 'التصنيف',
+    developer: 'المطوّر',
+    similarChecks: 'فحص أمان تطبيقات مصغّرة مشابهة',
+    snapshotNote: 'حُسبت إحصاءات هذا القسم من بيانات الكتالوج وقت بناء الصفحة.',
+    appsListed: 'تطبيقًا مصغّرًا مدرجًا',
+    greenCount: 'تطبيقًا يحمل العلامة الخضراء الأمنية',
+    verifiedCount: 'تطبيقًا موثّقًا',
+    categoriesCount: 'تصنيفًا',
+    screened: 'إضافة فُحصت قبل النشر',
+    rejected: 'إضافة رُفضت لنمط احتيال',
+    checksRun: 'فحص احتيال أُجري',
+    reportsConfirmed: 'تقرير احتيال مؤكّد',
+    totalUsers: 'إجمالي المستخدمين شهريًا',
+    iranApps: 'تطبيقًا مصنوعًا في إيران',
+    globalApps: 'تطبيقًا عالميًا يدعم الفارسية أو العربية',
+    wishlistTitle: 'قائمتي | ميني بازار',
+    searchTitle: 'بحث التطبيقات المصغّرة | ميني بازار',
+  },
+  en: {
+    charts: 'Charts',
+    chartsTitle: 'Top Telegram Mini Apps Charts | MiniBazaar',
+    chartsH1: 'Top Telegram Mini Apps charts',
+    chartsDesc: (n) => `Live rankings of ${n} Persian Telegram Mini Apps on MiniBazaar: the overall top 10, the best in every category, and apps holding the security green check.`,
+    chartsIntro: 'The MiniBazaar charts rank Persian Telegram Mini Apps. Each app’s position is computed from its MiniBazaar verification status, user review ratings, and MiniBazaar community votes. A high chart position signals popularity and a stronger record, but it is not a safety guarantee; check each app’s safety-check result before paying or connecting a wallet.',
+    topOverall: 'Top 10 Telegram Mini Apps',
+    byCategory: 'Best in each category',
+    greenList: 'Apps holding the security green check',
+    verifiedList: 'MiniBazaar-verified apps',
+    mostUsers: 'Most monthly users',
+    methodology: 'Ranking methodology',
+    methodologyP: 'The ranking score combines three factors: the MiniBazaar verified badge, the average of approved user review ratings, and the number of community votes. The chart is recomputed with every catalog data refresh. Paid promotion slots (homepage showcase and category-top) are separate from this ranking and do not change chart order.',
+    faqHeading: 'Frequently asked questions',
+    trust: 'Trust & safety',
+    trustTitle: 'Trust & Safety on MiniBazaar — How Apps Are Screened | MiniBazaar',
+    trustH1: 'Trust & safety on MiniBazaar',
+    trustDesc: 'How MiniBazaar screens Telegram Mini Apps before listing: the security green-check steps, automatic scam and drainer rejection, user reports, and live screening statistics.',
+    developers: 'Developers',
+    developersTitle: 'Telegram Mini App Developers on MiniBazaar | MiniBazaar',
+    developersH1: 'MiniBazaar developers',
+    developersDesc: (n) => `The ${n} Telegram Mini App and bot developers listed on MiniBazaar, with every app each developer has published.`,
+    devApps: (name) => `Mini Apps by ${name}`,
+    devIntro: (name, n) => `${name} has published ${n} Telegram Mini Apps and bots on MiniBazaar. Every app below passed MiniBazaar’s security review before listing; you can open each app’s individual safety-check result and green-check status.`,
+    scamCheck: 'Scam check',
+    checkTitle: (name) => `Is ${name} safe? Scam check & risk score | MiniBazaar`,
+    checkH1: (name) => `Is ${name} safe?`,
+    checkDesc: (name, verdict) => `${name} safety check on MiniBazaar: ${verdict} Security green-check steps, risk score, and what to verify before paying or connecting a wallet.`,
+    verdictHeading: 'Safety-check result',
+    stepsHeading: 'Security check steps (green check)',
+    passed: 'Passed',
+    failed: 'Not passed',
+    runLiveCheck: 'Run the live interactive check',
+    viewApp: (name) => `${name} on MiniBazaar`,
+    disclaimer: 'This result is based on MiniBazaar’s automated checks and catalog data at page build time and is not a safety guarantee. Always match the bot’s exact username against its MiniBazaar app page before paying or connecting a wallet, and never enter your wallet recovery phrase or private key in any app.',
+    catalogStatus: 'MiniBazaar catalog status',
+    listed: 'Listed',
+    verifiedBadge: 'MiniBazaar verified badge',
+    yes: 'Yes',
+    no: 'No',
+    greenCheck: 'Security green check',
+    greenEarned: 'Earned — passed every security step',
+    greenNotEarned: 'Not earned — has not passed every security step yet',
+    greenUnknown: 'Step results are not in the current data snapshot; run the interactive check for the live verdict',
+    riskScore: 'Scam-check risk score',
+    username: 'Telegram username',
+    category: 'Category',
+    developer: 'Developer',
+    similarChecks: 'Safety checks for similar Mini Apps',
+    snapshotNote: 'The counters in this section are computed from catalog data at page build time.',
+    appsListed: 'Mini Apps listed',
+    greenCount: 'apps holding the security green check',
+    verifiedCount: 'verified apps',
+    categoriesCount: 'categories',
+    screened: 'submissions screened before listing',
+    rejected: 'submissions rejected for scam patterns',
+    checksRun: 'scam checks run',
+    reportsConfirmed: 'confirmed scam reports',
+    totalUsers: 'combined monthly users',
+    iranApps: 'apps made in Iran',
+    globalApps: 'global apps with Persian or Arabic support',
+    wishlistTitle: 'My wishlist | MiniBazaar',
+    searchTitle: 'Search Mini Apps | MiniBazaar',
+  },
+};
+
+function chartsFaqs(locale) {
+  const c = COPY[locale];
+  if (locale === 'fa') {
+    return [
+      { q: 'رتبه‌بندی جدول برترین‌ها چطور محاسبه می‌شود؟', a: 'رتبه هر اپ از نشان تأیید مینی‌بازار، میانگین امتیاز نظرهای تأییدشده کاربران و تعداد رأی‌های جامعه مینی‌بازار ساخته می‌شود و با هر به‌روزرسانی داده کاتالوگ دوباره محاسبه می‌شود.' },
+      { q: 'اپ اول جدول یعنی حتماً امن است؟', a: 'نه. رتبه بالا نشانه محبوبیت و سابقه بهتر در مینی‌بازار است، نه تضمین امنیت. پیش از پرداخت یا وصل کردن کیف پول، نتیجه بررسی امنیت همان اپ و تیک سبز امنیتی‌اش را ببینید و نام کاربری ربات را دقیق تطبیق دهید.' },
+      { q: 'تیک سبز امنیتی در جدول چه معنایی دارد؟', a: 'اپی تیک سبز امنیتی می‌گیرد که همه مراحل بررسی امنیتی مینی‌بازار را بگذراند: لینک رسمی تلگرام، متن معرفی بدون نشانه کلاهبرداری، تأیید وجود ربات با API تلگرام، نبود گزارش کلاهبرداری تأییدشده، نبود جعل هویت و اسکرین‌شات‌های قابل بررسی.' },
+      { q: 'چطور اپ من وارد جدول برترین‌ها می‌شود؟', a: 'اپ را رایگان در مینی‌بازار ثبت کنید؛ پس از بررسی امنیتی و انتشار، اپ شما در رتبه‌بندی قرار می‌گیرد و با نظر و رأی کاربران و گرفتن نشان تأیید و تیک سبز، رتبه‌اش بهتر می‌شود.' },
+    ];
+  }
+  if (locale === 'ar') {
+    return [
+      { q: 'كيف يُحسب ترتيب جداول الأفضل؟', a: 'تتكوّن مرتبة كل تطبيق من شارة توثيق ميني بازار ومتوسط تقييم آراء المستخدمين المعتمدة وعدد أصوات مجتمع ميني بازار، ويُعاد حسابها مع كل تحديث لبيانات الكتالوج.' },
+      { q: 'هل التطبيق الأول في الجدول آمن حتمًا؟', a: 'لا. المرتبة العالية علامة شعبية وسجلّ أفضل في ميني بازار، لا ضمان أمان. قبل الدفع أو ربط محفظتك، شاهد نتيجة فحص أمان التطبيق نفسه وعلامته الخضراء الأمنية وطابِق اسم مستخدم البوت بدقّة.' },
+      { q: 'ماذا تعني العلامة الخضراء الأمنية في الجدول؟', a: 'يحصل التطبيق على العلامة الخضراء الأمنية عندما يجتاز جميع مراحل فحص ميني بازار الأمني: رابط تيليغرام الرسمي، ونص تعريف خالٍ من مؤشرات الاحتيال، وتأكيد وجود البوت عبر واجهة تيليغرام، وغياب تقارير الاحتيال المؤكّدة، وغياب انتحال الهوية، ولقطات شاشة قابلة للفحص.' },
+      { q: 'كيف يدخل تطبيقي جداول الأفضل؟', a: 'أضِف تطبيقك مجانًا إلى ميني بازار؛ وبعد المراجعة الأمنية والنشر يدخل الترتيب، وتتحسّن مرتبته مع آراء المستخدمين وأصواتهم والحصول على شارة التوثيق والعلامة الخضراء.' },
+    ];
+  }
+  return [
+    { q: 'How is the chart ranking calculated?', a: 'Each app’s position combines its MiniBazaar verified badge, the average of its approved user review ratings, and its number of MiniBazaar community votes. The chart is recomputed with every catalog data refresh.' },
+    { q: 'Does the #1 app on the chart mean it is definitely safe?', a: 'No. A high chart position signals popularity and a stronger MiniBazaar record, not a safety guarantee. Before paying or connecting a wallet, open that app’s safety-check result and green-check status and match the bot’s exact username.' },
+    { q: 'What does the security green check mean on the charts?', a: 'An app earns the security green check only when it passes every MiniBazaar security step: an official Telegram link for exactly that username, listing text free of scam signals, bot existence confirmed via the Telegram Bot API, no confirmed scam reports, no impersonation, and auditable screenshots.' },
+    { q: 'How can my app appear in the charts?', a: 'List your app on MiniBazaar for free; after the security review and publication it enters the ranking, and its position improves with user reviews and votes and by earning the verified badge and the green check.' },
+  ];
+}
+
+function trustFaqs(locale) {
+  if (locale === 'fa') {
+    return [
+      { q: 'مینی‌بازار چطور اپ‌ها را پیش از انتشار بررسی می‌کند؟', a: 'هر ثبت پیش از انتشار از بررسی امنیتی عبور می‌کند: متن معرفی از نظر الگوهای کلاهبرداری و درینر اسکن می‌شود، لینک و نام کاربری با قواعد رسمی تلگرام تطبیق داده می‌شود، وجود ربات با API رسمی تلگرام تأیید می‌شود و در پایان تأیید دستی انجام می‌شود. ثبت‌هایی با الگوی سخت کلاهبرداری به‌صورت خودکار رد می‌شوند.' },
+      { q: 'تیک سبز امنیتی چیست و چطور صادر می‌شود؟', a: 'تیک سبز امنیتی نشان می‌دهد اپ هر شش مرحله بررسی امنیتی را گذرانده است: لینک رسمی تلگرام برای دقیقاً همان نام کاربری، متن معرفی بدون نشانه کلاهبرداری، تأیید وجود ربات با API تلگرام، نبود گزارش کلاهبرداری تأییدشده، جعل هویت نکردن اپ یا برند دیگر و اسکرین‌شات‌های امن و قابل بررسی. وضعیت تیک سبز از داده زنده محاسبه می‌شود؛ یک گزارش تأییدشده آن را فوراً برمی‌دارد.' },
+      { q: 'چه چیزی باعث رد یا حذف یک اپ می‌شود؟', a: 'درخواست عبارت بازیابی یا کلید خصوصی، الگوهای درینر، وعده سود تضمینی، جعل هویت اپ یا برند دیگر و گزارش کلاهبرداری تأییدشده باعث رد ثبت یا حذف اپ منتشرشده می‌شود.' },
+      { q: 'آیا بررسی مینی‌بازار امنیت اپ را تضمین می‌کند؟', a: 'نه. بررسی‌ها خودکار و مبتنی بر داده‌های موجودند و ریسک را کم می‌کنند، اما هیچ بررسی‌ای نمی‌تواند امنیت آینده یک اپ را تضمین کند. همیشه پیش از پرداخت یا وصل کردن کیف پول نام کاربری دقیق ربات را با صفحه اپ تطبیق دهید و هرگز عبارت بازیابی کیف پول را وارد نکنید.' },
+      { q: 'چطور یک کلاهبرداری را گزارش دهم؟', a: 'در صفحه بررسی کلاهبرداری مینی‌بازار، نام کاربری حساب مشکوک را جستجو و گزارش ثبت کنید. گزارش‌ها خصوصی بررسی می‌شوند و فقط گزارش تأییدشده به فهرست هشدارها اضافه می‌شود و امتیاز ریسک آن نام کاربری را ۱۰۰ می‌کند.' },
+    ];
+  }
+  if (locale === 'ar') {
+    return [
+      { q: 'كيف يفحص ميني بازار التطبيقات قبل النشر؟', a: 'تجتاز كل إضافة مراجعة أمنية قبل النشر: يُفحص نص التعريف بحثًا عن أنماط الاحتيال وبرمجيات السرقة، ويُطابَق الرابط واسم المستخدم مع قواعد تيليغرام الرسمية، ويُؤكَّد وجود البوت عبر واجهة تيليغرام الرسمية، ثم يأتي الاعتماد اليدوي. تُرفض الإضافات ذات أنماط الاحتيال الصريحة آليًا.' },
+      { q: 'ما العلامة الخضراء الأمنية وكيف تصدر؟', a: 'تعني العلامة الخضراء الأمنية أن التطبيق اجتاز مراحل الفحص الأمني الستّ كلّها: رابط تيليغرام رسمي لاسم المستخدم هذا بالضبط، ونص تعريف خالٍ من مؤشرات الاحتيال، وتأكيد وجود البوت عبر واجهة تيليغرام، وغياب تقارير الاحتيال المؤكّدة، وعدم انتحال تطبيق أو علامة أخرى، ولقطات شاشة آمنة قابلة للفحص. تُحسب حالة العلامة من البيانات الحيّة؛ وتقرير مؤكّد واحد يزيلها فورًا.' },
+      { q: 'ما الذي يسبّب رفض تطبيق أو إزالته؟', a: 'طلب عبارة الاسترداد أو المفتاح الخاص، وأنماط السرقة، ووعد الربح المضمون، وانتحال تطبيق أو علامة أخرى، وتقرير احتيال مؤكّد — كلّها تسبّب رفض الإضافة أو إزالة التطبيق المنشور.' },
+      { q: 'هل يضمن فحص ميني بازار أمان التطبيق؟', a: 'لا. الفحوص آلية وتستند إلى البيانات المتاحة وتقلّل الخطر، لكن لا فحص يستطيع ضمان أمان تطبيق في المستقبل. طابِق دائمًا اسم مستخدم البوت الدقيق مع صفحة التطبيق قبل الدفع أو ربط محفظتك، ولا تُدخل عبارة استرداد محفظتك أبدًا.' },
+      { q: 'كيف أبلّغ عن احتيال؟', a: 'في صفحة فحص الاحتيال في ميني بازار، ابحث عن اسم مستخدم الحساب المشبوه وسجّل تقريرًا. تُراجع التقارير بشكل خاص، ويُضاف التقرير المعتمد فقط إلى قائمة التحذيرات ويجعل درجة خطر ذلك الاسم ١٠٠.' },
+    ];
+  }
+  return [
+    { q: 'How does MiniBazaar screen apps before listing?', a: 'Every submission passes a security review before publication: the listing text is scanned for scam and drainer patterns, the link and username are validated against official Telegram rules, the bot’s existence is confirmed via the official Telegram Bot API, and a manual approval follows. Submissions with hard scam patterns are rejected automatically.' },
+    { q: 'What is the security green check and how is it earned?', a: 'The security green check means an app passed all six security steps: an official Telegram link for exactly that username, listing text free of scam signals, bot existence confirmed via the Telegram Bot API, no confirmed scam reports, no impersonation of another app or brand, and safe, auditable screenshots. Green-check status is computed from live data; one confirmed scam report removes it immediately.' },
+    { q: 'What gets an app rejected or removed?', a: 'Recovery-phrase or private-key requests, drainer patterns, guaranteed-profit promises, impersonation of another app or brand, and a confirmed scam report all cause a submission to be rejected or a listed app to be removed.' },
+    { q: 'Does MiniBazaar screening guarantee an app is safe?', a: 'No. The checks are automated and based on available data; they reduce risk, but no screening can guarantee an app’s future behavior. Always match the bot’s exact username against its app page before paying or connecting a wallet, and never enter your wallet recovery phrase.' },
+    { q: 'How do I report a scam?', a: 'On the MiniBazaar scam-check page, look up the suspicious username and file a report. Reports are reviewed privately; only an approved report joins the warnings list, and it sets that username’s risk score to 100.' },
+  ];
+}
+
+/** Check-page FAQ composed from the app’s real check data. */
+function checkFaqs(locale, app) {
+  const name = appDisplayName(app, locale);
+  const sec = securityOf(app);
+  const passedSteps = sec ? sec.steps.filter((step) => step.passed) : [];
+  const failedSteps = sec ? sec.steps.filter((step) => !step.passed) : [];
+  const stepNames = (steps) => steps.map((step) => gt(locale, `security.step.${step.key}`)).join('؛ ');
+  const score = app.scamCheck?.score;
+  const levelKey = app.scamCheck?.level === 'confirmed-scam' ? 'confirmed' : app.scamCheck?.level;
+  const levelLabel = levelKey ? gt(locale, `scam.level.${levelKey}`) : '';
+  if (locale === 'fa') {
+    const verdict = sec
+      ? `${name} (@${app.username}) در مینی‌بازار فهرست شده و ${faNumber(passedSteps.length)} از ${faNumber(sec.steps.length)} بررسی امنیتی خودکار را گذرانده است: ${stepNames(passedSteps)}.${failedSteps.length ? ` مراحلی که نگذرانده است: ${stepNames(failedSteps)}.` : ''}${score != null ? ` امتیاز ریسک بررسی کلاهبرداری آن ${faNumber(score)} از ۱۰۰ است (${levelLabel}).` : ''} بررسی‌های خودکار ریسک را کم می‌کنند اما تضمین امنیت نیستند؛ همیشه پیش از پرداخت یا وصل کردن کیف پول، نام کاربری دقیق ربات را با صفحه اپ در مینی‌بازار تطبیق دهید.`
+      : `${name} (@${app.username}) در مینی‌بازار فهرست شده است و نشان تأیید مینی‌بازار را ${app.verified ? 'دارد' : 'ندارد'}. نتیجه مراحل تیک سبز امنیتی از داده زنده محاسبه می‌شود؛ برای دیدن نتیجه فعلی، بررسی تعاملی را اجرا کنید. بررسی‌های خودکار ریسک را کم می‌کنند اما تضمین امنیت نیستند؛ همیشه پیش از پرداخت یا وصل کردن کیف پول، نام کاربری دقیق ربات را با صفحه اپ در مینی‌بازار تطبیق دهید.`;
+    return [
+      { q: `آیا ${name} امن است؟`, a: verdict },
+      { q: 'تیک سبز امنیتی یعنی چه؟', a: `اپی تیک سبز امنیتی می‌گیرد که هر شش مرحله بررسی امنیتی مینی‌بازار را بگذراند: ${SECURITY_STEP_KEYS.map((key) => gt('fa', `security.step.${key}`)).join('؛ ')}. ${sec ? (sec.greenCheck ? `${name} در حال حاضر تیک سبز امنیتی دارد.` : `${name} در حال حاضر تیک سبز امنیتی ندارد، چون همه مراحل را نگذرانده است.`) : ''} تیک سبز بر اساس بررسی‌های خودکار است و تضمین امنیت نیست.` },
+      { q: 'بررسی کلاهبرداری مینی‌بازار چطور کار می‌کند؟', a: 'ابزار بررسی کلاهبرداری نام کاربری ربات یا لینک مینی‌اپ را با فهرست اپ‌های مینی‌بازار، گزارش‌های کلاهبرداری تأییدشده و نام‌های برندهای شناخته‌شده مقایسه می‌کند و امتیاز ریسک ۰ تا ۱۰۰ با عوامل توضیح‌دهنده می‌دهد. سابقه اپ در مینی‌بازار و تیک سبز امتیاز را پایین می‌آورد و شباهت نزدیک به نام اپ یا برند دیگر آن را بالا می‌برد.' },
+      { q: `پیش از پرداخت در ${name} چه چیزی را بررسی کنم؟`, a: `نام کاربری دقیق ربات باید @${app.username} باشد؛ اپ را فقط از لینک رسمی صفحه ${name} در مینی‌بازار باز کنید، به نام‌های شبیه با یک حرف اضافه اعتماد نکنید و اگر اپ عبارت بازیابی یا کلید خصوصی خواست، فوراً خارج شوید.` },
+      { q: `اگر ${name} عبارت بازیابی کیف پول خواست چه کار کنم؟`, a: 'فوراً اپ را ببندید؛ هیچ مینی‌اپ سالمی عبارت بازیابی یا کلید خصوصی نمی‌خواهد. حساب را در تلگرام گزارش و بلاک کنید و در صفحه بررسی کلاهبرداری مینی‌بازار هم گزارش ثبت کنید تا بقیه کاربران هشدار بگیرند.' },
+    ];
+  }
+  if (locale === 'ar') {
+    const verdict = sec
+      ? `${name} (@${app.username}) مدرج في ميني بازار واجتاز ${arNumber(passedSteps.length)} من ${arNumber(sec.steps.length)} فحوص أمنية آلية: ${stepNames(passedSteps)}.${failedSteps.length ? ` المراحل التي لم يجتزها: ${stepNames(failedSteps)}.` : ''}${score != null ? ` درجة خطر فحص الاحتيال له ${arNumber(score)} من ١٠٠ (${levelLabel}).` : ''} الفحوص الآلية تقلّل الخطر لكنها ليست ضمانًا للأمان؛ طابِق دائمًا اسم مستخدم البوت الدقيق مع صفحة التطبيق في ميني بازار قبل الدفع أو ربط محفظتك.`
+      : `${name} (@${app.username}) مدرج في ميني بازار و${app.verified ? 'يحمل' : 'لا يحمل'} شارة توثيق ميني بازار. تُحسب نتيجة مراحل العلامة الخضراء الأمنية من البيانات الحيّة؛ شغّل الفحص التفاعلي لمشاهدة النتيجة الحالية. الفحوص الآلية تقلّل الخطر لكنها ليست ضمانًا للأمان؛ طابِق دائمًا اسم مستخدم البوت الدقيق مع صفحة التطبيق في ميني بازار قبل الدفع أو ربط محفظتك.`;
+    return [
+      { q: `هل ${name} آمن؟`, a: verdict },
+      { q: 'ماذا تعني العلامة الخضراء الأمنية؟', a: `يحصل التطبيق على العلامة الخضراء الأمنية عندما يجتاز مراحل فحص ميني بازار الأمني الستّ كلّها: ${SECURITY_STEP_KEYS.map((key) => gt('ar', `security.step.${key}`)).join('؛ ')}. ${sec ? (sec.greenCheck ? `${name} يحمل حاليًا العلامة الخضراء الأمنية.` : `${name} لا يحمل حاليًا العلامة الخضراء الأمنية لأنه لم يجتز جميع المراحل.`) : ''} العلامة الخضراء مبنية على فحوص آلية وليست ضمانًا للأمان.` },
+      { q: 'كيف يعمل فحص الاحتيال في ميني بازار؟', a: 'تقارن أداة فحص الاحتيال اسم مستخدم البوت أو رابط التطبيق المصغّر بقائمة تطبيقات ميني بازار وتقارير الاحتيال المؤكّدة وأسماء العلامات المعروفة، وتعطي درجة خطر من ٠ إلى ١٠٠ مع عوامل مفسّرة. سجلّ التطبيق في ميني بازار والعلامة الخضراء يخفضان الدرجة، والتشابه القريب مع اسم تطبيق أو علامة أخرى يرفعها.' },
+      { q: `ما الذي أتحقّق منه قبل الدفع في ${name}؟`, a: `يجب أن يكون اسم مستخدم البوت الدقيق @${app.username}؛ افتح التطبيق فقط من الرابط الرسمي في صفحة ${name} في ميني بازار، ولا تثق بالأسماء المشابهة مع حرف زائد، وإن طلب التطبيق عبارة الاسترداد أو المفتاح الخاص فاخرج فورًا.` },
+      { q: `ماذا أفعل إن طلب ${name} عبارة استرداد محفظتي؟`, a: 'أغلق التطبيق فورًا؛ لا يطلب أي تطبيق مصغّر سليم عبارة الاسترداد أو المفتاح الخاص. أبلغ عن الحساب في تيليغرام واحظره، وسجّل تقريرًا أيضًا في صفحة فحص الاحتيال في ميني بازار ليُحذَّر بقية المستخدمين.' },
+    ];
+  }
+  const verdict = sec
+    ? `${name} (@${app.username}) is listed on MiniBazaar and passed ${passedSteps.length} of ${sec.steps.length} automated security checks: ${stepNames(passedSteps).replaceAll('؛ ', '; ')}.${failedSteps.length ? ` Checks it has not passed: ${stepNames(failedSteps).replaceAll('؛ ', '; ')}.` : ''}${score != null ? ` Its scam-check risk score is ${score} out of 100 (${levelLabel}).` : ''} Automated checks reduce risk but never guarantee safety; always match the bot’s exact username against its MiniBazaar app page before paying or connecting a wallet.`
+    : `${name} (@${app.username}) is listed on MiniBazaar and ${app.verified ? 'holds' : 'does not hold'} the MiniBazaar verified badge. Its green-check step results are computed from live data; run the interactive check for the current verdict. Automated checks reduce risk but never guarantee safety; always match the bot’s exact username against its MiniBazaar app page before paying or connecting a wallet.`;
+  return [
+    { q: `Is ${name} safe?`, a: verdict },
+    { q: 'What does the security green check mean?', a: `An app earns the security green check only when it passes all six MiniBazaar security steps: ${SECURITY_STEP_KEYS.map((key) => gt('en', `security.step.${key}`)).join('; ')}. ${sec ? (sec.greenCheck ? `${name} currently holds the security green check.` : `${name} does not currently hold the security green check, because it has not passed every step.`) : ''} The green check is based on automated checks and is not a safety guarantee.` },
+    { q: 'How does the MiniBazaar scam check work?', a: 'The scam-check tool compares a bot username or Mini App link against the MiniBazaar catalog, confirmed scam reports, and well-known brand usernames, and returns a risk score from 0 to 100 with explainable factors. The app’s MiniBazaar record and green check lower the score, while a close-but-not-exact match with another app or brand raises it.' },
+    { q: `What should I verify before paying in ${name}?`, a: `The bot’s exact username must be @${app.username}; open the app only from the official link on the ${name} MiniBazaar page, do not trust look-alike names with one extra letter, and leave immediately if the app asks for a recovery phrase or private key.` },
+    { q: `What if ${name} asks for my wallet recovery phrase?`, a: 'Close the app immediately; no legitimate Mini App ever asks for a recovery phrase or private key. Report and block the account in Telegram, and file a report on the MiniBazaar scam-check page so other users are warned.' },
+  ];
+}
+
+function rankedListItems(list, locale) {
+  return list.map((app) => appListItem(app, locale)).join('\n');
+}
+
+for (const locale of ['fa', 'ar', 'en']) {
+  const c = COPY[locale];
+  const prefix = localePrefix(locale);
+  const num = NUM[locale];
+  const brand = BRAND[locale];
+  const homePath = HOME_PATH[locale];
+  const ranked = rankedApps();
+  const top10 = ranked.slice(0, 10);
+  const greenApps = apps.filter((app) => securityOf(app)?.greenCheck);
+  const verifiedApps = apps.filter((app) => app.verified);
+  const trustList = greenApps.length ? greenApps : verifiedApps;
+  const mostUsers = [...apps].sort((a, b) => (b.monthlyUsers || 0) - (a.monthlyUsers || 0)).slice(0, 5);
+  const chartsFaq = chartsFaqs(locale);
+
+  /* ---- /charts ---- */
+  const chartsPath = `${prefix}/charts`;
+  const chartsBody = `
+${breadcrumbNav([{ name: brand, path: homePath }, { name: c.charts, path: chartsPath }], locale)}
+<h1>${esc(c.chartsH1)}</h1>
+<p>${esc(c.chartsIntro)}</p>
+<h2>${esc(c.topOverall)}</h2>
+<ol>
+${rankedListItems(top10, locale)}
+</ol>
+<h2>${esc(c.byCategory)}</h2>
+${categories
+  .map((cat) => {
+    const list = ranked.filter((app) => app.category === cat.name).slice(0, 5);
+    if (!list.length) return '';
+    return `<h3><a href="${prefix}/category/${cat.slug}">${esc(categoryDisplayName(cat, locale))}</a></h3>\n<ol>\n${rankedListItems(list, locale)}\n</ol>`;
+  })
+  .join('\n')}
+<h2>${esc(greenApps.length ? c.greenList : c.verifiedList)}</h2>
+<ul>
+${rankedListItems(trustList, locale)}
+</ul>
+<h2>${esc(c.mostUsers)}</h2>
+<ol>
+${mostUsers.map((app) => `<li><a href="${prefix}/app/${app.slug}"><strong>${esc(appDisplayName(app, locale))}</strong></a> — ${num(app.monthlyUsers)}</li>`).join('\n')}
+</ol>
+<h2>${esc(c.methodology)}</h2>
+<p>${esc(c.methodologyP)}</p>
+${faqBody(locale, chartsFaq, c.faqHeading)}
+<p><a href="${prefix}/browse">${locale === 'ar' ? 'جميع التطبيقات المصغّرة' : locale === 'en' ? 'All Mini Apps' : 'همه مینی‌اپ‌ها'}</a> · <a href="${prefix}/scam-check">${esc(c.scamCheck)}</a> · <a href="${prefix}/trust">${esc(c.trust)}</a> · <a href="${homePath}">${esc(brand)}</a></p>`;
+  writeShell(
+    chartsPath,
+    buildShell({
+      path: chartsPath,
+      locale,
+      title: c.chartsTitle,
+      description: c.chartsDesc(num(apps.length)),
+      body: chartsBody,
+      jsonLd: [
+        itemList(c.topOverall, top10, chartsPath, locale),
+        faqPageLd(locale, chartsFaq),
+        breadcrumbs([{ name: brand, path: homePath }, { name: c.charts, path: chartsPath }]),
+      ],
+    }),
+  );
+
+  /* ---- /check/<slug> per catalog app ---- */
+  for (const app of apps) {
+    const name = appDisplayName(app, locale);
+    const cat = categoryByName.get(app.category);
+    const catPath = cat ? `${prefix}/category/${cat.slug}` : `${prefix}/browse`;
+    const path = `${prefix}/check/${app.slug}`;
+    const sec = securityOf(app);
+    const passedCount = sec ? sec.steps.filter((step) => step.passed).length : 0;
+    const score = app.scamCheck?.score;
+    const levelKey = app.scamCheck?.level === 'confirmed-scam' ? 'confirmed' : app.scamCheck?.level;
+    const levelLabel = levelKey ? gt(locale, `scam.level.${levelKey}`) : '';
+    const verdictShort = sec
+      ? locale === 'fa'
+        ? `${faNumber(passedCount)} از ${faNumber(sec.steps.length)} بررسی امنیتی خودکار را گذرانده است${sec.greenCheck ? ' و تیک سبز امنیتی دارد' : ' و تیک سبز امنیتی ندارد'}.`
+        : locale === 'ar'
+          ? `اجتاز ${arNumber(passedCount)} من ${arNumber(sec.steps.length)} فحوص أمنية آلية${sec.greenCheck ? ' ويحمل العلامة الخضراء الأمنية' : ' ولا يحمل العلامة الخضراء الأمنية'}.`
+          : `Passed ${passedCount} of ${sec.steps.length} automated security checks${sec.greenCheck ? ' and holds the security green check' : ' and does not hold the security green check'}.`
+      : locale === 'fa'
+        ? 'در کاتالوگ مینی‌بازار فهرست شده است؛ نتیجه زنده مراحل امنیتی را با بررسی تعاملی ببینید.'
+        : locale === 'ar'
+          ? 'مدرج في كتالوج ميني بازار؛ شاهد نتيجة مراحل الأمان الحيّة بالفحص التفاعلي.'
+          : 'Listed in the MiniBazaar catalog; run the interactive check for the live security-step verdict.';
+    const stepsBody = sec
+      ? `<h2>${esc(c.stepsHeading)}</h2>\n<ul>\n${sec.steps.map((step) => `<li>${step.passed ? '✓' : '✗'} ${esc(gt(locale, `security.step.${step.key}`))} — ${step.passed ? esc(c.passed) : esc(c.failed)}</li>`).join('\n')}\n</ul>`
+      : `<h2>${esc(c.stepsHeading)}</h2>\n<ul>\n${SECURITY_STEP_KEYS.map((key) => `<li>${esc(gt(locale, `security.step.${key}`))}</li>`).join('\n')}\n</ul>\n<p>${esc(c.greenUnknown)}.</p>`;
+    const similar = relatedApps(app).slice(0, 3);
+    const faqs = checkFaqs(locale, app);
+    const body = `
+${breadcrumbNav([
+  { name: brand, path: homePath },
+  { name: c.scamCheck, path: `${prefix}/scam-check` },
+  { name, path },
+], locale)}
+<h1>${esc(c.checkH1(name))}</h1>
+<p>${esc(verdictShort)}</p>
+<h2>${esc(c.verdictHeading)}</h2>
+<dl>
+<dt>${esc(c.catalogStatus)}</dt><dd>${esc(c.listed)} — <a href="${prefix}/app/${app.slug}">${esc(c.viewApp(name))}</a></dd>
+<dt>${esc(c.username)}</dt><dd>@${esc(app.username)}</dd>
+<dt>${esc(c.verifiedBadge)}</dt><dd>${app.verified ? esc(c.yes) : esc(c.no)}</dd>
+<dt>${esc(c.greenCheck)}</dt><dd>${sec ? (sec.greenCheck ? esc(c.greenEarned) : esc(c.greenNotEarned)) : esc(c.greenUnknown)}</dd>
+${score != null ? `<dt>${esc(c.riskScore)}</dt><dd>${num(score)} / 100 (${esc(levelLabel)})</dd>` : ''}
+<dt>${esc(c.category)}</dt><dd><a href="${catPath}">${esc(categoryDisplayName(cat, locale))}</a></dd>
+${app.developer ? `<dt>${esc(c.developer)}</dt><dd><a href="${prefix}/developer/${developerSlugOf(app)}">${esc(app.developer)}</a></dd>` : ''}
+${app.reviewCount > 0 && app.reviewAverage ? `<dt>${locale === 'ar' ? 'تقييم المستخدمين' : locale === 'en' ? 'User rating' : 'امتیاز کاربران'}</dt><dd>${num(app.reviewAverage)} / 5 (${num(app.reviewCount)})</dd>` : ''}
+</dl>
+${stepsBody}
+<p>${esc(app.shortFa)}</p>
+<p><a href="${prefix}/app/${app.slug}">${esc(c.viewApp(name))}</a> · <a href="${prefix}/scam-check">${esc(c.runLiveCheck)}</a> · <a href="${catPath}">${esc(categoryDisplayName(cat, locale))}</a></p>
+<p>${esc(c.disclaimer)}</p>
+${faqBody(locale, faqs, c.faqHeading)}
+<h2>${esc(c.similarChecks)}</h2>
+<ul>
+${similar.map((rel) => `<li><a href="${prefix}/check/${rel.slug}">${esc(c.checkH1(appDisplayName(rel, locale)))}</a> — <a href="${prefix}/app/${rel.slug}">${esc(appDisplayName(rel, locale))}</a></li>`).join('\n')}
+</ul>
+<p><a href="${prefix}/trust">${esc(c.trust)}</a> · <a href="${prefix}/charts">${esc(c.charts)}</a> · <a href="${homePath}">${esc(brand)}</a></p>`;
+    writeShell(
+      path,
+      buildShell({
+        path,
+        locale,
+        title: c.checkTitle(name),
+        description: truncate(c.checkDesc(name, verdictShort), 160),
+        body,
+        ogType: 'article',
+        ogImage: app.screenshots?.length ? `${SITE}${app.screenshots[0]}` : OG_IMAGE,
+        jsonLd: [
+          appSchema(app, locale),
+          faqPageLd(locale, faqs),
+          breadcrumbs([
+            { name: brand, path: homePath },
+            { name: c.scamCheck, path: `${prefix}/scam-check` },
+            { name, path },
+          ]),
+        ],
+      }),
+    );
+  }
+
+  /* ---- /trust ---- */
+  const trustPath = `${prefix}/trust`;
+  const stats = data.trustStats || {};
+  const statValue = (...keys) => {
+    for (const key of keys) {
+      if (typeof stats[key] === 'number') return stats[key];
+    }
+    return null;
+  };
+  const screened = statValue('appsScreened', 'screened', 'submissionsScreened', 'totalSubmissions');
+  const rejected = statValue('scamsRejected', 'rejected', 'submissionsRejected', 'rejectedSubmissions');
+  const checksRun = statValue('checksRun', 'scamChecks', 'scamChecksRun', 'totalChecks');
+  const reportsConfirmed = statValue('reportsConfirmed', 'confirmedReports', 'scamReportsConfirmed');
+  const totalUsers = statValue('totalUsers');
+  const iranApps = statValue('iranApps');
+  const globalApps = statValue('globalApps');
+  const trustCounters = [
+    [c.appsListed, apps.length],
+    [c.categoriesCount, categories.length],
+    ...(greenApps.length ? [[c.greenCount, greenApps.length]] : []),
+    [c.verifiedCount, verifiedApps.length],
+    ...(totalUsers != null ? [[c.totalUsers, totalUsers]] : []),
+    ...(iranApps != null ? [[c.iranApps, iranApps]] : []),
+    ...(globalApps != null ? [[c.globalApps, globalApps]] : []),
+    ...(screened != null ? [[c.screened, screened]] : []),
+    ...(rejected != null ? [[c.rejected, rejected]] : []),
+    ...(checksRun != null ? [[c.checksRun, checksRun]] : []),
+    ...(reportsConfirmed != null ? [[c.reportsConfirmed, reportsConfirmed]] : []),
+  ];
+  const trustFaq = trustFaqs(locale);
+  const trustBody = `
+${breadcrumbNav([{ name: brand, path: homePath }, { name: c.trust, path: trustPath }], locale)}
+<h1>${esc(c.trustH1)}</h1>
+<p>${locale === 'fa' ? 'مینی‌بازار بازار مینی‌اپ برای کاربران ایرانی و عربی است و اعتماد، محصول اصلی آن است: هر مینی‌اپ و ربات پیش از انتشار از بررسی امنیتی عبور می‌کند، ثبت‌های دارای الگوی کلاهبرداری و درینر به‌صورت خودکار رد می‌شوند و تیک سبز امنیتی از داده زنده محاسبه می‌شود تا یک گزارش تأییدشده آن را فوراً بردارد. این صفحه روش بررسی، مراحل تیک سبز و آمار بازار را شفاف نشان می‌دهد.' : locale === 'ar' ? 'ميني بازار سوق التطبيقات المصغّرة للمستخدمين العرب والإيرانيين، والثقة هي منتجه الأساسي: يجتاز كل تطبيق مصغّر وبوت مراجعة أمنية قبل النشر، وتُرفض الإضافات ذات أنماط الاحتيال وبرمجيات السرقة آليًا، وتُحسب العلامة الخضراء الأمنية من البيانات الحيّة بحيث يزيلها تقرير مؤكّد واحد فورًا. تعرض هذه الصفحة منهجية الفحص ومراحل العلامة الخضراء وإحصاءات السوق بشفافية.' : 'MiniBazaar is the Mini App marketplace for Persian and Arabic users, and trust is its core product: every Mini App and bot passes a security review before listing, submissions with scam and drainer patterns are rejected automatically, and the security green check is computed from live data so one confirmed report removes it immediately. This page explains the screening method, the green-check steps, and the marketplace’s numbers.'}</p>
+<h2>${locale === 'fa' ? 'آمار اعتماد مینی‌بازار' : locale === 'ar' ? 'إحصاءات ثقة ميني بازار' : 'MiniBazaar trust numbers'}</h2>
+<dl>
+${trustCounters.map(([label, value]) => `<dt>${esc(label)}</dt><dd>${num(value)}</dd>`).join('\n')}
+</dl>
+<p>${esc(c.snapshotNote)}</p>
+<h2>${esc(c.stepsHeading)}</h2>
+<ol>
+${SECURITY_STEP_KEYS.map((key) => `<li>${esc(gt(locale, `security.step.${key}`))}</li>`).join('\n')}
+</ol>
+<p>${locale === 'fa' ? 'اپی که هر شش مرحله را بگذراند تیک سبز امنیتی می‌گیرد. نتیجه هر اپ را می‌توانید در صفحه بررسی امنیت همان اپ ببینید و هر نام کاربری مشکوکی را با ابزار بررسی کلاهبرداری چک کنید.' : locale === 'ar' ? 'يحصل التطبيق الذي يجتاز المراحل الستّ كلّها على العلامة الخضراء الأمنية. يمكنك مشاهدة نتيجة كل تطبيق في صفحة فحص أمانه، وفحص أي اسم مستخدم مشبوه بأداة فحص الاحتيال.' : 'An app that passes all six steps earns the security green check. You can see every app’s result on its own safety-check page and verify any suspicious username with the scam-check tool.'}</p>
+<p><a href="${prefix}/scam-check">${esc(c.runLiveCheck)}</a> · <a href="${prefix}/charts">${esc(c.charts)}</a> · <a href="${prefix}/guides/stay-safe">${esc(gt(locale, 'guides.safe.short'))}</a></p>
+${faqBody(locale, trustFaq, c.faqHeading)}
+<p><a href="${prefix}/browse">${locale === 'ar' ? 'جميع التطبيقات المصغّرة' : locale === 'en' ? 'All Mini Apps' : 'همه مینی‌اپ‌ها'}</a> · <a href="${homePath}">${esc(brand)}</a></p>`;
+  writeShell(
+    trustPath,
+    buildShell({
+      path: trustPath,
+      locale,
+      title: c.trustTitle,
+      description: c.trustDesc,
+      body: trustBody,
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          name: c.trustH1,
+          url: `${SITE}${trustPath}`,
+          inLanguage: locale,
+          isPartOf: { '@type': 'WebSite', name: brand, url: `${SITE}${homePath}` },
+          about: { '@type': 'Organization', name: brand, url: SITE },
+        },
+        faqPageLd(locale, trustFaq),
+        breadcrumbs([{ name: brand, path: homePath }, { name: c.trust, path: trustPath }]),
+      ],
+    }),
+  );
+
+  /* ---- /developers + /developer/<slug> ---- */
+  const developersPath = `${prefix}/developers`;
+  const developersBody = `
+${breadcrumbNav([{ name: brand, path: homePath }, { name: c.developers, path: developersPath }], locale)}
+<h1>${esc(c.developersH1)}</h1>
+<p>${esc(c.developersDesc(num(developers.length)))}</p>
+<ul>
+${developers.map((dev) => `<li><a href="${prefix}/developer/${dev.slug}"><strong>${esc(locale === 'en' ? dev.nameEn || dev.name : dev.name)}</strong></a> — ${num(dev.appSlugs.length)} ${locale === 'ar' ? 'تطبيقًا مصغّرًا' : locale === 'en' ? 'Mini Apps' : 'مینی‌اپ'}</li>`).join('\n')}
+</ul>
+<p><a href="${prefix}/submit">${esc(gt(locale, 'footer.submitNew'))}</a> · <a href="${prefix}/charts">${esc(c.charts)}</a> · <a href="${homePath}">${esc(brand)}</a></p>`;
+  writeShell(
+    developersPath,
+    buildShell({
+      path: developersPath,
+      locale,
+      title: c.developersTitle,
+      description: c.developersDesc(num(developers.length)),
+      body: developersBody,
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'ItemList',
+          name: c.developersH1,
+          url: `${SITE}${developersPath}`,
+          inLanguage: locale,
+          numberOfItems: developers.length,
+          itemListElement: developers.map((dev, i) => ({
+            '@type': 'ListItem',
+            position: i + 1,
+            name: locale === 'en' ? dev.nameEn || dev.name : dev.name,
+            url: `${SITE}${prefix}/developer/${dev.slug}`,
+          })),
+        },
+        breadcrumbs([{ name: brand, path: homePath }, { name: c.developers, path: developersPath }]),
+      ],
+    }),
+  );
+
+  for (const dev of developers) {
+    const devApps = dev.appSlugs.map((slug) => appBySlug.get(slug)).filter(Boolean);
+    const devName = locale === 'en' ? dev.nameEn || dev.name : dev.name;
+    const path = `${prefix}/developer/${dev.slug}`;
+    const telegramUrl = dev.telegram
+      ? dev.telegram.startsWith('http')
+        ? dev.telegram
+        : `https://t.me/${dev.telegram.replace(/^@/, '')}`
+      : '';
+    const sameAs = [...(telegramUrl ? [telegramUrl] : []), ...(dev.website ? [dev.website] : [])];
+    const devCategories = [...new Set(devApps.map((app) => app.category))]
+      .map((name) => categoryByName.get(name))
+      .filter(Boolean);
+    const body = `
+${breadcrumbNav([
+  { name: brand, path: homePath },
+  { name: c.developers, path: developersPath },
+  { name: devName, path },
+], locale)}
+<h1>${esc(devName)}</h1>
+<p>${esc(c.devIntro(devName, num(devApps.length)))}</p>
+${dev.bio ? `<p>${esc(dev.bio)}</p>` : ''}
+<h2>${esc(c.devApps(devName))}</h2>
+<ul>
+${devApps.map((app) => appListItem(app, locale)).join('\n')}
+</ul>
+${telegramUrl ? `<p><a href="${esc(telegramUrl)}" rel="noopener">${locale === 'ar' ? 'تيليغرام المطوّر' : locale === 'en' ? 'Developer on Telegram' : 'تلگرام توسعه‌دهنده'}</a></p>` : ''}
+${devCategories.length ? `<h2>${esc(c.category)}</h2>\n<ul>\n${devCategories.map((cat) => `<li><a href="${prefix}/category/${cat.slug}">${esc(categoryDisplayName(cat, locale))}</a></li>`).join('\n')}\n</ul>` : ''}
+<p><a href="${developersPath}">${esc(c.developers)}</a> · <a href="${prefix}/charts">${esc(c.charts)}</a> · <a href="${homePath}">${esc(brand)}</a></p>`;
+    writeShell(
+      path,
+      buildShell({
+        path,
+        locale,
+        title:
+          locale === 'fa'
+            ? `${devName}؛ توسعه‌دهنده مینی‌اپ تلگرام | مینی‌بازار`
+            : locale === 'ar'
+              ? `${devName}؛ مطوّر تطبيقات تيليغرام المصغّرة | ميني بازار`
+              : `${devName} — Telegram Mini App Developer | MiniBazaar`,
+        description: truncate(c.devIntro(devName, num(devApps.length)), 160),
+        body,
+        jsonLd: [
+          {
+            '@context': 'https://schema.org',
+            '@type': dev.type === 'person' ? 'Person' : 'Organization',
+            name: devName,
+            url: `${SITE}${path}`,
+            ...(dev.bio ? { description: dev.bio } : {}),
+            ...(sameAs.length ? { sameAs } : {}),
+          },
+          itemList(c.devApps(devName), devApps, path, locale),
+          breadcrumbs([
+            { name: brand, path: homePath },
+            { name: c.developers, path: developersPath },
+            { name: devName, path },
+          ]),
+        ],
+      }),
+    );
+  }
+
+  /* ---- private/thin: /wishlist, /search, bare /check (noindex) ---- */
+  writeShell(
+    `${prefix}/wishlist`,
+    buildShell({
+      path: `${prefix}/wishlist`,
+      locale,
+      title: c.wishlistTitle,
+      description: c.wishlistTitle,
+      body: `<h1>${esc(c.wishlistTitle)}</h1>\n<p><a href="${prefix}/browse">${locale === 'ar' ? 'جميع التطبيقات المصغّرة' : locale === 'en' ? 'All Mini Apps' : 'همه مینی‌اپ‌ها'}</a></p>`,
+      robots: 'noindex,nofollow',
+    }),
+  );
+  writeShell(
+    `${prefix}/search`,
+    buildShell({
+      path: `${prefix}/search`,
+      locale,
+      title: c.searchTitle,
+      description: c.searchTitle,
+      body: `<h1>${esc(c.searchTitle)}</h1>\n<p><a href="${prefix}/browse">${locale === 'ar' ? 'جميع التطبيقات المصغّرة' : locale === 'en' ? 'All Mini Apps' : 'همه مینی‌اپ‌ها'}</a> · <a href="${prefix}/charts">${esc(c.charts)}</a></p>`,
+      robots: 'noindex,follow',
+    }),
+  );
+  writeShell(
+    `${prefix}/check`,
+    buildShell({
+      path: `${prefix}/check`,
+      locale,
+      title: c.checkTitle(locale === 'ar' ? 'بوت تيليغرام' : locale === 'en' ? 'a Telegram bot' : 'ربات تلگرام'),
+      description: c.trustDesc,
+      body: `<h1>${esc(c.scamCheck)}</h1>\n<p><a href="${prefix}/scam-check">${esc(c.runLiveCheck)}</a></p>`,
+      robots: 'noindex,follow',
+    }),
+  );
+}
+
 /* ---------------- sitemap + robots + IndexNow key ---------------- */
 
 function sitemapUrl({ path, lastmod, changefreq, priority, images = [] }) {
@@ -2144,6 +2984,21 @@ function sitemapUrl({ path, lastmod, changefreq, priority, images = [] }) {
 const sitemapEntries = [
   { path: '/', lastmod: BUILD_DATE, changefreq: 'daily', priority: '1.0' },
   { path: '/browse', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.9' },
+  { path: '/charts', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.8' },
+  { path: '/trust', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
+  { path: '/developers', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.6' },
+  ...developers.map((dev) => ({
+    path: `/developer/${dev.slug}`,
+    lastmod: BUILD_DATE,
+    changefreq: 'weekly',
+    priority: '0.6',
+  })),
+  ...apps.map((app) => ({
+    path: `/check/${app.slug}`,
+    lastmod: (app.updatedAt || BUILD_DATE).slice(0, 10),
+    changefreq: 'weekly',
+    priority: '0.6',
+  })),
   ...categories.map((cat) => ({
     path: `/category/${cat.slug}`,
     lastmod: BUILD_DATE,
@@ -2172,6 +3027,21 @@ const sitemapEntries = [
   })),
   { path: '/ar/', lastmod: BUILD_DATE, changefreq: 'daily', priority: '1.0' },
   { path: '/ar/browse', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.9' },
+  { path: '/ar/charts', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.8' },
+  { path: '/ar/trust', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
+  { path: '/ar/developers', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.6' },
+  ...developers.map((dev) => ({
+    path: `/ar/developer/${dev.slug}`,
+    lastmod: BUILD_DATE,
+    changefreq: 'weekly',
+    priority: '0.6',
+  })),
+  ...apps.map((app) => ({
+    path: `/ar/check/${app.slug}`,
+    lastmod: (app.updatedAt || BUILD_DATE).slice(0, 10),
+    changefreq: 'weekly',
+    priority: '0.6',
+  })),
   ...categories.map((cat) => ({
     path: `/ar/category/${cat.slug}`,
     lastmod: BUILD_DATE,
@@ -2200,6 +3070,21 @@ const sitemapEntries = [
   })),
   { path: '/en/', lastmod: BUILD_DATE, changefreq: 'daily', priority: '1.0' },
   { path: '/en/browse', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.9' },
+  { path: '/en/charts', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.8' },
+  { path: '/en/trust', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
+  { path: '/en/developers', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.6' },
+  ...developers.map((dev) => ({
+    path: `/en/developer/${dev.slug}`,
+    lastmod: BUILD_DATE,
+    changefreq: 'weekly',
+    priority: '0.6',
+  })),
+  ...apps.map((app) => ({
+    path: `/en/check/${app.slug}`,
+    lastmod: (app.updatedAt || BUILD_DATE).slice(0, 10),
+    changefreq: 'weekly',
+    priority: '0.6',
+  })),
   ...categories.map((cat) => ({
     path: `/en/category/${cat.slug}`,
     lastmod: BUILD_DATE,
@@ -2237,9 +3122,18 @@ writeFileSync(join(DIST_DIR, 'sitemap.xml'), sitemap);
 
 const robots = `User-agent: *
 Allow: /
+Allow: /check/
+Allow: /ar/check/
+Allow: /en/check/
 Disallow: /my-apps
 Disallow: /ar/my-apps
 Disallow: /en/my-apps
+Disallow: /wishlist
+Disallow: /ar/wishlist
+Disallow: /en/wishlist
+Disallow: /search
+Disallow: /ar/search
+Disallow: /en/search
 Disallow: /audit/thanks
 Disallow: /ar/audit/thanks
 Disallow: /en/audit/thanks
@@ -2254,5 +3148,5 @@ writeFileSync(join(DIST_DIR, 'robots.txt'), robots);
 writeFileSync(join(DIST_DIR, `${INDEXNOW_KEY}.txt`), INDEXNOW_KEY);
 
 console.log(
-  `prerender: fa+ar+en shells (home+browse+${categories.length} categories+${apps.length} apps+${STATIC_PAGES.length} static+my-apps each), sitemap ${sitemapEntries.length} URLs, robots.txt, IndexNow key file`,
+  `prerender: fa+ar+en shells (home+browse+charts+trust+developers+${categories.length} categories+${apps.length} apps+${apps.length} checks+${developers.length} developer profiles+${STATIC_PAGES.length} static+my-apps each), sitemap ${sitemapEntries.length} URLs, robots.txt, IndexNow key file`,
 );

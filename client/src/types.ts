@@ -20,6 +20,38 @@ export interface SecurityBadge {
   steps: SecurityStep[];
 }
 
+/** Tri-state safety signal: true/false when verified, 'unknown' when not. */
+export type SafetySignal = boolean | 'unknown';
+
+export interface DataSafetyPayments {
+  stars?: boolean;
+  ton?: boolean;
+  card?: boolean;
+}
+
+/**
+ * Data-safety disclosure (server workstream). Every field is optional:
+ * absent means "not verified yet" and the UI must say so, never guess.
+ */
+export interface DataSafety {
+  walletConnect?: SafetySignal;
+  seedPhraseAsk?: SafetySignal;
+  payments?: DataSafetyPayments;
+  externalLinks?: SafetySignal;
+  dataCollected?: string[];
+}
+
+export interface DeveloperInfo {
+  name: string;
+  slug?: string;
+  verified?: boolean;
+}
+
+export interface AppPricing {
+  stars?: number;
+  ton?: number;
+}
+
 export interface MarketplaceApp {
   id: number;
   slug: string;
@@ -53,6 +85,23 @@ export interface MarketplaceApp {
   createdAt: string;
   updatedAt: string;
   security: SecurityBadge;
+  // --- Trust/discovery fields (server workstream; all optional) ---
+  tags?: string[];
+  developerSlug?: string;
+  developerVerified?: boolean;
+  developerTelegram?: string;
+  developerWebsite?: string;
+  developerInfo?: DeveloperInfo;
+  dataSafety?: DataSafety;
+  walletConnect?: SafetySignal;
+  seedPhraseAsk?: SafetySignal;
+  payments?: DataSafetyPayments;
+  externalLinks?: SafetySignal;
+  dataCollected?: string[];
+  greenCheckSteps?: SecurityStep[];
+  pricing?: AppPricing;
+  priceStars?: number;
+  priceTon?: number;
 }
 
 export interface AppDetail extends MarketplaceApp {
@@ -70,6 +119,9 @@ export interface AppReview {
   text: string;
   status: ReviewStatus;
   createdAt: string;
+  helpfulCount?: number;
+  /** Server field name for the helpful-vote count. */
+  helpful?: number;
 }
 
 export interface ReviewsResult {
@@ -203,6 +255,105 @@ export interface ScamCheckResult {
   factors: ScamRiskFactor[];
   reportCount: number;
   impersonation?: { target: string; distance: number; isBrand: boolean };
+}
+
+/** Verdict of the v2 scam-check API (POST /api/scam-check). */
+export type CheckVerdict = 'safe' | 'caution' | 'danger' | 'unknown';
+
+export type CheckInputType =
+  | 'telegram'
+  | 'url'
+  | 'wallet-ton'
+  | 'wallet-evm'
+  | 'wallet-solana'
+  | 'unknown';
+
+export type CheckFactorSeverity = 'info' | 'warn' | 'danger';
+
+export interface CheckFactor {
+  id: string;
+  severity: CheckFactorSeverity;
+  detail: string;
+}
+
+export interface CheckCatalogMatch {
+  slug: string;
+  name: string;
+  greenCheck: boolean;
+}
+
+export interface CheckImpersonation {
+  similarTo: string;
+  similarity: number;
+  kind: string;
+}
+
+/** Response of POST /api/scam-check and GET /api/scam-check/:slug. */
+export interface ScamCheckV2 {
+  inputType: CheckInputType;
+  normalized: string;
+  slug: string;
+  /** Risk score, 0 (safest) to 100 (riskiest). */
+  score: number;
+  verdict: CheckVerdict;
+  factors: CheckFactor[];
+  catalogMatch: CheckCatalogMatch | null;
+  impersonation: CheckImpersonation | null;
+  checkedAt: string;
+  relatedChecks?: { slug: string; label: string; verdict: CheckVerdict }[];
+}
+
+export interface RecentlyFlagged {
+  slug: string;
+  label: string;
+  verdict: CheckVerdict;
+  checkedAt: string;
+}
+
+/** Response of GET /api/scam-stats. */
+export interface ScamStats {
+  checksRun: number;
+  scamsFlagged: number;
+  reportsReceived: number;
+  recentlyFlagged: RecentlyFlagged[];
+}
+
+/** Response of GET /api/trust-stats (all counters optional/defensive). */
+export interface TrustStats {
+  appsScreened?: number;
+  scamsRejected?: number;
+  checksRun?: number;
+  greenCheckCount?: number;
+  scamsFlagged?: number;
+  reportsReceived?: number;
+  apps?: number;
+  appsListed?: number;
+  intakeCountersSince?: string;
+}
+
+/** One app summary inside a developer page payload. */
+export interface DeveloperAppSummary {
+  slug: string;
+  nameFa: string;
+  nameEn: string;
+  username: string;
+  category: string;
+  verified: boolean;
+  greenCheck: boolean;
+  rating: number;
+  monthlyUsers: number;
+  createdAt: string;
+}
+
+/** Response of GET /api/developers/:slug. */
+export interface DeveloperProfile {
+  slug: string;
+  name: string;
+  verified: boolean;
+  apps: DeveloperAppSummary[];
+  joinedAt?: string | null;
+  telegram?: string;
+  website?: string;
 }
 
 export interface ScamWarning {

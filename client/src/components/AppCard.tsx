@@ -2,6 +2,8 @@ import { Link } from 'react-router-dom';
 import { useI18n } from '../i18n';
 import type { MarketplaceApp } from '../types';
 import { formatCompactUsersLocale, formatDateLocale, formatRatingLocale } from '../lib/format';
+import { resolveDeveloper } from '../lib/safety';
+import { WishlistButton } from './WishlistButton';
 
 export function Stars({ rating }: { rating: number }) {
   const { locale, t } = useI18n();
@@ -77,16 +79,38 @@ function isSlotActive(until: string | null): boolean {
   return !!until && Date.parse(until) > Date.now();
 }
 
-/** Premium-slot badge: home-page hero slot or category-top slot. */
+/** Premium-slot badge: paid placement, always labelled "Sponsored". */
 export function SlotBadge({ app }: { app: MarketplaceApp }) {
   const { t } = useI18n();
   if (isSlotActive(app.heroUntil)) {
-    return <span className="slot-badge hero-slot">{t('common.heroSlot')}</span>;
+    return (
+      <span className="slot-badge hero-slot">
+        {t('common.sponsored')} · {t('common.heroSlot')}
+      </span>
+    );
   }
   if (isSlotActive(app.categoryTopUntil)) {
-    return <span className="slot-badge category-slot">{t('common.categorySlot')}</span>;
+    return (
+      <span className="slot-badge category-slot">
+        {t('common.sponsored')} · {t('common.categorySlot')}
+      </span>
+    );
   }
   return null;
+}
+
+/** Verified developer, or a subtle community-submitted label. */
+export function DeveloperBadge({ app, compact = false }: { app: MarketplaceApp; compact?: boolean }) {
+  const { t } = useI18n();
+  const developer = resolveDeveloper(app);
+  if (developer.verified) {
+    return (
+      <span className="developer-badge verified" title={t('developer.verifiedTitle')}>
+        <span aria-hidden="true">✓</span> {compact ? t('developer.verifiedShort') : t('developer.verified')}
+      </span>
+    );
+  }
+  return <span className="developer-badge community">{t('developer.community')}</span>;
 }
 
 export function AppIcon({ app, size = 'md' }: { app: MarketplaceApp; size?: 'md' | 'lg' | 'xl' }) {
@@ -115,13 +139,19 @@ export function AppCard({ app, featured = false }: { app: MarketplaceApp; featur
           </div>
           <span className="app-username" dir="ltr">@{app.username}</span>
         </div>
-        {featured && <span className="featured-label">{t('common.featured')}</span>}
+        {featured && (
+          <span className="featured-label">
+            {t('common.sponsored')} · {t('common.featured')}
+          </span>
+        )}
+        <WishlistButton slug={app.slug} className="app-card-wishlist" />
       </div>
 
       <p className="app-short">{app.shortFa}</p>
 
       <div className="app-card-meta">
         {app.security?.greenCheck && <GreenCheckBadge />}
+        <DeveloperBadge app={app} compact />
         <SlotBadge app={app} />
         <span className="chip">{categoryNameByFa(app.category)}</span>
         <span className="chip chip-soft">{app.isMiniApp ? t('common.miniApp') : t('common.bot')}</span>

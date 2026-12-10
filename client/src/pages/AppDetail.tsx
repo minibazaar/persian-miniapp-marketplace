@@ -1,12 +1,28 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { AppCard, AppIcon, GreenCheckBadge, OriginBadge, PersianBadge, Stars, VerifiedBadge } from '../components/AppCard';
+import { AppCard, AppIcon, DeveloperBadge, GreenCheckBadge, OriginBadge, PersianBadge, Stars, VerifiedBadge } from '../components/AppCard';
+import { BeforeYouOpen, DataSafetySection } from '../components/DataSafety';
+import { ScamMiniWidget } from '../components/ScamMiniWidget';
 import { ErrorState, LoadingState } from '../components/States';
+import { WishlistButton } from '../components/WishlistButton';
 import { useI18n } from '../i18n';
-import { fetchApp, fetchReviews, postReview, upvoteApp } from '../lib/api';
+import { fetchApp, fetchReviews, postReview, postReviewHelpful, upvoteApp } from '../lib/api';
 import { formatDateLocale, formatMonthlyUsersLocale, formatNumber, formatRatingLocale, languageLabelLocale } from '../lib/format';
+import { recordRecent } from '../lib/library';
+import { asksWalletConnect, resolveDeveloper, securitySteps } from '../lib/safety';
 import { getTelegramDisplayName, isTelegramMiniApp } from '../lib/telegram';
 import type { AppDetail as AppDetailType, AppReview } from '../types';
+
+const HELPFUL_KEY = 'mb_helpful_voted';
+
+function readHelpfulVoted(): number[] {
+  try {
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(HELPFUL_KEY) ?? '[]');
+    return Array.isArray(parsed) ? parsed.filter((id): id is number => typeof id === 'number') : [];
+  } catch {
+    return [];
+  }
+}
 
 function ReviewStars({ value }: { value: number }) {
   const { locale, t } = useI18n();
@@ -14,6 +30,37 @@ function ReviewStars({ value }: { value: number }) {
     <span className="review-stars" aria-label={t('common.ratingOf', { rating: formatRatingLocale(locale, value) })}>
       <span aria-hidden="true">{'★'.repeat(value)}{'☆'.repeat(Math.max(0, 5 - value))}</span>
     </span>
+  );
+}
+
+function RatingHistogram({ reviews }: { reviews: AppReview[] }) {
+  const { locale, t } = useI18n();
+  const total = reviews.length;
+  if (total === 0) return null;
+  const average = reviews.reduce((sum, review) => sum + review.rating, 0) / total;
+  return (
+    <div className="rating-histogram" aria-label={t('detail.histogramAria')}>
+      <div className="histogram-summary">
+        <strong>{formatRatingLocale(locale, average)}</strong>
+        <Stars rating={average} />
+        <small>{t('detail.basedOnReviews', { count: formatNumber(locale, total) })}</small>
+      </div>
+      <div className="histogram-bars">
+        {[5, 4, 3, 2, 1].map((star) => {
+          const count = reviews.filter((review) => review.rating === star).length;
+          const pct = Math.round((count / total) * 100);
+          return (
+            <div className="histogram-row" key={star}>
+              <span className="histogram-star">{formatNumber(locale, star)} ★</span>
+              <span className="histogram-track" aria-hidden="true">
+                <span className="histogram-fill" style={{ width: `${pct}%` }} />
+              </span>
+              <span className="histogram-count">{formatNumber(locale, count)}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -35,6 +82,10 @@ export function AppDetailPage() {
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
   const [reviewError, setReviewError] = useState('');
   const [reviewNotice, setReviewNotice] = useState('');
+  const [lightbox, setLightbox] = useState<number | null>(null);
+  const [shared, setShared] = useState(false);
+  const [helpfulVoted, setHelpfulVoted] = useState<number[]>(() => readHelpfulVoted());
+  const [helpfulCounts, setHelpfulCounts] = useState<Record<number, number>>({});
 
   useEffect(() => {
     let cancelled = false;
@@ -45,6 +96,7 @@ export function AppDetailPage() {
         if (cancelled) return;
         setApp(detail);
         setVoted(window.localStorage.getItem(`minibazaar-voted-${detail.slug}`) === '1');
+        recordRecent(detail.slug);
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(errorMessage(err, 'detail.loadError'));
@@ -85,6 +137,29 @@ export function AppDetailPage() {
     const displayName = getTelegramDisplayName();
     if (displayName) setReviewName((current) => current || displayName);
   }, []);
+
+  useEffect(() => {
+    if (lightbox === null) return;
+    function onKey(event: KeyboardEvent) {
+      if (event.key === 'Escape') setLightbox(null);
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightbox]);
+
+  // Similar apps: same category from the API, re-ranked by shared
+  // tags when the catalog provides them.
+  const similarApps = useMemo(() => {
+    if (!app) return [];
+    const ownTags = new Set(app.tags ?? []);
+    return [...app.similar]
+      .filter((similar) => similar.slug !== app.slug)
+      .sort((a, b) => {
+        const sharedA = (a.tags ?? []).filter((tag) => ownTags.has(tag)).length;
+        const sharedB = (b.tags ?? []).filter((tag) => ownTags.has(tag)).length;
+        return sharedB - sharedA || b.rating - a.rating;
+      });
+  }, [app]);
 
   async function handleReviewSubmit(event: FormEvent) {
     event.preventDefault();
@@ -130,6 +205,46 @@ export function AppDetailPage() {
     }
   }
 
+  async function handleShare() {
+    if (!app) return;
+    const url = `${window.location.origin}${lp(`/app/${app.slug}`)}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: locale === 'en' ? app.nameEn || app.nameFa : app.nameFa, url });
+        return;
+      } catch {
+        /* dismissed — fall through to copy */
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setShared(true);
+    } catch {
+      setShared(false);
+    }
+  }
+
+  async function handleHelpful(review: AppReview) {
+    if (helpfulVoted.includes(review.id)) return;
+    const nextVoted = [...helpfulVoted, review.id];
+    setHelpfulVoted(nextVoted);
+    try {
+      window.localStorage.setItem(HELPFUL_KEY, JSON.stringify(nextVoted));
+    } catch {
+      /* storage unavailable */
+    }
+    setHelpfulCounts((current) => ({
+      ...current,
+      [review.id]: (current[review.id] ?? review.helpful ?? review.helpfulCount ?? 0) + 1,
+    }));
+    try {
+      const count = await postReviewHelpful(review.id);
+      setHelpfulCounts((current) => ({ ...current, [review.id]: count }));
+    } catch {
+      /* optimistic count stands; the vote is recorded locally */
+    }
+  }
+
   if (loading) {
     return (
       <main className="container page-main">
@@ -146,6 +261,10 @@ export function AppDetailPage() {
     );
   }
 
+  const developer = resolveDeveloper(app);
+  const walletWarning = asksWalletConnect(app);
+  const appName = locale === 'en' ? app.nameEn || app.nameFa : app.nameFa;
+
   return (
     <main className="container page-main detail-page">
       <Link className="back-link" to={lp('/search')}>{t('detail.back')}</Link>
@@ -160,9 +279,14 @@ export function AppDetailPage() {
             <OriginBadge origin={app.origin} />
             {app.security?.greenCheck && <GreenCheckBadge />}
             {app.verified && <VerifiedBadge />}
+            <DeveloperBadge app={app} />
           </div>
-          <h1>{locale === 'en' ? app.nameEn || app.nameFa : app.nameFa}</h1>
+          <h1>{appName}</h1>
           <p className="detail-english" dir="ltr">{locale === 'en' ? app.nameFa : app.nameEn} · @{app.username}</p>
+          <p className="detail-developer-line">
+            {t('detail.infoDeveloper')}:{' '}
+            <Link to={lp(`/developer/${encodeURIComponent(developer.slug)}`)}>{developer.name}</Link>
+          </p>
           <p className="detail-short">{app.shortFa}</p>
           <div className="detail-metrics">
             <Stars rating={app.rating} />
@@ -170,24 +294,79 @@ export function AppDetailPage() {
             <span>👥 {formatMonthlyUsersLocale(locale, app.monthlyUsers, { million: t('common.monthlyUsersMillion'), thousand: t('common.monthlyUsersThousand'), plain: t('common.monthlyUsers') })}</span>
             <span>{t('detail.votes', { count: formatNumber(locale, app.upvotes) })}</span>
           </div>
+          <div className="detail-hero-actions">
+            <WishlistButton slug={app.slug} className="detail-wishlist" />
+            <button type="button" className="button button-ghost" onClick={() => void handleShare()}>
+              {shared ? t('detail.linkCopied') : t('detail.share')}
+            </button>
+            <Link className="button button-ghost" to={lp(`/check/${encodeURIComponent(app.slug)}`)}>
+              {t('detail.viewCheck')}
+            </Link>
+            <Link className="button button-danger-ghost" to={lp(`/scam-check?report=${encodeURIComponent(app.username)}`)}>
+              {t('detail.reportApp')}
+            </Link>
+          </div>
         </div>
       </section>
+
+      {walletWarning && (
+        <div className="wallet-warning" role="alert">
+          <strong>{t('detail.walletWarningTitle')}</strong>
+          <p>{t('detail.walletWarningText')}</p>
+          <Link to={lp('/guides/stay-safe')}>{t('detail.safetyGuideLink')}</Link>
+        </div>
+      )}
 
       {app.screenshots.length > 0 && (
         <section className="screenshot-gallery" aria-label={t('detail.screenshotsAria')}>
           {app.screenshots.map((src, index) => (
-            <a
+            <button
               key={src}
+              type="button"
               className="screenshot-item"
-              href={src}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={t('detail.screenshotAria', { index: formatNumber(locale, index + 1), name: app.nameFa })}
+              onClick={() => setLightbox(index)}
+              aria-label={t('detail.enlargeScreenshot', { index: formatNumber(locale, index + 1) })}
             >
-              <img src={src} alt={t('detail.screenshotAlt', { name: app.nameFa })} loading="lazy" />
-            </a>
+              <img
+                src={src}
+                alt={t('detail.screenshotAlt', { name: app.nameFa })}
+                loading="lazy"
+                width={270}
+                height={480}
+              />
+            </button>
           ))}
         </section>
+      )}
+
+      {lightbox !== null && app.screenshots[lightbox] && (
+        <div className="lightbox" role="dialog" aria-modal="true" aria-label={t('detail.screenshotsAria')} onClick={() => setLightbox(null)}>
+          <img src={app.screenshots[lightbox]} alt={t('detail.screenshotAlt', { name: app.nameFa })} />
+          <div className="lightbox-controls" onClick={(event) => event.stopPropagation()}>
+            <button
+              type="button"
+              className="button button-ghost"
+              disabled={lightbox === 0}
+              onClick={() => setLightbox(lightbox - 1)}
+            >
+              {t('detail.prevScreenshot')}
+            </button>
+            <span>
+              {formatNumber(locale, lightbox + 1)} / {formatNumber(locale, app.screenshots.length)}
+            </span>
+            <button
+              type="button"
+              className="button button-ghost"
+              disabled={lightbox >= app.screenshots.length - 1}
+              onClick={() => setLightbox(lightbox + 1)}
+            >
+              {t('detail.nextScreenshot')}
+            </button>
+            <button type="button" className="button button-primary" onClick={() => setLightbox(null)}>
+              {t('detail.closeScreenshot')}
+            </button>
+          </div>
+        </div>
       )}
 
       <div className="detail-layout">
@@ -204,6 +383,15 @@ export function AppDetailPage() {
                 )}
               </>
             )}
+            {(app.tags ?? []).length > 0 && (
+              <div className="detail-tags" aria-label={t('detail.tagsLabel')}>
+                {(app.tags ?? []).map((tag) => (
+                  <Link key={tag} className="chip chip-soft" to={lp(`/search?q=${encodeURIComponent(tag)}`)}>
+                    {tag}
+                  </Link>
+                ))}
+              </div>
+            )}
           </section>
 
           <section>
@@ -215,20 +403,22 @@ export function AppDetailPage() {
             </ul>
           </section>
 
+          <DataSafetySection app={app} />
+
           <section className="safety-note">
             <h2>{t('detail.safetyTitle')}</h2>
             <p>{t('detail.safetyText')}</p>
-            <Link to={lp(`/scam-check?username=${encodeURIComponent(app.username)}`)}>{t('detail.scamCheckLink')}</Link>
+            <Link to={lp(`/check/${encodeURIComponent(app.slug)}`)}>{t('detail.viewCheck')}</Link>
             {' · '}
             <Link to={lp('/guides/stay-safe')}>{t('detail.safetyGuideLink')}</Link>
           </section>
 
-          {app.security && (
+          {securitySteps(app).length > 0 && (
             <section className="security-section" aria-labelledby="security-title">
               <h2 id="security-title">{t('security.title')}</h2>
               <p>{t('security.intro')}</p>
               <ul className="security-steps">
-                {app.security.steps.map((step) => (
+                {securitySteps(app).map((step) => (
                   <li key={step.key} className={step.passed ? 'passed' : 'failed'}>
                     <span className="step-mark" aria-hidden="true">{step.passed ? '✓' : '—'}</span>
                     <span>{t(`security.step.${step.key}`)}</span>
@@ -236,7 +426,7 @@ export function AppDetailPage() {
                   </li>
                 ))}
               </ul>
-              {app.security.greenCheck ? (
+              {app.security?.greenCheck ? (
                 <p className="security-status earned">
                   <GreenCheckBadge /> {t('security.earnedText')}
                 </p>
@@ -255,19 +445,34 @@ export function AppDetailPage() {
             ) : (
               <p className="reviews-summary">{t('detail.noReviews')}</p>
             )}
+            <RatingHistogram reviews={reviews} />
 
             {reviews.length > 0 && (
               <ul className="review-list">
-                {reviews.map((review) => (
-                  <li key={review.id} className="review-item">
-                    <div className="review-head">
-                      <strong>{review.authorName}</strong>
-                      <ReviewStars value={review.rating} />
-                      <small>{formatDateLocale(locale, review.createdAt)}</small>
-                    </div>
-                    <p>{review.text}</p>
-                  </li>
-                ))}
+                {reviews.map((review) => {
+                  const helpfulCount = helpfulCounts[review.id] ?? review.helpful ?? review.helpfulCount ?? 0;
+                  const hasVoted = helpfulVoted.includes(review.id);
+                  return (
+                    <li key={review.id} className="review-item">
+                      <div className="review-head">
+                        <strong>{review.authorName}</strong>
+                        <ReviewStars value={review.rating} />
+                        <small>{formatDateLocale(locale, review.createdAt)}</small>
+                      </div>
+                      <p>{review.text}</p>
+                      <button
+                        type="button"
+                        className={hasVoted ? 'helpful-button voted' : 'helpful-button'}
+                        disabled={hasVoted}
+                        aria-pressed={hasVoted}
+                        onClick={() => void handleHelpful(review)}
+                      >
+                        {hasVoted ? t('detail.helpfulVoted') : t('detail.helpful')}
+                        {helpfulCount > 0 && ` (${formatNumber(locale, helpfulCount)})`}
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
 
@@ -323,6 +528,7 @@ export function AppDetailPage() {
         </article>
 
         <aside className="detail-actions">
+          <BeforeYouOpen app={app} />
           <a className="button button-primary button-block" href={app.link} target="_blank" rel="noreferrer">
             {t('detail.openTelegram')}
           </a>
@@ -339,7 +545,13 @@ export function AppDetailPage() {
           </Link>
 
           <dl className="info-table">
-            <div><dt>{t('detail.infoDeveloper')}</dt><dd>{app.developer}</dd></div>
+            <div>
+              <dt>{t('detail.infoDeveloper')}</dt>
+              <dd>
+                <Link to={lp(`/developer/${encodeURIComponent(developer.slug)}`)}>{developer.name}</Link>{' '}
+                <DeveloperBadge app={app} compact />
+              </dd>
+            </div>
             <div><dt>{t('detail.infoUsername')}</dt><dd dir="ltr">@{app.username}</dd></div>
             <div><dt>{t('detail.infoType')}</dt><dd>{app.isMiniApp ? t('common.miniApp') : t('common.bot')}</dd></div>
             <div><dt>{t('detail.infoPersian')}</dt><dd>{app.supportsPersian ? t('detail.yes') : t('detail.no')}</dd></div>
@@ -353,7 +565,7 @@ export function AppDetailPage() {
         </aside>
       </div>
 
-      {app.similar.length > 0 && (
+      {similarApps.length > 0 && (
         <section className="section-block similar-section">
           <div className="section-heading">
             <div>
@@ -361,11 +573,29 @@ export function AppDetailPage() {
               <h2>{t('detail.similarTitle')}</h2>
             </div>
           </div>
-          <div className="app-grid">
-            {app.similar.map((similar) => <AppCard key={similar.id} app={similar} />)}
+          <div className="app-rail">
+            {similarApps.map((similar) => <AppCard key={similar.id} app={similar} />)}
           </div>
         </section>
       )}
+
+      <section className="detail-scam-widget" aria-labelledby="detail-scam-widget-title">
+        <h2 id="detail-scam-widget-title">{t('detail.checkAnotherTitle')}</h2>
+        <p>{t('scam.anyInputHint')}</p>
+        <ScamMiniWidget compact />
+      </section>
+
+      <div className="sticky-install-bar">
+        <span className="sticky-install-meta">
+          <strong>{appName}</strong>
+          <small>
+            {app.security?.greenCheck ? t('security.greenCheck') : t('detail.beforeTitle')} · ★ {formatRatingLocale(locale, app.rating)}
+          </small>
+        </span>
+        <a className="button button-primary" href={app.link} target="_blank" rel="noreferrer">
+          {t('detail.openTelegram')}
+        </a>
+      </div>
     </main>
   );
 }

@@ -1,0 +1,161 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ScamMiniWidget } from '../components/ScamMiniWidget';
+import { LoadingState } from '../components/States';
+import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/fa';
+import { fetchApps, fetchScamStats, fetchStats, fetchTrustStats } from '../lib/api';
+import { formatDateLocale, formatNumber } from '../lib/format';
+import type { SecurityStepKey } from '../types';
+
+const STEP_KEYS: SecurityStepKey[] = [
+  'link_valid',
+  'scan_clean',
+  'bot_verified',
+  'no_reports',
+  'no_impersonation',
+  'screenshots_valid',
+];
+
+interface TrustCounters {
+  appsScreened: number | null;
+  scamsRejected: number | null;
+  checksRun: number | null;
+  greenCheckCount: number | null;
+  countersSince: string | null;
+}
+
+export function TrustPage() {
+  const { locale, t, lp } = useI18n();
+  const [counters, setCounters] = useState<TrustCounters | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const next: TrustCounters = {
+        appsScreened: null,
+        scamsRejected: null,
+        checksRun: null,
+        greenCheckCount: null,
+        countersSince: null,
+      };
+      try {
+        const trust = await fetchTrustStats();
+        next.appsScreened = trust.appsScreened ?? trust.apps ?? null;
+        next.scamsRejected = trust.scamsRejected ?? trust.scamsFlagged ?? null;
+        next.checksRun = trust.checksRun ?? null;
+        next.greenCheckCount = trust.greenCheckCount ?? null;
+        next.countersSince = trust.intakeCountersSince ?? null;
+      } catch {
+        /* fall back to scam-stats + catalog below */
+      }
+      if (next.checksRun === null || next.scamsRejected === null) {
+        try {
+          const scam = await fetchScamStats();
+          next.checksRun = next.checksRun ?? scam.checksRun;
+          next.scamsRejected = next.scamsRejected ?? scam.scamsFlagged;
+        } catch {
+          /* counters stay partial; the page still explains the system */
+        }
+      }
+      if (next.appsScreened === null) {
+        try {
+          const stats = await fetchStats();
+          next.appsScreened = stats.apps;
+        } catch {
+          /* ignore */
+        }
+      }
+      if (next.greenCheckCount === null) {
+        try {
+          const apps = await fetchApps({ sort: 'top' });
+          next.greenCheckCount = apps.filter((app) => app.security?.greenCheck).length;
+        } catch {
+          /* ignore */
+        }
+      }
+      if (!cancelled) {
+        setCounters(next);
+        setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const cards = counters
+    ? [
+        { label: t('trust.statScreened'), value: counters.appsScreened },
+        { label: t('trust.statRejected'), value: counters.scamsRejected },
+        { label: t('trust.statChecks'), value: counters.checksRun },
+        { label: t('trust.statGreenCheck'), value: counters.greenCheckCount },
+      ]
+    : [];
+
+  return (
+    <main className="container page-main trust-page">
+      <div className="page-heading">
+        <span className="section-kicker">{t('trust.kicker')}</span>
+        <h1>{t('trust.title')}</h1>
+        <p>{t('trust.subtitle')}</p>
+      </div>
+
+      {loading ? (
+        <LoadingState message={t('trust.loading')} />
+      ) : (
+        <section className="trust-counters" aria-label={t('trust.countersAria')}>
+          {cards.map((card) => (
+            <div className="trust-counter" key={card.label}>
+              <strong>{card.value === null ? '—' : formatNumber(locale, card.value)}</strong>
+              <span>{card.label}</span>
+            </div>
+          ))}
+        </section>
+      )}
+      {counters?.countersSince && (
+        <p className="trust-counters-since">
+          {t('trust.countersSince', { date: formatDateLocale(locale, counters.countersSince) })}
+        </p>
+      )}
+
+      <section className="section-block" aria-labelledby="trust-steps-title">
+        <div className="section-heading">
+          <div>
+            <span className="section-kicker">{t('trust.stepsKicker')}</span>
+            <h2 id="trust-steps-title">{t('trust.stepsTitle')}</h2>
+          </div>
+        </div>
+        <p>{t('trust.stepsText')}</p>
+        <ol className="trust-steps">
+          {STEP_KEYS.map((key, index) => (
+            <li key={key}>
+              <span className="trust-step-number">{formatNumber(locale, index + 1)}</span>
+              <span>
+                <strong>{t(`trust.step.${key}.title` as MessageKey)}</strong>
+                <small>{t(`security.step.${key}` as MessageKey)}</small>
+              </span>
+            </li>
+          ))}
+        </ol>
+        <p>{t('trust.stepsNote')}</p>
+      </section>
+
+      <section className="section-block trust-check" aria-labelledby="trust-check-title">
+        <h2 id="trust-check-title">{t('trust.checkTitle')}</h2>
+        <p>{t('trust.checkText')}</p>
+        <ScamMiniWidget />
+        <p className="trust-links">
+          <Link to={lp('/scam-check')}>{t('nav.scamCheck')}</Link>
+          {' · '}
+          <Link to={lp('/guides/stay-safe')}>{t('detail.safetyGuideLink')}</Link>
+          {' · '}
+          <Link to={lp('/guides')}>{t('home.guidesCta')}</Link>
+          {' · '}
+          <Link to={lp('/charts')}>{t('charts.title')}</Link>
+        </p>
+      </section>
+    </main>
+  );
+}
