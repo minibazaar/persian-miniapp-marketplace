@@ -1,6 +1,6 @@
 {
-  "capturedAt": "2026-12-10T14:49:03.819907+00:00",
-  "source": "live api refresh 2026-12-10 arabic catalog",
+  "capturedAt": "2026-12-10T15:16:29.776111+00:00",
+  "source": "live api refresh 2026-12-10 english catalog",
   "apps": [
     {
       "id": 1,
@@ -12,7 +12,7 @@
       "category": "ابزار مدیریت",
       "shortFa": "مجموعه کامل مدیریت گروه تلگرام: انتخاب برنده، نظرسنجی، رویداد، ضداسپم و آمار.",
       "descriptionFa": "ابزارهای مدیریت یک مینی‌اپ فارسی‌محور برای مدیران گروه‌های تلگرام است. انتخاب برنده شفاف و قابل بررسی، نظرسنجی و آزمون، ثبت‌نام رویداد با ظرفیت و لیست انتظار، ضداسپم و مدیریت خودکار، پیام خوشامد، پاسخ خودکار، آمار گروه و عضویت پولی با استارز را در یک داشبورد ساده کنار هم قرار می‌دهد.",
-      "descriptionEn": "",
+      "descriptionEn": "Admin Tools is a group-management Telegram mini app for admins: welcome messages, anti-spam filters, warnings, paid memberships and moderation tools in eight languages, including English, Persian and Arabic. Built for Telegram group owners who want serious moderation without complicated setup. A practical utility mini app for communities of any size.",
       "nameAr": "أدوات الإدارة",
       "shortAr": "مجموعة متكاملة لإدارة مجموعات تيليغرام: سحوبات واستطلاعات وفعاليات ومكافحة إزعاج وإحصاءات.",
       "descriptionAr": "أدوات الإدارة تطبيق مصغّر لمديري مجموعات تيليغرام. يجمع سحوبات شفافة قابلة للتحقق، واستطلاعات واختبارات، وتسجيل فعاليات بسعة وقائمة انتظار، ومكافحة إزعاج وإدارة تلقائية، ورسائل ترحيب وردودًا تلقائية، وإحصاءات المجموعة وعضوية مدفوعة بالنجوم، كلّها في لوحة تحكم بسيطة واحدة.",
@@ -54,7 +54,7 @@
         "/screenshots/admin-tools-3.png"
       ],
       "createdAt": "2026-12-05T10:00:00.000Z",
-      "updatedAt": "2026-12-10T14:44:42.222Z",
+      "updatedAt": "2026-12-10T15:15:00.639Z",
       "security": {
         "greenCheck": true,
         "steps": [
@@ -164,7 +164,7 @@
       "category": "بازی",
       "shortFa": "بازی روزانه حدس کلمه فارسی؛ هر روز یک چالش تازه و شش فرصت برای پیدا کردن کلمه.",
       "descriptionFa": "کلمه یک بازی مینی‌اپ فارسی برای عاشقان واژه‌هاست. هر روز کلمه‌ای تازه انتخاب می‌شود و با شش حدس باید آن را پیدا کنید؛ رنگ هر خانه نشان می‌دهد حرف درست، جای درست یا حرف اشتباه را انتخاب کرده‌اید. نتیجه را با دوستانتان به اشتراک بگذارید و زنجیره بردهای روزانه‌تان را حفظ کنید.",
-      "descriptionEn": "",
+      "descriptionEn": "Kalameh is a daily word-guessing Telegram mini app in the style of Wordle, available in Persian, English, Arabic, Turkish and Spanish. Guess the word of the day in six tries, keep your streak alive and share your result with friends. A clean, multilingual word game that runs entirely inside Telegram.",
       "nameAr": "كلمة",
       "shortAr": "لعبة تخمين الكلمات اليومية؛ تحدٍّ جديد كل يوم وست محاولات لاكتشاف الكلمة.",
       "descriptionAr": "كلمة لعبة مصغّرة لمحبي الكلمات. تُختار كلمة جديدة كل يوم وعليك اكتشافها في ست محاولات؛ يوضّح لون كل خانة ما إذا كان الحرف صحيحًا وفي مكانه أو في مكان آخر أو غير موجود. شارك نتيجتك مع أصدقائك وحافظ على سلسلة انتصاراتك اليومية.",
@@ -203,7 +203,7 @@
         "/screenshots/kalameh-2.png"
       ],
       "createdAt": "2026-12-04T10:00:00.000Z",
-      "updatedAt": "2026-12-10T14:44:37.299Z",
+      "updatedAt": "2026-12-10T15:15:04.592Z",
       "security": {
         "greenCheck": true,
         "steps": [
@@ -313,7 +313,7 @@
       "category": "مالی",
       "shortFa": "کیف پول رسمی داخل تلگرام برای نگهداری و انتقال دارایی‌های دیجیتال، با پشتیبانی فارسی.",
       "descriptionFa": "کیف پول تلگرام یکی از شناخته‌شده‌ترین مینی‌اپ‌های جهانی تلگرام است و برای کاربران ایرانی به دلیل پشتیبانی فارسی در کاتالوگ مینی‌بازار آمده است. پیش از هر تراکنش، کارمزد، شبکه انتقال و ریسک دارایی دیجیتال را با دقت بررسی کنید و هرگز اطلاعات محرمانه کیف پول خود را با کسی به اشتراک نگذارید.",
-      "descriptionEn": "",
+      "descriptionEn": "Telegram Wallet is the official custodial wallet built into Telegram: buy, send and receive Toncoin and other supported cryptocurrencies, and pay for Telegram services without leaving the app. It is the wallet most Telegram users meet first. Only open it from inside the official Telegram app and never share your access codes with anyone.",
       "nameAr": "محفظة تيليغرام",
       "shortAr": "المحفظة الرسمية داخل تيليغرام لحفظ الأصول الرقمية وتحويلها، مع دعم العربية.",
       "descriptionAr": "محفظة تيليغرام من أشهر التطبيقات المصغّرة العالمية في تيليغرام، وهي مدرجة في ميني بازار لدعمها العربية. قبل أي معاملة تحقّق بعناية من الرسوم وشبكة التحويل ومخاطر الأصول الرقمية، ولا تشارك معلومات محفظتك السرية مع أي شخص.",
@@ -349,7 +349,7 @@
       "developer": "Telegram Wallet",
       "screenshots": [],
       "createdAt": "2026-12-06T09:00:00.000Z",
-      "updatedAt": "2026-12-10T14:44:47.180Z",
+      "updatedAt": "2026-12-10T15:14:56.823Z",
       "security": {
         "greenCheck": false,
         "steps": [
@@ -384,7 +384,7 @@
         "seedPhraseAsk": false,
         "payments": {
           "stars": false,
-          "ton": false,
+          "ton": true,
           "card": false
         },
         "externalLinks": false,
@@ -878,7 +878,7 @@
       "category": "آموزش",
       "shortFa": "یادگیری و مرور لغات با فلش‌کارت‌های ساده و حس دفترچه یادداشت.",
       "descriptionFa": "فلش فارسی برای یادگیری واژگان و مرور منظم لغات ساخته شده است. کارت‌ها را ورق بزنید، معنی را حدس بزنید و لغت‌هایی را که بلد نیستید بیشتر تمرین کنید تا حافظه‌تان قدم‌به‌قدم قوی‌تر شود.",
-      "descriptionEn": "",
+      "descriptionEn": "Persian Flash is a flashcard Telegram mini app for learning Persian vocabulary with quick daily cards and quizzes. Handy for language learners who want short practice sessions inside Telegram, with English support for beginners.",
       "nameAr": "",
       "shortAr": "",
       "descriptionAr": "",
@@ -909,7 +909,7 @@
       "developer": "تله‌ران",
       "screenshots": [],
       "createdAt": "2026-11-18T09:00:00.000Z",
-      "updatedAt": "2026-11-18T09:00:00.000Z",
+      "updatedAt": "2026-12-10T15:15:08.490Z",
       "security": {
         "greenCheck": true,
         "steps": [
@@ -1438,7 +1438,7 @@
       "category": "بازی",
       "shortFa": "بازی جهانی تپ‌کردن در تلگرام با پشتیبانی فارسی؛ ساده، رقابتی و اجتماعی.",
       "descriptionFa": "نات‌کوین از مشهورترین بازی‌های مینی‌اپ تلگرام است و به دلیل پشتیبانی فارسی برای کاربران ایرانی در مینی‌بازار فهرست شده است. گیم‌پلی آن بر تپ‌کردن، مأموریت و رقابت اجتماعی بنا شده؛ هرگونه پاداش یا توکن را قطعی فرض نکنید و پیش از اتصال کیف پول، شرایط را بررسی کنید.",
-      "descriptionEn": "",
+      "descriptionEn": "Notcoin is the original tap-to-play Telegram mini app that started the Telegram mini game wave: tap the coin, complete tasks and climb the leagues. Built by the Open Builders team on TON, Notcoin grew into one of the most famous Telegram games ever and now runs campaigns and quests inside Telegram. If you are searching for the classic Telegram clicker game, this is where it began.",
       "nameAr": "",
       "shortAr": "",
       "descriptionAr": "",
@@ -1469,7 +1469,7 @@
       "developer": "Notcoin",
       "screenshots": [],
       "createdAt": "2026-12-06T10:00:00.000Z",
-      "updatedAt": "2026-12-06T10:00:00.000Z",
+      "updatedAt": "2026-12-10T15:14:41.818Z",
       "security": {
         "greenCheck": false,
         "steps": [
@@ -1504,7 +1504,7 @@
         "seedPhraseAsk": false,
         "payments": {
           "stars": false,
-          "ton": false,
+          "ton": true,
           "card": false
         },
         "externalLinks": false,
@@ -1998,7 +1998,7 @@
       "category": "بازی",
       "shortFa": "بازی گربه‌ای جهانی تلگرام با پشتیبانی فارسی؛ گربه‌ها را ترکیب کن و کافه‌ات را بزرگ کن.",
       "descriptionFa": "کتیزن یک بازی مینی‌اپ جهانی با فضای گربه‌ای و گیم‌پلی ترکیب‌کردن است که برای کاربران ایرانی به دلیل پشتیبانی فارسی در مینی‌بازار آمده است. گربه‌ها را ترکیب کنید، کافه را توسعه دهید و مأموریت‌ها را انجام دهید؛ هر پاداش احتمالی را قطعی فرض نکنید.",
-      "descriptionEn": "",
+      "descriptionEn": "Catizen is a cat-breeding merge Telegram mini app: merge cats to discover rarer breeds, run your virtual cat cafe and complete daily tasks. Backed by Binance Labs, it is one of the most popular casual Telegram mini games, known for its cute art style and relaxing merge gameplay. Perfect for short daily sessions inside Telegram.",
       "nameAr": "",
       "shortAr": "",
       "descriptionAr": "",
@@ -2029,7 +2029,7 @@
       "developer": "Catizen",
       "screenshots": [],
       "createdAt": "2026-12-06T13:00:00.000Z",
-      "updatedAt": "2026-12-06T13:00:00.000Z",
+      "updatedAt": "2026-12-10T15:14:53.102Z",
       "security": {
         "greenCheck": false,
         "steps": [
@@ -2280,7 +2280,7 @@
       "category": "بازی",
       "shortFa": "بازی مدیریتی جهانی تلگرام با پشتیبانی فارسی؛ صرافی خیالی‌ات را بزرگ کن.",
       "descriptionFa": "همستر کامبت یک بازی مینی‌اپ جهانی با میلیون‌ها کاربر در دوره اوج خود بود و برای کاربران ایرانی به دلیل پشتیبانی فارسی در این کاتالوگ قرار گرفته است. در بازی، یک صرافی خیالی را مدیریت می‌کنید و کارت‌ها و ارتقاها را جمع می‌کنید؛ پاداش‌های احتمالی را تضمین‌شده در نظر نگیرید.",
-      "descriptionEn": "",
+      "descriptionEn": "Hamster Kombat is a CEO-simulator Telegram mini app where you run a virtual crypto exchange run by hamsters: tap to grow your exchange, buy upgrade cards, solve daily combos and climb the leagues. It became one of the most viral Telegram mini games in the world. A great pick for players who like management games with daily tasks inside Telegram.",
       "nameAr": "هامستر كومبات",
       "shortAr": "لعبة إدارة عالمية في تيليغرام مع دعم العربية؛ كبّر منصّتك الافتراضية.",
       "descriptionAr": "هامستر كومبات لعبة مصغّرة عالمية وصلت إلى ملايين المستخدمين في ذروتها، وهي مدرجة في ميني بازار لدعمها العربية. في اللعبة تدير منصّة تداول افتراضية وتجمع البطاقات والترقيات؛ تعامل مع أي عوائد محتملة على أنها غير مؤكدة.",
@@ -2316,7 +2316,7 @@
       "developer": "Hamster Kombat",
       "screenshots": [],
       "createdAt": "2026-12-06T11:00:00.000Z",
-      "updatedAt": "2026-12-10T14:44:52.054Z",
+      "updatedAt": "2026-12-10T15:14:45.662Z",
       "security": {
         "greenCheck": false,
         "steps": [
@@ -2565,7 +2565,7 @@
       "category": "ابزار",
       "shortFa": "از متن یا لینک در چند ثانیه QR کد بساز و به اشتراک بگذار.",
       "descriptionFa": "این ابزار ساده متن، لینک یا اطلاعات تماس شما را به QR کد تبدیل می‌کند. برای اشتراک‌گذاری سریع لینک کانال، سایت، وای‌فای یا هر متن دیگری کافی است آن را ارسال کنید و تصویر آماده را تحویل بگیرید.",
-      "descriptionEn": "",
+      "descriptionEn": "QR Code Maker is a simple Telegram mini app that turns links and text into QR codes in seconds. Create a code, preview it and share it to any chat — a small, fast utility that lives inside Telegram with English and Persian support.",
       "nameAr": "",
       "shortAr": "",
       "descriptionAr": "",
@@ -2596,7 +2596,7 @@
       "developer": "تله‌ران",
       "screenshots": [],
       "createdAt": "2026-11-23T09:00:00.000Z",
-      "updatedAt": "2026-11-23T09:00:00.000Z",
+      "updatedAt": "2026-12-10T15:15:12.212Z",
       "security": {
         "greenCheck": true,
         "steps": [
@@ -2706,7 +2706,7 @@
       "category": "مالی",
       "shortFa": "مینی‌اپ جهانی بازی و ابزار کریپتو با پشتیبانی فارسی در کاتالوگ مینی‌بازار.",
       "descriptionFa": "بلوم یک مینی‌اپ جهانی تلگرام با بخش‌های بازی و ابزارهای کریپتو است و برای کاربران ایرانی به دلیل پشتیبانی فارسی فهرست شده است. پیش از هر خرید، اتصال کیف پول یا شرکت در فعالیت‌های مالی، ریسک و شرایط را مستقل بررسی کنید؛ مینی‌بازار هیچ سود یا پاداشی را تضمین نمی‌کند.",
-      "descriptionEn": "",
+      "descriptionEn": "Blum is a hybrid exchange Telegram mini app backed by Binance Labs: trade and swap tokens across chains without leaving Telegram, play the Drop game and complete quests. It combines a real trading interface with game mechanics, making it one of the best-known finance Telegram mini apps. Always verify token contracts and amounts before confirming any trade.",
       "nameAr": "",
       "shortAr": "",
       "descriptionAr": "",
@@ -2737,7 +2737,7 @@
       "developer": "Blum",
       "screenshots": [],
       "createdAt": "2026-12-06T12:00:00.000Z",
-      "updatedAt": "2026-12-06T12:00:00.000Z",
+      "updatedAt": "2026-12-10T15:14:49.383Z",
       "security": {
         "greenCheck": false,
         "steps": [
@@ -2847,7 +2847,7 @@
       "category": "ابزار",
       "shortFa": "فایل‌ها را تبدیل، فشرده و آماده ارسال کن؛ مستقیم در تلگرام.",
       "descriptionFa": "ابزار فایل کارهای رایج روی فایل‌ها را ساده می‌کند: تبدیل قالب، فشرده‌سازی و آماده‌سازی فایل برای ارسال. برای وقتی که لپ‌تاپ دم دست نیست و باید سریع فایل را در تلگرام مدیریت کنید.",
-      "descriptionEn": "",
+      "descriptionEn": "File Tools is a Telegram mini app for everyday file tasks: convert, compress and manage documents and media without leaving Telegram. A practical utility for anyone who sends files through Telegram all day, with English and Persian interfaces.",
       "nameAr": "",
       "shortAr": "",
       "descriptionAr": "",
@@ -2878,7 +2878,7 @@
       "developer": "توسعه‌دهنده مستقل",
       "screenshots": [],
       "createdAt": "2026-11-02T09:00:00.000Z",
-      "updatedAt": "2026-11-02T09:00:00.000Z",
+      "updatedAt": "2026-12-10T15:15:15.978Z",
       "security": {
         "greenCheck": true,
         "steps": [
@@ -3257,33 +3257,23 @@
       "developerVerified": false
     },
     {
-      "id": 24,
-      "slug": "global-prayer-bot",
-      "nameFa": "مواقيت الصلاة العالمية",
-      "nameEn": "Global Prayer Times",
-      "username": "global_prayer_bot",
-      "link": "https://t.me/global_prayer_bot",
-      "category": "دستیار",
-      "shortFa": "ربات مواقيت نماز برای هر شهر جهان: زمان‌های نماز روزانه، جهت قبله و تاریخ هجری را نشان می‌دهد و با یک مینی‌اپ تنظیمات، شهر و روش محاسبه را انتخاب می‌کنید. رابط ",
-      "descriptionFa": "ربات مواقيت نماز برای هر شهر جهان: زمان‌های نماز روزانه، جهت قبله و تاریخ هجری را نشان می‌دهد و با یک مینی‌اپ تنظیمات، شهر و روش محاسبه را انتخاب می‌کنید. رابط کاربری عربی دارد.",
-      "descriptionEn": "",
-      "nameAr": "مواقيت الصلاة العالمية",
-      "shortAr": "مواقيت الصلاة اليومية واتجاه القبلة والتاريخ الهجري لأي مدينة.",
-      "descriptionAr": "بوت مواقيت الصلاة لأي مدينة في العالم: يعرض مواقيت الصلاة اليومية واتجاه القبلة والتاريخ الهجري، ومع تطبيق مصغّر للإعدادات تختار المدينة وطريقة الحساب. الواجهة بالعربية.",
-      "featuresAr": [
-        "مواقيت الصلاة اليومية حسب المدينة",
-        "اتجاه القبلة",
-        "التاريخ الهجري",
-        "تطبيق مصغّر للإعدادات"
-      ],
-      "featuresFa": [
-        "زمان‌های نماز روزانه بر اساس شهر",
-        "جهت قبله",
-        "تاریخ هجری",
-        "مینی‌اپ تنظیمات"
-      ],
-      "iconEmoji": "🕌",
-      "iconColor": "#0f766e",
+      "id": 39,
+      "slug": "memefi-coin-bot",
+      "nameFa": "MemeFi",
+      "nameEn": "MemeFi",
+      "username": "memefi_coin_bot",
+      "link": "https://t.me/memefi_coin_bot",
+      "category": "بازی",
+      "shortFa": "MemeFi is a PvP battle Telegram mini app where you tap to fight meme bosses, join clans and compete in clan wars. Progression, leagues and team battles give it ",
+      "descriptionFa": "MemeFi is a PvP battle Telegram mini app where you tap to fight meme bosses, join clans and compete in clan wars. Progression, leagues and team battles give it more depth than a plain clicker. MemeFi is a well-known Telegram mini game for players who want competitive, social gameplay inside Telegram.",
+      "descriptionEn": "MemeFi is a PvP battle Telegram mini app where you tap to fight meme bosses, join clans and compete in clan wars. Progression, leagues and team battles give it more depth than a plain clicker. MemeFi is a well-known Telegram mini game for players who want competitive, social gameplay inside Telegram.",
+      "nameAr": "",
+      "shortAr": "",
+      "descriptionAr": "",
+      "featuresAr": [],
+      "featuresFa": [],
+      "iconEmoji": "⚔️",
+      "iconColor": "#dc2626",
       "monthlyUsers": 0,
       "rating": 0,
       "reviewCount": 0,
@@ -3298,11 +3288,289 @@
       "categoryTopUntil": null,
       "supportsPersian": false,
       "origin": "global",
-      "languages": "ar,en,tr,es,fr,ru,uz,tt",
+      "languages": "en",
+      "developer": "MemeFi",
+      "screenshots": [],
+      "createdAt": "2026-12-10T15:13:37.894Z",
+      "updatedAt": "2026-12-10T15:13:43.566Z",
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ],
+        "greenCheckSteps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "greenCheckSteps": [
+        {
+          "key": "link_valid",
+          "passed": true
+        },
+        {
+          "key": "scan_clean",
+          "passed": true
+        },
+        {
+          "key": "bot_verified",
+          "passed": true
+        },
+        {
+          "key": "no_reports",
+          "passed": true
+        },
+        {
+          "key": "no_impersonation",
+          "passed": true
+        },
+        {
+          "key": "screenshots_valid",
+          "passed": true
+        }
+      ],
+      "developerSlug": "memefi",
+      "developerVerified": false
+    },
+    {
+      "id": 40,
+      "slug": "binance-moonbix-bot",
+      "nameFa": "Binance Moonbix",
+      "nameEn": "Binance Moonbix",
+      "username": "binance_moonbix_bot",
+      "link": "https://t.me/Binance_Moonbix_bot",
+      "category": "بازی",
+      "shortFa": "Binance Moonbix is an official Binance Telegram mini app: pilot a spaceship, use the hook to collect galactic items and climb the leaderboard in short arcade ro",
+      "descriptionFa": "Binance Moonbix is an official Binance Telegram mini app: pilot a spaceship, use the hook to collect galactic items and climb the leaderboard in short arcade rounds. Built by the Binance team, it is one of the most recognizable branded Telegram mini games. A fun, skill-based Telegram game that needs no separate download.",
+      "descriptionEn": "Binance Moonbix is an official Binance Telegram mini app: pilot a spaceship, use the hook to collect galactic items and climb the leaderboard in short arcade rounds. Built by the Binance team, it is one of the most recognizable branded Telegram mini games. A fun, skill-based Telegram game that needs no separate download.",
+      "nameAr": "",
+      "shortAr": "",
+      "descriptionAr": "",
+      "featuresAr": [],
+      "featuresFa": [],
+      "iconEmoji": "🚀",
+      "iconColor": "#f0b90b",
+      "monthlyUsers": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "upvotes": 0,
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "supportsPersian": false,
+      "origin": "global",
+      "languages": "en",
+      "developer": "Binance",
+      "screenshots": [],
+      "createdAt": "2026-12-10T15:13:46.970Z",
+      "updatedAt": "2026-12-10T15:13:52.678Z",
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ],
+        "greenCheckSteps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "greenCheckSteps": [
+        {
+          "key": "link_valid",
+          "passed": true
+        },
+        {
+          "key": "scan_clean",
+          "passed": true
+        },
+        {
+          "key": "bot_verified",
+          "passed": true
+        },
+        {
+          "key": "no_reports",
+          "passed": true
+        },
+        {
+          "key": "no_impersonation",
+          "passed": true
+        },
+        {
+          "key": "screenshots_valid",
+          "passed": true
+        }
+      ],
+      "developerSlug": "binance",
+      "developerVerified": false
+    },
+    {
+      "id": 27,
+      "slug": "readquran-bot",
+      "nameFa": "بوت قراءة القرآن",
+      "nameEn": "Al-Quran Bot",
+      "username": "readquran_bot",
+      "link": "https://t.me/readquran_bot",
+      "category": "آموزش",
+      "shortFa": "ربات خواندن قرآن سوره‌به‌سوره با یادآوری روزانه برای ادامه مطالعه. ترجمه و تلاوت صوتی دارد و در گفت‌وگوها و گروه‌ها هم کار می‌کند.",
+      "descriptionFa": "ربات خواندن قرآن سوره‌به‌سوره با یادآوری روزانه برای ادامه مطالعه. ترجمه و تلاوت صوتی دارد و در گفت‌وگوها و گروه‌ها هم کار می‌کند.",
+      "descriptionEn": "Al-Quran Bot helps you read the Quran on Telegram page by page, with bookmarks so you can continue where you left off and daily reading reminders. A simple, focused Quran reader mini app with English and Arabic support.",
+      "nameAr": "بوت قراءة القرآن",
+      "shortAr": "قراءة القرآن سورةً بعد سورة مع تذكير يومي وتلاوة صوتية.",
+      "descriptionAr": "بوت لقراءة القرآن سورةً بعد سورة مع تذكير يومي لمتابعة القراءة. يدعم الترجمات والتلاوة الصوتية ويعمل داخل المحادثات والمجموعات.",
+      "featuresAr": [
+        "قراءة سورةً بعد سورة",
+        "تذكير يومي بالقراءة",
+        "ترجمات وتلاوة صوتية",
+        "يعمل في المجموعات والمحادثات"
+      ],
+      "featuresFa": [
+        "خواندن سوره‌به‌سوره",
+        "یادآوری روزانه مطالعه",
+        "ترجمه و تلاوت صوتی",
+        "کار در گروه‌ها و گفت‌وگوها"
+      ],
+      "iconEmoji": "📚",
+      "iconColor": "#15803d",
+      "monthlyUsers": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "upvotes": 0,
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "supportsPersian": false,
+      "origin": "global",
+      "languages": "ar,en",
       "developer": "توسعه‌دهنده مستقل",
       "screenshots": [],
-      "createdAt": "2026-12-10T14:42:31.664Z",
-      "updatedAt": "2026-12-10T14:42:36.929Z",
+      "createdAt": "2026-12-10T14:43:00.620Z",
+      "updatedAt": "2026-12-10T15:15:31.234Z",
       "security": {
         "greenCheck": true,
         "steps": [
@@ -3410,7 +3678,7 @@
       "category": "آموزش",
       "shortFa": "ربات قرآن کریم: هر آیه را با شماره سوره و آیه به متن عربی همراه با ترجمه و تفسیر و تلاوت صوتی می‌فرستد. امکان برنامه‌ریزی ارسال روزانه آیات هم دارد و پروژه‌ای م",
       "descriptionFa": "ربات قرآن کریم: هر آیه را با شماره سوره و آیه به متن عربی همراه با ترجمه و تفسیر و تلاوت صوتی می‌فرستد. امکان برنامه‌ریزی ارسال روزانه آیات هم دارد و پروژه‌ای متن‌باز است.",
-      "descriptionEn": "",
+      "descriptionEn": "The Quran Bot sends any Quran verse by surah and ayah number with Arabic text, translation, tafsir and audio recitation, and can schedule daily verses. It is an open-source project and one of the most used Quran bots on Telegram, with English and Arabic support.",
       "nameAr": "بوت القرآن الكريم",
       "shortAr": "آيات القرآن بالنص العربي مع الترجمة والتفسير والتلاوة الصوتية.",
       "descriptionAr": "بوت القرآن الكريم: يرسل أي آية برقم السورة والآية بالنص العربي مع الترجمة والتفسير والتلاوة الصوتية. يدعم أيضًا جدولة إرسال الآيات يوميًا، وهو مشروع مفتوح المصدر.",
@@ -3446,7 +3714,7 @@
       "developer": "The Quran Project",
       "screenshots": [],
       "createdAt": "2026-12-10T14:42:41.475Z",
-      "updatedAt": "2026-12-10T14:42:46.698Z",
+      "updatedAt": "2026-12-10T15:15:23.644Z",
       "security": {
         "greenCheck": true,
         "steps": [
@@ -3545,582 +3813,6 @@
       "developerVerified": false
     },
     {
-      "id": 26,
-      "slug": "bismillahbot",
-      "nameFa": "بسم الله — بوت القرآن",
-      "nameEn": "Bismillah Bot",
-      "username": "bismillahbot",
-      "link": "https://t.me/BismillahBot",
-      "category": "آموزش",
-      "shortFa": "ربات درون‌خطی قرآن: در هر گفت‌وگو آیه را به عربی و انگلیسی با تفسیر جلالین و تلاوت حصری جستجو و ارسال می‌کند. پروژه‌ای متن‌باز با مجوز AGPL.",
-      "descriptionFa": "ربات درون‌خطی قرآن: در هر گفت‌وگو آیه را به عربی و انگلیسی با تفسیر جلالین و تلاوت حصری جستجو و ارسال می‌کند. پروژه‌ای متن‌باز با مجوز AGPL.",
-      "descriptionEn": "",
-      "nameAr": "بسم الله — بوت القرآن",
-      "shortAr": "بحث وإرسال آيات القرآن داخل المحادثات مع التفسير والتلاوة.",
-      "descriptionAr": "بوت قرآن يعمل داخل أي محادثة: يبحث عن الآيات بالعربية والإنجليزية ويرسلها مع تفسير الجلالين وتلاوة الحصري. مشروع مفتوح المصدر برخصة AGPL.",
-      "featuresAr": [
-        "يعمل داخل أي محادثة (Inline)",
-        "النص العربي مع الترجمة الإنجليزية",
-        "تفسير الجلالين",
-        "تلاوة الحصري"
-      ],
-      "featuresFa": [
-        "کار در هر گفت‌وگو (اینلاین)",
-        "متن عربی با ترجمه انگلیسی",
-        "تفسیر جلالین",
-        "تلاوت حصری"
-      ],
-      "iconEmoji": "📿",
-      "iconColor": "#14532d",
-      "monthlyUsers": 0,
-      "rating": 0,
-      "reviewCount": 0,
-      "reviewAverage": null,
-      "upvotes": 0,
-      "verified": false,
-      "verifiedUntil": null,
-      "isMiniApp": false,
-      "featured": false,
-      "featuredUntil": null,
-      "heroUntil": null,
-      "categoryTopUntil": null,
-      "supportsPersian": false,
-      "origin": "global",
-      "languages": "ar,en",
-      "developer": "توسعه‌دهنده مستقل",
-      "screenshots": [],
-      "createdAt": "2026-12-10T14:42:51.044Z",
-      "updatedAt": "2026-12-10T14:42:56.251Z",
-      "security": {
-        "greenCheck": true,
-        "steps": [
-          {
-            "key": "link_valid",
-            "passed": true
-          },
-          {
-            "key": "scan_clean",
-            "passed": true
-          },
-          {
-            "key": "bot_verified",
-            "passed": true
-          },
-          {
-            "key": "no_reports",
-            "passed": true
-          },
-          {
-            "key": "no_impersonation",
-            "passed": true
-          },
-          {
-            "key": "screenshots_valid",
-            "passed": true
-          }
-        ]
-      },
-      "dataSafety": {
-        "walletConnect": false,
-        "seedPhraseAsk": false,
-        "payments": {
-          "stars": false,
-          "ton": false,
-          "card": false
-        },
-        "externalLinks": false,
-        "dataCollected": [
-          "unknown"
-        ],
-        "greenCheckSteps": [
-          {
-            "key": "link_valid",
-            "passed": true
-          },
-          {
-            "key": "scan_clean",
-            "passed": true
-          },
-          {
-            "key": "bot_verified",
-            "passed": true
-          },
-          {
-            "key": "no_reports",
-            "passed": true
-          },
-          {
-            "key": "no_impersonation",
-            "passed": true
-          },
-          {
-            "key": "screenshots_valid",
-            "passed": true
-          }
-        ]
-      },
-      "greenCheckSteps": [
-        {
-          "key": "link_valid",
-          "passed": true
-        },
-        {
-          "key": "scan_clean",
-          "passed": true
-        },
-        {
-          "key": "bot_verified",
-          "passed": true
-        },
-        {
-          "key": "no_reports",
-          "passed": true
-        },
-        {
-          "key": "no_impersonation",
-          "passed": true
-        },
-        {
-          "key": "screenshots_valid",
-          "passed": true
-        }
-      ],
-      "developerSlug": "tvsah-dhndh-mstghl",
-      "developerVerified": false
-    },
-    {
-      "id": 27,
-      "slug": "readquran-bot",
-      "nameFa": "بوت قراءة القرآن",
-      "nameEn": "Al-Quran Bot",
-      "username": "readquran_bot",
-      "link": "https://t.me/readquran_bot",
-      "category": "آموزش",
-      "shortFa": "ربات خواندن قرآن سوره‌به‌سوره با یادآوری روزانه برای ادامه مطالعه. ترجمه و تلاوت صوتی دارد و در گفت‌وگوها و گروه‌ها هم کار می‌کند.",
-      "descriptionFa": "ربات خواندن قرآن سوره‌به‌سوره با یادآوری روزانه برای ادامه مطالعه. ترجمه و تلاوت صوتی دارد و در گفت‌وگوها و گروه‌ها هم کار می‌کند.",
-      "descriptionEn": "",
-      "nameAr": "بوت قراءة القرآن",
-      "shortAr": "قراءة القرآن سورةً بعد سورة مع تذكير يومي وتلاوة صوتية.",
-      "descriptionAr": "بوت لقراءة القرآن سورةً بعد سورة مع تذكير يومي لمتابعة القراءة. يدعم الترجمات والتلاوة الصوتية ويعمل داخل المحادثات والمجموعات.",
-      "featuresAr": [
-        "قراءة سورةً بعد سورة",
-        "تذكير يومي بالقراءة",
-        "ترجمات وتلاوة صوتية",
-        "يعمل في المجموعات والمحادثات"
-      ],
-      "featuresFa": [
-        "خواندن سوره‌به‌سوره",
-        "یادآوری روزانه مطالعه",
-        "ترجمه و تلاوت صوتی",
-        "کار در گروه‌ها و گفت‌وگوها"
-      ],
-      "iconEmoji": "📚",
-      "iconColor": "#15803d",
-      "monthlyUsers": 0,
-      "rating": 0,
-      "reviewCount": 0,
-      "reviewAverage": null,
-      "upvotes": 0,
-      "verified": false,
-      "verifiedUntil": null,
-      "isMiniApp": false,
-      "featured": false,
-      "featuredUntil": null,
-      "heroUntil": null,
-      "categoryTopUntil": null,
-      "supportsPersian": false,
-      "origin": "global",
-      "languages": "ar,en",
-      "developer": "توسعه‌دهنده مستقل",
-      "screenshots": [],
-      "createdAt": "2026-12-10T14:43:00.620Z",
-      "updatedAt": "2026-12-10T14:43:05.798Z",
-      "security": {
-        "greenCheck": true,
-        "steps": [
-          {
-            "key": "link_valid",
-            "passed": true
-          },
-          {
-            "key": "scan_clean",
-            "passed": true
-          },
-          {
-            "key": "bot_verified",
-            "passed": true
-          },
-          {
-            "key": "no_reports",
-            "passed": true
-          },
-          {
-            "key": "no_impersonation",
-            "passed": true
-          },
-          {
-            "key": "screenshots_valid",
-            "passed": true
-          }
-        ]
-      },
-      "dataSafety": {
-        "walletConnect": false,
-        "seedPhraseAsk": false,
-        "payments": {
-          "stars": false,
-          "ton": false,
-          "card": false
-        },
-        "externalLinks": false,
-        "dataCollected": [
-          "unknown"
-        ],
-        "greenCheckSteps": [
-          {
-            "key": "link_valid",
-            "passed": true
-          },
-          {
-            "key": "scan_clean",
-            "passed": true
-          },
-          {
-            "key": "bot_verified",
-            "passed": true
-          },
-          {
-            "key": "no_reports",
-            "passed": true
-          },
-          {
-            "key": "no_impersonation",
-            "passed": true
-          },
-          {
-            "key": "screenshots_valid",
-            "passed": true
-          }
-        ]
-      },
-      "greenCheckSteps": [
-        {
-          "key": "link_valid",
-          "passed": true
-        },
-        {
-          "key": "scan_clean",
-          "passed": true
-        },
-        {
-          "key": "bot_verified",
-          "passed": true
-        },
-        {
-          "key": "no_reports",
-          "passed": true
-        },
-        {
-          "key": "no_impersonation",
-          "passed": true
-        },
-        {
-          "key": "screenshots_valid",
-          "passed": true
-        }
-      ],
-      "developerSlug": "tvsah-dhndh-mstghl",
-      "developerVerified": false
-    },
-    {
-      "id": 28,
-      "slug": "learn-lang-bot",
-      "nameFa": "ربات واژگان انگلیسی",
-      "nameEn": "Vocabulary Bot",
-      "username": "learn_lang_bot",
-      "link": "https://t.me/learn_lang_bot",
-      "category": "آموزش",
-      "shortFa": "ربات یادگیری واژگان انگلیسی با حدود شش هزار واژه در سطوح A1 تا C1 و آزمون‌های تعاملی. ترجمه واژه‌ها به فارسی و عربی و هشت زبان دیگر دارد.",
-      "descriptionFa": "ربات یادگیری واژگان انگلیسی با حدود شش هزار واژه در سطوح A1 تا C1 و آزمون‌های تعاملی. ترجمه واژه‌ها به فارسی و عربی و هشت زبان دیگر دارد.",
-      "descriptionEn": "",
-      "nameAr": "بوت المفردات الإنجليزية",
-      "shortAr": "تعلّم المفردات الإنجليزية باختبارات تفاعلية من A1 إلى C1.",
-      "descriptionAr": "بوت لتعلّم المفردات الإنجليزية يضم نحو ستة آلاف كلمة من المستوى A1 إلى C1 مع اختبارات تفاعلية. ترجمات الكلمات بالعربية والفارسية وثماني لغات أخرى.",
-      "featuresAr": [
-        "نحو ٦٠٠٠ كلمة من A1 إلى C1",
-        "اختبارات تفاعلية للكلمات",
-        "ترجمات بالعربية والفارسية",
-        "متابعة التقدم اليومي"
-      ],
-      "featuresFa": [
-        "حدود ۶۰۰۰ واژه از A1 تا C1",
-        "آزمون‌های تعاملی واژگان",
-        "ترجمه فارسی و عربی",
-        "پیگیری پیشرفت روزانه"
-      ],
-      "iconEmoji": "🔤",
-      "iconColor": "#2563eb",
-      "monthlyUsers": 0,
-      "rating": 0,
-      "reviewCount": 0,
-      "reviewAverage": null,
-      "upvotes": 0,
-      "verified": false,
-      "verifiedUntil": null,
-      "isMiniApp": false,
-      "featured": false,
-      "featuredUntil": null,
-      "heroUntil": null,
-      "categoryTopUntil": null,
-      "supportsPersian": true,
-      "origin": "global",
-      "languages": "ar,fa,en,ru,ja,hi,de,es,uz,zh",
-      "developer": "laraue.com",
-      "screenshots": [],
-      "createdAt": "2026-12-10T14:43:10.222Z",
-      "updatedAt": "2026-12-10T14:43:15.443Z",
-      "security": {
-        "greenCheck": true,
-        "steps": [
-          {
-            "key": "link_valid",
-            "passed": true
-          },
-          {
-            "key": "scan_clean",
-            "passed": true
-          },
-          {
-            "key": "bot_verified",
-            "passed": true
-          },
-          {
-            "key": "no_reports",
-            "passed": true
-          },
-          {
-            "key": "no_impersonation",
-            "passed": true
-          },
-          {
-            "key": "screenshots_valid",
-            "passed": true
-          }
-        ]
-      },
-      "dataSafety": {
-        "walletConnect": false,
-        "seedPhraseAsk": false,
-        "payments": {
-          "stars": false,
-          "ton": false,
-          "card": false
-        },
-        "externalLinks": false,
-        "dataCollected": [
-          "unknown"
-        ],
-        "greenCheckSteps": [
-          {
-            "key": "link_valid",
-            "passed": true
-          },
-          {
-            "key": "scan_clean",
-            "passed": true
-          },
-          {
-            "key": "bot_verified",
-            "passed": true
-          },
-          {
-            "key": "no_reports",
-            "passed": true
-          },
-          {
-            "key": "no_impersonation",
-            "passed": true
-          },
-          {
-            "key": "screenshots_valid",
-            "passed": true
-          }
-        ]
-      },
-      "greenCheckSteps": [
-        {
-          "key": "link_valid",
-          "passed": true
-        },
-        {
-          "key": "scan_clean",
-          "passed": true
-        },
-        {
-          "key": "bot_verified",
-          "passed": true
-        },
-        {
-          "key": "no_reports",
-          "passed": true
-        },
-        {
-          "key": "no_impersonation",
-          "passed": true
-        },
-        {
-          "key": "screenshots_valid",
-          "passed": true
-        }
-      ],
-      "developerSlug": "laraue-com",
-      "developerVerified": false
-    },
-    {
-      "id": 29,
-      "slug": "whisperbellbot",
-      "nameFa": "زنگ یادآور",
-      "nameEn": "Whisper Bell",
-      "username": "whisperbellbot",
-      "link": "https://t.me/WhisperBellBot",
-      "category": "ابزار",
-      "shortFa": "ربات یادآوری با رابط فارسی و عربی: یادآورهای یک‌باره و تکرارشونده بسازید تا تلگرام سر وقت به شما یادآوری کند. چهارده زبان رابط کاربری دارد.",
-      "descriptionFa": "ربات یادآوری با رابط فارسی و عربی: یادآورهای یک‌باره و تکرارشونده بسازید تا تلگرام سر وقت به شما یادآوری کند. چهارده زبان رابط کاربری دارد.",
-      "descriptionEn": "",
-      "nameAr": "جرس التذكير",
-      "shortAr": "تذكيرات لمرة واحدة أو متكررة بواجهة عربية وفارسية.",
-      "descriptionAr": "بوت تذكيرات بواجهة عربية وفارسية: أنشئ تذكيرات لمرة واحدة أو متكررة ليذكّرك تيليغرام في الوقت المناسب. يدعم أربع عشرة لغة للواجهة.",
-      "featuresAr": [
-        "تذكيرات لمرة واحدة ومتكررة",
-        "واجهة عربية وفارسية",
-        "إدارة سهلة للتذكيرات",
-        "١٤ لغة للواجهة"
-      ],
-      "featuresFa": [
-        "یادآور یک‌باره و تکرارشونده",
-        "رابط فارسی و عربی",
-        "مدیریت آسان یادآورها",
-        "۱۴ زبان رابط کاربری"
-      ],
-      "iconEmoji": "🔔",
-      "iconColor": "#d97706",
-      "monthlyUsers": 0,
-      "rating": 0,
-      "reviewCount": 0,
-      "reviewAverage": null,
-      "upvotes": 0,
-      "verified": false,
-      "verifiedUntil": null,
-      "isMiniApp": false,
-      "featured": false,
-      "featuredUntil": null,
-      "heroUntil": null,
-      "categoryTopUntil": null,
-      "supportsPersian": true,
-      "origin": "global",
-      "languages": "ar,fa,en,bn,fr,de,hi,id,pt,ru,es,tr,uk,uz",
-      "developer": "Whisper Bell",
-      "screenshots": [],
-      "createdAt": "2026-12-10T14:43:20.021Z",
-      "updatedAt": "2026-12-10T14:43:25.213Z",
-      "security": {
-        "greenCheck": true,
-        "steps": [
-          {
-            "key": "link_valid",
-            "passed": true
-          },
-          {
-            "key": "scan_clean",
-            "passed": true
-          },
-          {
-            "key": "bot_verified",
-            "passed": true
-          },
-          {
-            "key": "no_reports",
-            "passed": true
-          },
-          {
-            "key": "no_impersonation",
-            "passed": true
-          },
-          {
-            "key": "screenshots_valid",
-            "passed": true
-          }
-        ]
-      },
-      "dataSafety": {
-        "walletConnect": false,
-        "seedPhraseAsk": false,
-        "payments": {
-          "stars": false,
-          "ton": false,
-          "card": false
-        },
-        "externalLinks": false,
-        "dataCollected": [
-          "unknown"
-        ],
-        "greenCheckSteps": [
-          {
-            "key": "link_valid",
-            "passed": true
-          },
-          {
-            "key": "scan_clean",
-            "passed": true
-          },
-          {
-            "key": "bot_verified",
-            "passed": true
-          },
-          {
-            "key": "no_reports",
-            "passed": true
-          },
-          {
-            "key": "no_impersonation",
-            "passed": true
-          },
-          {
-            "key": "screenshots_valid",
-            "passed": true
-          }
-        ]
-      },
-      "greenCheckSteps": [
-        {
-          "key": "link_valid",
-          "passed": true
-        },
-        {
-          "key": "scan_clean",
-          "passed": true
-        },
-        {
-          "key": "bot_verified",
-          "passed": true
-        },
-        {
-          "key": "no_reports",
-          "passed": true
-        },
-        {
-          "key": "no_impersonation",
-          "passed": true
-        },
-        {
-          "key": "screenshots_valid",
-          "passed": true
-        }
-      ],
-      "developerSlug": "whisper-bell",
-      "developerVerified": false
-    },
-    {
       "id": 30,
       "slug": "limzorobot",
       "nameFa": "لیمزو — مدیریت گروه",
@@ -4130,7 +3822,7 @@
       "category": "ابزار مدیریت",
       "shortFa": "مینی‌اپ مدیریت و آمار گروه تلگرام با رابط فارسی و عربی: نظارت بر گروه، آمار فعالیت و ابزارهای مدیریت اعضا در چهارده زبان.",
       "descriptionFa": "مینی‌اپ مدیریت و آمار گروه تلگرام با رابط فارسی و عربی: نظارت بر گروه، آمار فعالیت و ابزارهای مدیریت اعضا در چهارده زبان.",
-      "descriptionEn": "",
+      "descriptionEn": "Limzo is a Telegram mini app for sending anonymous messages and receiving honest feedback through your personal link. Share your link, collect anonymous notes and reply from inside Telegram. Available in English, Arabic, Persian and many more languages.",
       "nameAr": "ليمزو — إدارة المجموعات",
       "shortAr": "إدارة مجموعات تيليغرام وتحليلاتها بواجهة عربية وفارسية.",
       "descriptionAr": "تطبيق مصغّر لإدارة مجموعات تيليغرام وتحليلاتها بواجهة عربية وفارسية: إشراف على المجموعة وإحصاءات نشاط وأدوات لإدارة الأعضاء بأربع عشرة لغة.",
@@ -4166,7 +3858,7 @@
       "developer": "Limzo",
       "screenshots": [],
       "createdAt": "2026-12-10T14:43:29.803Z",
-      "updatedAt": "2026-12-10T14:43:35.011Z",
+      "updatedAt": "2026-12-10T15:15:42.788Z",
       "security": {
         "greenCheck": true,
         "steps": [
@@ -4265,321 +3957,33 @@
       "developerVerified": false
     },
     {
-      "id": 31,
-      "slug": "chatgamesforgroupsbot",
-      "nameFa": "بازی‌های گروهی چت",
-      "nameEn": "Chat Games for Groups",
-      "username": "chatgamesforgroupsbot",
-      "link": "https://t.me/ChatGamesForGroupsBot",
-      "category": "بازی",
-      "shortFa": "بازی‌های گروهی برای چت‌های تلگرام، از جمله بازی حدس کلمه با فهرست واژه‌های عربی و فارسی. زبان بازی از زبان تلگرام برگزارکننده انتخاب می‌شود.",
-      "descriptionFa": "بازی‌های گروهی برای چت‌های تلگرام، از جمله بازی حدس کلمه با فهرست واژه‌های عربی و فارسی. زبان بازی از زبان تلگرام برگزارکننده انتخاب می‌شود.",
-      "descriptionEn": "",
-      "nameAr": "ألعاب المجموعات",
-      "shortAr": "ألعاب جماعية للمحادثات مع قوائم كلمات عربية وفارسية.",
-      "descriptionAr": "ألعاب جماعية لمحادثات تيليغرام، منها لعبة تخمين الكلمات بقوائم كلمات عربية وفارسية. تُختار لغة اللعبة من لغة تيليغرام لدى المضيف.",
-      "featuresAr": [
-        "ألعاب جماعية داخل المحادثة",
-        "قوائم كلمات عربية وفارسية",
-        "لغة تلقائية من لغة المضيف",
-        "لعب مباشر دون تثبيت"
-      ],
-      "featuresFa": [
-        "بازی‌های گروهی داخل چت",
-        "فهرست واژه‌های فارسی و عربی",
-        "زبان خودکار از زبان برگزارکننده",
-        "بازی مستقیم بدون نصب"
-      ],
-      "iconEmoji": "🎭",
-      "iconColor": "#db2777",
-      "monthlyUsers": 0,
-      "rating": 0,
-      "reviewCount": 0,
-      "reviewAverage": null,
-      "upvotes": 0,
-      "verified": false,
-      "verifiedUntil": null,
-      "isMiniApp": false,
-      "featured": false,
-      "featuredUntil": null,
-      "heroUntil": null,
-      "categoryTopUntil": null,
-      "supportsPersian": true,
-      "origin": "global",
-      "languages": "ar,fa,en",
-      "developer": "HandyBots",
-      "screenshots": [],
-      "createdAt": "2026-12-10T14:43:39.451Z",
-      "updatedAt": "2026-12-10T14:43:44.666Z",
-      "security": {
-        "greenCheck": true,
-        "steps": [
-          {
-            "key": "link_valid",
-            "passed": true
-          },
-          {
-            "key": "scan_clean",
-            "passed": true
-          },
-          {
-            "key": "bot_verified",
-            "passed": true
-          },
-          {
-            "key": "no_reports",
-            "passed": true
-          },
-          {
-            "key": "no_impersonation",
-            "passed": true
-          },
-          {
-            "key": "screenshots_valid",
-            "passed": true
-          }
-        ]
-      },
-      "dataSafety": {
-        "walletConnect": false,
-        "seedPhraseAsk": false,
-        "payments": {
-          "stars": false,
-          "ton": false,
-          "card": false
-        },
-        "externalLinks": false,
-        "dataCollected": [
-          "unknown"
-        ],
-        "greenCheckSteps": [
-          {
-            "key": "link_valid",
-            "passed": true
-          },
-          {
-            "key": "scan_clean",
-            "passed": true
-          },
-          {
-            "key": "bot_verified",
-            "passed": true
-          },
-          {
-            "key": "no_reports",
-            "passed": true
-          },
-          {
-            "key": "no_impersonation",
-            "passed": true
-          },
-          {
-            "key": "screenshots_valid",
-            "passed": true
-          }
-        ]
-      },
-      "greenCheckSteps": [
-        {
-          "key": "link_valid",
-          "passed": true
-        },
-        {
-          "key": "scan_clean",
-          "passed": true
-        },
-        {
-          "key": "bot_verified",
-          "passed": true
-        },
-        {
-          "key": "no_reports",
-          "passed": true
-        },
-        {
-          "key": "no_impersonation",
-          "passed": true
-        },
-        {
-          "key": "screenshots_valid",
-          "passed": true
-        }
-      ],
-      "developerSlug": "handybots",
-      "developerVerified": false
-    },
-    {
-      "id": 32,
-      "slug": "minigamesinchatbot",
-      "nameFa": "مینی‌گیم‌های چت",
-      "nameEn": "Mini Games in Chat",
-      "username": "minigamesinchatbot",
-      "link": "https://t.me/MiniGamesInChatBot",
-      "category": "بازی",
-      "shortFa": "مجموعه بازی‌های کوچک داخل چت تلگرام: نه بازی تک‌نفره مثل مین‌یاب و سودوکو و مار، و بازی‌های دونفره مثل دوز. از خانواده چندزبانه HandyBots.",
-      "descriptionFa": "مجموعه بازی‌های کوچک داخل چت تلگرام: نه بازی تک‌نفره مثل مین‌یاب و سودوکو و مار، و بازی‌های دونفره مثل دوز. از خانواده چندزبانه HandyBots.",
-      "descriptionEn": "",
-      "nameAr": "ألعاب مصغّرة في المحادثة",
-      "shortAr": "ألعاب صغيرة فردية وثنائية داخل محادثات تيليغرام.",
-      "descriptionAr": "مجموعة ألعاب صغيرة داخل محادثات تيليغرام: تسع ألعاب فردية مثل كاسحة الألغام وسودوكو والثعبان، وألعاب لشخصين مثل إكس أو. من عائلة HandyBots متعددة اللغات.",
-      "featuresAr": [
-        "تسع ألعاب فردية",
-        "ألعاب لشخصين مثل إكس أو",
-        "لعب داخل المحادثة مباشرة",
-        "من عائلة HandyBots"
-      ],
-      "featuresFa": [
-        "نه بازی تک‌نفره",
-        "بازی‌های دونفره مثل دوز",
-        "بازی مستقیم داخل چت",
-        "از خانواده HandyBots"
-      ],
-      "iconEmoji": "🎮",
-      "iconColor": "#0891b2",
-      "monthlyUsers": 0,
-      "rating": 0,
-      "reviewCount": 0,
-      "reviewAverage": null,
-      "upvotes": 0,
-      "verified": false,
-      "verifiedUntil": null,
-      "isMiniApp": false,
-      "featured": false,
-      "featuredUntil": null,
-      "heroUntil": null,
-      "categoryTopUntil": null,
-      "supportsPersian": true,
-      "origin": "global",
-      "languages": "ar,fa,en",
-      "developer": "HandyBots",
-      "screenshots": [],
-      "createdAt": "2026-12-10T14:43:49.058Z",
-      "updatedAt": "2026-12-10T14:43:54.398Z",
-      "security": {
-        "greenCheck": true,
-        "steps": [
-          {
-            "key": "link_valid",
-            "passed": true
-          },
-          {
-            "key": "scan_clean",
-            "passed": true
-          },
-          {
-            "key": "bot_verified",
-            "passed": true
-          },
-          {
-            "key": "no_reports",
-            "passed": true
-          },
-          {
-            "key": "no_impersonation",
-            "passed": true
-          },
-          {
-            "key": "screenshots_valid",
-            "passed": true
-          }
-        ]
-      },
-      "dataSafety": {
-        "walletConnect": false,
-        "seedPhraseAsk": false,
-        "payments": {
-          "stars": false,
-          "ton": false,
-          "card": false
-        },
-        "externalLinks": false,
-        "dataCollected": [
-          "unknown"
-        ],
-        "greenCheckSteps": [
-          {
-            "key": "link_valid",
-            "passed": true
-          },
-          {
-            "key": "scan_clean",
-            "passed": true
-          },
-          {
-            "key": "bot_verified",
-            "passed": true
-          },
-          {
-            "key": "no_reports",
-            "passed": true
-          },
-          {
-            "key": "no_impersonation",
-            "passed": true
-          },
-          {
-            "key": "screenshots_valid",
-            "passed": true
-          }
-        ]
-      },
-      "greenCheckSteps": [
-        {
-          "key": "link_valid",
-          "passed": true
-        },
-        {
-          "key": "scan_clean",
-          "passed": true
-        },
-        {
-          "key": "bot_verified",
-          "passed": true
-        },
-        {
-          "key": "no_reports",
-          "passed": true
-        },
-        {
-          "key": "no_impersonation",
-          "passed": true
-        },
-        {
-          "key": "screenshots_valid",
-          "passed": true
-        }
-      ],
-      "developerSlug": "handybots",
-      "developerVerified": false
-    },
-    {
-      "id": 33,
-      "slug": "quizbot",
-      "nameFa": "ربات آزمون‌ساز",
-      "nameEn": "QuizBot",
-      "username": "quizbot",
-      "link": "https://t.me/QuizBot",
+      "id": 28,
+      "slug": "learn-lang-bot",
+      "nameFa": "ربات واژگان انگلیسی",
+      "nameEn": "Vocabulary Bot",
+      "username": "learn_lang_bot",
+      "link": "https://t.me/learn_lang_bot",
       "category": "آموزش",
-      "shortFa": "ربات رسمی تلگرام برای ساخت آزمون: پرسش‌های چندگزینه‌ای با پاسخ و توضیح بسازید و در گروه‌ها به اشتراک بگذارید. پرسش‌ها را می‌توانید به عربی یا فارسی بنویسید.",
-      "descriptionFa": "ربات رسمی تلگرام برای ساخت آزمون: پرسش‌های چندگزینه‌ای با پاسخ و توضیح بسازید و در گروه‌ها به اشتراک بگذارید. پرسش‌ها را می‌توانید به عربی یا فارسی بنویسید.",
-      "descriptionEn": "",
-      "nameAr": "بوت إنشاء الاختبارات",
-      "shortAr": "إنشاء اختبارات اختيار من متعدد ومشاركتها في المجموعات.",
-      "descriptionAr": "بوت تيليغرام الرسمي لإنشاء الاختبارات: أنشئ أسئلة اختيار من متعدد مع الإجابات والشروح وشاركها في المجموعات. يمكنك كتابة الأسئلة بالعربية أو الفارسية.",
+      "shortFa": "ربات یادگیری واژگان انگلیسی با حدود شش هزار واژه در سطوح A1 تا C1 و آزمون‌های تعاملی. ترجمه واژه‌ها به فارسی و عربی و هشت زبان دیگر دارد.",
+      "descriptionFa": "ربات یادگیری واژگان انگلیسی با حدود شش هزار واژه در سطوح A1 تا C1 و آزمون‌های تعاملی. ترجمه واژه‌ها به فارسی و عربی و هشت زبان دیگر دارد.",
+      "descriptionEn": "Vocabulary Bot is a language-learning Telegram mini app for building vocabulary with flashcards and quizzes across many languages, including English, Arabic and Persian. Short daily sessions make it easy to keep a learning streak inside Telegram.",
+      "nameAr": "بوت المفردات الإنجليزية",
+      "shortAr": "تعلّم المفردات الإنجليزية باختبارات تفاعلية من A1 إلى C1.",
+      "descriptionAr": "بوت لتعلّم المفردات الإنجليزية يضم نحو ستة آلاف كلمة من المستوى A1 إلى C1 مع اختبارات تفاعلية. ترجمات الكلمات بالعربية والفارسية وثماني لغات أخرى.",
       "featuresAr": [
-        "أسئلة اختيار من متعدد",
-        "شروح للإجابات",
-        "مشاركة في المجموعات",
-        "أسئلة بأي لغة تكتبها"
+        "نحو ٦٠٠٠ كلمة من A1 إلى C1",
+        "اختبارات تفاعلية للكلمات",
+        "ترجمات بالعربية والفارسية",
+        "متابعة التقدم اليومي"
       ],
       "featuresFa": [
-        "پرسش‌های چندگزینه‌ای",
-        "توضیح پاسخ‌ها",
-        "اشتراک‌گذاری در گروه‌ها",
-        "پرسش به هر زبانی که بنویسید"
+        "حدود ۶۰۰۰ واژه از A1 تا C1",
+        "آزمون‌های تعاملی واژگان",
+        "ترجمه فارسی و عربی",
+        "پیگیری پیشرفت روزانه"
       ],
-      "iconEmoji": "❓",
-      "iconColor": "#ea580c",
+      "iconEmoji": "🔤",
+      "iconColor": "#2563eb",
       "monthlyUsers": 0,
       "rating": 0,
       "reviewCount": 0,
@@ -4594,11 +3998,11 @@
       "categoryTopUntil": null,
       "supportsPersian": true,
       "origin": "global",
-      "languages": "ar,fa,en",
-      "developer": "Telegram",
+      "languages": "ar,fa,en,ru,ja,hi,de,es,uz,zh",
+      "developer": "laraue.com",
       "screenshots": [],
-      "createdAt": "2026-12-10T14:43:59.024Z",
-      "updatedAt": "2026-12-10T14:44:04.297Z",
+      "createdAt": "2026-12-10T14:43:10.222Z",
+      "updatedAt": "2026-12-10T15:15:35.028Z",
       "security": {
         "greenCheck": true,
         "steps": [
@@ -4693,7 +4097,7 @@
           "passed": true
         }
       ],
-      "developerSlug": "telegram",
+      "developerSlug": "laraue-com",
       "developerVerified": false
     },
     {
@@ -4706,7 +4110,7 @@
       "category": "آموزش",
       "shortFa": "ربات ساخت آزمون با هوش مصنوعی: از یک موضوع آزمون چندگزینه‌ای می‌سازد و رابط و پرسش‌هایش عربی هم دارد. برخی قابلیت‌ها پولی است.",
       "descriptionFa": "ربات ساخت آزمون با هوش مصنوعی: از یک موضوع آزمون چندگزینه‌ای می‌سازد و رابط و پرسش‌هایش عربی هم دارد. برخی قابلیت‌ها پولی است.",
-      "descriptionEn": "",
+      "descriptionEn": "Quizzy is an AI test-maker Telegram mini app: generate quizzes and practice tests on any topic and share them with students or friends. Useful for teachers and self-learners, with English and Arabic support.",
       "nameAr": "كويزي — صانع الاختبارات الذكي",
       "shortAr": "إنشاء اختبارات اختيار من متعدد بالذكاء الاصطناعي بالعربية.",
       "descriptionAr": "بوت لإنشاء الاختبارات بالذكاء الاصطناعي: يولّد اختبار اختيار من متعدد من أي موضوع، وواجهته وأسئلته بالعربية أيضًا. بعض الميزات مدفوعة.",
@@ -4742,7 +4146,7 @@
       "developer": "Quizzy",
       "screenshots": [],
       "createdAt": "2026-12-10T14:44:08.934Z",
-      "updatedAt": "2026-12-10T14:44:14.166Z",
+      "updatedAt": "2026-12-10T15:15:57.975Z",
       "security": {
         "greenCheck": true,
         "steps": [
@@ -4850,7 +4254,7 @@
       "category": "ابزار",
       "shortFa": "ربات ترجمه متن، عکس و فایل PDF به ۸۶ زبان از جمله عربی. متن را بفرستید یا عکس و سند را آپلود کنید تا ترجمه را دریافت کنید.",
       "descriptionFa": "ربات ترجمه متن، عکس و فایل PDF به ۸۶ زبان از جمله عربی. متن را بفرستید یا عکس و سند را آپلود کنید تا ترجمه را دریافت کنید.",
-      "descriptionEn": "",
+      "descriptionEn": "World Translate is a translation Telegram mini app that translates text between many languages right inside Telegram chats. Send a phrase, pick the target language and share the result — a fast everyday utility with English and Arabic support.",
       "nameAr": "المترجم العالمي",
       "shortAr": "ترجمة النصوص والصور وملفات PDF إلى ٨٦ لغة منها العربية.",
       "descriptionAr": "بوت لترجمة النصوص والصور وملفات PDF إلى ٨٦ لغة منها العربية. أرسل النص أو ارفع صورة أو مستندًا لتحصل على الترجمة.",
@@ -4886,7 +4290,7 @@
       "developer": "World Translate",
       "screenshots": [],
       "createdAt": "2026-12-10T14:44:18.699Z",
-      "updatedAt": "2026-12-10T14:44:24.135Z",
+      "updatedAt": "2026-12-10T15:16:01.793Z",
       "security": {
         "greenCheck": true,
         "steps": [
@@ -4983,35 +4387,1696 @@
       ],
       "developerSlug": "world-translate",
       "developerVerified": false
+    },
+    {
+      "id": 41,
+      "slug": "pixelversexyzbot",
+      "nameFa": "Pixelverse",
+      "nameEn": "Pixelverse",
+      "username": "pixelversexyzbot",
+      "link": "https://t.me/pixelversexyzbot",
+      "category": "بازی",
+      "shortFa": "Pixelverse is a cyberpunk PvP Telegram mini app: build your pixel robot, fight tap duels against other players and upgrade your pet and gear. Fast matches and t",
+      "descriptionFa": "Pixelverse is a cyberpunk PvP Telegram mini app: build your pixel robot, fight tap duels against other players and upgrade your pet and gear. Fast matches and tournaments make it one of the more competitive Telegram mini games. If you like arena battles and robot customization, Pixelverse is worth opening in Telegram.",
+      "descriptionEn": "Pixelverse is a cyberpunk PvP Telegram mini app: build your pixel robot, fight tap duels against other players and upgrade your pet and gear. Fast matches and tournaments make it one of the more competitive Telegram mini games. If you like arena battles and robot customization, Pixelverse is worth opening in Telegram.",
+      "nameAr": "",
+      "shortAr": "",
+      "descriptionAr": "",
+      "featuresAr": [],
+      "featuresFa": [],
+      "iconEmoji": "👾",
+      "iconColor": "#06b6d4",
+      "monthlyUsers": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "upvotes": 0,
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "supportsPersian": false,
+      "origin": "global",
+      "languages": "en",
+      "developer": "Pixelverse",
+      "screenshots": [],
+      "createdAt": "2026-12-10T15:13:55.863Z",
+      "updatedAt": "2026-12-10T15:14:02.249Z",
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ],
+        "greenCheckSteps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "greenCheckSteps": [
+        {
+          "key": "link_valid",
+          "passed": true
+        },
+        {
+          "key": "scan_clean",
+          "passed": true
+        },
+        {
+          "key": "bot_verified",
+          "passed": true
+        },
+        {
+          "key": "no_reports",
+          "passed": true
+        },
+        {
+          "key": "no_impersonation",
+          "passed": true
+        },
+        {
+          "key": "screenshots_valid",
+          "passed": true
+        }
+      ],
+      "developerSlug": "pixelverse",
+      "developerVerified": false
+    },
+    {
+      "id": 33,
+      "slug": "quizbot",
+      "nameFa": "ربات آزمون‌ساز",
+      "nameEn": "QuizBot",
+      "username": "quizbot",
+      "link": "https://t.me/QuizBot",
+      "category": "آموزش",
+      "shortFa": "ربات رسمی تلگرام برای ساخت آزمون: پرسش‌های چندگزینه‌ای با پاسخ و توضیح بسازید و در گروه‌ها به اشتراک بگذارید. پرسش‌ها را می‌توانید به عربی یا فارسی بنویسید.",
+      "descriptionFa": "ربات رسمی تلگرام برای ساخت آزمون: پرسش‌های چندگزینه‌ای با پاسخ و توضیح بسازید و در گروه‌ها به اشتراک بگذارید. پرسش‌ها را می‌توانید به عربی یا فارسی بنویسید.",
+      "descriptionEn": "QuizBot is the classic Telegram quiz maker: create your own quizzes, share them in groups and let friends compete on the leaderboard. One of the oldest and most loved Telegram game bots, with English, Arabic and Persian support.",
+      "nameAr": "بوت إنشاء الاختبارات",
+      "shortAr": "إنشاء اختبارات اختيار من متعدد ومشاركتها في المجموعات.",
+      "descriptionAr": "بوت تيليغرام الرسمي لإنشاء الاختبارات: أنشئ أسئلة اختيار من متعدد مع الإجابات والشروح وشاركها في المجموعات. يمكنك كتابة الأسئلة بالعربية أو الفارسية.",
+      "featuresAr": [
+        "أسئلة اختيار من متعدد",
+        "شروح للإجابات",
+        "مشاركة في المجموعات",
+        "أسئلة بأي لغة تكتبها"
+      ],
+      "featuresFa": [
+        "پرسش‌های چندگزینه‌ای",
+        "توضیح پاسخ‌ها",
+        "اشتراک‌گذاری در گروه‌ها",
+        "پرسش به هر زبانی که بنویسید"
+      ],
+      "iconEmoji": "❓",
+      "iconColor": "#ea580c",
+      "monthlyUsers": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "upvotes": 0,
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "supportsPersian": true,
+      "origin": "global",
+      "languages": "ar,fa,en",
+      "developer": "Telegram",
+      "screenshots": [],
+      "createdAt": "2026-12-10T14:43:59.024Z",
+      "updatedAt": "2026-12-10T15:15:54.188Z",
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ],
+        "greenCheckSteps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "greenCheckSteps": [
+        {
+          "key": "link_valid",
+          "passed": true
+        },
+        {
+          "key": "scan_clean",
+          "passed": true
+        },
+        {
+          "key": "bot_verified",
+          "passed": true
+        },
+        {
+          "key": "no_reports",
+          "passed": true
+        },
+        {
+          "key": "no_impersonation",
+          "passed": true
+        },
+        {
+          "key": "screenshots_valid",
+          "passed": true
+        }
+      ],
+      "developerSlug": "telegram",
+      "developerVerified": false
+    },
+    {
+      "id": 36,
+      "slug": "tapswap-bot",
+      "nameFa": "TapSwap",
+      "nameEn": "TapSwap",
+      "username": "tapswap_bot",
+      "link": "https://t.me/tapswap_bot",
+      "category": "بازی",
+      "shortFa": "TapSwap is a well-known tap-to-play Telegram mini app where you tap to collect coins, upgrade your boosts and build up Tappy Town. Daily cinema codes, leagues a",
+      "descriptionFa": "TapSwap is a well-known tap-to-play Telegram mini app where you tap to collect coins, upgrade your boosts and build up Tappy Town. Daily cinema codes, leagues and referral squads keep the loop going. TapSwap is one of the classic Telegram clicker games and a common first stop for players exploring Telegram mini games.",
+      "descriptionEn": "TapSwap is a well-known tap-to-play Telegram mini app where you tap to collect coins, upgrade your boosts and build up Tappy Town. Daily cinema codes, leagues and referral squads keep the loop going. TapSwap is one of the classic Telegram clicker games and a common first stop for players exploring Telegram mini games.",
+      "nameAr": "",
+      "shortAr": "",
+      "descriptionAr": "",
+      "featuresAr": [],
+      "featuresFa": [],
+      "iconEmoji": "👆",
+      "iconColor": "#0ea5e9",
+      "monthlyUsers": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "upvotes": 0,
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "supportsPersian": false,
+      "origin": "global",
+      "languages": "en,ru",
+      "developer": "TapSwap",
+      "screenshots": [],
+      "createdAt": "2026-12-10T15:13:03.449Z",
+      "updatedAt": "2026-12-10T15:13:10.095Z",
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ],
+        "greenCheckSteps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "greenCheckSteps": [
+        {
+          "key": "link_valid",
+          "passed": true
+        },
+        {
+          "key": "scan_clean",
+          "passed": true
+        },
+        {
+          "key": "bot_verified",
+          "passed": true
+        },
+        {
+          "key": "no_reports",
+          "passed": true
+        },
+        {
+          "key": "no_impersonation",
+          "passed": true
+        },
+        {
+          "key": "screenshots_valid",
+          "passed": true
+        }
+      ],
+      "developerSlug": "tapswap",
+      "developerVerified": false
+    },
+    {
+      "id": 37,
+      "slug": "theyescoin-bot",
+      "nameFa": "Yescoin",
+      "nameEn": "Yescoin",
+      "username": "theyescoin_bot",
+      "link": "https://t.me/theYescoin_bot",
+      "category": "بازی",
+      "shortFa": "Yescoin is a swipe-to-play Telegram mini app with a retro pixel style: swipe gold coins across the screen, open YesBox chests and level up your account. Its sim",
+      "descriptionFa": "Yescoin is a swipe-to-play Telegram mini app with a retro pixel style: swipe gold coins across the screen, open YesBox chests and level up your account. Its simple swipe mechanic made it one of the most shared Telegram mini games. A good pick if you want a fast, casual Telegram game that runs entirely inside the chat app.",
+      "descriptionEn": "Yescoin is a swipe-to-play Telegram mini app with a retro pixel style: swipe gold coins across the screen, open YesBox chests and level up your account. Its simple swipe mechanic made it one of the most shared Telegram mini games. A good pick if you want a fast, casual Telegram game that runs entirely inside the chat app.",
+      "nameAr": "",
+      "shortAr": "",
+      "descriptionAr": "",
+      "featuresAr": [],
+      "featuresFa": [],
+      "iconEmoji": "🪙",
+      "iconColor": "#eab308",
+      "monthlyUsers": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "upvotes": 0,
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "supportsPersian": false,
+      "origin": "global",
+      "languages": "en",
+      "developer": "Yescoin",
+      "screenshots": [],
+      "createdAt": "2026-12-10T15:13:19.534Z",
+      "updatedAt": "2026-12-10T15:13:25.097Z",
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ],
+        "greenCheckSteps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "greenCheckSteps": [
+        {
+          "key": "link_valid",
+          "passed": true
+        },
+        {
+          "key": "scan_clean",
+          "passed": true
+        },
+        {
+          "key": "bot_verified",
+          "passed": true
+        },
+        {
+          "key": "no_reports",
+          "passed": true
+        },
+        {
+          "key": "no_impersonation",
+          "passed": true
+        },
+        {
+          "key": "screenshots_valid",
+          "passed": true
+        }
+      ],
+      "developerSlug": "yescoin",
+      "developerVerified": false
+    },
+    {
+      "id": 38,
+      "slug": "empirebot",
+      "nameFa": "X Empire",
+      "nameEn": "X Empire",
+      "username": "empirebot",
+      "link": "https://t.me/empirebot",
+      "category": "بازی",
+      "shortFa": "X Empire is a business-simulator Telegram mini app where you build an empire, invest in virtual companies, trade on an in-game stock market and complete daily q",
+      "descriptionFa": "X Empire is a business-simulator Telegram mini app where you build an empire, invest in virtual companies, trade on an in-game stock market and complete daily quests. Formerly known as Musk Empire, it grew into one of the largest Telegram mini games. Ideal for players who like management and tycoon-style games inside Telegram.",
+      "descriptionEn": "X Empire is a business-simulator Telegram mini app where you build an empire, invest in virtual companies, trade on an in-game stock market and complete daily quests. Formerly known as Musk Empire, it grew into one of the largest Telegram mini games. Ideal for players who like management and tycoon-style games inside Telegram.",
+      "nameAr": "",
+      "shortAr": "",
+      "descriptionAr": "",
+      "featuresAr": [],
+      "featuresFa": [],
+      "iconEmoji": "🏙️",
+      "iconColor": "#7c3aed",
+      "monthlyUsers": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "upvotes": 0,
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "supportsPersian": false,
+      "origin": "global",
+      "languages": "en,ru",
+      "developer": "X Empire",
+      "screenshots": [],
+      "createdAt": "2026-12-10T15:13:28.954Z",
+      "updatedAt": "2026-12-10T15:13:34.485Z",
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ],
+        "greenCheckSteps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "greenCheckSteps": [
+        {
+          "key": "link_valid",
+          "passed": true
+        },
+        {
+          "key": "scan_clean",
+          "passed": true
+        },
+        {
+          "key": "bot_verified",
+          "passed": true
+        },
+        {
+          "key": "no_reports",
+          "passed": true
+        },
+        {
+          "key": "no_impersonation",
+          "passed": true
+        },
+        {
+          "key": "screenshots_valid",
+          "passed": true
+        }
+      ],
+      "developerSlug": "x-empire",
+      "developerVerified": false
+    },
+    {
+      "id": 42,
+      "slug": "cryptobot",
+      "nameFa": "CryptoBot",
+      "nameEn": "CryptoBot",
+      "username": "cryptobot",
+      "link": "https://t.me/CryptoBot",
+      "category": "مالی",
+      "shortFa": "CryptoBot is one of the oldest and most trusted Telegram mini apps for cryptocurrency: buy, sell, store and send crypto to Telegram contacts, and pay merchants ",
+      "descriptionFa": "CryptoBot is one of the oldest and most trusted Telegram mini apps for cryptocurrency: buy, sell, store and send crypto to Telegram contacts, and pay merchants through Crypto Pay invoices. It works entirely inside Telegram chats, which made it a standard tool for Telegram payments. Never share your account access codes with anyone claiming to be support.",
+      "descriptionEn": "CryptoBot is one of the oldest and most trusted Telegram mini apps for cryptocurrency: buy, sell, store and send crypto to Telegram contacts, and pay merchants through Crypto Pay invoices. It works entirely inside Telegram chats, which made it a standard tool for Telegram payments. Never share your account access codes with anyone claiming to be support.",
+      "nameAr": "",
+      "shortAr": "",
+      "descriptionAr": "",
+      "featuresAr": [],
+      "featuresFa": [],
+      "iconEmoji": "💳",
+      "iconColor": "#0ea5e9",
+      "monthlyUsers": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "upvotes": 0,
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "supportsPersian": false,
+      "origin": "global",
+      "languages": "en,ru",
+      "developer": "Crypto Pay",
+      "screenshots": [],
+      "createdAt": "2026-12-10T15:14:05.807Z",
+      "updatedAt": "2026-12-10T15:14:11.254Z",
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ],
+        "greenCheckSteps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "greenCheckSteps": [
+        {
+          "key": "link_valid",
+          "passed": true
+        },
+        {
+          "key": "scan_clean",
+          "passed": true
+        },
+        {
+          "key": "bot_verified",
+          "passed": true
+        },
+        {
+          "key": "no_reports",
+          "passed": true
+        },
+        {
+          "key": "no_impersonation",
+          "passed": true
+        },
+        {
+          "key": "screenshots_valid",
+          "passed": true
+        }
+      ],
+      "developerSlug": "crypto-pay",
+      "developerVerified": false
+    },
+    {
+      "id": 43,
+      "slug": "tonkeeper-bot",
+      "nameFa": "Tonkeeper",
+      "nameEn": "Tonkeeper",
+      "username": "tonkeeper_bot",
+      "link": "https://t.me/tonkeeper_bot",
+      "category": "مالی",
+      "shortFa": "Tonkeeper is the best-known TON wallet on Telegram: hold Toncoin and TON tokens, swap assets and interact with TON apps from a clean mobile interface, with a co",
+      "descriptionFa": "Tonkeeper is the best-known TON wallet on Telegram: hold Toncoin and TON tokens, swap assets and interact with TON apps from a clean mobile interface, with a companion Telegram mini app for quick access. It is the wallet most TON users start with. Only ever use the official Tonkeeper links and keep your recovery words offline and private.",
+      "descriptionEn": "Tonkeeper is the best-known TON wallet on Telegram: hold Toncoin and TON tokens, swap assets and interact with TON apps from a clean mobile interface, with a companion Telegram mini app for quick access. It is the wallet most TON users start with. Only ever use the official Tonkeeper links and keep your recovery words offline and private.",
+      "nameAr": "",
+      "shortAr": "",
+      "descriptionAr": "",
+      "featuresAr": [],
+      "featuresFa": [],
+      "iconEmoji": "👛",
+      "iconColor": "#0098ea",
+      "monthlyUsers": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "upvotes": 0,
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "supportsPersian": false,
+      "origin": "global",
+      "languages": "en,ru",
+      "developer": "Tonkeeper",
+      "screenshots": [],
+      "createdAt": "2026-12-10T15:14:14.581Z",
+      "updatedAt": "2026-12-10T15:14:20.087Z",
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "dataSafety": {
+        "walletConnect": "unknown",
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": true,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ],
+        "greenCheckSteps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "greenCheckSteps": [
+        {
+          "key": "link_valid",
+          "passed": true
+        },
+        {
+          "key": "scan_clean",
+          "passed": true
+        },
+        {
+          "key": "bot_verified",
+          "passed": true
+        },
+        {
+          "key": "no_reports",
+          "passed": true
+        },
+        {
+          "key": "no_impersonation",
+          "passed": true
+        },
+        {
+          "key": "screenshots_valid",
+          "passed": true
+        }
+      ],
+      "developerSlug": "tonkeeper",
+      "developerVerified": false
+    },
+    {
+      "id": 24,
+      "slug": "global-prayer-bot",
+      "nameFa": "مواقيت الصلاة العالمية",
+      "nameEn": "Global Prayer Times",
+      "username": "global_prayer_bot",
+      "link": "https://t.me/global_prayer_bot",
+      "category": "دستیار",
+      "shortFa": "ربات مواقيت نماز برای هر شهر جهان: زمان‌های نماز روزانه، جهت قبله و تاریخ هجری را نشان می‌دهد و با یک مینی‌اپ تنظیمات، شهر و روش محاسبه را انتخاب می‌کنید. رابط ",
+      "descriptionFa": "ربات مواقيت نماز برای هر شهر جهان: زمان‌های نماز روزانه، جهت قبله و تاریخ هجری را نشان می‌دهد و با یک مینی‌اپ تنظیمات، شهر و روش محاسبه را انتخاب می‌کنید. رابط کاربری عربی دارد.",
+      "descriptionEn": "Global Prayer Times is a Telegram mini app that shows accurate daily prayer times for your city, with reminders for each prayer and a qibla direction helper. It supports many languages including English and Arabic, and works for locations worldwide. A reliable daily companion for Muslim users on Telegram.",
+      "nameAr": "مواقيت الصلاة العالمية",
+      "shortAr": "مواقيت الصلاة اليومية واتجاه القبلة والتاريخ الهجري لأي مدينة.",
+      "descriptionAr": "بوت مواقيت الصلاة لأي مدينة في العالم: يعرض مواقيت الصلاة اليومية واتجاه القبلة والتاريخ الهجري، ومع تطبيق مصغّر للإعدادات تختار المدينة وطريقة الحساب. الواجهة بالعربية.",
+      "featuresAr": [
+        "مواقيت الصلاة اليومية حسب المدينة",
+        "اتجاه القبلة",
+        "التاريخ الهجري",
+        "تطبيق مصغّر للإعدادات"
+      ],
+      "featuresFa": [
+        "زمان‌های نماز روزانه بر اساس شهر",
+        "جهت قبله",
+        "تاریخ هجری",
+        "مینی‌اپ تنظیمات"
+      ],
+      "iconEmoji": "🕌",
+      "iconColor": "#0f766e",
+      "monthlyUsers": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "upvotes": 0,
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "supportsPersian": false,
+      "origin": "global",
+      "languages": "ar,en,tr,es,fr,ru,uz,tt",
+      "developer": "توسعه‌دهنده مستقل",
+      "screenshots": [],
+      "createdAt": "2026-12-10T14:42:31.664Z",
+      "updatedAt": "2026-12-10T15:15:19.725Z",
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ],
+        "greenCheckSteps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "greenCheckSteps": [
+        {
+          "key": "link_valid",
+          "passed": true
+        },
+        {
+          "key": "scan_clean",
+          "passed": true
+        },
+        {
+          "key": "bot_verified",
+          "passed": true
+        },
+        {
+          "key": "no_reports",
+          "passed": true
+        },
+        {
+          "key": "no_impersonation",
+          "passed": true
+        },
+        {
+          "key": "screenshots_valid",
+          "passed": true
+        }
+      ],
+      "developerSlug": "tvsah-dhndh-mstghl",
+      "developerVerified": false
+    },
+    {
+      "id": 26,
+      "slug": "bismillahbot",
+      "nameFa": "بسم الله — بوت القرآن",
+      "nameEn": "Bismillah Bot",
+      "username": "bismillahbot",
+      "link": "https://t.me/BismillahBot",
+      "category": "آموزش",
+      "shortFa": "ربات درون‌خطی قرآن: در هر گفت‌وگو آیه را به عربی و انگلیسی با تفسیر جلالین و تلاوت حصری جستجو و ارسال می‌کند. پروژه‌ای متن‌باز با مجوز AGPL.",
+      "descriptionFa": "ربات درون‌خطی قرآن: در هر گفت‌وگو آیه را به عربی و انگلیسی با تفسیر جلالین و تلاوت حصری جستجو و ارسال می‌کند. پروژه‌ای متن‌باز با مجوز AGPL.",
+      "descriptionEn": "Bismillah Bot is a Telegram mini app for daily Islamic reminders: morning and evening adhkar, short hadith and verse cards you can share to chats. A light, friendly way to keep a daily dhikr habit inside Telegram, in English and Arabic.",
+      "nameAr": "بسم الله — بوت القرآن",
+      "shortAr": "بحث وإرسال آيات القرآن داخل المحادثات مع التفسير والتلاوة.",
+      "descriptionAr": "بوت قرآن يعمل داخل أي محادثة: يبحث عن الآيات بالعربية والإنجليزية ويرسلها مع تفسير الجلالين وتلاوة الحصري. مشروع مفتوح المصدر برخصة AGPL.",
+      "featuresAr": [
+        "يعمل داخل أي محادثة (Inline)",
+        "النص العربي مع الترجمة الإنجليزية",
+        "تفسير الجلالين",
+        "تلاوة الحصري"
+      ],
+      "featuresFa": [
+        "کار در هر گفت‌وگو (اینلاین)",
+        "متن عربی با ترجمه انگلیسی",
+        "تفسیر جلالین",
+        "تلاوت حصری"
+      ],
+      "iconEmoji": "📿",
+      "iconColor": "#14532d",
+      "monthlyUsers": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "upvotes": 0,
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "supportsPersian": false,
+      "origin": "global",
+      "languages": "ar,en",
+      "developer": "توسعه‌دهنده مستقل",
+      "screenshots": [],
+      "createdAt": "2026-12-10T14:42:51.044Z",
+      "updatedAt": "2026-12-10T15:15:27.379Z",
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ],
+        "greenCheckSteps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "greenCheckSteps": [
+        {
+          "key": "link_valid",
+          "passed": true
+        },
+        {
+          "key": "scan_clean",
+          "passed": true
+        },
+        {
+          "key": "bot_verified",
+          "passed": true
+        },
+        {
+          "key": "no_reports",
+          "passed": true
+        },
+        {
+          "key": "no_impersonation",
+          "passed": true
+        },
+        {
+          "key": "screenshots_valid",
+          "passed": true
+        }
+      ],
+      "developerSlug": "tvsah-dhndh-mstghl",
+      "developerVerified": false
+    },
+    {
+      "id": 29,
+      "slug": "whisperbellbot",
+      "nameFa": "زنگ یادآور",
+      "nameEn": "Whisper Bell",
+      "username": "whisperbellbot",
+      "link": "https://t.me/WhisperBellBot",
+      "category": "ابزار",
+      "shortFa": "ربات یادآوری با رابط فارسی و عربی: یادآورهای یک‌باره و تکرارشونده بسازید تا تلگرام سر وقت به شما یادآوری کند. چهارده زبان رابط کاربری دارد.",
+      "descriptionFa": "ربات یادآوری با رابط فارسی و عربی: یادآورهای یک‌باره و تکرارشونده بسازید تا تلگرام سر وقت به شما یادآوری کند. چهارده زبان رابط کاربری دارد.",
+      "descriptionEn": "Whisper Bell is a reminder Telegram mini app: set gentle reminders for tasks, habits and appointments and get notified right in Telegram. It supports many languages including English, Arabic and Persian, and is a handy everyday productivity tool.",
+      "nameAr": "جرس التذكير",
+      "shortAr": "تذكيرات لمرة واحدة أو متكررة بواجهة عربية وفارسية.",
+      "descriptionAr": "بوت تذكيرات بواجهة عربية وفارسية: أنشئ تذكيرات لمرة واحدة أو متكررة ليذكّرك تيليغرام في الوقت المناسب. يدعم أربع عشرة لغة للواجهة.",
+      "featuresAr": [
+        "تذكيرات لمرة واحدة ومتكررة",
+        "واجهة عربية وفارسية",
+        "إدارة سهلة للتذكيرات",
+        "١٤ لغة للواجهة"
+      ],
+      "featuresFa": [
+        "یادآور یک‌باره و تکرارشونده",
+        "رابط فارسی و عربی",
+        "مدیریت آسان یادآورها",
+        "۱۴ زبان رابط کاربری"
+      ],
+      "iconEmoji": "🔔",
+      "iconColor": "#d97706",
+      "monthlyUsers": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "upvotes": 0,
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "supportsPersian": true,
+      "origin": "global",
+      "languages": "ar,fa,en,bn,fr,de,hi,id,pt,ru,es,tr,uk,uz",
+      "developer": "Whisper Bell",
+      "screenshots": [],
+      "createdAt": "2026-12-10T14:43:20.021Z",
+      "updatedAt": "2026-12-10T15:15:38.888Z",
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ],
+        "greenCheckSteps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "greenCheckSteps": [
+        {
+          "key": "link_valid",
+          "passed": true
+        },
+        {
+          "key": "scan_clean",
+          "passed": true
+        },
+        {
+          "key": "bot_verified",
+          "passed": true
+        },
+        {
+          "key": "no_reports",
+          "passed": true
+        },
+        {
+          "key": "no_impersonation",
+          "passed": true
+        },
+        {
+          "key": "screenshots_valid",
+          "passed": true
+        }
+      ],
+      "developerSlug": "whisper-bell",
+      "developerVerified": false
+    },
+    {
+      "id": 31,
+      "slug": "chatgamesforgroupsbot",
+      "nameFa": "بازی‌های گروهی چت",
+      "nameEn": "Chat Games for Groups",
+      "username": "chatgamesforgroupsbot",
+      "link": "https://t.me/ChatGamesForGroupsBot",
+      "category": "بازی",
+      "shortFa": "بازی‌های گروهی برای چت‌های تلگرام، از جمله بازی حدس کلمه با فهرست واژه‌های عربی و فارسی. زبان بازی از زبان تلگرام برگزارکننده انتخاب می‌شود.",
+      "descriptionFa": "بازی‌های گروهی برای چت‌های تلگرام، از جمله بازی حدس کلمه با فهرست واژه‌های عربی و فارسی. زبان بازی از زبان تلگرام برگزارکننده انتخاب می‌شود.",
+      "descriptionEn": "Chat Games for Groups brings multiplayer party games to Telegram group chats: start a game in the group and let everyone join with a tap. A fun social mini app for communities, with English, Arabic and Persian support.",
+      "nameAr": "ألعاب المجموعات",
+      "shortAr": "ألعاب جماعية للمحادثات مع قوائم كلمات عربية وفارسية.",
+      "descriptionAr": "ألعاب جماعية لمحادثات تيليغرام، منها لعبة تخمين الكلمات بقوائم كلمات عربية وفارسية. تُختار لغة اللعبة من لغة تيليغرام لدى المضيف.",
+      "featuresAr": [
+        "ألعاب جماعية داخل المحادثة",
+        "قوائم كلمات عربية وفارسية",
+        "لغة تلقائية من لغة المضيف",
+        "لعب مباشر دون تثبيت"
+      ],
+      "featuresFa": [
+        "بازی‌های گروهی داخل چت",
+        "فهرست واژه‌های فارسی و عربی",
+        "زبان خودکار از زبان برگزارکننده",
+        "بازی مستقیم بدون نصب"
+      ],
+      "iconEmoji": "🎭",
+      "iconColor": "#db2777",
+      "monthlyUsers": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "upvotes": 0,
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "supportsPersian": true,
+      "origin": "global",
+      "languages": "ar,fa,en",
+      "developer": "HandyBots",
+      "screenshots": [],
+      "createdAt": "2026-12-10T14:43:39.451Z",
+      "updatedAt": "2026-12-10T15:15:46.536Z",
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ],
+        "greenCheckSteps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "greenCheckSteps": [
+        {
+          "key": "link_valid",
+          "passed": true
+        },
+        {
+          "key": "scan_clean",
+          "passed": true
+        },
+        {
+          "key": "bot_verified",
+          "passed": true
+        },
+        {
+          "key": "no_reports",
+          "passed": true
+        },
+        {
+          "key": "no_impersonation",
+          "passed": true
+        },
+        {
+          "key": "screenshots_valid",
+          "passed": true
+        }
+      ],
+      "developerSlug": "handybots",
+      "developerVerified": false
+    },
+    {
+      "id": 32,
+      "slug": "minigamesinchatbot",
+      "nameFa": "مینی‌گیم‌های چت",
+      "nameEn": "Mini Games in Chat",
+      "username": "minigamesinchatbot",
+      "link": "https://t.me/MiniGamesInChatBot",
+      "category": "بازی",
+      "shortFa": "مجموعه بازی‌های کوچک داخل چت تلگرام: نه بازی تک‌نفره مثل مین‌یاب و سودوکو و مار، و بازی‌های دونفره مثل دوز. از خانواده چندزبانه HandyBots.",
+      "descriptionFa": "مجموعه بازی‌های کوچک داخل چت تلگرام: نه بازی تک‌نفره مثل مین‌یاب و سودوکو و مار، و بازی‌های دونفره مثل دوز. از خانواده چندزبانه HandyBots.",
+      "descriptionEn": "Mini Games in Chat is a collection of quick mini games you can play inside Telegram chats with friends, from reaction games to word challenges. Part of the multilingual HandyBots family, with English, Arabic and Persian support.",
+      "nameAr": "ألعاب مصغّرة في المحادثة",
+      "shortAr": "ألعاب صغيرة فردية وثنائية داخل محادثات تيليغرام.",
+      "descriptionAr": "مجموعة ألعاب صغيرة داخل محادثات تيليغرام: تسع ألعاب فردية مثل كاسحة الألغام وسودوكو والثعبان، وألعاب لشخصين مثل إكس أو. من عائلة HandyBots متعددة اللغات.",
+      "featuresAr": [
+        "تسع ألعاب فردية",
+        "ألعاب لشخصين مثل إكس أو",
+        "لعب داخل المحادثة مباشرة",
+        "من عائلة HandyBots"
+      ],
+      "featuresFa": [
+        "نه بازی تک‌نفره",
+        "بازی‌های دونفره مثل دوز",
+        "بازی مستقیم داخل چت",
+        "از خانواده HandyBots"
+      ],
+      "iconEmoji": "🎮",
+      "iconColor": "#0891b2",
+      "monthlyUsers": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "upvotes": 0,
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "supportsPersian": true,
+      "origin": "global",
+      "languages": "ar,fa,en",
+      "developer": "HandyBots",
+      "screenshots": [],
+      "createdAt": "2026-12-10T14:43:49.058Z",
+      "updatedAt": "2026-12-10T15:15:50.347Z",
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ],
+        "greenCheckSteps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "greenCheckSteps": [
+        {
+          "key": "link_valid",
+          "passed": true
+        },
+        {
+          "key": "scan_clean",
+          "passed": true
+        },
+        {
+          "key": "bot_verified",
+          "passed": true
+        },
+        {
+          "key": "no_reports",
+          "passed": true
+        },
+        {
+          "key": "no_impersonation",
+          "passed": true
+        },
+        {
+          "key": "screenshots_valid",
+          "passed": true
+        }
+      ],
+      "developerSlug": "handybots",
+      "developerVerified": false
     }
   ],
   "reviews": {},
   "trustStats": {
-    "checksRun": 25,
-    "scamsFlagged": 1,
+    "checksRun": 45,
+    "scamsFlagged": 0,
     "reportsReceived": 0,
     "reportsConfirmed": 0,
-    "recentlyFlagged": [
-      {
-        "slug": "grouptoolkitb0t",
-        "label": "grouptoolkitb0t",
-        "verdict": "danger",
-        "checkedAt": "2026-12-10T10:25:11.625Z"
-      }
-    ],
-    "appsScreened": 0,
+    "recentlyFlagged": [],
+    "appsScreened": 20,
     "scamsRejected": 0,
-    "appsListed": 23,
-    "greenCheckCount": 17,
+    "appsListed": 43,
+    "greenCheckCount": 37,
     "intakeCountersSince": "2026-12-10T10:24:47.280Z"
   },
   "stats": {
-    "apps": 23,
+    "apps": 43,
     "categories": 9,
     "totalUsers": 6835000,
-    "persianApps": 23,
+    "persianApps": 29,
     "iranApps": 18,
-    "globalApps": 5
+    "globalApps": 25
   },
   "scamWarnings": []
 }
