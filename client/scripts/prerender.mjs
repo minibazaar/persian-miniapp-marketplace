@@ -884,7 +884,9 @@ function appDisplayName(app, locale) {
 }
 
 function appDisplayShort(app, locale) {
-  return locale === 'ar' ? app.shortAr || app.shortFa : app.shortFa;
+  if (locale === 'ar') return app.shortAr || app.shortFa;
+  if (locale === 'en') return app.descriptionEn ? truncate(app.descriptionEn.split(/(?<=[.!?])\s/)[0], 140) : app.shortFa;
+  return app.shortFa;
 }
 
 function categoryDisplayName(cat, locale) {
