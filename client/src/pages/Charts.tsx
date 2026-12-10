@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AppRow } from '../components/AppRow';
+import { LazyMount } from '../components/LazyMount';
 import { EmptyState, ErrorState, LoadingState } from '../components/States';
 import { useI18n } from '../i18n';
 import { fetchApps } from '../lib/api';
+import { getPrerenderData } from '../lib/prerender';
 import type { MarketplaceApp } from '../types';
 
 function byRating(a: MarketplaceApp, b: MarketplaceApp): number {
@@ -11,21 +13,22 @@ function byRating(a: MarketplaceApp, b: MarketplaceApp): number {
 
 export function ChartsPage() {
   const { t, errorMessage } = useI18n();
-  const [apps, setApps] = useState<MarketplaceApp[]>([]);
-  const [loading, setLoading] = useState(true);
+  const embeddedApps = useMemo(() => getPrerenderData()?.apps ?? [], []);
+  const [apps, setApps] = useState<MarketplaceApp[]>(() => embeddedApps);
+  const [loading, setLoading] = useState(() => embeddedApps.length === 0);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    if (embeddedApps.length === 0) setLoading(true);
     setError('');
     fetchApps({ sort: 'top' })
       .then((rows) => {
         if (!cancelled) setApps(rows);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(errorMessage(err, 'charts.loadError'));
+        if (!cancelled && embeddedApps.length === 0) setError(errorMessage(err, 'charts.loadError'));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -67,7 +70,8 @@ export function ChartsPage() {
 
       {!loading &&
         !error &&
-        lists.map((list) => (
+        lists.map((list, listIndex) => {
+          const section = (
           <section key={list.id} className="section-block chart-list" aria-labelledby={`chart-${list.id}`}>
             <div className="section-heading">
               <div>
@@ -85,7 +89,12 @@ export function ChartsPage() {
               </div>
             )}
           </section>
-        ))}
+          );
+          // First list paints immediately; later lists mount on
+          // scroll-approach so their rows stay out of the
+          // first-paint main-thread budget.
+          return listIndex === 0 ? section : <LazyMount key={list.id} minHeight={2100}>{section}</LazyMount>;
+        })}
     </main>
   );
 }

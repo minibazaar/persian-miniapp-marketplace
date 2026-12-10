@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useI18n } from '../i18n';
-import { fa, type MessageKey } from '../i18n/fa';
+import type { MessageKey } from '../i18n/fa';
 import { approxUsdForStars, approxUsdForTon, formatApproxUsd } from '../lib/pricing';
 import { resolveDataSafety, resolvePricing, securitySteps } from '../lib/safety';
 import type { MarketplaceApp, SafetySignal } from '../types';
@@ -38,7 +38,7 @@ function SafetyRow({ state, label, detail }: { state: RowState; label: string; d
  * the server has not verified renders as "Not verified".
  */
 export function DataSafetySection({ app }: { app: MarketplaceApp }) {
-  const { locale, t, lp } = useI18n();
+  const { locale, t, lp, has } = useI18n();
   const safety = resolveDataSafety(app);
   const pricing = resolvePricing(app);
   const steps = securitySteps(app);
@@ -117,7 +117,7 @@ export function DataSafetySection({ app }: { app: MarketplaceApp }) {
                     items: safety.dataCollected
                       .map((code) => {
                         const key = `detail.dataItem.${code}` as MessageKey;
-                        return key in fa ? t(key) : code;
+                        return has(key) ? t(key) : code;
                       })
                       .join(locale === 'en' ? ', ' : '، '),
                   })

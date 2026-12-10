@@ -39,6 +39,26 @@ function LazyFallback() {
   );
 }
 
+/**
+ * Lazy pages wait for the full dictionary (fa-rest / ar / en) so they
+ * never flash raw message keys; the home page renders immediately
+ * from the eager fa-core strings.
+ */
+function DictGate({ children }: { children: React.ReactNode }) {
+  const { dictReady } = useI18n();
+  if (dictReady) return <>{children}</>;
+  // Mount the lazy page hidden so its chunk (and data fetches) load
+  // in parallel with the dictionary; reveal once strings are ready.
+  return (
+    <>
+      <LazyFallback />
+      <div hidden aria-hidden="true">
+        <Suspense fallback={null}>{children}</Suspense>
+      </div>
+    </>
+  );
+}
+
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
   useEffect(() => {
@@ -64,11 +84,11 @@ function AppRoutes() {
       <Route path="browse" element={<BrowsePage />} />
       <Route path="category/:slug" element={<BrowsePage />} />
       <Route path="app/:slug" element={<AppDetailPage />} />
-      <Route path="submit" element={<SubmitPage />} />
-      <Route path="my-apps" element={<MyAppsPage />} />
-      <Route path="rules" element={<RulesPage />} />
-      <Route path="promote" element={<PromotePage />} />
-      <Route path="pricing" element={<PricingPage />} />
+      <Route path="submit" element={<DictGate><SubmitPage /></DictGate>} />
+      <Route path="my-apps" element={<DictGate><MyAppsPage /></DictGate>} />
+      <Route path="rules" element={<DictGate><RulesPage /></DictGate>} />
+      <Route path="promote" element={<DictGate><PromotePage /></DictGate>} />
+      <Route path="pricing" element={<DictGate><PricingPage /></DictGate>} />
       <Route path="scam-check" element={<ScamCheckPage />} />
       <Route path="charts" element={<Suspense fallback={<LazyFallback />}><ChartsPage /></Suspense>} />
       <Route path="check/:slug" element={<Suspense fallback={<LazyFallback />}><CheckResultPage /></Suspense>} />
@@ -76,15 +96,15 @@ function AppRoutes() {
       <Route path="developers" element={<Suspense fallback={<LazyFallback />}><DevelopersPage /></Suspense>} />
       <Route path="developer/:slug" element={<Suspense fallback={<LazyFallback />}><DeveloperPage /></Suspense>} />
       <Route path="trust" element={<Suspense fallback={<LazyFallback />}><TrustPage /></Suspense>} />
-      <Route path="admin" element={<AdminPage />} />
-      <Route path="about" element={<AboutPage />} />
-      <Route path="audit" element={<AuditPage />} />
-      <Route path="audit/thanks" element={<AuditThanksPage />} />
-      <Route path="guides" element={<GuidesIndexPage />} />
-      <Route path="guides/build-mini-app" element={<GuideArticlePage slug="build" />} />
-      <Route path="guides/stars-payments" element={<GuideArticlePage slug="stars" />} />
-      <Route path="guides/stay-safe" element={<GuideArticlePage slug="safe" />} />
-      <Route path="guides/best-mini-apps" element={<BestMiniAppsPage />} />
+      <Route path="admin" element={<DictGate><AdminPage /></DictGate>} />
+      <Route path="about" element={<DictGate><AboutPage /></DictGate>} />
+      <Route path="audit" element={<DictGate><AuditPage /></DictGate>} />
+      <Route path="audit/thanks" element={<DictGate><AuditThanksPage /></DictGate>} />
+      <Route path="guides" element={<DictGate><GuidesIndexPage /></DictGate>} />
+      <Route path="guides/build-mini-app" element={<DictGate><GuideArticlePage slug="build" /></DictGate>} />
+      <Route path="guides/stars-payments" element={<DictGate><GuideArticlePage slug="stars" /></DictGate>} />
+      <Route path="guides/stay-safe" element={<DictGate><GuideArticlePage slug="safe" /></DictGate>} />
+      <Route path="guides/best-mini-apps" element={<DictGate><BestMiniAppsPage /></DictGate>} />
       <Route path="*" element={<Navigate to=".." replace />} />
     </Routes>
     </Suspense>

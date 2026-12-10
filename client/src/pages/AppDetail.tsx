@@ -7,6 +7,7 @@ import { ErrorState, LoadingState } from '../components/States';
 import { WishlistButton } from '../components/WishlistButton';
 import { useI18n } from '../i18n';
 import { fetchApp, fetchReviews, postReview, postReviewHelpful, upvoteApp } from '../lib/api';
+import { getPrerenderData } from '../lib/prerender';
 import { formatDateLocale, formatMonthlyUsersLocale, formatNumber, formatRatingLocale, languageLabelLocale } from '../lib/format';
 import { recordRecent } from '../lib/library';
 import { asksWalletConnect, resolveDeveloper, securitySteps } from '../lib/safety';
@@ -67,8 +68,14 @@ function RatingHistogram({ reviews }: { reviews: AppReview[] }) {
 export function AppDetailPage() {
   const { locale, t, lp, categoryNameByFa, categorySlugByFa, serverMessage, errorMessage } = useI18n();
   const { slug = '' } = useParams();
-  const [app, setApp] = useState<AppDetailType | null>(null);
-  const [loading, setLoading] = useState(true);
+  // First paint from the prerender snapshot embedded in the shell;
+  // the API refresh below replaces it in the background.
+  const embeddedApp = useMemo(() => {
+    const embedded = getPrerenderData()?.app;
+    return embedded && embedded.slug === slug ? embedded : null;
+  }, [slug]);
+  const [app, setApp] = useState<AppDetailType | null>(() => embeddedApp);
+  const [loading, setLoading] = useState(() => !embeddedApp);
   const [error, setError] = useState('');
   const [voting, setVoting] = useState(false);
   const [voted, setVoted] = useState(false);
@@ -89,7 +96,13 @@ export function AppDetailPage() {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    if (embeddedApp) {
+      setApp(embeddedApp);
+      setVoted(window.localStorage.getItem(`minibazaar-voted-${embeddedApp.slug}`) === '1');
+      recordRecent(embeddedApp.slug);
+    } else {
+      setLoading(true);
+    }
     setError('');
     fetchApp(slug)
       .then((detail) => {
@@ -99,7 +112,7 @@ export function AppDetailPage() {
         recordRecent(detail.slug);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(errorMessage(err, 'detail.loadError'));
+        if (!cancelled && !embeddedApp) setError(errorMessage(err, 'detail.loadError'));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -331,6 +344,7 @@ export function AppDetailPage() {
                 src={src}
                 alt={t('detail.screenshotAlt', { name: app.nameFa })}
                 loading="lazy"
+                decoding="async"
                 width={270}
                 height={480}
               />
@@ -403,7 +417,7 @@ export function AppDetailPage() {
             </ul>
           </section>
 
-          <DataSafetySection app={app} />
+                      <DataSafetySection app={app} />
 
           <section className="safety-note">
             <h2>{t('detail.safetyTitle')}</h2>
@@ -436,7 +450,7 @@ export function AppDetailPage() {
             </section>
           )}
 
-          <section className="reviews-section" aria-labelledby="reviews-title">
+                    <section className="reviews-section" aria-labelledby="reviews-title">
             <h2 id="reviews-title">{t('detail.reviews')}</h2>
             {reviewsLoaded && reviewAverage !== null ? (
               <p className="reviews-summary">
@@ -565,7 +579,7 @@ export function AppDetailPage() {
         </aside>
       </div>
 
-      {similarApps.length > 0 && (
+            {similarApps.length > 0 && (
         <section className="section-block similar-section">
           <div className="section-heading">
             <div>

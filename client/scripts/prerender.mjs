@@ -147,12 +147,102 @@ function localePrefix(locale) {
 }
 
 const STATIC_STYLE = `<style>
-.seo-static{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;max-width:880px;margin:0 auto;padding:24px 16px 48px;line-height:1.9;color:#0f172a}
-.seo-static h1{font-size:1.7rem;line-height:1.5}.seo-static h2{font-size:1.25rem;margin-top:1.6em}
+.seo-static{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;max-width:880px;margin:0 auto;padding:24px 16px 48px;line-height:2.05;font-size:1.1rem;color:#0f172a}
+.seo-static h1{font-size:2.15rem;line-height:1.45}.seo-static h2{font-size:1.25rem;margin-top:1.6em}
 .seo-static a{color:#0f766e}.seo-static ul{padding-inline-start:1.2em}
 .seo-static img{max-width:100%;height:auto;border-radius:12px}
 .seo-static dt{font-weight:700}.seo-static dd{margin:0 0 .4em}
 </style>`;
+
+/* ---- embedded first-paint data (perf) ----
+ * Shells carry a JSON snapshot of the catalog/app data the page
+ * renders, so React paints real content immediately instead of
+ * waiting on the API (which also keeps working when the API is
+ * waking up). The client refreshes from the API in the background.
+ * See src/lib/prerender.ts. */
+function slimApp(app, index) {
+  return {
+    id: index + 1,
+    slug: app.slug,
+    nameFa: app.nameFa,
+    nameEn: app.nameEn,
+    shortFa: app.shortFa,
+    category: app.category,
+    iconEmoji: app.iconEmoji,
+    iconColor: app.iconColor,
+    monthlyUsers: app.monthlyUsers,
+    rating: app.rating,
+    reviewCount: app.reviewCount,
+    reviewAverage: app.reviewAverage,
+    upvotes: app.upvotes,
+    verified: app.verified,
+    isMiniApp: app.isMiniApp,
+    featured: app.featured,
+    featuredUntil: app.featuredUntil,
+    heroUntil: app.heroUntil,
+    categoryTopUntil: app.categoryTopUntil,
+    supportsPersian: app.supportsPersian,
+    origin: app.origin,
+    languages: app.languages,
+    developer: app.developer,
+    developerSlug: app.developerSlug,
+    username: app.username,
+    link: app.link,
+    screenshots: app.screenshots,
+    createdAt: app.createdAt,
+    updatedAt: app.updatedAt,
+    security: app.security,
+  };
+}
+
+const slimApps = apps.map(slimApp);
+const embeddedCategories = categories.map((cat) => ({
+  ...cat,
+  count: apps.filter((app) => app.category === cat.name && app.supportsPersian).length,
+}));
+const embeddedStats = {
+  apps: apps.length,
+  categories: categories.length,
+  totalUsers: apps.reduce((sum, app) => sum + (app.monthlyUsers || 0), 0),
+  persianApps: apps.filter((app) => app.supportsPersian).length,
+  iranApps: apps.filter((app) => app.origin === 'iran').length,
+  globalApps: apps.filter((app) => app.origin === 'global').length,
+};
+const embeddedScamStats = data.trustStats
+  ? {
+      checksRun: data.trustStats.checksRun ?? 0,
+      scamsFlagged: data.trustStats.scamsFlagged ?? 0,
+      reportsReceived: data.trustStats.reportsReceived ?? 0,
+      recentlyFlagged: data.trustStats.recentlyFlagged ?? [],
+    }
+  : null;
+
+function embeddedDataFor(faPath) {
+  if (faPath === '/') {
+    return { apps: slimApps, categories: embeddedCategories, stats: embeddedStats, scamStats: embeddedScamStats };
+  }
+  if (faPath === '/browse' || faPath === '/search' || faPath === '/charts' || faPath.startsWith('/category/')) {
+    return { apps: slimApps, categories: embeddedCategories };
+  }
+  if (faPath === '/trust') {
+    return { apps: slimApps, stats: embeddedStats, scamStats: embeddedScamStats, trustStats: data.trustStats ?? null };
+  }
+  const appMatch = faPath.match(/^\/app\/([^/]+)$/);
+  if (appMatch) {
+    const index = apps.findIndex((app) => app.slug === appMatch[1]);
+    if (index >= 0) {
+      const app = apps[index];
+      const similar = apps
+        .map((candidate, i) => ({ candidate, i }))
+        .filter(({ candidate }) => candidate.slug !== app.slug && candidate.category === app.category)
+        .sort((a, b) => b.candidate.rating - a.candidate.rating || b.candidate.reviewCount - a.candidate.reviewCount)
+        .slice(0, 5)
+        .map(({ candidate, i }) => slimApp(candidate, i));
+      return { app: { ...app, id: index + 1, similar } };
+    }
+  }
+  return null;
+}
 
 function buildShell({ path, title, description, body, jsonLd = [], robots = 'index,follow', ogType = 'website', ogImage = OG_IMAGE, locale = 'fa' }) {
   const url = `${SITE}${path === '/' ? '/' : path}`;
@@ -189,6 +279,26 @@ function buildShell({ path, title, description, body, jsonLd = [], robots = 'ind
     '<div id="root"></div>',
     `<div id="root">${STATIC_STYLE}<main class="seo-static">${body}</main></div>`,
   );
+  // Per-route critical CSS: swap the full inline sheet the Vite
+  // plugin emitted for the group this page's first paint needs.
+  const criticalGroup =
+    faPath === '/'
+      ? 'home'
+      : faPath.startsWith('/app/')
+        ? 'app'
+        : ['/browse', '/search', '/charts', '/trust', '/developers', '/wishlist', '/scam-check'].includes(faPath) ||
+            faPath.startsWith('/category/') ||
+            faPath.startsWith('/check/') ||
+            faPath.startsWith('/developer/')
+          ? 'list'
+          : 'base';
+  const groupCss = readFileSync(join(CLIENT_DIR, 'src', `critical-${criticalGroup}.css`), 'utf8');
+  html = html.replace(/<style>[\s\S]*?<\/style>/, `<style>${groupCss}</style>`);
+  const embedded = embeddedDataFor(faPath);
+  if (embedded) {
+    const json = JSON.stringify(embedded).replaceAll('<', '\\u003c');
+    html = html.replace('</body>', `    <script id="mb-prerender" type="application/json">${json}</script>\n  </body>`);
+  }
   return html;
 }
 

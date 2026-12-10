@@ -5,6 +5,7 @@ import { ErrorState, LoadingState } from '../components/States';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/fa';
 import { fetchApps, fetchCategories } from '../lib/api';
+import { getPrerenderData } from '../lib/prerender';
 import { formatNumber } from '../lib/format';
 import { matchesQuery } from '../lib/search';
 import type { CategorySummary, MarketplaceApp } from '../types';
@@ -25,10 +26,11 @@ export function BrowsePage() {
   const persianOnly = searchParams.get('persian') !== '0';
   const greenCheckOnly = searchParams.get('green') === '1';
 
-  const [categories, setCategories] = useState<CategorySummary[]>([]);
-  const [apps, setApps] = useState<MarketplaceApp[]>([]);
+  const embedded = useMemo(() => getPrerenderData(), []);
+  const [categories, setCategories] = useState<CategorySummary[]>(() => embedded?.categories ?? []);
+  const [apps, setApps] = useState<MarketplaceApp[]>(() => embedded?.apps ?? []);
   const [searchInput, setSearchInput] = useState(query);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !embedded?.apps?.length);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   const debounceRef = useRef<number | null>(null);
@@ -57,7 +59,7 @@ export function BrowsePage() {
   // on the network.
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    if (!embedded?.apps?.length) setLoading(true);
     setError('');
     fetchApps({
       category: activeCategory?.name,
@@ -68,7 +70,7 @@ export function BrowsePage() {
         if (!cancelled) setApps(rows);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(errorMessage(err, 'browse.loadError'));
+        if (!cancelled && !embedded?.apps?.length) setError(errorMessage(err, 'browse.loadError'));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);

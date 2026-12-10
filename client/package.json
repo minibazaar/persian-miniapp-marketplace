@@ -1,10 +1,11 @@
 {
   "dependencies": {
+    "preact": "^11.3.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-router-dom": "^7.9.5"
   },
-  "description": "MiniBazaar \u2014 Persian Telegram Mini App marketplace client",
+  "description": "MiniBazaar — Persian Telegram Mini App marketplace client",
   "devDependencies": {
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",

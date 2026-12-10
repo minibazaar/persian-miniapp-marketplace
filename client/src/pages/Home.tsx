@@ -1,16 +1,20 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AppCard } from '../components/AppCard';
-import { AppRow } from '../components/AppRow';
+import { LazyMount } from '../components/LazyMount';
 import { Logo } from '../components/Logo';
-import { ScamMiniWidget } from '../components/ScamMiniWidget';
 import { ErrorState, LoadingState } from '../components/States';
 import { useI18n } from '../i18n';
 import { fetchApps, fetchCategories, fetchScamStats, fetchStats } from '../lib/api';
 import { formatCompactUsersLocale, formatMonthlyUsersLocale, formatNumber } from '../lib/format';
 import { useRecent, useWishlist } from '../lib/library';
-import seoFaq from '../lib/seo-faq.json';
+import { getPrerenderData } from '../lib/prerender';
 import type { CategorySummary, MarketplaceApp, MarketplaceStats, ScamStats } from '../types';
+
+// Below-the-fold sections (charts, rails, safety card, guides, FAQ)
+// load as a separate chunk so first paint only pays for the hero.
+const HomeSections = lazy(() =>
+  import('./HomeSections').then((m) => ({ default: m.HomeSections })),
+);
 
 /** Static hero tiles used only if the catalog fails to load, so the hero never breaks. */
 const FALLBACK_PHONE_TILES = [
@@ -24,30 +28,21 @@ const FALLBACK_PHONE_TILES = [
   { emoji: '🎵', color: '#be185d' },
 ];
 
-type ChartTab = 'rated' | 'reviewed' | 'newest' | 'verified';
-
-const CHART_TABS: Array<{ id: ChartTab; labelKey: 'home.tabTopRated' | 'home.tabMostReviewed' | 'home.tabNewest' | 'home.tabVerified' }> = [
-  { id: 'rated', labelKey: 'home.tabTopRated' },
-  { id: 'reviewed', labelKey: 'home.tabMostReviewed' },
-  { id: 'newest', labelKey: 'home.tabNewest' },
-  { id: 'verified', labelKey: 'home.tabVerified' },
-];
-
-function byRating(a: MarketplaceApp, b: MarketplaceApp): number {
-  return b.rating - a.rating || b.reviewCount - a.reviewCount || b.upvotes - a.upvotes;
-}
-
 export function HomePage() {
   const navigate = useNavigate();
   const { locale, t, lp, categoryName, categoryDesc, errorMessage } = useI18n();
-  const [apps, setApps] = useState<MarketplaceApp[]>([]);
-  const [categories, setCategories] = useState<CategorySummary[]>([]);
-  const [stats, setStats] = useState<MarketplaceStats | null>(null);
-  const [scamStats, setScamStats] = useState<ScamStats | null>(null);
+  // First paint from the prerender snapshot embedded in the shell;
+  // the API refresh below replaces it in the background.
+  const embedded = useMemo(() => getPrerenderData(), []);
+  const [apps, setApps] = useState<MarketplaceApp[]>(() =>
+    (embedded?.apps ?? []).filter((app) => app.supportsPersian),
+  );
+  const [categories, setCategories] = useState<CategorySummary[]>(() => embedded?.categories ?? []);
+  const [stats, setStats] = useState<MarketplaceStats | null>(() => embedded?.stats ?? null);
+  const [scamStats, setScamStats] = useState<ScamStats | null>(() => embedded?.scamStats ?? null);
   const [search, setSearch] = useState('');
   const [persianOnly, setPersianOnly] = useState(true);
-  const [chartTab, setChartTab] = useState<ChartTab>('rated');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !embedded?.apps?.length);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   const recentSlugs = useRecent();
@@ -55,7 +50,13 @@ export function HomePage() {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    if (embedded?.apps?.length) {
+      // Initial state already holds the persian-filtered snapshot;
+      // only re-apply when the toggle flips away from the default.
+      if (!persianOnly) setApps(embedded.apps);
+    } else {
+      setLoading(true);
+    }
     setError('');
     Promise.all([
       fetchApps({ sort: 'top', supportsPersian: persianOnly }),
@@ -69,7 +70,10 @@ export function HomePage() {
         setStats(statRows);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(errorMessage(err, 'home.loadError'));
+        // With an embedded snapshot the page stays useful offline /
+        // while the API wakes; only surface the error when we have
+        // nothing to show.
+        if (!cancelled && !embedded?.apps?.length) setError(errorMessage(err, 'home.loadError'));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -92,52 +96,6 @@ export function HomePage() {
     };
   }, []);
 
-  const featured = useMemo(
-    () => apps.filter((app) => app.featured && (!app.featuredUntil || Date.parse(app.featuredUntil) > Date.now())),
-    [apps],
-  );
-  const heroSlotApps = useMemo(
-    () => apps.filter((app) => app.heroUntil && Date.parse(app.heroUntil) > Date.now()),
-    [apps],
-  );
-  const greenChecked = useMemo(() => apps.filter((app) => app.security?.greenCheck), [apps]);
-  const chartRows = useMemo(() => {
-    switch (chartTab) {
-      case 'reviewed':
-        return [...apps].sort((a, b) => b.reviewCount - a.reviewCount || byRating(a, b)).slice(0, 5);
-      case 'newest':
-        return [...apps].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id).slice(0, 5);
-      case 'verified':
-        return [...greenChecked].sort(byRating).slice(0, 5);
-      default:
-        return [...apps].sort(byRating).slice(0, 5);
-    }
-  }, [apps, chartTab, greenChecked]);
-  // Editor's picks are derived, never hardcoded: green-check apps with
-  // the strongest rating + review signal.
-  const editorsPicks = useMemo(
-    () =>
-      [...greenChecked]
-        .sort((a, b) => b.rating * Math.log10(b.reviewCount + 10) - a.rating * Math.log10(a.reviewCount + 10))
-        .slice(0, 6),
-    [greenChecked],
-  );
-  const safePicks = useMemo(
-    () => [...greenChecked].sort((a, b) => b.monthlyUsers - a.monthlyUsers || byRating(a, b)).slice(0, 6),
-    [greenChecked],
-  );
-  const newVerified = useMemo(
-    () =>
-      [...greenChecked]
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id)
-        .slice(0, 6),
-    [greenChecked],
-  );
-  const topCategories = useMemo(() => [...categories].sort((a, b) => b.count - a.count).slice(0, 3), [categories]);
-  const latest = useMemo(
-    () => [...apps].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id).slice(0, 6),
-    [apps],
-  );
   const bySlug = useMemo(() => new Map(apps.map((app) => [app.slug, app])), [apps]);
   const recentApps = useMemo(
     () => recentSlugs.map((slug) => bySlug.get(slug)).filter((app): app is MarketplaceApp => app !== undefined),
@@ -318,301 +276,18 @@ export function HomePage() {
               </div>
             </section>
 
-            <section className="section-block" aria-labelledby="charts-title">
-              <div className="section-heading">
-                <div>
-                  <span className="section-kicker">{t('home.chartsKicker')}</span>
-                  <h2 id="charts-title">{t('home.chartsTitle')}</h2>
-                </div>
-                <Link to={lp('/charts')}>{t('home.viewCharts')}</Link>
-              </div>
-              <div className="chart-tabs" role="tablist" aria-label={t('home.chartsTitle')}>
-                {CHART_TABS.map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={chartTab === tab.id}
-                    className={chartTab === tab.id ? 'chart-tab active' : 'chart-tab'}
-                    onClick={() => setChartTab(tab.id)}
-                  >
-                    {t(tab.labelKey)}
-                  </button>
-                ))}
-              </div>
-              <div className="app-row-list">
-                {chartRows.map((app, index) => (
-                  <AppRow key={app.id} app={app} rank={index + 1} />
-                ))}
-              </div>
-            </section>
 
-            {safePicks.length > 0 && (
-              <section className="section-block" aria-labelledby="safe-picks-title">
-                <div className="section-heading">
-                  <div>
-                    <span className="section-kicker">{t('home.safePicksKicker')}</span>
-                    <h2 id="safe-picks-title">{t('home.safePicksTitle')}</h2>
-                  </div>
-                  <Link to={lp('/search?green=1')}>{t('common.viewAll')}</Link>
-                </div>
-                <p>{t('home.safePicksText')}</p>
-                <div className="app-rail">
-                  {safePicks.map((app) => (
-                    <AppCard key={app.id} app={app} />
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {newVerified.length > 0 && (
-              <section className="section-block" aria-labelledby="new-verified-title">
-                <div className="section-heading">
-                  <div>
-                    <span className="section-kicker">{t('home.newVerifiedKicker')}</span>
-                    <h2 id="new-verified-title">{t('home.newVerifiedTitle')}</h2>
-                  </div>
-                </div>
-                <div className="app-rail">
-                  {newVerified.map((app) => (
-                    <AppCard key={app.id} app={app} />
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {heroSlotApps.length > 0 && (
-              <section className="section-block hero-slot-section" aria-labelledby="hero-slot-title">
-                <div className="section-heading">
-                  <div>
-                    <span className="section-kicker">{t('home.kickerHeroSlot')}</span>
-                    <h2 id="hero-slot-title">{t('home.heroSlotTitle')}</h2>
-                  </div>
-                  <Link to={lp('/promote?package=hero')}>{t('home.reserveSlot')}</Link>
-                </div>
-                <div className="featured-grid">
-                  {heroSlotApps.map((app) => <AppCard key={app.id} app={app} featured />)}
-                </div>
-              </section>
-            )}
-
-            {featured.length > 0 && (
-              <section className="section-block featured-section" aria-labelledby="featured-title">
-                <div className="section-heading">
-                  <div>
-                    <span className="section-kicker">{t('home.kickerFeatured')}</span>
-                    <h2 id="featured-title">{t('home.featuredTitle')}</h2>
-                  </div>
-                </div>
-                <div className="featured-grid">
-                  {featured.map((app) => <AppCard key={app.id} app={app} featured />)}
-                </div>
-              </section>
-            )}
-
-            {editorsPicks.length > 0 && (
-              <section className="section-block" aria-labelledby="editors-title">
-                <div className="section-heading">
-                  <div>
-                    <span className="section-kicker">{t('home.editorsKicker')}</span>
-                    <h2 id="editors-title">{t('home.editorsTitle')}</h2>
-                  </div>
-                </div>
-                <p>{t('home.editorsText')}</p>
-                <div className="app-rail">
-                  {editorsPicks.map((app) => (
-                    <AppCard key={app.id} app={app} />
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {topCategories.map((category) => {
-              const rows = apps.filter((app) => app.category === category.name).sort(byRating).slice(0, 5);
-              if (rows.length === 0) return null;
-              return (
-                <section key={category.slug} className="section-block" aria-labelledby={`cat-top-${category.slug}`}>
-                  <div className="section-heading">
-                    <div>
-                      <span className="section-kicker">{t('home.categoryTopKicker')}</span>
-                      <h2 id={`cat-top-${category.slug}`}>
-                        {t('home.categoryTopTitle', { category: categoryName(category.slug, category.name) })}
-                      </h2>
-                    </div>
-                    <Link to={lp(`/category/${category.slug}`)}>{t('common.viewAll')}</Link>
-                  </div>
-                  <div className="app-row-list">
-                    {rows.map((app, index) => (
-                      <AppRow key={app.id} app={app} rank={index + 1} />
-                    ))}
-                  </div>
-                </section>
-              );
-            })}
-
-            <section className="safety-card" aria-labelledby="safety-card-title">
-              <div className="safety-card-copy">
-                <span className="section-kicker light">{t('home.safetyKicker')}</span>
-                <h2 id="safety-card-title">{t('home.safetyCardTitle')}</h2>
-                <p>{t('home.safetyCardText')}</p>
-                {scamStats && (
-                  <div className="safety-stats">
-                    <span><strong>{formatNumber(locale, scamStats.checksRun)}</strong> {t('home.statChecks')}</span>
-                    <span><strong>{formatNumber(locale, scamStats.scamsFlagged)}</strong> {t('home.statFlagged')}</span>
-                    <span><strong>{formatNumber(locale, scamStats.reportsReceived)}</strong> {t('home.statReports')}</span>
-                  </div>
-                )}
-                <ScamMiniWidget />
-                <p className="safety-card-links">
-                  <Link to={lp('/scam-check')}>{t('home.safetyCta')}</Link>
-                  {' · '}
-                  <Link to={lp('/trust')}>{t('trust.linkText')}</Link>
-                </p>
-              </div>
-            </section>
-
-            {recentApps.length > 0 && (
-              <section className="section-block" aria-labelledby="recent-title">
-                <div className="section-heading">
-                  <div>
-                    <span className="section-kicker">{t('home.recentKicker')}</span>
-                    <h2 id="recent-title">{t('home.recentTitle')}</h2>
-                  </div>
-                </div>
-                <div className="app-rail">
-                  {recentApps.map((app) => (
-                    <AppCard key={app.id} app={app} />
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {wishlistApps.length > 0 && (
-              <section className="section-block" aria-labelledby="wishlist-rail-title">
-                <div className="section-heading">
-                  <div>
-                    <span className="section-kicker">{t('home.wishlistKicker')}</span>
-                    <h2 id="wishlist-rail-title">{t('home.wishlistTitle')}</h2>
-                  </div>
-                  <Link to={lp('/wishlist')}>{t('home.wishlistCta')}</Link>
-                </div>
-                <div className="app-rail">
-                  {wishlistApps.map((app) => (
-                    <AppCard key={app.id} app={app} />
-                  ))}
-                </div>
-              </section>
-            )}
-
-            <section className="section-block" aria-labelledby="latest-title">
-              <div className="section-heading">
-                <div>
-                  <span className="section-kicker">{t('home.kickerLatest')}</span>
-                  <h2 id="latest-title">{t('home.latestTitle')}</h2>
-                </div>
-                <Link to={lp('/search?sort=new')}>{t('home.newest')}</Link>
-              </div>
-              <div className="app-grid">
-                {latest.map((app) => <AppCard key={app.id} app={app} />)}
-              </div>
-            </section>
-
-            <section className="trust-panel">
-              <div>
-                <span className="section-kicker light">{t('home.kickerTrust')}</span>
-                <h2>{t('home.trustTitle')}</h2>
-                <p>{t('home.trustText')}</p>
-              </div>
-              <div className="trust-panel-actions">
-                <Link className="button button-light" to={lp('/trust')}>{t('trust.linkText')}</Link>
-                <Link className="button button-ghost-light" to={lp('/scam-check')}>{t('home.trustCta')}</Link>
-              </div>
-            </section>
-
-            <section className="developer-panel">
-              <div>
-                <span className="section-kicker">{t('home.kickerDevs')}</span>
-                <h2>{t('home.devTitle')}</h2>
-                <p>{t('home.devText')}</p>
-              </div>
-              <div className="developer-panel-actions">
-                <Link className="button button-primary" to={lp('/submit')}>{t('home.devCta')}</Link>
-                <Link className="button button-secondary" to={lp('/audit')}>{t('audit.homeLink')}</Link>
-              </div>
-            </section>
-
-            <section className="section-block" aria-labelledby="guides-title">
-              <div className="section-heading">
-                <div>
-                  <span className="section-kicker">{t('home.guidesKicker')}</span>
-                  <h2 id="guides-title">{t('home.guidesTitle')}</h2>
-                </div>
-                <Link to={lp('/guides')}>{t('home.guidesCta')}</Link>
-              </div>
-              <p>{t('home.guidesText')}</p>
-              <div className="guide-cards home-guide-cards">
-                <Link className="guide-card" to={lp('/guides/build-mini-app')}>
-                  <strong>{t('guides.build.title')}</strong>
-                  <span>{t('guides.index.cardCta')}</span>
-                </Link>
-                <Link className="guide-card" to={lp('/guides/stars-payments')}>
-                  <strong>{t('guides.stars.title')}</strong>
-                  <span>{t('guides.index.cardCta')}</span>
-                </Link>
-                <Link className="guide-card" to={lp('/guides/stay-safe')}>
-                  <strong>{t('guides.safe.title')}</strong>
-                  <span>{t('guides.index.cardCta')}</span>
-                </Link>
-                <Link className="guide-card" to={lp('/guides/best-mini-apps')}>
-                  <strong>{t('guides.best.title')}</strong>
-                  <span>{t('guides.index.cardCta')}</span>
-                </Link>
-              </div>
-            </section>
-
-            <section className="section-block seo-content" aria-labelledby="about-minibazaar-title">
-              <div className="section-heading">
-                <div>
-                  <span className="section-kicker">{t('home.kickerAbout')}</span>
-                  <h2 id="about-minibazaar-title">{t('home.seoTitle')}</h2>
-                </div>
-              </div>
-              <p>{t('home.seoP1')}</p>
-              <p>{t('home.seoP2')}</p>
-              <p>{t('home.seoP4')}</p>
-              <ul className="seo-category-links">
-                {categories.map((category) => (
-                  <li key={category.slug}>
-                    <Link to={lp(`/category/${category.slug}`)}>
-                      {t('home.seoCategoryLink', { category: categoryName(category.slug, category.name) })}
-                    </Link>
-                    {' — '}
-                    {categoryDesc(category.slug, category.descriptionFa)} ({t('common.appsCount', { count: formatNumber(locale, category.count) })})
-                  </li>
-                ))}
-              </ul>
-              <p>
-                {t('home.seoP3a')}{' '}
-                <Link to={lp('/scam-check')}>{t('home.seoP3b')}</Link> {t('home.seoP3c')}{' '}
-                <Link to={lp('/submit')}>{t('home.seoP3d')}</Link> {t('home.seoP3e')}{' '}
-                <Link to={lp('/promote')}>{t('home.seoP3f')}</Link> {t('home.seoP3g')}
-              </p>
-            </section>
-
-            <section className="section-block seo-faq" aria-labelledby="faq-title">
-              <div className="section-heading">
-                <div>
-                  <span className="section-kicker">{t('home.kickerFaq')}</span>
-                  <h2 id="faq-title">{t('home.faqTitle')}</h2>
-                </div>
-              </div>
-              {(locale === 'ar' ? seoFaq.faqsAr : locale === 'en' ? seoFaq.faqsEn : seoFaq.faqs).map((item) => (
-                <details className="faq-item" key={item.q}>
-                  <summary>{item.q}</summary>
-                  <p>{item.a}</p>
-                </details>
-              ))}
-            </section>
+            <LazyMount minHeight={1800} rootMargin="120px 0px">
+              <Suspense fallback={<div className="sections-placeholder" aria-hidden="true" />}>
+                <HomeSections
+                  apps={apps}
+                  categories={categories}
+                  scamStats={scamStats}
+                  recentApps={recentApps}
+                  wishlistApps={wishlistApps}
+                />
+              </Suspense>
+            </LazyMount>
           </>
         )}
       </main>

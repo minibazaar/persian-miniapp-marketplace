@@ -5,6 +5,7 @@ import { LoadingState } from '../components/States';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/fa';
 import { fetchApps, fetchScamStats, fetchStats, fetchTrustStats } from '../lib/api';
+import { getPrerenderData } from '../lib/prerender';
 import { formatDateLocale, formatNumber } from '../lib/format';
 import type { SecurityStepKey } from '../types';
 
@@ -27,8 +28,21 @@ interface TrustCounters {
 
 export function TrustPage() {
   const { locale, t, lp } = useI18n();
-  const [counters, setCounters] = useState<TrustCounters | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [counters, setCounters] = useState<TrustCounters | null>(() => {
+    const embedded = getPrerenderData();
+    if (!embedded?.trustStats && !embedded?.stats) return null;
+    return {
+      appsScreened: embedded.trustStats?.appsScreened ?? embedded.stats?.apps ?? null,
+      scamsRejected: embedded.trustStats?.scamsRejected ?? embedded.scamStats?.scamsFlagged ?? null,
+      checksRun: embedded.trustStats?.checksRun ?? embedded.scamStats?.checksRun ?? null,
+      greenCheckCount:
+        embedded.trustStats?.greenCheckCount ??
+        embedded.apps?.filter((app) => app.security?.greenCheck).length ??
+        null,
+      countersSince: embedded.trustStats?.intakeCountersSince ?? null,
+    };
+  });
+  const [loading, setLoading] = useState(() => counters === null);
 
   useEffect(() => {
     let cancelled = false;

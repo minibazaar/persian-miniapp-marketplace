@@ -4,7 +4,7 @@ import { GreenCheckBadge } from '../components/AppCard';
 import { ScamMiniWidget } from '../components/ScamMiniWidget';
 import { ErrorState, LoadingState } from '../components/States';
 import { useI18n } from '../i18n';
-import { fa, type MessageKey } from '../i18n/fa';
+import type { MessageKey } from '../i18n/fa';
 import { ApiError, fetchCheckBySlug, postScamCheck } from '../lib/api';
 import { formatDateLocale, formatNumber } from '../lib/format';
 import type { CheckFactorSeverity, CheckVerdict, ScamCheckV2 } from '../types';
@@ -18,9 +18,9 @@ const VERDICT_META: Record<CheckVerdict, { color: string; icon: string; labelKey
 
 const SEVERITY_ICON: Record<CheckFactorSeverity, string> = { info: 'ℹ', warn: '!', danger: '✕' };
 
-function factorLabel(id: string, detail: string, t: (key: MessageKey) => string): string {
+function factorLabel(id: string, detail: string, t: (key: MessageKey) => string, has: (key: MessageKey) => boolean): string {
   const key = `check.factor.${id}` as MessageKey;
-  return key in fa ? t(key) : detail;
+  return has(key) ? t(key) : detail;
 }
 
 function RiskMeter({ score, color }: { score: number; color: string }) {
@@ -42,7 +42,7 @@ function RiskMeter({ score, color }: { score: number; color: string }) {
 }
 
 export function CheckResultPage() {
-  const { locale, t, lp, errorMessage } = useI18n();
+  const { locale, t, lp, errorMessage, has } = useI18n();
   const { slug = '' } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -228,8 +228,8 @@ export function CheckResultPage() {
                   {SEVERITY_ICON[factor.severity] ?? 'ℹ'}
                 </span>
                 <span className="check-factor-copy">
-                  <strong>{factorLabel(factor.id, factor.detail, t)}</strong>
-                  {factorLabel(factor.id, factor.detail, t) !== factor.detail && <small>{factor.detail}</small>}
+                  <strong>{factorLabel(factor.id, factor.detail, t, has)}</strong>
+                  {factorLabel(factor.id, factor.detail, t, has) !== factor.detail && <small>{factor.detail}</small>}
                 </span>
                 <span className="check-factor-severity">{t(`check.severity.${factor.severity}` as MessageKey)}</span>
               </li>
