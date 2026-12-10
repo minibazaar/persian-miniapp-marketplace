@@ -64,7 +64,24 @@ export function toggleWishlist(slug: string): boolean {
   wishlistCache = next;
   writeList(WISHLIST_KEY, next);
   emit();
-  return next.includes(slug);
+  const added = next.includes(slug);
+  wishlistSync?.(slug, added);
+  return added;
+}
+
+/** Replace the local wishlist (used after server sync/merge). */
+export function replaceWishlist(slugs: string[]): void {
+  wishlistCache = [...slugs];
+  writeList(WISHLIST_KEY, wishlistCache);
+  emit();
+}
+
+type WishlistSync = (slug: string, added: boolean) => void;
+let wishlistSync: WishlistSync | null = null;
+
+/** Auth layer registers a server sync hook while signed in. */
+export function setWishlistSync(sync: WishlistSync | null): void {
+  wishlistSync = sync;
 }
 
 /** Record an app view: newest first, de-duplicated, capped at RECENT_MAX. */

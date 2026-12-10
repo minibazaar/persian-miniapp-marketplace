@@ -131,6 +131,32 @@ for (const app of appsRes.apps) {
      * absent today, so prerender emits the free Offer. */
     price: app.price ?? app.premiumPrice ?? null,
     priceCurrency: app.priceCurrency || null,
+    /* Declared in-app pricing amounts (Stars/TON), when the API
+     * carries them; absent today — the declared payment methods in
+     * dataSafety still drive the "in-app purchases" disclosure. */
+    pricing: {
+      stars: app.pricing?.stars ?? app.priceStars ?? null,
+      ton: app.pricing?.ton ?? app.priceTon ?? null,
+    },
+    /* Data-safety declarations (server-computed; mirrors the SPA's
+     * resolveDataSafety inputs). Signals stay boolean|'unknown' —
+     * never coerced, so prerender can render "Not verified". */
+    dataSafety: app.dataSafety
+      ? {
+          walletConnect: app.dataSafety.walletConnect ?? 'unknown',
+          seedPhraseAsk: app.dataSafety.seedPhraseAsk ?? 'unknown',
+          payments: app.dataSafety.payments
+            ? {
+                stars: Boolean(app.dataSafety.payments.stars),
+                ton: Boolean(app.dataSafety.payments.ton),
+                card: Boolean(app.dataSafety.payments.card),
+              }
+            : null,
+          externalLinks: app.dataSafety.externalLinks ?? 'unknown',
+          dataCollected: Array.isArray(app.dataSafety.dataCollected) ? app.dataSafety.dataCollected : null,
+        }
+      : null,
+    developerVerified: Boolean(app.developerVerified),
     /* Green-check security badge (computed on read by the API). */
     security: app.security
       ? {

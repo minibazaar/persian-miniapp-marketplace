@@ -1,4 +1,7 @@
 import type {
+  AuthConfig,
+  AuthUser,
+  MyActivity,
   AppDetail,
   AppOrigin,
   CategorySummary,
@@ -96,16 +99,39 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+export const SESSION_TOKEN_KEY = 'mb_session_token';
+
+export function getSessionToken(): string | null {
+  try {
+    return window.localStorage.getItem(SESSION_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setSessionToken(token: string | null): void {
+  try {
+    if (token) window.localStorage.setItem(SESSION_TOKEN_KEY, token);
+    else window.localStorage.removeItem(SESSION_TOKEN_KEY);
+  } catch {
+    /* storage unavailable — cookie session still applies */
+  }
+}
+
 async function fetchOnce(path: string, init: RequestInit | undefined, initData: string | null): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ATTEMPT_TIMEOUT_MS);
+  const sessionToken = getSessionToken();
   try {
     return await fetch(`${API_BASE}${path}`, {
       ...init,
+      credentials: 'same-origin',
       signal: controller.signal,
       headers: {
         'Content-Type': 'application/json',
+        'x-minibazaar-csrf': '1',
         ...(initData ? { 'x-telegram-init-data': initData } : {}),
+        ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}),
         ...(init?.headers ?? {}),
       },
     });
@@ -441,4 +467,118 @@ export async function patchDevApp(slug: string, payload: DevEditPayload): Promis
     method: 'PATCH',
     body: JSON.stringify(payload),
   });
+}
+
+// --- Accounts ---------------------------------------------------------------
+
+export async function fetchAuthConfig(): Promise<AuthConfig> {
+  return request<AuthConfig>('/api/auth/config');
+}
+
+export async function fetchMe(): Promise<AuthUser | null> {
+  const data = await request<{ user: AuthUser | null }>('/api/auth/me');
+  return data.user;
+}
+
+interface AuthSessionResult {
+  user: AuthUser;
+  token?: string;
+  linked?: boolean;
+}
+
+async function authPost(path: string, body: unknown): Promise<AuthSessionResult> {
+  const data = await request<AuthSessionResult>(path, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+  if (data.token) setSessionToken(data.token);
+  return data;
+}
+
+export function loginWithTelegramInitData(initData: string): Promise<AuthSessionResult> {
+  return authPost('/api/auth/telegram/initdata', { initData });
+}
+
+export function loginWithTelegramWidget(fields: Record<string, unknown>): Promise<AuthSessionResult> {
+  return authPost('/api/auth/telegram/widget', fields);
+}
+
+export function loginWithGoogle(credential: string): Promise<AuthSessionResult> {
+  return authPost('/api/auth/google', { credential });
+}
+
+export function loginWithApple(idToken: string, name?: string): Promise<AuthSessionResult> {
+  return authPost('/api/auth/apple', { idToken, user: name ? { name } : undefined });
+}
+
+export function registerWithEmail(email: string, password: string, displayName: string): Promise<AuthSessionResult> {
+  return authPost('/api/auth/email/register', { email, password, displayName });
+}
+
+export function loginWithEmail(email: string, password: string): Promise<AuthSessionResult> {
+  return authPost('/api/auth/email/login', { email, password });
+}
+
+export async function requestMagicLink(email: string, locale: string): Promise<void> {
+  await request('/api/auth/email/magic', { method: 'POST', body: JSON.stringify({ email, locale }) });
+}
+
+export function verifyMagicLink(token: string): Promise<AuthSessionResult> {
+  return authPost('/api/auth/email/magic/verify', { token });
+}
+
+export async function logout(): Promise<void> {
+  try {
+    await request('/api/auth/logout', { method: 'POST' });
+  } finally {
+    setSessionToken(null);
+  }
+}
+
+export async function logoutAll(): Promise<void> {
+  try {
+    await request('/api/auth/logout-all', { method: 'POST' });
+  } finally {
+    setSessionToken(null);
+  }
+}
+
+export async function updateProfile(patch: { displayName?: string; locale?: string }): Promise<AuthUser> {
+  const data = await request<{ user: AuthUser }>('/api/auth/profile', {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  });
+  return data.user;
+}
+
+export async function fetchMyActivity(): Promise<MyActivity> {
+  return request<MyActivity>('/api/auth/my-activity');
+}
+
+export async function fetchServerWishlist(): Promise<string[]> {
+  const data = await request<{ slugs: string[] }>('/api/auth/wishlist');
+  return data.slugs;
+}
+
+export async function addServerWishlist(slug: string): Promise<string[]> {
+  const data = await request<{ slugs: string[] }>('/api/auth/wishlist', {
+    method: 'POST',
+    body: JSON.stringify({ slug }),
+  });
+  return data.slugs;
+}
+
+export async function removeServerWishlist(slug: string): Promise<string[]> {
+  const data = await request<{ slugs: string[] }>(`/api/auth/wishlist/${encodeURIComponent(slug)}`, {
+    method: 'DELETE',
+  });
+  return data.slugs;
+}
+
+export async function mergeServerWishlist(slugs: string[]): Promise<string[]> {
+  const data = await request<{ slugs: string[] }>('/api/auth/wishlist/merge', {
+    method: 'POST',
+    body: JSON.stringify({ slugs }),
+  });
+  return data.slugs;
 }

@@ -1,10 +1,74 @@
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { Logo } from './Logo';
 import { SocialLinks } from './SocialLinks';
 import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/fa';
+import { fetchApps } from '../lib/api';
+import { appSupportsLang, localizedName } from '../lib/lang';
+import { getPrerenderData } from '../lib/prerender';
+import type { MarketplaceApp } from '../types';
+
+/** Catalog category slugs (i18n keys `cat.<slug>.name`); the embedded
+ * prerender snapshot overrides this list when present. */
+const CATEGORY_SLUGS = ['games', 'tools', 'education', 'admin-tools', 'entertainment', 'assistants', 'music', 'news', 'finance'];
+
+/** Account routes are private: no prerender shells, no sitemap
+ * entries, disallowed in robots.txt. The SPA shell served for them
+ * starts as index,follow, so flip the robots meta to noindex while
+ * an account route is active (the account pages add their own
+ * noindex as well). */
+const ACCOUNT_ROUTE = /^\/(ar\/|en\/)?(account|settings|signin)(\/|$)/;
+
+const linkColumnStyle = { display: 'grid', alignContent: 'start', gap: 8 } as const;
 
 export function Footer() {
-  const { t, lp } = useI18n();
+  const { locale, t, lp } = useI18n();
+  const { pathname } = useLocation();
+  const robotsFlipped = useRef(false);
+  const [fetchedApps, setFetchedApps] = useState<MarketplaceApp[] | null>(null);
+
+  useEffect(() => {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    if (!meta) return;
+    if (ACCOUNT_ROUTE.test(pathname)) {
+      meta.content = 'noindex,nofollow';
+      robotsFlipped.current = true;
+    } else if (robotsFlipped.current) {
+      meta.content = 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1';
+      robotsFlipped.current = false;
+    }
+  }, [pathname]);
+
+  const embedded = useMemo(() => getPrerenderData(), []);
+  const categorySlugs = useMemo(() => {
+    const fromSnapshot = embedded?.categories?.map((cat) => cat.slug).filter(Boolean);
+    return fromSnapshot && fromSnapshot.length ? fromSnapshot : CATEGORY_SLUGS;
+  }, [embedded]);
+
+  const topApps = useMemo(() => {
+    const pool = embedded?.apps ?? fetchedApps ?? [];
+    return pool
+      .filter((app) => appSupportsLang(app, locale))
+      .sort((a, b) => (b.upvotes || 0) - (a.upvotes || 0) || (b.monthlyUsers || 0) - (a.monthlyUsers || 0))
+      .slice(0, 6);
+  }, [embedded, fetchedApps, locale]);
+
+  useEffect(() => {
+    if (embedded?.apps?.length) return;
+    let cancelled = false;
+    fetchApps({ lang: locale })
+      .then((apps) => {
+        if (!cancelled) setFetchedApps(apps);
+      })
+      .catch(() => {
+        /* footer top-apps block simply stays empty */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [embedded, locale]);
+
   return (
     <footer className="site-footer">
       <div className="container footer-grid">
@@ -47,6 +111,37 @@ export function Footer() {
           <Link className="footer-action" to={lp('/submit')}>{t('footer.startSubmit')}</Link>
         </div>
       </div>
+
+      <div className="container footer-grid">
+        <div style={linkColumnStyle}>
+          <h3>{t('common.categories')}</h3>
+          {categorySlugs.map((slug) => (
+            <Link key={slug} to={lp(`/category/${slug}`)}>
+              {t(`cat.${slug}.name` as MessageKey)}
+            </Link>
+          ))}
+        </div>
+
+        <div style={linkColumnStyle}>
+          <h3>{t('browse.topApps')}</h3>
+          {topApps.map((app) => (
+            <Link key={app.slug} to={lp(`/app/${app.slug}`)}>
+              {localizedName(app, locale)}
+            </Link>
+          ))}
+          <Link to={lp('/charts')}>{t('nav.charts')}</Link>
+        </div>
+
+        <div style={linkColumnStyle}>
+          <h3>{t('trust.linkText')}</h3>
+          <Link to={lp('/scam-check')}>{t('nav.scamCheck')}</Link>
+          <Link to={lp('/trust')}>{t('trust.title')}</Link>
+          <Link to={lp('/charts')}>{t('nav.charts')}</Link>
+          <Link to={lp('/guides/stay-safe')}>{t('guides.safe.short')}</Link>
+          <Link to={lp('/guides/best-mini-apps')}>{t('guides.best.short')}</Link>
+        </div>
+      </div>
+
       <div className="container footer-bottom">
         <span>{t('footer.madeFor')}</span>
         <span>{t('footer.safety')}</span>

@@ -207,6 +207,9 @@ function slimApp(app, index) {
     createdAt: app.createdAt,
     updatedAt: app.updatedAt,
     security: app.security,
+    dataSafety: app.dataSafety ?? null,
+    pricing: app.pricing ?? null,
+    developerVerified: Boolean(app.developerVerified),
   };
 }
 
@@ -259,7 +262,7 @@ function embeddedDataFor(faPath) {
   return null;
 }
 
-function buildShell({ path, title, description, body, jsonLd = [], robots = 'index,follow', ogType = 'website', ogImage = OG_IMAGE, locale = 'fa' }) {
+function buildShell({ path, title, description, body, jsonLd = [], robots = 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1', ogType = 'website', ogImage = OG_IMAGE, locale = 'fa' }) {
   const url = `${SITE}${path === '/' ? '/' : path}`;
   const faPath = path === '/ar/' || path === '/en/' ? '/' : path.startsWith('/ar/') || path.startsWith('/en/') ? path.slice(3) : path;
   const faUrl = `${SITE}${faPath === '/' ? '/' : faPath}`;
@@ -281,18 +284,34 @@ function buildShell({ path, title, description, body, jsonLd = [], robots = 'ind
   html = setTag(html, /<meta property="og:description"[^>]*\/>/, `<meta property="og:description" content="${esc(description)}" />`);
   html = setTag(html, /<meta property="og:url"[^>]*\/>/, `<meta property="og:url" content="${url}" />`);
   html = setTag(html, /<meta property="og:image"[^>]*\/>/, `<meta property="og:image" content="${ogImage}" />`);
+  html = setTag(html, /<meta property="og:image:alt"[^>]*\/>/, `<meta property="og:image:alt" content="${esc(title)}" />`);
+  /* Dimensions only for the site's own OG card (1280×640); app
+   * screenshot sizes vary, so they are not claimed. */
+  if (ogImage === OG_IMAGE) {
+    html = setTag(html, /<meta property="og:image:width"[^>]*\/>/, '<meta property="og:image:width" content="1280" />');
+    html = setTag(html, /<meta property="og:image:height"[^>]*\/>/, '<meta property="og:image:height" content="640" />');
+  }
   html = setTag(html, /<meta property="og:locale"[^>]*\/>/, `<meta property="og:locale" content="${locale === 'ar' ? 'ar_AR' : locale === 'en' ? 'en_US' : 'fa_IR'}" />`);
+  const alternateLocales = ['fa_IR', 'ar_AR', 'en_US'].filter(
+    (loc) => loc !== (locale === 'ar' ? 'ar_AR' : locale === 'en' ? 'en_US' : 'fa_IR'),
+  );
+  html = html.replace(
+    /<meta property="og:locale"[^>]*\/>/,
+    (match) => `${match}\n    ${alternateLocales.map((loc) => `<meta property="og:locale:alternate" content="${loc}" />`).join('\n    ')}`,
+  );
   html = setTag(html, /<meta property="og:site_name"[^>]*\/>/, `<meta property="og:site_name" content="${locale === 'ar' ? 'ميني بازار' : locale === 'en' ? 'MiniBazaar' : 'مینی‌بازار'}" />`);
+  html = setTag(html, /<meta name="twitter:card"[^>]*\/>/, '<meta name="twitter:card" content="summary_large_image" />');
   html = setTag(html, /<meta name="twitter:site"[^>]*\/>/, '<meta name="twitter:site" content="@minibazaarapp" />');
   html = setTag(html, /<meta name="twitter:title"[^>]*\/>/, `<meta name="twitter:title" content="${esc(title)}" />`);
   html = setTag(html, /<meta name="twitter:description"[^>]*\/>/, `<meta name="twitter:description" content="${esc(description)}" />`);
   html = setTag(html, /<meta name="twitter:image"[^>]*\/>/, `<meta name="twitter:image" content="${ogImage}" />`);
+  html = setTag(html, /<meta name="twitter:image:alt"[^>]*\/>/, `<meta name="twitter:image:alt" content="${esc(title)}" />`);
   if (jsonLd.length) {
     html = html.replace('</head>', `    ${jsonLd.map(jsonLdScript).join('\n    ')}\n  </head>`);
   }
   html = html.replace(
     '<div id="root"></div>',
-    `<div id="root">${STATIC_STYLE}<main class="seo-static">${body}</main></div>`,
+    `<div id="root">${STATIC_STYLE}<main class="seo-static">${body}</main><footer class="seo-static">${footerLinks(locale)}</footer></div>`,
   );
   // Per-route critical CSS: swap the full inline sheet the Vite
   // plugin emitted for the group this page's first paint needs.
@@ -412,8 +431,39 @@ function appSchema(app, locale = 'fa') {
    * offer carries the amount in description text instead of a fake
    * priceCurrency. Free apps keep the conventional price 0 offer. */
   const isStarsPrice = /^(xtr|stars?|telegram stars)$/i.test(String(app.priceCurrency || ''));
+  /* In-app purchases: declared payment methods (dataSafety) or a
+   * numeric Stars/TON price. Stars and TON have no ISO 4217 code,
+   * so the premium offer carries the amount/method in description
+   * text instead of a fake priceCurrency. Opening the app itself
+   * stays free, so the price-0 offer remains truthful alongside. */
+  const payments = app.dataSafety?.payments ?? app.payments ?? null;
+  const paymentNames = payments
+    ? [
+        payments.stars ? 'Telegram Stars' : null,
+        payments.ton ? 'TON' : null,
+        payments.card ? 'bank card' : null,
+      ].filter(Boolean)
+    : [];
+  const pricingStars = app.pricing?.stars ?? app.priceStars ?? null;
+  const pricingTon = app.pricing?.ton ?? app.priceTon ?? null;
+  const iapParts = [
+    ...(pricingStars != null ? [`${pricingStars} Telegram Stars`] : []),
+    ...(pricingTon != null ? [`${pricingTon} TON`] : []),
+    ...(pricingStars == null && pricingTon == null ? paymentNames : []),
+  ];
+  const freeOffer = { '@type': 'Offer', price: '0', priceCurrency: 'USD', availability: 'https://schema.org/InStock' };
   const offers = !hasPrice
-    ? { '@type': 'Offer', price: '0', priceCurrency: 'USD', availability: 'https://schema.org/InStock' }
+    ? iapParts.length
+      ? [
+          freeOffer,
+          {
+            '@type': 'Offer',
+            description: `Free to open; in-app purchases available (${iapParts.join(', ')})`,
+            availability: 'https://schema.org/InStock',
+            url: `${SITE}${prefix}/app/${app.slug}`,
+          },
+        ]
+      : freeOffer
     : isStarsPrice
       ? {
           '@type': 'Offer',
@@ -448,7 +498,13 @@ function appSchema(app, locale = 'fa') {
     offers,
     isAccessibleForFree: !hasPrice,
   };
-  if (app.link) schema.installUrl = app.link;
+  if (app.link) {
+    schema.installUrl = app.link;
+    schema.potentialAction = {
+      '@type': 'InstallAction',
+      target: app.link,
+    };
+  }
   /* Cover image: explicit icon/cover URL when the catalog provides
    * one, else the first screenshot is the cover. */
   const images = [
@@ -456,7 +512,16 @@ function appSchema(app, locale = 'fa') {
     ...(app.screenshots || []).map((src) => (src.startsWith('http') ? src : `${SITE}${src}`)),
   ];
   if (images.length) schema.image = images;
-  if (app.developer) schema.author = { '@type': 'Organization', name: app.developer };
+  const screenshotUrls = (app.screenshots || []).map((src) => (src.startsWith('http') ? src : `${SITE}${src}`));
+  if (screenshotUrls.length) schema.screenshot = screenshotUrls;
+  if (app.developer) {
+    schema.author = {
+      '@type': 'Organization',
+      name: app.developer,
+      url: `${SITE}${prefix}/developer/${app.developerSlug || slugifyDeveloper(app.developer)}`,
+    };
+  }
+  if (app.createdAt) schema.datePublished = String(app.createdAt).slice(0, 10);
   if (app.updatedAt) schema.dateModified = String(app.updatedAt).slice(0, 10);
   /* aggregateRating only from real approved reviews — never from the
    * curated display rating. */
@@ -482,6 +547,299 @@ const SECURITY_STEP_KEYS = ['link_valid', 'scan_clean', 'bot_verified', 'no_repo
 function securityOf(app) {
   if (!app.security || !Array.isArray(app.security.steps)) return null;
   return { greenCheck: Boolean(app.security.greenCheck), steps: app.security.steps };
+}
+
+/* ---- Play-style app-page blocks ----
+ * "About this app", ratings summary (real reviews only), data
+ * safety (mirrors the SPA's resolveDataSafety + DataSafetySection
+ * rows), price/languages/dates spec rows, a per-app FAQ composed
+ * from the app's real catalog data, and "More by developer". */
+
+function fill(template, vars) {
+  return Object.entries(vars).reduce((text, [key, value]) => text.replaceAll(`{${key}}`, String(value)), template);
+}
+
+function hasKey(locale, key) {
+  return Boolean(DICT[locale]?.[key]);
+}
+
+const LANG_NAMES = {
+  fa: { fa: 'فارسی', ar: 'عربی', en: 'انگلیسی', tr: 'ترکی', es: 'اسپانیایی', ru: 'روسی', zh: 'چینی', hi: 'هندی' },
+  ar: { fa: 'الفارسية', ar: 'العربية', en: 'الإنجليزية', tr: 'التركية', es: 'الإسبانية', ru: 'الروسية', zh: 'الصينية', hi: 'الهندية' },
+  en: { fa: 'Persian', ar: 'Arabic', en: 'English', tr: 'Turkish', es: 'Spanish', ru: 'Russian', zh: 'Chinese', hi: 'Hindi' },
+};
+
+function languageNames(locale, app) {
+  return appLangs(app).map((code) => LANG_NAMES[locale][code] || code.toUpperCase());
+}
+
+function resolveDataSafety(app) {
+  const ds = app.dataSafety ?? {};
+  const steps = securityOf(app)?.steps ?? app.greenCheckSteps ?? [];
+  const scanStep = steps.find((step) => step.key === 'scan_clean');
+  const scanClean = scanStep ? scanStep.passed : null;
+  return {
+    walletConnect: ds.walletConnect ?? app.walletConnect ?? 'unknown',
+    seedPhraseAsk: ds.seedPhraseAsk ?? app.seedPhraseAsk ?? (scanClean === null ? 'unknown' : !scanClean),
+    payments: ds.payments ?? app.payments ?? null,
+    externalLinks: ds.externalLinks ?? app.externalLinks ?? 'unknown',
+    dataCollected: ds.dataCollected ?? app.dataCollected ?? null,
+    steps,
+  };
+}
+
+function paymentMethodNames(locale, payments) {
+  if (!payments) return [];
+  return [
+    payments.stars ? gt(locale, 'detail.dsPayStars') : null,
+    payments.ton ? gt(locale, 'detail.dsPayTon') : null,
+    payments.card ? gt(locale, 'detail.dsPayCard') : null,
+  ].filter(Boolean);
+}
+
+/** Honest price text: free to open; declared in-app purchases named. */
+function priceText(locale, app) {
+  const free = gt(locale, 'common.free');
+  const pricingStars = app.pricing?.stars ?? app.priceStars ?? null;
+  const pricingTon = app.pricing?.ton ?? app.priceTon ?? null;
+  const priced = [
+    ...(pricingStars != null ? [fill(gt(locale, 'detail.priceStars'), { stars: pricingStars })] : []),
+    ...(pricingTon != null ? [fill(gt(locale, 'detail.priceTon'), { ton: pricingTon })] : []),
+  ];
+  if (priced.length) return `${free} · ${priced.join(' · ')}`;
+  const names = paymentMethodNames(locale, resolveDataSafety(app).payments);
+  if (names.length) {
+    const iap = locale === 'ar' ? 'مشتريات داخل التطبيق' : locale === 'en' ? 'in-app purchases' : 'خرید درون‌برنامه‌ای';
+    return `${free} · ${iap} (${names.join(locale === 'en' ? ', ' : '، ')})`;
+  }
+  return free;
+}
+
+function dataSafetyBody(locale, app) {
+  const safety = resolveDataSafety(app);
+  const signalState = (signal, goodWhen) => (signal === 'unknown' ? 'unknown' : signal === goodWhen ? 'pass' : 'fail');
+  const warnOnFail = (signal) => {
+    const state = signalState(signal, false);
+    return state === 'fail' ? 'warn' : state;
+  };
+  const stepState = (key) => {
+    const step = safety.steps.find((s) => s.key === key);
+    return !step ? 'unknown' : step.passed ? 'pass' : 'warn';
+  };
+  const names = paymentMethodNames(locale, safety.payments);
+  const paymentDetail =
+    safety.payments === null
+      ? gt(locale, 'detail.dsNotVerified')
+      : names.length
+        ? fill(gt(locale, 'detail.dsPaymentsList'), { methods: names.join(locale === 'en' ? ', ' : '، ') })
+        : gt(locale, 'detail.dsPaymentsNone');
+  const dataDetail =
+    safety.dataCollected === null
+      ? gt(locale, 'detail.dsNotVerified')
+      : safety.dataCollected.length
+        ? fill(gt(locale, 'detail.dsDataList'), {
+            items: safety.dataCollected
+              .map((code) => (hasKey(locale, `detail.dataItem.${code}`) ? gt(locale, `detail.dataItem.${code}`) : code))
+              .join(locale === 'en' ? ', ' : '، '),
+          })
+        : gt(locale, 'detail.dsDataNone');
+  const rows = [
+    [
+      warnOnFail(safety.walletConnect),
+      gt(locale, 'detail.dsWalletConnect'),
+      safety.walletConnect === 'unknown'
+        ? gt(locale, 'detail.dsNotVerified')
+        : safety.walletConnect
+          ? gt(locale, 'detail.dsWalletYes')
+          : gt(locale, 'detail.dsWalletNo'),
+    ],
+    [
+      signalState(safety.seedPhraseAsk, false),
+      gt(locale, 'detail.dsSeedPhrase'),
+      safety.seedPhraseAsk === 'unknown'
+        ? gt(locale, 'detail.dsNotVerified')
+        : safety.seedPhraseAsk
+          ? gt(locale, 'detail.dsSeedYes')
+          : gt(locale, 'detail.dsSeedNo'),
+    ],
+    [safety.payments === null ? 'unknown' : 'pass', gt(locale, 'detail.dsPayments'), paymentDetail],
+    [
+      warnOnFail(safety.externalLinks),
+      gt(locale, 'detail.dsExternalLinks'),
+      safety.externalLinks === 'unknown'
+        ? gt(locale, 'detail.dsNotVerified')
+        : safety.externalLinks
+          ? gt(locale, 'detail.dsExternalYes')
+          : gt(locale, 'detail.dsExternalNo'),
+    ],
+    [
+      safety.dataCollected === null ? 'unknown' : safety.dataCollected.length ? 'warn' : 'pass',
+      gt(locale, 'detail.dsDataCollected'),
+      dataDetail,
+    ],
+    [stepState('bot_verified'), gt(locale, 'detail.dsBot'), gt(locale, 'security.step.bot_verified')],
+    [stepState('link_valid'), gt(locale, 'detail.dsLink'), gt(locale, 'security.step.link_valid')],
+    [stepState('no_reports'), gt(locale, 'detail.dsReports'), gt(locale, 'security.step.no_reports')],
+    [stepState('no_impersonation'), gt(locale, 'detail.dsImpersonation'), gt(locale, 'security.step.no_impersonation')],
+  ];
+  const pricingStars = app.pricing?.stars ?? app.priceStars ?? null;
+  const pricingTon = app.pricing?.ton ?? app.priceTon ?? null;
+  const pricingBlock =
+    pricingStars != null || pricingTon != null
+      ? `<h3>${esc(gt(locale, 'detail.priceTitle'))}</h3>\n${pricingStars != null ? `<p>${esc(fill(gt(locale, 'detail.priceStars'), { stars: pricingStars }))}</p>` : ''}${pricingTon != null ? `<p>${esc(fill(gt(locale, 'detail.priceTon'), { ton: pricingTon }))}</p>` : ''}`
+      : '';
+  return `<h2>${esc(gt(locale, 'detail.dataSafetyTitle'))}</h2>
+<p>${esc(gt(locale, 'detail.dataSafetyIntro'))}</p>
+<ul>
+${rows.map(([state, label, detail]) => `<li><strong>${esc(label)}</strong> — ${esc(detail)} (${esc(gt(locale, `detail.dsState.${state}`))})</li>`).join('\n')}
+</ul>
+${pricingBlock}`;
+}
+
+function ratingsSummaryBody(locale, app) {
+  const num = NUM[locale];
+  const heading = gt(locale, 'detail.reviews');
+  if (app.reviewCount > 0 && app.reviewAverage) {
+    const rounded = Math.max(0, Math.min(5, Math.round(app.reviewAverage)));
+    const stars = `${'★'.repeat(rounded)}${'☆'.repeat(5 - rounded)}`;
+    const basedOn =
+      locale === 'ar'
+        ? `${num(app.reviewAverage)} من 5 — بناءً على ${num(app.reviewCount)} رأيًا معتمدًا من المستخدمين`
+        : locale === 'en'
+          ? `${num(app.reviewAverage)} out of 5 — based on ${num(app.reviewCount)} approved user reviews`
+          : `${num(app.reviewAverage)} از ۵ — بر اساس ${num(app.reviewCount)} نظر تأییدشده کاربران`;
+    return `<h2>${esc(heading)}</h2>\n<p><span aria-hidden="true">${stars}</span> ${esc(basedOn)}</p>`;
+  }
+  const noReviews =
+    locale === 'ar'
+      ? 'لم تُسجَّل آراء مستخدمين لهذا التطبيق بعد؛ لا يعرض ميني بازار تقييمًا دون آراء حقيقية.'
+      : locale === 'en'
+        ? 'No user reviews have been recorded for this app yet; MiniBazaar shows no rating without real reviews.'
+        : 'هنوز نظر کاربری برای این اپ ثبت نشده است؛ مینی‌بازار بدون نظر واقعی امتیازی نمایش نمی‌دهد.';
+  const signals = [
+    ...(app.upvotes ? [`${locale === 'ar' ? 'أصوات مستخدمي ميني بازار' : locale === 'en' ? 'MiniBazaar user votes' : 'رأی کاربران مینی‌بازار'}: ${num(app.upvotes)}`] : []),
+    ...(app.monthlyUsers ? [`${locale === 'ar' ? 'المستخدمون شهريًا' : locale === 'en' ? 'Monthly users' : 'کاربران ماهانه'}: ${num(app.monthlyUsers)}`] : []),
+  ];
+  return `<h2>${esc(heading)}</h2>\n<p>${esc(noReviews)}</p>${signals.length ? `\n<p>${esc(signals.join(' · '))}</p>` : ''}`;
+}
+
+function appSpecRows(locale, app) {
+  const rows = [
+    [gt(locale, 'detail.priceTitle'), priceText(locale, app)],
+    [gt(locale, 'detail.infoUsername'), `@${app.username}`],
+    [gt(locale, 'detail.infoType'), app.isMiniApp ? gt(locale, 'common.miniApp') : gt(locale, 'common.bot')],
+    [gt(locale, 'detail.infoLanguages'), languageNames(locale, app).join(locale === 'en' ? ', ' : '، ')],
+    ...(app.createdAt ? [[gt(locale, 'detail.infoListedSince'), String(app.createdAt).slice(0, 10)]] : []),
+    ...(app.updatedAt ? [[gt(locale, 'common.lastUpdated'), String(app.updatedAt).slice(0, 10)]] : []),
+  ];
+  return rows.map(([label, value]) => `<dt>${esc(label)}</dt><dd>${esc(value)}</dd>`).join('\n');
+}
+
+/** Per-app FAQ composed only from this app's real catalog data. */
+function appFaqs(locale, app) {
+  const name = appDisplayName(app, locale);
+  const sec = securityOf(app);
+  const passedCount = sec ? sec.steps.filter((step) => step.passed).length : 0;
+  const price = priceText(locale, app);
+  const langs = languageNames(locale, app).join(locale === 'en' ? ', ' : '، ');
+  if (locale === 'ar') {
+    return [
+      {
+        q: `هل ${name} مجاني؟`,
+        a: `${name} مجاني للفتح داخل تيليغرام (${price}). تُعرض أي مشتريات داخل التطبيق داخل التطبيق نفسه، ولا يطلب ميني بازار أي دفع لفتح التطبيق.`,
+      },
+      {
+        q: `كيف أفتح ${name}؟`,
+        a: `افتح ${name} فقط من الرابط الرسمي في هذه الصفحة؛ اسم مستخدم البوت الدقيق هو @${app.username}. لا تثق بالأسماء المشابهة مع حرف زائد، وإن طلب التطبيق عبارة استرداد محفظتك أو مفتاحها الخاص فاخرج فورًا.`,
+      },
+      {
+        q: `هل ${name} آمن؟`,
+        a: sec
+          ? `اجتاز ${name} ${arNumber(passedCount)} من ${arNumber(sec.steps.length)} فحوص أمنية آلية في ميني بازار${sec.greenCheck ? ' ويحمل العلامة الخضراء الأمنية' : ' ولا يحمل العلامة الخضراء الأمنية بعد'}. الفحوص الآلية تقلّل الخطر لكنها ليست ضمانًا للأمان؛ شاهد قسم سلامة البيانات ونتيجة فحص الأمان قبل الدفع أو ربط محفظتك.`
+          : `تُحسب نتيجة فحوص ${name} الأمنية من البيانات الحيّة؛ شغّل فحص الاحتيال التفاعلي لمشاهدة النتيجة الحالية. الفحوص الآلية تقلّل الخطر لكنها ليست ضمانًا للأمان؛ طابِق اسم مستخدم البوت الدقيق مع هذه الصفحة قبل الدفع أو ربط محفظتك.`,
+      },
+      {
+        q: `ما اللغات التي يدعمها ${name}؟`,
+        a: `يدعم ${name} اللغات التالية حسب كتالوج ميني بازار: ${langs}.`,
+      },
+      ...(app.developer
+        ? [
+            {
+              q: `من مطوّر ${name}؟`,
+              a: `مطوّر ${name} هو ${app.developer}. تجد جميع تطبيقات هذا المطوّر في صفحة المطوّر في ميني بازار.`,
+            },
+          ]
+        : []),
+    ];
+  }
+  if (locale === 'en') {
+    return [
+      {
+        q: `Is ${name} free?`,
+        a: `${name} is free to open inside Telegram (${price}). Any in-app purchases are offered inside the app itself; MiniBazaar never charges to open an app.`,
+      },
+      {
+        q: `How do I open ${name}?`,
+        a: `Open ${name} only from the official link on this page; the bot’s exact username is @${app.username}. Do not trust look-alike names with one extra letter, and leave immediately if the app asks for your wallet recovery phrase or private key.`,
+      },
+      {
+        q: `Is ${name} safe?`,
+        a: sec
+          ? `${name} passed ${passedCount} of ${sec.steps.length} automated MiniBazaar security checks${sec.greenCheck ? ' and holds the security green check' : ' and does not hold the security green check yet'}. Automated checks reduce risk but never guarantee safety; see the data-safety section and the safety-check result before paying or connecting a wallet.`
+          : `${name}’s security-step results are computed from live data; run the interactive scam check for the current verdict. Automated checks reduce risk but never guarantee safety; match the bot’s exact username against this page before paying or connecting a wallet.`,
+      },
+      {
+        q: `Which languages does ${name} support?`,
+        a: `According to the MiniBazaar catalog, ${name} supports: ${langs}.`,
+      },
+      ...(app.developer
+        ? [
+            {
+              q: `Who developed ${name}?`,
+              a: `${name} was developed by ${app.developer}. You can find all of this developer’s apps on their MiniBazaar developer page.`,
+            },
+          ]
+        : []),
+    ];
+  }
+  return [
+    {
+      q: `آیا ${name} رایگان است؟`,
+      a: `${name} برای باز کردن داخل تلگرام رایگان است (${price}). خریدهای درون‌برنامه‌ای، اگر وجود داشته باشند، داخل خود اپ عرضه می‌شوند و مینی‌بازار برای باز کردن اپ هیچ پرداختی نمی‌خواهد.`,
+    },
+    {
+      q: `چطور ${name} را باز کنم؟`,
+      a: `${name} را فقط از لینک رسمی همین صفحه باز کنید؛ نام کاربری دقیق ربات @${app.username} است. به نام‌های شبیه با یک حرف اضافه اعتماد نکنید و اگر اپ عبارت بازیابی یا کلید خصوصی کیف پول خواست، فوراً خارج شوید.`,
+    },
+    {
+      q: `آیا ${name} امن است؟`,
+      a: sec
+        ? `${name} ${faNumber(passedCount)} از ${faNumber(sec.steps.length)} بررسی امنیتی خودکار مینی‌بازار را گذرانده است${sec.greenCheck ? ' و تیک سبز امنیتی دارد' : ' و هنوز تیک سبز امنیتی ندارد'}. بررسی‌های خودکار ریسک را کم می‌کنند اما تضمین امنیت نیستند؛ پیش از پرداخت یا وصل کردن کیف پول، بخش امنیت داده و نتیجه بررسی امنیت را ببینید.`
+        : `نتیجه مراحل امنیتی ${name} از داده زنده محاسبه می‌شود؛ برای دیدن نتیجه فعلی بررسی تعاملی کلاهبرداری را اجرا کنید. بررسی‌های خودکار ریسک را کم می‌کنند اما تضمین امنیت نیستند؛ پیش از پرداخت یا وصل کردن کیف پول، نام کاربری دقیق ربات را با همین صفحه تطبیق دهید.`,
+    },
+    {
+      q: `${name} چه زبان‌هایی را پشتیبانی می‌کند؟`,
+      a: `طبق کاتالوگ مینی‌بازار، ${name} این زبان‌ها را پشتیبانی می‌کند: ${langs}.`,
+    },
+    ...(app.developer
+      ? [
+          {
+            q: `توسعه‌دهنده ${name} کیست؟`,
+            a: `توسعه‌دهنده ${name} ${app.developer} است. همه اپ‌های این توسعه‌دهنده را در صفحه توسعه‌دهنده او در مینی‌بازار می‌بینید.`,
+          },
+        ]
+      : []),
+  ];
+}
+
+function moreByDeveloperBody(locale, app) {
+  const slug = app.developerSlug || (app.developer ? slugifyDeveloper(app.developer) : '');
+  if (!slug) return '';
+  const others = apps.filter((candidate) => candidate.slug !== app.slug && (candidate.developerSlug || slugifyDeveloper(candidate.developer || '')) === slug).slice(0, 5);
+  if (!others.length) return '';
+  const heading =
+    locale === 'ar' ? `تطبيقات أخرى من ${app.developer}` : locale === 'en' ? `More by ${app.developer}` : `اپ‌های دیگر ${app.developer}`;
+  return `<h2>${esc(heading)}</h2>\n<ul>\n${others.map((rel) => appListItem(rel, locale)).join('\n')}\n</ul>\n<p><a href="${localePrefix(locale)}/developer/${slug}">${esc(heading)}</a></p>`;
 }
 
 function faqPageLd(locale, pairs) {
@@ -523,6 +881,110 @@ const BRAND = { fa: 'مینی‌بازار', ar: 'ميني بازار', en: 'Min
 const HOME_PATH = { fa: '/', ar: '/ar/', en: '/en/' };
 const NUM = { fa: faNumber, ar: arNumber, en: arNumber };
 
+/* ---- Play-style crawlable link blocks ----
+ * Category chips (home/browse) and a footer link block on every
+ * shell: top categories + top apps for the shell's locale, so
+ * crawlers always see the same internal-link graph Play exposes. */
+
+const LINK_COPY = {
+  fa: {
+    categories: 'دسته‌بندی‌های مینی‌اپ',
+    topApps: 'محبوب‌ترین مینی‌اپ‌ها',
+    quickAccess: 'دسترسی سریع',
+    chipsLabel: 'دسته‌بندی‌های مینی‌اپ تلگرام',
+    browse: 'همه مینی‌اپ‌ها',
+    charts: 'جدول برترین‌ها',
+    scamCheck: 'بررسی کلاهبرداری',
+    trust: 'اعتماد و امنیت',
+    developers: 'توسعه‌دهندگان',
+    guides: 'راهنماها',
+    submit: 'ثبت رایگان اپ',
+    categoryApps: (name) => `مینی‌اپ‌های ${name}`,
+  },
+  ar: {
+    categories: 'تصنيفات التطبيقات المصغّرة',
+    topApps: 'أشهر التطبيقات المصغّرة',
+    quickAccess: 'وصول سريع',
+    chipsLabel: 'تصنيفات تطبيقات تيليغرام المصغّرة',
+    browse: 'جميع التطبيقات المصغّرة',
+    charts: 'جداول الأفضل',
+    scamCheck: 'فحص الاحتيال',
+    trust: 'الثقة والأمان',
+    developers: 'المطوّرون',
+    guides: 'الأدلة',
+    submit: 'إضافة تطبيق مجانًا',
+    categoryApps: (name) => `تطبيقات ${name} المصغّرة`,
+  },
+  en: {
+    categories: 'Mini App categories',
+    topApps: 'Most popular Mini Apps',
+    quickAccess: 'Quick access',
+    chipsLabel: 'Telegram Mini App categories',
+    browse: 'All Mini Apps',
+    charts: 'Top charts',
+    scamCheck: 'Scam check',
+    trust: 'Trust & safety',
+    developers: 'Developers',
+    guides: 'Guides',
+    submit: 'List your app free',
+    categoryApps: (name) => `${name} Mini Apps`,
+  },
+};
+
+function topAppsForLocale(locale, limit = 6) {
+  return [...appsForLocale(locale)]
+    .sort((a, b) => (b.upvotes || 0) - (a.upvotes || 0) || (b.monthlyUsers || 0) - (a.monthlyUsers || 0))
+    .slice(0, limit);
+}
+
+function topCategoriesForLocale(locale) {
+  return [...categoriesForLocale(locale)].sort(
+    (a, b) => appsInCategoryForLocale(b.name, locale).length - appsInCategoryForLocale(a.name, locale).length,
+  );
+}
+
+function categoryChips(locale) {
+  const prefix = localePrefix(locale);
+  const copy = LINK_COPY[locale];
+  const chips = topCategoriesForLocale(locale)
+    .map(
+      (cat) =>
+        `<a href="${prefix}/category/${cat.slug}">${esc(copy.categoryApps(categoryDisplayName(cat, locale)))}</a>`,
+    )
+    .join(' · ');
+  return `<nav aria-label="${esc(copy.chipsLabel)}"><p>${chips}</p></nav>`;
+}
+
+function footerLinks(locale) {
+  const prefix = localePrefix(locale);
+  const copy = LINK_COPY[locale];
+  const categoryLinks = topCategoriesForLocale(locale)
+    .map((cat) => `<li><a href="${prefix}/category/${cat.slug}">${esc(copy.categoryApps(categoryDisplayName(cat, locale)))}</a></li>`)
+    .join('\n');
+  const appLinks = topAppsForLocale(locale)
+    .map((app) => `<li><a href="${prefix}/app/${app.slug}">${esc(appDisplayName(app, locale))}</a></li>`)
+    .join('\n');
+  return `
+<h2>${esc(copy.categories)}</h2>
+<ul>
+${categoryLinks}
+</ul>
+<h2>${esc(copy.topApps)}</h2>
+<ul>
+${appLinks}
+</ul>
+<h2>${esc(copy.quickAccess)}</h2>
+<ul>
+<li><a href="${prefix}/browse">${esc(copy.browse)}</a></li>
+<li><a href="${prefix}/charts">${esc(copy.charts)}</a></li>
+<li><a href="${prefix}/scam-check">${esc(copy.scamCheck)}</a></li>
+<li><a href="${prefix}/trust">${esc(copy.trust)}</a></li>
+<li><a href="${prefix}/developers">${esc(copy.developers)}</a></li>
+<li><a href="${prefix}/guides">${esc(copy.guides)}</a></li>
+<li><a href="${prefix}/submit">${esc(copy.submit)}</a></li>
+</ul>`;
+}
+
 /* ---------------- home ---------------- */
 
 const topApps = [...faApps].sort((a, b) => (b.upvotes || 0) - (a.upvotes || 0)).slice(0, 8);
@@ -531,6 +993,7 @@ const homeBody = `
 <h1>مینی‌بازار · ميني بازار؛ بازار مینی‌اپ برای کاربران ایرانی و عربی</h1>
 <p>مینی‌بازار · ميني بازار بازار مینی‌اپ برای کاربران ایرانی و عربی است: مینی‌اپ‌ها و ربات‌های فارسی و عربی تلگرام، اپ‌های ساخته‌شده در ایران و مینی‌اپ‌های جهانیِ دارای پشتیبانی فارسی یا عربی، همه در یک بازار دو‌زبانه. هر مینی‌اپ صفحه اختصاصی با توضیح فارسی، قابلیت‌ها، امتیاز و نظر کاربران و نشان تأیید دارد تا پیش از باز کردن یا پرداخت، انتخاب آگاهانه‌تری داشته باشید.</p>
 <p>در حال حاضر ${faNumber(faApps.length)} مینی‌اپ و ربات فارسی در ${faNumber(categoriesForLocale('fa').length)} دسته‌بندی در مینی‌بازار ثبت شده است. همه اپ‌ها پیش از انتشار از بررسی امنیتی عبور می‌کنند تا ربات‌های کلاهبردار و درینرها به بازار نرسند. اگر دنبال بهترین مینی‌اپ‌های تلگرام به زبان فارسی هستید، از دسته‌بندی‌ها شروع کنید یا فهرست کامل را ببینید.</p>
+${categoryChips('fa')}
 <h2>دسته‌بندی مینی‌اپ‌های فارسی تلگرام</h2>
 <ul>
 ${categoriesForLocale('fa').map((cat) => `<li><a href="/category/${cat.slug}"><strong>مینی‌اپ‌های ${esc(cat.name)}</strong></a> — ${esc(cat.descriptionFa)} (${faNumber(appsInCategoryForLocale(cat.name, 'fa').length)} اپ)</li>`).join('\n')}
@@ -585,6 +1048,7 @@ const browseBody = `
 ${breadcrumbNav([{ name: 'مینی‌بازار', path: '/' }, { name: 'همه مینی‌اپ‌ها', path: '/browse' }])}
 <h1>همه مینی‌اپ‌های فارسی تلگرام</h1>
 <p>فهرست کامل مینی‌اپ‌ها و ربات‌های فارسی‌زبان تلگرام در مینی‌بازار، مرتب‌شده بر اساس دسته‌بندی. روی نام هر اپ کلیک کنید تا توضیح فارسی، قابلیت‌ها و نظر کاربرانش را ببینید و مستقیم در تلگرام بازش کنید.</p>
+${categoryChips('fa')}
 ${categoriesForLocale('fa')
   .map((cat) => {
     const list = appsInCategoryForLocale(cat.name, 'fa');
@@ -724,8 +1188,10 @@ ${breadcrumbNav([
 ])}
 <h1>${esc(app.nameFa)} (${esc(app.nameEn)})؛ مینی‌اپ تلگرام</h1>
 <p>${esc(app.shortFa)}</p>
+<h2>درباره این اپ</h2>
 <p>${esc(app.descriptionFa)}</p>
 ${features}
+${ratingsSummaryBody('fa', app)}
 <h2>مشخصات ${esc(app.nameFa)}</h2>
 <dl>
 <dt>دسته‌بندی</dt><dd><a href="${catPath}">مینی‌اپ‌های ${esc(app.category)} تلگرام</a></dd>
@@ -736,13 +1202,17 @@ ${app.monthlyUsers ? `<dt>کاربران ماهانه</dt><dd>${faNumber(app.mon
 ${app.upvotes ? `<dt>رأی کاربران مینی‌بازار</dt><dd>${faNumber(app.upvotes)}</dd>` : ''}
 ${ratingLine}
 ${app.developer ? `<dt>توسعه‌دهنده</dt><dd><a href="/developer/${developerSlugOf(app)}">${esc(app.developer)}</a></dd>` : ''}
+${appSpecRows('fa', app)}
 </dl>
 ${screenshots}
 ${app.link ? `<p><a href="${esc(app.link)}" rel="noopener">باز کردن ${esc(app.nameFa)} در تلگرام</a></p>` : ''}
+${dataSafetyBody('fa', app)}
 <h2>مینی‌اپ‌های مشابه فارسی</h2>
 <ul>
 ${related.map(appListItem).join('\n')}
 </ul>
+${moreByDeveloperBody('fa', app)}
+${faqBody('fa', appFaqs('fa', app), 'پرسش‌های پرتکرار')}
 <p><a href="${catPath}">همه مینی‌اپ‌های ${esc(app.category)} تلگرام</a> · <a href="/browse">همه مینی‌اپ‌های فارسی</a> · <a href="/charts">جدول برترین مینی‌اپ‌های تلگرام</a> · <a href="/">صفحه اصلی مینی‌بازار</a></p>
 <p>پیش از پرداخت یا وصل کردن کیف پول در ${esc(app.nameFa)} یا هر مینی‌اپ دیگری، <a href="/check/${app.slug}">نتیجه بررسی امنیت ${esc(app.nameFa)}</a> را ببینید، نام کاربری ربات را در <a href="/scam-check">بررسی کلاهبرداری مینی‌بازار</a> چک کنید و <a href="/guides/stay-safe">راهنمای تشخیص مینی‌اپ کلاهبرداری</a> را بخوانید.</p>`;
   writeShell(
@@ -756,6 +1226,7 @@ ${related.map(appListItem).join('\n')}
       ogImage: app.screenshots?.length ? `${SITE}${app.screenshots[0]}` : OG_IMAGE,
       jsonLd: [
         appSchema(app),
+        faqPageLd('fa', appFaqs('fa', app)),
         breadcrumbs([
           { name: 'مینی‌بازار', path: '/' },
           { name: `مینی‌اپ‌های ${app.category}`, path: catPath },
@@ -1401,6 +1872,7 @@ const arHomeBody = `
 <h1>ميني بازار · مینی‌بازار؛ سوق التطبيقات المصغّرة للمستخدمين العرب والإيرانيين</h1>
 <p>ميني بازار · مینی‌بازار سوق التطبيقات المصغّرة للمستخدمين العرب والإيرانيين: تطبيقات تيليغرام المصغّرة والبوتات بالعربية والفارسية، والتطبيقات المصنوعة في إيران والتطبيقات العالمية التي تدعم العربية أو الفارسية، كلّها في سوق واحد ثنائي اللغة. لكل تطبيق مصغّر صفحة مخصّصة بوصف بالعربية والمزايا والتقييمات وآراء المستخدمين وشارة التوثيق، لتختار بوعي أكبر قبل الفتح أو الدفع.</p>
 <p>يوجد حاليًا ${arNumber(arApps.length)} تطبيقًا مصغّرًا وبوتًا بالعربية في ${arNumber(categoriesForLocale('ar').length)} تصنيفًا في ميني بازار. تجتاز جميع التطبيقات مراجعة أمنية قبل النشر كي لا تصل بوتات الاحتيال وبرمجيات السرقة إلى السوق. إن كنت تبحث عن أفضل تطبيقات تيليغرام المصغّرة بالعربية، ابدأ من التصنيفات أو شاهد القائمة الكاملة.</p>
+${categoryChips('ar')}
 <h2>تصنيفات تطبيقات تيليغرام المصغّرة بالعربية</h2>
 <ul>
 ${categoriesForLocale('ar').map((cat) => `<li><a href="/ar/category/${cat.slug}"><strong>تطبيقات ${esc(AR_CATEGORY[cat.slug]?.name || cat.name)} المصغّرة</strong></a> — ${esc(AR_CATEGORY[cat.slug]?.desc || cat.descriptionFa)} (${arNumber(appsInCategoryForLocale(cat.name, 'ar').length)} تطبيق)</li>`).join('\n')}
@@ -1454,6 +1926,7 @@ const arBrowseBody = `
 ${breadcrumbNav([{ name: 'ميني بازار', path: '/ar/' }, { name: 'جميع التطبيقات المصغّرة', path: '/ar/browse' }], 'ar')}
 <h1>جميع تطبيقات تيليغرام المصغّرة بالعربية</h1>
 <p>القائمة الكاملة للتطبيقات المصغّرة والبوتات الناطقة بالعربية في تيليغرام في ميني بازار، مرتّبة حسب التصنيف. انقر اسم أي تطبيق لمشاهدة وصفه بالعربية ومزاياه وآراء مستخدميه وفتحه مباشرة في تيليغرام.</p>
+${categoryChips('ar')}
 ${categoriesForLocale('ar')
   .map((cat) => {
     const list = appsInCategoryForLocale(cat.name, 'ar');
@@ -1588,8 +2061,10 @@ ${breadcrumbNav([
 ], 'ar')}
 <h1>${esc(arAppName)} (${esc(app.nameEn)})؛ تطبيق تيليغرام مصغّر</h1>
 <p>${esc(arShort)}</p>
+<h2>حول هذا التطبيق</h2>
 <p>${esc(arDesc)}</p>
 ${features}
+${ratingsSummaryBody('ar', app)}
 <h2>مواصفات ${esc(arAppName)}</h2>
 <dl>
 <dt>التصنيف</dt><dd><a href="${catPath}">تطبيقات تيليغرام المصغّرة في ${esc(arCatName)}</a></dd>
@@ -1600,13 +2075,17 @@ ${app.monthlyUsers ? `<dt>المستخدمون شهريًا</dt><dd>${arNumber(a
 ${app.upvotes ? `<dt>أصوات مستخدمي ميني بازار</dt><dd>${arNumber(app.upvotes)}</dd>` : ''}
 ${ratingLine}
 ${app.developer ? `<dt>المطوّر</dt><dd><a href="/ar/developer/${developerSlugOf(app)}">${esc(app.developer)}</a></dd>` : ''}
+${appSpecRows('ar', app)}
 </dl>
 ${screenshots}
 ${app.link ? `<p><a href="${esc(app.link)}" rel="noopener">فتح ${esc(arAppName)} في تيليغرام</a></p>` : ''}
+${dataSafetyBody('ar', app)}
 <h2>تطبيقات مصغّرة مشابهة بالفارسية</h2>
 <ul>
 ${related.map((rel) => appListItem(rel, 'ar')).join('\n')}
 </ul>
+${moreByDeveloperBody('ar', app)}
+${faqBody('ar', appFaqs('ar', app), 'أسئلة شائعة')}
 <p><a href="${catPath}">جميع تطبيقات تيليغرام المصغّرة في ${esc(arCatName)}</a> · <a href="/ar/browse">جميع التطبيقات المصغّرة بالعربية</a> · <a href="/ar/charts">جداول أفضل تطبيقات تيليغرام المصغّرة</a> · <a href="/ar/">الصفحة الرئيسية لميني بازار</a></p>
 <p>قبل الدفع أو ربط محفظتك في ${esc(arAppName)} أو أي تطبيق مصغّر آخر، شاهد <a href="/ar/check/${app.slug}">نتيجة فحص أمان ${esc(arAppName)}</a> وافحص اسم مستخدم البوت في <a href="/ar/scam-check">فحص الاحتيال في ميني بازار</a> واقرأ <a href="/ar/guides/stay-safe">دليل كشف تطبيقات تيليغرام الاحتيالية</a>.</p>`;
   writeShell(
@@ -1621,6 +2100,7 @@ ${related.map((rel) => appListItem(rel, 'ar')).join('\n')}
       ogImage: app.screenshots?.length ? `${SITE}${app.screenshots[0]}` : OG_IMAGE,
       jsonLd: [
         appSchema(app, 'ar'),
+        faqPageLd('ar', appFaqs('ar', app)),
         breadcrumbs([
           { name: 'ميني بازار', path: '/ar/' },
           { name: `تطبيقات ${arCatName} المصغّرة`, path: catPath },
@@ -1903,6 +2383,7 @@ const enHomeBody = `
 <h1>MiniBazaar — the Mini App marketplace for Persian &amp; Arabic users</h1>
 <p>MiniBazaar is the Mini App marketplace for Persian and Arabic users: Persian and Arabic Telegram Mini Apps and bots, apps made in Iran, and global Mini Apps with Persian or Arabic support, all in one multilingual marketplace. Every Mini App has its own page with a Persian description, features, user ratings and reviews, and a verified badge, so you can choose with confidence before opening or paying.</p>
 <p>There are currently ${arNumber(enApps.length)} English-supporting Mini Apps and bots in ${arNumber(categoriesForLocale('en').length)} categories on MiniBazaar. Every app passes a security review before publication, so scam bots and drainers never reach the marketplace. If you are looking for the best Telegram Mini Apps with English support, start with the categories or see the full list.</p>
+${categoryChips('en')}
 <h2>Telegram Mini App categories</h2>
 <ul>
 ${categoriesForLocale('en').map((cat) => `<li><a href="/en/category/${cat.slug}"><strong>${esc(gt('en', `cat.${cat.slug}.name`))} Mini Apps</strong></a> — ${esc(gt('en', `cat.${cat.slug}.desc`))} (${arNumber(appsInCategoryForLocale(cat.name, 'en').length)} apps)</li>`).join('\n')}
@@ -1956,6 +2437,7 @@ const enBrowseBody = `
 ${breadcrumbNav([{ name: 'MiniBazaar', path: '/en/' }, { name: 'All Mini Apps', path: '/en/browse' }], 'en')}
 <h1>All Telegram Mini Apps</h1>
 <p>The full list of English-supporting Telegram Mini Apps and bots on MiniBazaar, organized by category. Tap any app name to see its description, features and user reviews, and open it directly in Telegram.</p>
+${categoryChips('en')}
 ${categoriesForLocale('en')
   .map((cat) => {
     const list = appsInCategoryForLocale(cat.name, 'en');
@@ -2087,8 +2569,10 @@ ${breadcrumbNav([
 ], 'en')}
 <h1>${esc(enName)} (${esc(app.nameFa)}) — Telegram Mini App</h1>
 <p>${esc(app.shortFa)}</p>
+<h2>About this app</h2>
 <p>${esc(app.descriptionEn || app.descriptionFa)}</p>
 ${features}
+${ratingsSummaryBody('en', app)}
 <h2>${esc(enName)} details</h2>
 <dl>
 <dt>Category</dt><dd><a href="${catPath}">${esc(enCatName)} Telegram Mini Apps</a></dd>
@@ -2099,13 +2583,17 @@ ${app.monthlyUsers ? `<dt>Monthly users</dt><dd>${arNumber(app.monthlyUsers)}</d
 ${app.upvotes ? `<dt>MiniBazaar user votes</dt><dd>${arNumber(app.upvotes)}</dd>` : ''}
 ${ratingLine}
 ${app.developer ? `<dt>Developer</dt><dd><a href="/en/developer/${developerSlugOf(app)}">${esc(app.developer)}</a></dd>` : ''}
+${appSpecRows('en', app)}
 </dl>
 ${screenshots}
 ${app.link ? `<p><a href="${esc(app.link)}" rel="noopener">Open ${esc(enName)} in Telegram</a></p>` : ''}
+${dataSafetyBody('en', app)}
 <h2>Similar Persian Mini Apps</h2>
 <ul>
 ${related.map((rel) => appListItem(rel, 'en')).join('\n')}
 </ul>
+${moreByDeveloperBody('en', app)}
+${faqBody('en', appFaqs('en', app), 'Frequently asked questions')}
 <p><a href="${catPath}">All ${esc(enCatName)} Telegram Mini Apps</a> · <a href="/en/browse">All Persian Mini Apps</a> · <a href="/en/charts">Top Telegram Mini Apps charts</a> · <a href="/en/">MiniBazaar home page</a></p>
 <p>Before paying or connecting a wallet in ${esc(enName)} or any other Mini App, see the <a href="/en/check/${app.slug}">${esc(enName)} safety-check result</a>, check the bot’s username in the <a href="/en/scam-check">MiniBazaar scam check</a> and read the <a href="/en/guides/stay-safe">Mini App scam-spotting guide</a>.</p>`;
   writeShell(
@@ -2120,6 +2608,7 @@ ${related.map((rel) => appListItem(rel, 'en')).join('\n')}
       ogImage: app.screenshots?.length ? `${SITE}${app.screenshots[0]}` : OG_IMAGE,
       jsonLd: [
         appSchema(app, 'en'),
+        faqPageLd('en', appFaqs('en', app)),
         breadcrumbs([
           { name: 'MiniBazaar', path: '/en/' },
           { name: `${enCatName} Mini Apps`, path: catPath },
@@ -3261,18 +3750,39 @@ const sitemapEntries = [
   })),
 ];
 
+/* Private/account routes never enter the sitemap, even if a future
+ * entry list accidentally includes them. */
+const PRIVATE_PATH = /^\/(ar\/|en\/)?(account|settings|signin|my-apps|wishlist|search|admin)(\/|$)|^\/(ar\/|en\/)?audit\/thanks(\/|$)/;
+const publicSitemapEntries = sitemapEntries.filter((entry) => !PRIVATE_PATH.test(entry.path));
+
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-${sitemapEntries.map(sitemapUrl).join('\n')}
+${publicSitemapEntries.map(sitemapUrl).join('\n')}
 </urlset>
 `;
 writeFileSync(join(DIST_DIR, 'sitemap.xml'), sitemap);
 
-const robots = `User-agent: *
+/* robots.txt single source: client/public/robots.txt (copied by
+ * Vite, then rewritten here verbatim so the disallows survive any
+ * build path). The inline fallback mirrors it if the file is ever
+ * missing. Account routes (/account, /settings, /signin in every
+ * locale) are disallowed and have no prerender shells or sitemap
+ * entries; the SPA shell served for them carries a client-side
+ * noindex (Footer effect) plus the account pages' own noindex. */
+const robotsFallback = `User-agent: *
 Allow: /
 Allow: /check/
 Allow: /ar/check/
 Allow: /en/check/
+Disallow: /account
+Disallow: /ar/account
+Disallow: /en/account
+Disallow: /settings
+Disallow: /ar/settings
+Disallow: /en/settings
+Disallow: /signin
+Disallow: /ar/signin
+Disallow: /en/signin
 Disallow: /my-apps
 Disallow: /ar/my-apps
 Disallow: /en/my-apps
@@ -3291,10 +3801,17 @@ Disallow: /en/admin
 
 Sitemap: ${SITE}/sitemap.xml
 `;
+let robots = robotsFallback;
+try {
+  const publicRobots = readFileSync(join(CLIENT_DIR, 'public', 'robots.txt'), 'utf8');
+  if (publicRobots.includes('Disallow: /account')) robots = publicRobots.endsWith('\n') ? publicRobots : `${publicRobots}\n`;
+} catch {
+  /* keep fallback */
+}
 writeFileSync(join(DIST_DIR, 'robots.txt'), robots);
 
 writeFileSync(join(DIST_DIR, `${INDEXNOW_KEY}.txt`), INDEXNOW_KEY);
 
 console.log(
-  `prerender: fa+ar+en shells (home+browse+charts+trust+developers+${categories.length} categories+${apps.length} apps+${apps.length} checks+${developers.length} developer profiles+${STATIC_PAGES.length} static+my-apps each), sitemap ${sitemapEntries.length} URLs, robots.txt, IndexNow key file`,
+  `prerender: fa+ar+en shells (home+browse+charts+trust+developers+${categories.length} categories+${apps.length} apps+${apps.length} checks+${developers.length} developer profiles+${STATIC_PAGES.length} static+my-apps each), sitemap ${publicSitemapEntries.length} URLs, robots.txt, IndexNow key file`,
 );

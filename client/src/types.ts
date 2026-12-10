@@ -496,3 +496,34 @@ export interface PaymentConfirmResult {
   submission?: { id: number; priority: boolean; status: string } | null;
   messageFa: string;
 }
+
+export interface AuthUser {
+  id: number;
+  email: string | null;
+  emailVerified: boolean;
+  displayName: string;
+  username: string;
+  avatarUrl: string;
+  locale: string;
+  hasPassword: boolean;
+  googleLinked: boolean;
+  telegramLinked: boolean;
+  appleLinked: boolean;
+  telegramId: number | null;
+  createdAt: string;
+}
+
+export interface AuthConfig {
+  googleClientId: string | null;
+  appleClientId: string | null;
+  telegramBotUsername: string;
+  telegramLoginEnabled: boolean;
+  magicLinkEnabled: boolean;
+  emailPasswordEnabled: boolean;
+}
+
+export interface MyActivity {
+  submissions: Array<Record<string, unknown>>;
+  reviews: Array<Record<string, unknown>>;
+  ownedApps: Array<Record<string, unknown>>;
+}

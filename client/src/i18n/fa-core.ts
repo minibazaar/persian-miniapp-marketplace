@@ -619,4 +619,10 @@ export const faCore = {
   'detail.dataItem.username': 'نام کاربری تلگرام',
   'detail.dataItem.unknown': 'موارد دیگر اعلام نشده است',
   'trust.countersSince': 'شمارش ردهای خودکار از {date} ثبت می‌شود؛ آمار پیش از آن کمتر از واقعیت است.',
+  'nav.signIn': 'ورود',
+  'nav.account': 'حساب کاربری',
+  'nav.accountMenu': 'منوی حساب کاربری',
+  'nav.myAccount': 'حساب من',
+  'nav.settings': 'تنظیمات',
+  'nav.signOut': 'خروج از حساب',
 } as const;

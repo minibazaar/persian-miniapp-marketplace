@@ -45,6 +45,8 @@ const EAGER_FILES = [
   'components/AppRow.tsx',
   'components/Logo.tsx',
   'components/WishlistButton.tsx',
+  'components/AccountMenu.tsx',
+  'lib/auth.tsx',
   'components/SocialLinks.tsx',
   'pages/Home.tsx',
   'pages/HomeSections.tsx',

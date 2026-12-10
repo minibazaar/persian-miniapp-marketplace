@@ -4,6 +4,7 @@ import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { LoadingState, WakingBanner } from './components/States';
 import { I18nProvider, useI18n } from './i18n';
+import { AuthProvider } from './lib/auth';
 import { HomePage } from './pages/Home';
 
 // Code-split: every non-home page loads on demand, keeping the
@@ -29,6 +30,9 @@ const DeveloperPage = lazy(() => import('./pages/Developer').then((m) => ({ defa
 const DevelopersPage = lazy(() => import('./pages/Developers').then((m) => ({ default: m.DevelopersPage })));
 const TrustPage = lazy(() => import('./pages/Trust').then((m) => ({ default: m.TrustPage })));
 const WishlistPage = lazy(() => import('./pages/Wishlist').then((m) => ({ default: m.WishlistPage })));
+const SignInPage = lazy(() => import('./pages/SignIn').then((m) => ({ default: m.SignInPage })));
+const AccountPage = lazy(() => import('./pages/Account').then((m) => ({ default: m.AccountPage })));
+const SettingsPage = lazy(() => import('./pages/Account').then((m) => ({ default: m.SettingsPage })));
 
 function LazyFallback() {
   const { t } = useI18n();
@@ -93,6 +97,9 @@ function AppRoutes() {
       <Route path="charts" element={<Suspense fallback={<LazyFallback />}><ChartsPage /></Suspense>} />
       <Route path="check/:slug" element={<Suspense fallback={<LazyFallback />}><CheckResultPage /></Suspense>} />
       <Route path="wishlist" element={<Suspense fallback={<LazyFallback />}><WishlistPage /></Suspense>} />
+      <Route path="signin" element={<DictGate><SignInPage /></DictGate>} />
+      <Route path="account" element={<DictGate><AccountPage /></DictGate>} />
+      <Route path="settings" element={<DictGate><SettingsPage /></DictGate>} />
       <Route path="developers" element={<Suspense fallback={<LazyFallback />}><DevelopersPage /></Suspense>} />
       <Route path="developer/:slug" element={<Suspense fallback={<LazyFallback />}><DeveloperPage /></Suspense>} />
       <Route path="trust" element={<Suspense fallback={<LazyFallback />}><TrustPage /></Suspense>} />
@@ -114,6 +121,7 @@ function AppRoutes() {
 export default function App() {
   return (
     <I18nProvider>
+      <AuthProvider>
       <div className="app-shell">
         <ScrollToTop />
         <Header />
@@ -125,6 +133,7 @@ export default function App() {
         <Footer />
         <WakingBanner />
       </div>
+      </AuthProvider>
     </I18nProvider>
   );
 }

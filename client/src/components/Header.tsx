@@ -1,4 +1,5 @@
 import { Link, NavLink } from 'react-router-dom';
+import { AccountMenu } from './AccountMenu';
 import { Logo } from './Logo';
 import { useI18n, type Locale } from '../i18n';
 import type { MessageKey } from '../i18n/fa';
@@ -71,6 +72,8 @@ export function Header() {
           <Link className="header-cta" to={lp('/submit')}>
             {t('nav.cta')}
           </Link>
+
+          <AccountMenu />
         </div>
       </header>
 

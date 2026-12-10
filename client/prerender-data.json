@@ -56,6 +56,26 @@
       "origin": "iran",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": true,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "telegram_id",
+          "username",
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -90,7 +110,7 @@
         "level": "safe",
         "status": "verified",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:16:35.458Z"
+        "checkedAt": "2026-12-10T15:24:52.222Z"
       },
       "createdAt": "2026-12-05T10:00:00.000Z",
       "updatedAt": "2026-12-10T15:15:00.639Z"
@@ -148,6 +168,26 @@
       "origin": "iran",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "telegram_id",
+          "username",
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -182,7 +222,7 @@
         "level": "safe",
         "status": "verified",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:16:38.097Z"
+        "checkedAt": "2026-12-10T15:24:55.116Z"
       },
       "createdAt": "2026-12-04T10:00:00.000Z",
       "updatedAt": "2026-12-10T15:15:04.592Z"
@@ -237,8 +277,28 @@
       "origin": "global",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": "unknown",
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": true,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "telegram_id",
+          "username",
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
-        "greenCheck": false,
+        "greenCheck": true,
         "steps": [
           {
             "key": "link_valid",
@@ -250,7 +310,7 @@
           },
           {
             "key": "bot_verified",
-            "passed": false
+            "passed": true
           },
           {
             "key": "no_reports",
@@ -271,7 +331,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:16:40.793Z"
+        "checkedAt": "2026-12-10T15:24:57.912Z"
       },
       "createdAt": "2026-12-06T09:00:00.000Z",
       "updatedAt": "2026-12-10T15:14:56.823Z"
@@ -321,6 +381,24 @@
       "origin": "iran",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -355,7 +433,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:16:43.485Z"
+        "checkedAt": "2026-12-10T15:25:00.782Z"
       },
       "createdAt": "2026-10-12T09:00:00.000Z",
       "updatedAt": "2026-10-12T09:00:00.000Z"
@@ -405,6 +483,24 @@
       "origin": "iran",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -439,7 +535,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:16:45.872Z"
+        "checkedAt": "2026-12-10T15:25:03.461Z"
       },
       "createdAt": "2026-10-22T09:00:00.000Z",
       "updatedAt": "2026-10-22T09:00:00.000Z"
@@ -489,6 +585,26 @@
       "origin": "iran",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "telegram_id",
+          "username",
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -523,7 +639,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:16:48.708Z"
+        "checkedAt": "2026-12-10T15:25:06.322Z"
       },
       "createdAt": "2026-11-24T09:00:00.000Z",
       "updatedAt": "2026-11-24T09:00:00.000Z"
@@ -573,6 +689,26 @@
       "origin": "iran",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "telegram_id",
+          "username",
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -607,7 +743,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:16:51.362Z"
+        "checkedAt": "2026-12-10T15:25:09.212Z"
       },
       "createdAt": "2026-11-18T09:00:00.000Z",
       "updatedAt": "2026-12-10T15:15:08.490Z"
@@ -657,6 +793,24 @@
       "origin": "iran",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -691,7 +845,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:16:54.037Z"
+        "checkedAt": "2026-12-10T15:25:12.109Z"
       },
       "createdAt": "2026-10-28T09:00:00.000Z",
       "updatedAt": "2026-10-28T09:00:00.000Z"
@@ -741,6 +895,24 @@
       "origin": "iran",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -775,7 +947,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:16:56.938Z"
+        "checkedAt": "2026-12-10T15:25:14.904Z"
       },
       "createdAt": "2026-10-15T09:00:00.000Z",
       "updatedAt": "2026-10-15T09:00:00.000Z"
@@ -825,6 +997,26 @@
       "origin": "iran",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "telegram_id",
+          "username",
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -859,7 +1051,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:16:59.684Z"
+        "checkedAt": "2026-12-10T15:25:17.866Z"
       },
       "createdAt": "2026-11-20T09:00:00.000Z",
       "updatedAt": "2026-11-20T09:00:00.000Z"
@@ -909,6 +1101,26 @@
       "origin": "global",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": true,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": true,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "telegram_id",
+          "username",
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": false,
         "steps": [
@@ -943,7 +1155,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:17:02.288Z"
+        "checkedAt": "2026-12-10T15:25:20.716Z"
       },
       "createdAt": "2026-12-06T10:00:00.000Z",
       "updatedAt": "2026-12-10T15:14:41.818Z"
@@ -993,6 +1205,26 @@
       "origin": "iran",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "telegram_id",
+          "username",
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -1027,7 +1259,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:17:04.865Z"
+        "checkedAt": "2026-12-10T15:25:23.552Z"
       },
       "createdAt": "2026-11-21T09:00:00.000Z",
       "updatedAt": "2026-11-21T09:00:00.000Z"
@@ -1077,6 +1309,24 @@
       "origin": "iran",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -1111,7 +1361,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:17:07.434Z"
+        "checkedAt": "2026-12-10T15:25:26.409Z"
       },
       "createdAt": "2026-10-20T09:00:00.000Z",
       "updatedAt": "2026-10-20T09:00:00.000Z"
@@ -1161,6 +1411,24 @@
       "origin": "iran",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": false,
         "steps": [
@@ -1195,7 +1463,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:17:09.819Z"
+        "checkedAt": "2026-12-10T15:25:29.026Z"
       },
       "createdAt": "2026-10-25T09:00:00.000Z",
       "updatedAt": "2026-10-25T09:00:00.000Z"
@@ -1245,6 +1513,26 @@
       "origin": "global",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "telegram_id",
+          "username",
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": false,
         "steps": [
@@ -1279,7 +1567,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:17:12.451Z"
+        "checkedAt": "2026-12-10T15:25:31.810Z"
       },
       "createdAt": "2026-12-06T13:00:00.000Z",
       "updatedAt": "2026-12-10T15:14:53.102Z"
@@ -1329,6 +1617,26 @@
       "origin": "iran",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "telegram_id",
+          "username",
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -1363,7 +1671,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:17:15.021Z"
+        "checkedAt": "2026-12-10T15:25:34.639Z"
       },
       "createdAt": "2026-11-22T09:00:00.000Z",
       "updatedAt": "2026-11-22T09:00:00.000Z"
@@ -1418,6 +1726,26 @@
       "origin": "global",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "telegram_id",
+          "username",
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": false,
         "steps": [
@@ -1452,7 +1780,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:17:17.686Z"
+        "checkedAt": "2026-12-10T15:25:37.411Z"
       },
       "createdAt": "2026-12-06T11:00:00.000Z",
       "updatedAt": "2026-12-10T15:14:45.662Z"
@@ -1502,6 +1830,24 @@
       "origin": "iran",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -1536,7 +1882,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:17:20.246Z"
+        "checkedAt": "2026-12-10T15:25:40.368Z"
       },
       "createdAt": "2026-11-05T09:00:00.000Z",
       "updatedAt": "2026-11-05T09:00:00.000Z"
@@ -1586,6 +1932,26 @@
       "origin": "iran",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "telegram_id",
+          "username",
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -1620,7 +1986,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:17:22.918Z"
+        "checkedAt": "2026-12-10T15:25:43.097Z"
       },
       "createdAt": "2026-11-23T09:00:00.000Z",
       "updatedAt": "2026-12-10T15:15:12.212Z"
@@ -1670,6 +2036,26 @@
       "origin": "global",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": true,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "telegram_id",
+          "username",
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": false,
         "steps": [
@@ -1704,7 +2090,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:17:25.545Z"
+        "checkedAt": "2026-12-10T15:25:46.048Z"
       },
       "createdAt": "2026-12-06T12:00:00.000Z",
       "updatedAt": "2026-12-10T15:14:49.383Z"
@@ -1754,6 +2140,24 @@
       "origin": "iran",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -1788,7 +2192,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:17:28.196Z"
+        "checkedAt": "2026-12-10T15:25:48.897Z"
       },
       "createdAt": "2026-11-02T09:00:00.000Z",
       "updatedAt": "2026-12-10T15:15:15.978Z"
@@ -1838,6 +2242,26 @@
       "origin": "iran",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "telegram_id",
+          "username",
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -1872,7 +2296,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:17:30.753Z"
+        "checkedAt": "2026-12-10T15:25:51.607Z"
       },
       "createdAt": "2026-11-25T09:00:00.000Z",
       "updatedAt": "2026-11-25T09:00:00.000Z"
@@ -1922,6 +2346,24 @@
       "origin": "iran",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -1956,7 +2398,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:17:33.483Z"
+        "checkedAt": "2026-12-10T15:25:54.390Z"
       },
       "createdAt": "2026-10-18T09:00:00.000Z",
       "updatedAt": "2026-10-18T09:00:00.000Z"
@@ -2001,6 +2443,24 @@
       "origin": "global",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -2035,7 +2495,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:17:38.611Z"
+        "checkedAt": "2026-12-10T15:25:57.365Z"
       },
       "createdAt": "2026-12-10T15:13:37.894Z",
       "updatedAt": "2026-12-10T15:13:43.566Z"
@@ -2080,6 +2540,24 @@
       "origin": "global",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -2114,7 +2592,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:17:43.668Z"
+        "checkedAt": "2026-12-10T15:26:00.224Z"
       },
       "createdAt": "2026-12-10T15:13:46.970Z",
       "updatedAt": "2026-12-10T15:13:52.678Z"
@@ -2169,6 +2647,24 @@
       "origin": "global",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -2203,99 +2699,10 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:17:46.249Z"
+        "checkedAt": "2026-12-10T15:26:03.013Z"
       },
       "createdAt": "2026-12-10T14:43:00.620Z",
       "updatedAt": "2026-12-10T15:15:31.234Z"
-    },
-    {
-      "slug": "alfurqanrobot",
-      "nameFa": "بوت القرآن الكريم",
-      "nameAr": "بوت القرآن الكريم",
-      "shortAr": "آيات القرآن بالنص العربي مع الترجمة والتفسير والتلاوة الصوتية.",
-      "descriptionAr": "بوت القرآن الكريم: يرسل أي آية برقم السورة والآية بالنص العربي مع الترجمة والتفسير والتلاوة الصوتية. يدعم أيضًا جدولة إرسال الآيات يوميًا، وهو مشروع مفتوح المصدر.",
-      "featuresAr": [
-        "جلب الآية برقم السورة والآية",
-        "ترجمات متعددة وتفسير",
-        "تلاوة صوتية",
-        "جدولة يومية للآيات"
-      ],
-      "nameEn": "The Quran Bot",
-      "shortFa": "ربات قرآن کریم: هر آیه را با شماره سوره و آیه به متن عربی همراه با ترجمه و تفسیر و تلاوت صوتی می‌فرستد. امکان برنامه‌ریزی ارسال روزانه آیات هم دارد و پروژه‌ای م",
-      "descriptionFa": "ربات قرآن کریم: هر آیه را با شماره سوره و آیه به متن عربی همراه با ترجمه و تفسیر و تلاوت صوتی می‌فرستد. امکان برنامه‌ریزی ارسال روزانه آیات هم دارد و پروژه‌ای متن‌باز است.",
-      "descriptionEn": "The Quran Bot sends any Quran verse by surah and ayah number with Arabic text, translation, tafsir and audio recitation, and can schedule daily verses. It is an open-source project and one of the most used Quran bots on Telegram, with English and Arabic support.",
-      "featuresFa": [
-        "دریافت آیه با شماره سوره و آیه",
-        "ترجمه‌های متعدد و تفسیر",
-        "تلاوت صوتی",
-        "برنامه‌ریزی روزانه آیات"
-      ],
-      "category": "آموزش",
-      "iconEmoji": "📖",
-      "iconColor": "#166534",
-      "iconUrl": "",
-      "link": "https://t.me/AlFurqanRobot",
-      "username": "alfurqanrobot",
-      "developer": "The Quran Project",
-      "developerSlug": "the-quran-project",
-      "developerTelegram": "",
-      "developerWebsite": "",
-      "verified": false,
-      "verifiedUntil": null,
-      "isMiniApp": false,
-      "supportsPersian": false,
-      "languages": "ar,en",
-      "monthlyUsers": 0,
-      "upvotes": 0,
-      "rating": 0,
-      "reviewCount": 0,
-      "reviewAverage": null,
-      "screenshots": [],
-      "featured": false,
-      "featuredUntil": null,
-      "heroUntil": null,
-      "categoryTopUntil": null,
-      "origin": "global",
-      "price": null,
-      "priceCurrency": null,
-      "security": {
-        "greenCheck": true,
-        "steps": [
-          {
-            "key": "link_valid",
-            "passed": true
-          },
-          {
-            "key": "scan_clean",
-            "passed": true
-          },
-          {
-            "key": "bot_verified",
-            "passed": true
-          },
-          {
-            "key": "no_reports",
-            "passed": true
-          },
-          {
-            "key": "no_impersonation",
-            "passed": true
-          },
-          {
-            "key": "screenshots_valid",
-            "passed": true
-          }
-        ]
-      },
-      "scamCheck": {
-        "score": 30,
-        "level": "low",
-        "status": "warning",
-        "reportCount": 0,
-        "checkedAt": "2026-12-10T15:17:48.875Z"
-      },
-      "createdAt": "2026-12-10T14:42:41.475Z",
-      "updatedAt": "2026-12-10T15:15:23.644Z"
     },
     {
       "slug": "limzorobot",
@@ -2347,6 +2754,24 @@
       "origin": "global",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -2381,7 +2806,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:17:51.425Z"
+        "checkedAt": "2026-12-10T15:26:05.922Z"
       },
       "createdAt": "2026-12-10T14:43:29.803Z",
       "updatedAt": "2026-12-10T15:15:42.788Z"
@@ -2436,6 +2861,24 @@
       "origin": "global",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -2470,99 +2913,10 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:17:54.070Z"
+        "checkedAt": "2026-12-10T15:26:08.809Z"
       },
       "createdAt": "2026-12-10T14:43:10.222Z",
       "updatedAt": "2026-12-10T15:15:35.028Z"
-    },
-    {
-      "slug": "quizzy-chatbot",
-      "nameFa": "کویزی — آزمون‌ساز هوشمند",
-      "nameAr": "كويزي — صانع الاختبارات الذكي",
-      "shortAr": "إنشاء اختبارات اختيار من متعدد بالذكاء الاصطناعي بالعربية.",
-      "descriptionAr": "بوت لإنشاء الاختبارات بالذكاء الاصطناعي: يولّد اختبار اختيار من متعدد من أي موضوع، وواجهته وأسئلته بالعربية أيضًا. بعض الميزات مدفوعة.",
-      "featuresAr": [
-        "توليد أسئلة بالذكاء الاصطناعي",
-        "واجهة وأسئلة بالعربية",
-        "عشر لغات مدعومة",
-        "مشاركة الاختبارات"
-      ],
-      "nameEn": "Quizzy AI Test Maker",
-      "shortFa": "ربات ساخت آزمون با هوش مصنوعی: از یک موضوع آزمون چندگزینه‌ای می‌سازد و رابط و پرسش‌هایش عربی هم دارد. برخی قابلیت‌ها پولی است.",
-      "descriptionFa": "ربات ساخت آزمون با هوش مصنوعی: از یک موضوع آزمون چندگزینه‌ای می‌سازد و رابط و پرسش‌هایش عربی هم دارد. برخی قابلیت‌ها پولی است.",
-      "descriptionEn": "Quizzy is an AI test-maker Telegram mini app: generate quizzes and practice tests on any topic and share them with students or friends. Useful for teachers and self-learners, with English and Arabic support.",
-      "featuresFa": [
-        "تولید پرسش با هوش مصنوعی",
-        "رابط و پرسش عربی",
-        "ده زبان پشتیبانی‌شده",
-        "اشتراک‌گذاری آزمون‌ها"
-      ],
-      "category": "آموزش",
-      "iconEmoji": "🧠",
-      "iconColor": "#9333ea",
-      "iconUrl": "",
-      "link": "https://t.me/quizzy_chatbot",
-      "username": "quizzy_chatbot",
-      "developer": "Quizzy",
-      "developerSlug": "quizzy",
-      "developerTelegram": "",
-      "developerWebsite": "",
-      "verified": false,
-      "verifiedUntil": null,
-      "isMiniApp": false,
-      "supportsPersian": false,
-      "languages": "ar,en,tr,ru,de,es,fr,uz,zh,hi",
-      "monthlyUsers": 0,
-      "upvotes": 0,
-      "rating": 0,
-      "reviewCount": 0,
-      "reviewAverage": null,
-      "screenshots": [],
-      "featured": false,
-      "featuredUntil": null,
-      "heroUntil": null,
-      "categoryTopUntil": null,
-      "origin": "global",
-      "price": null,
-      "priceCurrency": null,
-      "security": {
-        "greenCheck": true,
-        "steps": [
-          {
-            "key": "link_valid",
-            "passed": true
-          },
-          {
-            "key": "scan_clean",
-            "passed": true
-          },
-          {
-            "key": "bot_verified",
-            "passed": true
-          },
-          {
-            "key": "no_reports",
-            "passed": true
-          },
-          {
-            "key": "no_impersonation",
-            "passed": true
-          },
-          {
-            "key": "screenshots_valid",
-            "passed": true
-          }
-        ]
-      },
-      "scamCheck": {
-        "score": 30,
-        "level": "low",
-        "status": "warning",
-        "reportCount": 0,
-        "checkedAt": "2026-12-10T15:17:56.653Z"
-      },
-      "createdAt": "2026-12-10T14:44:08.934Z",
-      "updatedAt": "2026-12-10T15:15:57.975Z"
     },
     {
       "slug": "world-translate-bot",
@@ -2614,6 +2968,24 @@
       "origin": "global",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -2648,7 +3020,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:17:59.351Z"
+        "checkedAt": "2026-12-10T15:26:11.534Z"
       },
       "createdAt": "2026-12-10T14:44:18.699Z",
       "updatedAt": "2026-12-10T15:16:01.793Z"
@@ -2693,6 +3065,24 @@
       "origin": "global",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -2727,10 +3117,117 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:18:04.369Z"
+        "checkedAt": "2026-12-10T15:26:14.307Z"
       },
       "createdAt": "2026-12-10T15:13:55.863Z",
       "updatedAt": "2026-12-10T15:14:02.249Z"
+    },
+    {
+      "slug": "quizzy-chatbot",
+      "nameFa": "کویزی — آزمون‌ساز هوشمند",
+      "nameAr": "كويزي — صانع الاختبارات الذكي",
+      "shortAr": "إنشاء اختبارات اختيار من متعدد بالذكاء الاصطناعي بالعربية.",
+      "descriptionAr": "بوت لإنشاء الاختبارات بالذكاء الاصطناعي: يولّد اختبار اختيار من متعدد من أي موضوع، وواجهته وأسئلته بالعربية أيضًا. بعض الميزات مدفوعة.",
+      "featuresAr": [
+        "توليد أسئلة بالذكاء الاصطناعي",
+        "واجهة وأسئلة بالعربية",
+        "عشر لغات مدعومة",
+        "مشاركة الاختبارات"
+      ],
+      "nameEn": "Quizzy AI Test Maker",
+      "shortFa": "ربات ساخت آزمون با هوش مصنوعی: از یک موضوع آزمون چندگزینه‌ای می‌سازد و رابط و پرسش‌هایش عربی هم دارد. برخی قابلیت‌ها پولی است.",
+      "descriptionFa": "ربات ساخت آزمون با هوش مصنوعی: از یک موضوع آزمون چندگزینه‌ای می‌سازد و رابط و پرسش‌هایش عربی هم دارد. برخی قابلیت‌ها پولی است.",
+      "descriptionEn": "Quizzy is an AI test-maker Telegram mini app: generate quizzes and practice tests on any topic and share them with students or friends. Useful for teachers and self-learners, with English and Arabic support.",
+      "featuresFa": [
+        "تولید پرسش با هوش مصنوعی",
+        "رابط و پرسش عربی",
+        "ده زبان پشتیبانی‌شده",
+        "اشتراک‌گذاری آزمون‌ها"
+      ],
+      "category": "آموزش",
+      "iconEmoji": "🧠",
+      "iconColor": "#9333ea",
+      "iconUrl": "",
+      "link": "https://t.me/quizzy_chatbot",
+      "username": "quizzy_chatbot",
+      "developer": "Quizzy",
+      "developerSlug": "quizzy",
+      "developerTelegram": "",
+      "developerWebsite": "",
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "supportsPersian": false,
+      "languages": "ar,en,tr,ru,de,es,fr,uz,zh,hi",
+      "monthlyUsers": 0,
+      "upvotes": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "origin": "global",
+      "price": null,
+      "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "scamCheck": {
+        "score": 30,
+        "level": "low",
+        "status": "warning",
+        "reportCount": 0,
+        "checkedAt": "2026-12-10T15:26:17.071Z"
+      },
+      "createdAt": "2026-12-10T14:44:08.934Z",
+      "updatedAt": "2026-12-10T15:15:57.975Z"
     },
     {
       "slug": "quizbot",
@@ -2782,6 +3279,24 @@
       "origin": "global",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -2816,89 +3331,10 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:18:06.969Z"
+        "checkedAt": "2026-12-10T15:26:19.897Z"
       },
       "createdAt": "2026-12-10T14:43:59.024Z",
       "updatedAt": "2026-12-10T15:15:54.188Z"
-    },
-    {
-      "slug": "tapswap-bot",
-      "nameFa": "TapSwap",
-      "nameAr": "",
-      "shortAr": "",
-      "descriptionAr": "",
-      "featuresAr": [],
-      "nameEn": "TapSwap",
-      "shortFa": "TapSwap is a well-known tap-to-play Telegram mini app where you tap to collect coins, upgrade your boosts and build up Tappy Town. Daily cinema codes, leagues a",
-      "descriptionFa": "TapSwap is a well-known tap-to-play Telegram mini app where you tap to collect coins, upgrade your boosts and build up Tappy Town. Daily cinema codes, leagues and referral squads keep the loop going. TapSwap is one of the classic Telegram clicker games and a common first stop for players exploring Telegram mini games.",
-      "descriptionEn": "TapSwap is a well-known tap-to-play Telegram mini app where you tap to collect coins, upgrade your boosts and build up Tappy Town. Daily cinema codes, leagues and referral squads keep the loop going. TapSwap is one of the classic Telegram clicker games and a common first stop for players exploring Telegram mini games.",
-      "featuresFa": [],
-      "category": "بازی",
-      "iconEmoji": "👆",
-      "iconColor": "#0ea5e9",
-      "iconUrl": "",
-      "link": "https://t.me/tapswap_bot",
-      "username": "tapswap_bot",
-      "developer": "TapSwap",
-      "developerSlug": "tapswap",
-      "developerTelegram": "",
-      "developerWebsite": "",
-      "verified": false,
-      "verifiedUntil": null,
-      "isMiniApp": false,
-      "supportsPersian": false,
-      "languages": "en,ru",
-      "monthlyUsers": 0,
-      "upvotes": 0,
-      "rating": 0,
-      "reviewCount": 0,
-      "reviewAverage": null,
-      "screenshots": [],
-      "featured": false,
-      "featuredUntil": null,
-      "heroUntil": null,
-      "categoryTopUntil": null,
-      "origin": "global",
-      "price": null,
-      "priceCurrency": null,
-      "security": {
-        "greenCheck": true,
-        "steps": [
-          {
-            "key": "link_valid",
-            "passed": true
-          },
-          {
-            "key": "scan_clean",
-            "passed": true
-          },
-          {
-            "key": "bot_verified",
-            "passed": true
-          },
-          {
-            "key": "no_reports",
-            "passed": true
-          },
-          {
-            "key": "no_impersonation",
-            "passed": true
-          },
-          {
-            "key": "screenshots_valid",
-            "passed": true
-          }
-        ]
-      },
-      "scamCheck": {
-        "score": 30,
-        "level": "low",
-        "status": "warning",
-        "reportCount": 0,
-        "checkedAt": "2026-12-10T15:18:11.952Z"
-      },
-      "createdAt": "2026-12-10T15:13:03.449Z",
-      "updatedAt": "2026-12-10T15:13:10.095Z"
     },
     {
       "slug": "theyescoin-bot",
@@ -2940,6 +3376,24 @@
       "origin": "global",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -2974,10 +3428,107 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:18:17.059Z"
+        "checkedAt": "2026-12-10T15:26:22.694Z"
       },
       "createdAt": "2026-12-10T15:13:19.534Z",
       "updatedAt": "2026-12-10T15:13:25.097Z"
+    },
+    {
+      "slug": "tapswap-bot",
+      "nameFa": "TapSwap",
+      "nameAr": "",
+      "shortAr": "",
+      "descriptionAr": "",
+      "featuresAr": [],
+      "nameEn": "TapSwap",
+      "shortFa": "TapSwap is a well-known tap-to-play Telegram mini app where you tap to collect coins, upgrade your boosts and build up Tappy Town. Daily cinema codes, leagues a",
+      "descriptionFa": "TapSwap is a well-known tap-to-play Telegram mini app where you tap to collect coins, upgrade your boosts and build up Tappy Town. Daily cinema codes, leagues and referral squads keep the loop going. TapSwap is one of the classic Telegram clicker games and a common first stop for players exploring Telegram mini games.",
+      "descriptionEn": "TapSwap is a well-known tap-to-play Telegram mini app where you tap to collect coins, upgrade your boosts and build up Tappy Town. Daily cinema codes, leagues and referral squads keep the loop going. TapSwap is one of the classic Telegram clicker games and a common first stop for players exploring Telegram mini games.",
+      "featuresFa": [],
+      "category": "بازی",
+      "iconEmoji": "👆",
+      "iconColor": "#0ea5e9",
+      "iconUrl": "",
+      "link": "https://t.me/tapswap_bot",
+      "username": "tapswap_bot",
+      "developer": "TapSwap",
+      "developerSlug": "tapswap",
+      "developerTelegram": "",
+      "developerWebsite": "",
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "supportsPersian": false,
+      "languages": "en,ru",
+      "monthlyUsers": 0,
+      "upvotes": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "origin": "global",
+      "price": null,
+      "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "scamCheck": {
+        "score": 30,
+        "level": "low",
+        "status": "warning",
+        "reportCount": 0,
+        "checkedAt": "2026-12-10T15:26:25.509Z"
+      },
+      "createdAt": "2026-12-10T15:13:03.449Z",
+      "updatedAt": "2026-12-10T15:13:10.095Z"
     },
     {
       "slug": "empirebot",
@@ -3019,6 +3570,24 @@
       "origin": "global",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -3053,89 +3622,10 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:18:22.057Z"
+        "checkedAt": "2026-12-10T15:26:28.320Z"
       },
       "createdAt": "2026-12-10T15:13:28.954Z",
       "updatedAt": "2026-12-10T15:13:34.485Z"
-    },
-    {
-      "slug": "cryptobot",
-      "nameFa": "CryptoBot",
-      "nameAr": "",
-      "shortAr": "",
-      "descriptionAr": "",
-      "featuresAr": [],
-      "nameEn": "CryptoBot",
-      "shortFa": "CryptoBot is one of the oldest and most trusted Telegram mini apps for cryptocurrency: buy, sell, store and send crypto to Telegram contacts, and pay merchants ",
-      "descriptionFa": "CryptoBot is one of the oldest and most trusted Telegram mini apps for cryptocurrency: buy, sell, store and send crypto to Telegram contacts, and pay merchants through Crypto Pay invoices. It works entirely inside Telegram chats, which made it a standard tool for Telegram payments. Never share your account access codes with anyone claiming to be support.",
-      "descriptionEn": "CryptoBot is one of the oldest and most trusted Telegram mini apps for cryptocurrency: buy, sell, store and send crypto to Telegram contacts, and pay merchants through Crypto Pay invoices. It works entirely inside Telegram chats, which made it a standard tool for Telegram payments. Never share your account access codes with anyone claiming to be support.",
-      "featuresFa": [],
-      "category": "مالی",
-      "iconEmoji": "💳",
-      "iconColor": "#0ea5e9",
-      "iconUrl": "",
-      "link": "https://t.me/CryptoBot",
-      "username": "cryptobot",
-      "developer": "Crypto Pay",
-      "developerSlug": "crypto-pay",
-      "developerTelegram": "",
-      "developerWebsite": "",
-      "verified": false,
-      "verifiedUntil": null,
-      "isMiniApp": false,
-      "supportsPersian": false,
-      "languages": "en,ru",
-      "monthlyUsers": 0,
-      "upvotes": 0,
-      "rating": 0,
-      "reviewCount": 0,
-      "reviewAverage": null,
-      "screenshots": [],
-      "featured": false,
-      "featuredUntil": null,
-      "heroUntil": null,
-      "categoryTopUntil": null,
-      "origin": "global",
-      "price": null,
-      "priceCurrency": null,
-      "security": {
-        "greenCheck": true,
-        "steps": [
-          {
-            "key": "link_valid",
-            "passed": true
-          },
-          {
-            "key": "scan_clean",
-            "passed": true
-          },
-          {
-            "key": "bot_verified",
-            "passed": true
-          },
-          {
-            "key": "no_reports",
-            "passed": true
-          },
-          {
-            "key": "no_impersonation",
-            "passed": true
-          },
-          {
-            "key": "screenshots_valid",
-            "passed": true
-          }
-        ]
-      },
-      "scamCheck": {
-        "score": 30,
-        "level": "low",
-        "status": "warning",
-        "reportCount": 0,
-        "checkedAt": "2026-12-10T15:18:27.109Z"
-      },
-      "createdAt": "2026-12-10T15:14:05.807Z",
-      "updatedAt": "2026-12-10T15:14:11.254Z"
     },
     {
       "slug": "tonkeeper-bot",
@@ -3177,6 +3667,24 @@
       "origin": "global",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": "unknown",
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": true,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -3211,7 +3719,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:18:32.166Z"
+        "checkedAt": "2026-12-10T15:26:31.178Z"
       },
       "createdAt": "2026-12-10T15:14:14.581Z",
       "updatedAt": "2026-12-10T15:14:20.087Z"
@@ -3266,6 +3774,24 @@
       "origin": "global",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -3300,7 +3826,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:18:34.907Z"
+        "checkedAt": "2026-12-10T15:26:34.025Z"
       },
       "createdAt": "2026-12-10T14:42:31.664Z",
       "updatedAt": "2026-12-10T15:15:19.725Z"
@@ -3355,6 +3881,24 @@
       "origin": "global",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -3389,48 +3933,38 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:18:37.477Z"
+        "checkedAt": "2026-12-10T15:26:36.891Z"
       },
       "createdAt": "2026-12-10T14:42:51.044Z",
       "updatedAt": "2026-12-10T15:15:27.379Z"
     },
     {
-      "slug": "whisperbellbot",
-      "nameFa": "زنگ یادآور",
-      "nameAr": "جرس التذكير",
-      "shortAr": "تذكيرات لمرة واحدة أو متكررة بواجهة عربية وفارسية.",
-      "descriptionAr": "بوت تذكيرات بواجهة عربية وفارسية: أنشئ تذكيرات لمرة واحدة أو متكررة ليذكّرك تيليغرام في الوقت المناسب. يدعم أربع عشرة لغة للواجهة.",
-      "featuresAr": [
-        "تذكيرات لمرة واحدة ومتكررة",
-        "واجهة عربية وفارسية",
-        "إدارة سهلة للتذكيرات",
-        "١٤ لغة للواجهة"
-      ],
-      "nameEn": "Whisper Bell",
-      "shortFa": "ربات یادآوری با رابط فارسی و عربی: یادآورهای یک‌باره و تکرارشونده بسازید تا تلگرام سر وقت به شما یادآوری کند. چهارده زبان رابط کاربری دارد.",
-      "descriptionFa": "ربات یادآوری با رابط فارسی و عربی: یادآورهای یک‌باره و تکرارشونده بسازید تا تلگرام سر وقت به شما یادآوری کند. چهارده زبان رابط کاربری دارد.",
-      "descriptionEn": "Whisper Bell is a reminder Telegram mini app: set gentle reminders for tasks, habits and appointments and get notified right in Telegram. It supports many languages including English, Arabic and Persian, and is a handy everyday productivity tool.",
-      "featuresFa": [
-        "یادآور یک‌باره و تکرارشونده",
-        "رابط فارسی و عربی",
-        "مدیریت آسان یادآورها",
-        "۱۴ زبان رابط کاربری"
-      ],
-      "category": "ابزار",
-      "iconEmoji": "🔔",
-      "iconColor": "#d97706",
+      "slug": "notpixel",
+      "nameFa": "Not Pixel",
+      "nameAr": "",
+      "shortAr": "",
+      "descriptionAr": "",
+      "featuresAr": [],
+      "nameEn": "Not Pixel",
+      "shortFa": "Not Pixel is a collaborative pixel-art Telegram mini app from the team behind Notcoin. Players paint pixels on a shared giant canvas, join squads, complete temp",
+      "descriptionFa": "Not Pixel is a collaborative pixel-art Telegram mini app from the team behind Notcoin. Players paint pixels on a shared giant canvas, join squads, complete templates and climb the leaderboard together. It is one of the most recognizable Telegram mini games for anyone who enjoys community art battles and daily pixel painting inside Telegram.",
+      "descriptionEn": "Not Pixel is a collaborative pixel-art Telegram mini app from the team behind Notcoin. Players paint pixels on a shared giant canvas, join squads, complete templates and climb the leaderboard together. It is one of the most recognizable Telegram mini games for anyone who enjoys community art battles and daily pixel painting inside Telegram.",
+      "featuresFa": [],
+      "category": "بازی",
+      "iconEmoji": "🎨",
+      "iconColor": "#111827",
       "iconUrl": "",
-      "link": "https://t.me/WhisperBellBot",
-      "username": "whisperbellbot",
-      "developer": "Whisper Bell",
-      "developerSlug": "whisper-bell",
+      "link": "https://t.me/notpixel",
+      "username": "notpixel",
+      "developer": "Notcoin team",
+      "developerSlug": "notcoin-team",
       "developerTelegram": "",
       "developerWebsite": "",
       "verified": false,
       "verifiedUntil": null,
       "isMiniApp": false,
-      "supportsPersian": true,
-      "languages": "ar,fa,en,bn,fr,de,hi,id,pt,ru,es,tr,uk,uz",
+      "supportsPersian": false,
+      "languages": "en,ru",
       "monthlyUsers": 0,
       "upvotes": 0,
       "rating": 0,
@@ -3444,6 +3978,24 @@
       "origin": "global",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -3478,10 +4030,107 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:18:40.132Z"
+        "checkedAt": "2026-12-10T15:26:39.818Z"
       },
-      "createdAt": "2026-12-10T14:43:20.021Z",
-      "updatedAt": "2026-12-10T15:15:38.888Z"
+      "createdAt": "2026-12-10T15:23:18.355Z",
+      "updatedAt": "2026-12-10T15:23:24.322Z"
+    },
+    {
+      "slug": "gamee",
+      "nameFa": "GAMEE",
+      "nameAr": "",
+      "shortAr": "",
+      "descriptionAr": "",
+      "featuresAr": [],
+      "nameEn": "GAMEE",
+      "shortFa": "GAMEE is a long-running Telegram games platform mini app with a library of casual arcade games you can play solo or challenge friends with, right inside Telegra",
+      "descriptionFa": "GAMEE is a long-running Telegram games platform mini app with a library of casual arcade games you can play solo or challenge friends with, right inside Telegram chats. Leaderboards and tournaments keep the competition going. If you want many small Telegram mini games in one place instead of a single title, GAMEE is the classic choice.",
+      "descriptionEn": "GAMEE is a long-running Telegram games platform mini app with a library of casual arcade games you can play solo or challenge friends with, right inside Telegram chats. Leaderboards and tournaments keep the competition going. If you want many small Telegram mini games in one place instead of a single title, GAMEE is the classic choice.",
+      "featuresFa": [],
+      "category": "بازی",
+      "iconEmoji": "🕹️",
+      "iconColor": "#f97316",
+      "iconUrl": "",
+      "link": "https://t.me/gamee",
+      "username": "gamee",
+      "developer": "GAMEE",
+      "developerSlug": "gamee",
+      "developerTelegram": "",
+      "developerWebsite": "",
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "supportsPersian": false,
+      "languages": "en",
+      "monthlyUsers": 0,
+      "upvotes": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "origin": "global",
+      "price": null,
+      "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "scamCheck": {
+        "score": 30,
+        "level": "low",
+        "status": "warning",
+        "reportCount": 0,
+        "checkedAt": "2026-12-10T15:26:42.884Z"
+      },
+      "createdAt": "2026-12-10T15:23:57.893Z",
+      "updatedAt": "2026-12-10T15:24:04.016Z"
     },
     {
       "slug": "chatgamesforgroupsbot",
@@ -3533,6 +4182,24 @@
       "origin": "global",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -3567,10 +4234,709 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:18:42.711Z"
+        "checkedAt": "2026-12-10T15:26:45.800Z"
       },
       "createdAt": "2026-12-10T14:43:39.451Z",
       "updatedAt": "2026-12-10T15:15:46.536Z"
+    },
+    {
+      "slug": "tribute",
+      "nameFa": "Tribute",
+      "nameAr": "",
+      "shortAr": "",
+      "descriptionAr": "",
+      "featuresAr": [],
+      "nameEn": "Tribute",
+      "shortFa": "Tribute is a leading Telegram mini app for creators: accept donations and paid subscriptions for your channel or group, sell access to private chats and manage ",
+      "descriptionFa": "Tribute is a leading Telegram mini app for creators: accept donations and paid subscriptions for your channel or group, sell access to private chats and manage supporters without leaving Telegram. With around two million monthly users it is one of the most used monetization tools on Telegram. A must-know Telegram mini app for channel owners and creators.",
+      "descriptionEn": "Tribute is a leading Telegram mini app for creators: accept donations and paid subscriptions for your channel or group, sell access to private chats and manage supporters without leaving Telegram. With around two million monthly users it is one of the most used monetization tools on Telegram. A must-know Telegram mini app for channel owners and creators.",
+      "featuresFa": [],
+      "category": "مالی",
+      "iconEmoji": "💝",
+      "iconColor": "#ec4899",
+      "iconUrl": "",
+      "link": "https://t.me/tribute",
+      "username": "tribute",
+      "developer": "Tribute",
+      "developerSlug": "tribute",
+      "developerTelegram": "",
+      "developerWebsite": "",
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "supportsPersian": false,
+      "languages": "en,ru",
+      "monthlyUsers": 0,
+      "upvotes": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "origin": "global",
+      "price": null,
+      "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "scamCheck": {
+        "score": 30,
+        "level": "low",
+        "status": "warning",
+        "reportCount": 0,
+        "checkedAt": "2026-12-10T15:26:48.711Z"
+      },
+      "createdAt": "2026-12-10T15:23:28.330Z",
+      "updatedAt": "2026-12-10T15:23:34.319Z"
+    },
+    {
+      "slug": "xrocket",
+      "nameFa": "xRocket",
+      "nameAr": "",
+      "shortAr": "",
+      "descriptionAr": "",
+      "featuresAr": [],
+      "nameEn": "xRocket",
+      "shortFa": "xRocket is a popular Telegram mini app for crypto trading and transfers: exchange major cryptocurrencies, send funds to contacts and use it as a lightweight wal",
+      "descriptionFa": "xRocket is a popular Telegram mini app for crypto trading and transfers: exchange major cryptocurrencies, send funds to contacts and use it as a lightweight wallet inside Telegram. With over half a million monthly users it is one of the best-known Telegram trading tools. Always double-check amounts and addresses before confirming any transaction.",
+      "descriptionEn": "xRocket is a popular Telegram mini app for crypto trading and transfers: exchange major cryptocurrencies, send funds to contacts and use it as a lightweight wallet inside Telegram. With over half a million monthly users it is one of the best-known Telegram trading tools. Always double-check amounts and addresses before confirming any transaction.",
+      "featuresFa": [],
+      "category": "مالی",
+      "iconEmoji": "🚀",
+      "iconColor": "#2563eb",
+      "iconUrl": "",
+      "link": "https://t.me/xrocket",
+      "username": "xrocket",
+      "developer": "xRocket",
+      "developerSlug": "xrocket",
+      "developerTelegram": "",
+      "developerWebsite": "",
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "supportsPersian": false,
+      "languages": "en,ru",
+      "monthlyUsers": 0,
+      "upvotes": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "origin": "global",
+      "price": null,
+      "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": "unknown",
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "scamCheck": {
+        "score": 30,
+        "level": "low",
+        "status": "warning",
+        "reportCount": 0,
+        "checkedAt": "2026-12-10T15:26:51.884Z"
+      },
+      "createdAt": "2026-12-10T15:23:38.330Z",
+      "updatedAt": "2026-12-10T15:23:44.218Z"
+    },
+    {
+      "slug": "coub-bot",
+      "nameFa": "Coub",
+      "nameAr": "",
+      "shortAr": "",
+      "descriptionAr": "",
+      "featuresAr": [],
+      "nameEn": "Coub",
+      "shortFa": "Coub brings its famous short looped videos with sound into Telegram: watch coubs in the mini app and send them to any chat through the Coub bot. It is one of th",
+      "descriptionFa": "Coub brings its famous short looped videos with sound into Telegram: watch coubs in the mini app and send them to any chat through the Coub bot. It is one of the most recognizable entertainment Telegram mini apps for quick, shareable video loops. A fun pick for group chats that love memes and short clips.",
+      "descriptionEn": "Coub brings its famous short looped videos with sound into Telegram: watch coubs in the mini app and send them to any chat through the Coub bot. It is one of the most recognizable entertainment Telegram mini apps for quick, shareable video loops. A fun pick for group chats that love memes and short clips.",
+      "featuresFa": [],
+      "category": "سرگرمی",
+      "iconEmoji": "🎬",
+      "iconColor": "#38bdf8",
+      "iconUrl": "",
+      "link": "https://t.me/coub_bot",
+      "username": "coub_bot",
+      "developer": "Coub",
+      "developerSlug": "coub",
+      "developerTelegram": "",
+      "developerWebsite": "",
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "supportsPersian": false,
+      "languages": "en",
+      "monthlyUsers": 0,
+      "upvotes": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "origin": "global",
+      "price": null,
+      "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "scamCheck": {
+        "score": 30,
+        "level": "low",
+        "status": "warning",
+        "reportCount": 0,
+        "checkedAt": "2026-12-10T15:26:57.347Z"
+      },
+      "createdAt": "2026-12-10T15:24:35.684Z",
+      "updatedAt": "2026-12-10T15:24:41.725Z"
+    },
+    {
+      "slug": "alfurqanrobot",
+      "nameFa": "بوت القرآن الكريم",
+      "nameAr": "بوت القرآن الكريم",
+      "shortAr": "آيات القرآن بالنص العربي مع الترجمة والتفسير والتلاوة الصوتية.",
+      "descriptionAr": "بوت القرآن الكريم: يرسل أي آية برقم السورة والآية بالنص العربي مع الترجمة والتفسير والتلاوة الصوتية. يدعم أيضًا جدولة إرسال الآيات يوميًا، وهو مشروع مفتوح المصدر.",
+      "featuresAr": [
+        "جلب الآية برقم السورة والآية",
+        "ترجمات متعددة وتفسير",
+        "تلاوة صوتية",
+        "جدولة يومية للآيات"
+      ],
+      "nameEn": "The Quran Bot",
+      "shortFa": "ربات قرآن کریم: هر آیه را با شماره سوره و آیه به متن عربی همراه با ترجمه و تفسیر و تلاوت صوتی می‌فرستد. امکان برنامه‌ریزی ارسال روزانه آیات هم دارد و پروژه‌ای م",
+      "descriptionFa": "ربات قرآن کریم: هر آیه را با شماره سوره و آیه به متن عربی همراه با ترجمه و تفسیر و تلاوت صوتی می‌فرستد. امکان برنامه‌ریزی ارسال روزانه آیات هم دارد و پروژه‌ای متن‌باز است.",
+      "descriptionEn": "The Quran Bot sends any Quran verse by surah and ayah number with Arabic text, translation, tafsir and audio recitation, and can schedule daily verses. It is an open-source project and one of the most used Quran bots on Telegram, with English and Arabic support.",
+      "featuresFa": [
+        "دریافت آیه با شماره سوره و آیه",
+        "ترجمه‌های متعدد و تفسیر",
+        "تلاوت صوتی",
+        "برنامه‌ریزی روزانه آیات"
+      ],
+      "category": "آموزش",
+      "iconEmoji": "📖",
+      "iconColor": "#166534",
+      "iconUrl": "",
+      "link": "https://t.me/AlFurqanRobot",
+      "username": "alfurqanrobot",
+      "developer": "The Quran Project",
+      "developerSlug": "the-quran-project",
+      "developerTelegram": "",
+      "developerWebsite": "",
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "supportsPersian": false,
+      "languages": "ar,en",
+      "monthlyUsers": 0,
+      "upvotes": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "origin": "global",
+      "price": null,
+      "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "scamCheck": {
+        "score": 30,
+        "level": "low",
+        "status": "warning",
+        "reportCount": 0,
+        "checkedAt": "2026-12-10T15:27:00.151Z"
+      },
+      "createdAt": "2026-12-10T14:42:41.475Z",
+      "updatedAt": "2026-12-10T15:15:23.644Z"
+    },
+    {
+      "slug": "cryptobot",
+      "nameFa": "CryptoBot",
+      "nameAr": "",
+      "shortAr": "",
+      "descriptionAr": "",
+      "featuresAr": [],
+      "nameEn": "CryptoBot",
+      "shortFa": "CryptoBot is one of the oldest and most trusted Telegram mini apps for cryptocurrency: buy, sell, store and send crypto to Telegram contacts, and pay merchants ",
+      "descriptionFa": "CryptoBot is one of the oldest and most trusted Telegram mini apps for cryptocurrency: buy, sell, store and send crypto to Telegram contacts, and pay merchants through Crypto Pay invoices. It works entirely inside Telegram chats, which made it a standard tool for Telegram payments. Never share your account access codes with anyone claiming to be support.",
+      "descriptionEn": "CryptoBot is one of the oldest and most trusted Telegram mini apps for cryptocurrency: buy, sell, store and send crypto to Telegram contacts, and pay merchants through Crypto Pay invoices. It works entirely inside Telegram chats, which made it a standard tool for Telegram payments. Never share your account access codes with anyone claiming to be support.",
+      "featuresFa": [],
+      "category": "مالی",
+      "iconEmoji": "💳",
+      "iconColor": "#0ea5e9",
+      "iconUrl": "",
+      "link": "https://t.me/CryptoBot",
+      "username": "cryptobot",
+      "developer": "Crypto Pay",
+      "developerSlug": "crypto-pay",
+      "developerTelegram": "",
+      "developerWebsite": "",
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "supportsPersian": false,
+      "languages": "en,ru",
+      "monthlyUsers": 0,
+      "upvotes": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "origin": "global",
+      "price": null,
+      "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "scamCheck": {
+        "score": 30,
+        "level": "low",
+        "status": "warning",
+        "reportCount": 0,
+        "checkedAt": "2026-12-10T15:27:02.968Z"
+      },
+      "createdAt": "2026-12-10T15:14:05.807Z",
+      "updatedAt": "2026-12-10T15:14:11.254Z"
+    },
+    {
+      "slug": "portals",
+      "nameFa": "Portals Market",
+      "nameAr": "",
+      "shortAr": "",
+      "descriptionAr": "",
+      "featuresAr": [],
+      "nameEn": "Portals Market",
+      "shortFa": "Portals Market is a Telegram mini app marketplace for Telegram Gifts and collectibles: browse listings, compare floor prices and trade gifts with other users. W",
+      "descriptionFa": "Portals Market is a Telegram mini app marketplace for Telegram Gifts and collectibles: browse listings, compare floor prices and trade gifts with other users. With hundreds of thousands of monthly users it is one of the main places to follow the Telegram gifts market. Useful for anyone tracking collectible gift prices inside Telegram.",
+      "descriptionEn": "Portals Market is a Telegram mini app marketplace for Telegram Gifts and collectibles: browse listings, compare floor prices and trade gifts with other users. With hundreds of thousands of monthly users it is one of the main places to follow the Telegram gifts market. Useful for anyone tracking collectible gift prices inside Telegram.",
+      "featuresFa": [],
+      "category": "مالی",
+      "iconEmoji": "🌀",
+      "iconColor": "#8b5cf6",
+      "iconUrl": "",
+      "link": "https://t.me/portals",
+      "username": "portals",
+      "developer": "Portals",
+      "developerSlug": "portals",
+      "developerTelegram": "",
+      "developerWebsite": "",
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "supportsPersian": false,
+      "languages": "en,ru",
+      "monthlyUsers": 0,
+      "upvotes": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "origin": "global",
+      "price": null,
+      "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "scamCheck": {
+        "score": 30,
+        "level": "low",
+        "status": "warning",
+        "reportCount": 0,
+        "checkedAt": "2026-12-10T15:27:05.809Z"
+      },
+      "createdAt": "2026-12-10T15:23:48.166Z",
+      "updatedAt": "2026-12-10T15:23:53.977Z"
+    },
+    {
+      "slug": "whisperbellbot",
+      "nameFa": "زنگ یادآور",
+      "nameAr": "جرس التذكير",
+      "shortAr": "تذكيرات لمرة واحدة أو متكررة بواجهة عربية وفارسية.",
+      "descriptionAr": "بوت تذكيرات بواجهة عربية وفارسية: أنشئ تذكيرات لمرة واحدة أو متكررة ليذكّرك تيليغرام في الوقت المناسب. يدعم أربع عشرة لغة للواجهة.",
+      "featuresAr": [
+        "تذكيرات لمرة واحدة ومتكررة",
+        "واجهة عربية وفارسية",
+        "إدارة سهلة للتذكيرات",
+        "١٤ لغة للواجهة"
+      ],
+      "nameEn": "Whisper Bell",
+      "shortFa": "ربات یادآوری با رابط فارسی و عربی: یادآورهای یک‌باره و تکرارشونده بسازید تا تلگرام سر وقت به شما یادآوری کند. چهارده زبان رابط کاربری دارد.",
+      "descriptionFa": "ربات یادآوری با رابط فارسی و عربی: یادآورهای یک‌باره و تکرارشونده بسازید تا تلگرام سر وقت به شما یادآوری کند. چهارده زبان رابط کاربری دارد.",
+      "descriptionEn": "Whisper Bell is a reminder Telegram mini app: set gentle reminders for tasks, habits and appointments and get notified right in Telegram. It supports many languages including English, Arabic and Persian, and is a handy everyday productivity tool.",
+      "featuresFa": [
+        "یادآور یک‌باره و تکرارشونده",
+        "رابط فارسی و عربی",
+        "مدیریت آسان یادآورها",
+        "۱۴ زبان رابط کاربری"
+      ],
+      "category": "ابزار",
+      "iconEmoji": "🔔",
+      "iconColor": "#d97706",
+      "iconUrl": "",
+      "link": "https://t.me/WhisperBellBot",
+      "username": "whisperbellbot",
+      "developer": "Whisper Bell",
+      "developerSlug": "whisper-bell",
+      "developerTelegram": "",
+      "developerWebsite": "",
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "supportsPersian": true,
+      "languages": "ar,fa,en,bn,fr,de,hi,id,pt,ru,es,tr,uk,uz",
+      "monthlyUsers": 0,
+      "upvotes": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "origin": "global",
+      "price": null,
+      "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "scamCheck": {
+        "score": 30,
+        "level": "low",
+        "status": "warning",
+        "reportCount": 0,
+        "checkedAt": "2026-12-10T15:27:08.618Z"
+      },
+      "createdAt": "2026-12-10T14:43:20.021Z",
+      "updatedAt": "2026-12-10T15:15:38.888Z"
     },
     {
       "slug": "minigamesinchatbot",
@@ -3622,6 +4988,24 @@
       "origin": "global",
       "price": null,
       "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
       "security": {
         "greenCheck": true,
         "steps": [
@@ -3656,10 +5040,107 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:18:45.679Z"
+        "checkedAt": "2026-12-10T15:27:11.395Z"
       },
       "createdAt": "2026-12-10T14:43:49.058Z",
       "updatedAt": "2026-12-10T15:15:50.347Z"
+    },
+    {
+      "slug": "major",
+      "nameFa": "Major",
+      "nameAr": "",
+      "shortAr": "",
+      "descriptionAr": "",
+      "featuresAr": [],
+      "nameEn": "Major",
+      "shortFa": "Major is a popular Telegram mini app built around a social rating game: grow your rating, spin the daily roulette, join squads and compete on leaderboards insid",
+      "descriptionFa": "Major is a popular Telegram mini app built around a social rating game: grow your rating, spin the daily roulette, join squads and compete on leaderboards inside Telegram. It is one of the best-known Telegram games, with Telegram Stars integration, an in-app marketplace and regular in-game events. If you are looking for a famous Telegram mini game with a simple daily loop, Major is a strong place to start.",
+      "descriptionEn": "Major is a popular Telegram mini app built around a social rating game: grow your rating, spin the daily roulette, join squads and compete on leaderboards inside Telegram. It is one of the best-known Telegram games, with Telegram Stars integration, an in-app marketplace and regular in-game events. If you are looking for a famous Telegram mini game with a simple daily loop, Major is a strong place to start.",
+      "featuresFa": [],
+      "category": "بازی",
+      "iconEmoji": "⭐",
+      "iconColor": "#f59e0b",
+      "iconUrl": "",
+      "link": "https://t.me/major",
+      "username": "major",
+      "developer": "Major",
+      "developerSlug": "major",
+      "developerTelegram": "",
+      "developerWebsite": "",
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "supportsPersian": false,
+      "languages": "en,ru",
+      "monthlyUsers": 0,
+      "upvotes": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "origin": "global",
+      "price": null,
+      "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": true,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "scamCheck": {
+        "score": 30,
+        "level": "low",
+        "status": "warning",
+        "reportCount": 0,
+        "checkedAt": "2026-12-10T15:27:14.155Z"
+      },
+      "createdAt": "2026-12-10T15:23:08.341Z",
+      "updatedAt": "2026-12-10T15:23:14.326Z"
     }
   ],
   "categories": [
@@ -3904,18 +5385,6 @@
       ]
     },
     {
-      "slug": "the-quran-project",
-      "name": "The Quran Project",
-      "nameEn": "",
-      "bio": "",
-      "telegram": "",
-      "website": "",
-      "type": "",
-      "appSlugs": [
-        "alfurqanrobot"
-      ]
-    },
-    {
       "slug": "limzo",
       "name": "Limzo",
       "nameEn": "",
@@ -3937,18 +5406,6 @@
       "type": "",
       "appSlugs": [
         "learn-lang-bot"
-      ]
-    },
-    {
-      "slug": "quizzy",
-      "name": "Quizzy",
-      "nameEn": "",
-      "bio": "",
-      "telegram": "",
-      "website": "",
-      "type": "",
-      "appSlugs": [
-        "quizzy-chatbot"
       ]
     },
     {
@@ -3976,6 +5433,18 @@
       ]
     },
     {
+      "slug": "quizzy",
+      "name": "Quizzy",
+      "nameEn": "",
+      "bio": "",
+      "telegram": "",
+      "website": "",
+      "type": "",
+      "appSlugs": [
+        "quizzy-chatbot"
+      ]
+    },
+    {
       "slug": "telegram",
       "name": "Telegram",
       "nameEn": "",
@@ -3985,18 +5454,6 @@
       "type": "",
       "appSlugs": [
         "quizbot"
-      ]
-    },
-    {
-      "slug": "tapswap",
-      "name": "TapSwap",
-      "nameEn": "",
-      "bio": "",
-      "telegram": "",
-      "website": "",
-      "type": "",
-      "appSlugs": [
-        "tapswap-bot"
       ]
     },
     {
@@ -4012,6 +5469,18 @@
       ]
     },
     {
+      "slug": "tapswap",
+      "name": "TapSwap",
+      "nameEn": "",
+      "bio": "",
+      "telegram": "",
+      "website": "",
+      "type": "",
+      "appSlugs": [
+        "tapswap-bot"
+      ]
+    },
+    {
       "slug": "x-empire",
       "name": "X Empire",
       "nameEn": "",
@@ -4021,18 +5490,6 @@
       "type": "",
       "appSlugs": [
         "empirebot"
-      ]
-    },
-    {
-      "slug": "crypto-pay",
-      "name": "Crypto Pay",
-      "nameEn": "",
-      "bio": "",
-      "telegram": "",
-      "website": "",
-      "type": "",
-      "appSlugs": [
-        "cryptobot"
       ]
     },
     {
@@ -4048,6 +5505,102 @@
       ]
     },
     {
+      "slug": "notcoin-team",
+      "name": "Notcoin team",
+      "nameEn": "",
+      "bio": "",
+      "telegram": "",
+      "website": "",
+      "type": "",
+      "appSlugs": [
+        "notpixel"
+      ]
+    },
+    {
+      "slug": "gamee",
+      "name": "GAMEE",
+      "nameEn": "",
+      "bio": "",
+      "telegram": "",
+      "website": "",
+      "type": "",
+      "appSlugs": [
+        "gamee"
+      ]
+    },
+    {
+      "slug": "tribute",
+      "name": "Tribute",
+      "nameEn": "",
+      "bio": "",
+      "telegram": "",
+      "website": "",
+      "type": "",
+      "appSlugs": [
+        "tribute"
+      ]
+    },
+    {
+      "slug": "xrocket",
+      "name": "xRocket",
+      "nameEn": "",
+      "bio": "",
+      "telegram": "",
+      "website": "",
+      "type": "",
+      "appSlugs": [
+        "xrocket"
+      ]
+    },
+    {
+      "slug": "coub",
+      "name": "Coub",
+      "nameEn": "",
+      "bio": "",
+      "telegram": "",
+      "website": "",
+      "type": "",
+      "appSlugs": [
+        "coub-bot"
+      ]
+    },
+    {
+      "slug": "the-quran-project",
+      "name": "The Quran Project",
+      "nameEn": "",
+      "bio": "",
+      "telegram": "",
+      "website": "",
+      "type": "",
+      "appSlugs": [
+        "alfurqanrobot"
+      ]
+    },
+    {
+      "slug": "crypto-pay",
+      "name": "Crypto Pay",
+      "nameEn": "",
+      "bio": "",
+      "telegram": "",
+      "website": "",
+      "type": "",
+      "appSlugs": [
+        "cryptobot"
+      ]
+    },
+    {
+      "slug": "portals",
+      "name": "Portals",
+      "nameEn": "",
+      "bio": "",
+      "telegram": "",
+      "website": "",
+      "type": "",
+      "appSlugs": [
+        "portals"
+      ]
+    },
+    {
       "slug": "whisper-bell",
       "name": "Whisper Bell",
       "nameEn": "",
@@ -4058,21 +5611,33 @@
       "appSlugs": [
         "whisperbellbot"
       ]
+    },
+    {
+      "slug": "major",
+      "name": "Major",
+      "nameEn": "",
+      "bio": "",
+      "telegram": "",
+      "website": "",
+      "type": "",
+      "appSlugs": [
+        "major"
+      ]
     }
   ],
   "trustStats": {
-    "checksRun": 88,
+    "checksRun": 187,
     "scamsFlagged": 0,
     "reportsReceived": 0,
     "reportsConfirmed": 0,
     "recentlyFlagged": [],
-    "appsScreened": 20,
+    "appsScreened": 27,
     "scamsRejected": 0,
-    "appsListed": 43,
-    "greenCheckCount": 37,
+    "appsListed": 50,
+    "greenCheckCount": 45,
     "intakeCountersSince": "2026-12-10T10:24:47.280Z",
     "source": "/api/trust-stats",
-    "fetchedAt": "2026-12-10T15:18:48.911Z"
+    "fetchedAt": "2026-12-10T15:27:17.505Z"
   },
-  "refreshedAt": "2026-12-10T15:18:48.911Z"
+  "refreshedAt": "2026-12-10T15:27:17.506Z"
 }

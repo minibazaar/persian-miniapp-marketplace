@@ -23,6 +23,10 @@
     {
       "a": "تمرکز مینی‌بازار روی مینی‌اپ‌های فارسی‌زبان است: هم اپ‌های ساخته‌شده در ایران و هم مینی‌اپ‌های جهانی که رابط فارسی دارند. روی صفحه هر اپ مشخص است که پشتیبانی فارسی دارد یا نه و می‌توانید فهرست را فقط به اپ‌های فارسی محدود کنید.",
       "q": "آیا مینی‌اپ‌های مینی‌بازار زبان فارسی پشتیبانی می‌کنند؟"
+    },
+    {
+      "a": "تیک سبز امنیتی یعنی اپ هر شش مرحله بررسی امنیتی مینی‌بازار را گذرانده است: لینک رسمی تلگرام برای دقیقاً همان نام کاربری، متن معرفی بدون نشانه کلاهبرداری، تأیید وجود ربات با API رسمی تلگرام، نبود گزارش کلاهبرداری تأییدشده، جعل هویت نکردن اپ یا برند دیگر و اسکرین‌شات‌های امن و قابل بررسی. وضعیت تیک سبز از داده زنده محاسبه می‌شود و یک گزارش تأییدشده آن را فوراً برمی‌دارد؛ با این حال تیک سبز تضمین امنیت نیست و همیشه باید نام کاربری دقیق ربات را با صفحه اپ تطبیق دهید.",
+      "q": "تیک سبز امنیتی مینی‌بازار یعنی چه و چطور صادر می‌شود؟"
     }
   ],
   "faqsAr": [
@@ -49,6 +53,10 @@
     {
       "q": "هل تدعم تطبيقات ميني بازار المصغّرة اللغة الفارسية؟",
       "a": "يركّز ميني بازار على التطبيقات المصغّرة الناطقة بالفارسية: التطبيقات المصنوعة في إيران والتطبيقات العالمية ذات الواجهة الفارسية. يظهر في صفحة كل تطبيق إن كان يدعم الفارسية، ويمكنك حصر القائمة بالتطبيقات الفارسية فقط."
+    },
+    {
+      "q": "ما العلامة الخضراء الأمنية في ميني بازار وكيف تصدر؟",
+      "a": "تعني العلامة الخضراء الأمنية أن التطبيق اجتاز مراحل فحص ميني بازار الأمني الستّ كلّها: رابط تيليغرام رسمي لاسم المستخدم هذا بالضبط، ونص تعريف خالٍ من مؤشرات الاحتيال، وتأكيد وجود البوت عبر واجهة تيليغرام الرسمية، وغياب تقارير الاحتيال المؤكّدة، وعدم انتحال تطبيق أو علامة أخرى، ولقطات شاشة آمنة قابلة للفحص. تُحسب حالة العلامة من البيانات الحيّة ويزيلها تقرير مؤكّد واحد فورًا؛ ومع ذلك ليست العلامة الخضراء ضمانًا للأمان، وطابِق دائمًا اسم مستخدم البوت الدقيق مع صفحة التطبيق."
     }
   ],
   "faqsEn": [
@@ -75,6 +83,10 @@
     {
       "q": "Do MiniBazaar’s Mini Apps support Persian?",
       "a": "MiniBazaar focuses on Persian-speaking Mini Apps: both apps made in Iran and global Mini Apps with a Persian interface. Each app page shows whether it supports Persian, and you can filter the list to Persian apps only."
+    },
+    {
+      "q": "What is the MiniBazaar security green check and how is it earned?",
+      "a": "The security green check means an app passed all six MiniBazaar security steps: an official Telegram link for exactly that username, listing text free of scam signals, bot existence confirmed via the official Telegram Bot API, no confirmed scam reports, no impersonation of another app or brand, and safe, auditable screenshots. Green-check status is computed from live data and one confirmed report removes it immediately; even so, the green check is not a safety guarantee, and you should always match the bot’s exact username against its app page."
     }
   ]
 }

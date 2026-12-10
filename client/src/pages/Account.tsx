@@ -1,0 +1,254 @@
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ProviderButtons } from '../components/ProviderButtons';
+import { useI18n, type Locale } from '../i18n';
+import { Avatar, useAuth, useNoIndex } from '../lib/auth';
+import { fetchMyActivity } from '../lib/api';
+import type { MyActivity } from '../types';
+
+function textOf(row: Record<string, unknown>, key: string): string {
+  const value = row[key];
+  return typeof value === 'string' ? value : value === null || value === undefined ? '' : String(value);
+}
+
+/** Play-style "My account": profile, sign-in methods, language, activity. */
+export function AccountPage() {
+  const { t, lp, locale, setLocale } = useI18n();
+  const { user, loading, signOut, saveProfile } = useAuth();
+  const navigate = useNavigate();
+  const [activity, setActivity] = useState<MyActivity | null>(null);
+  const [showLink, setShowLink] = useState(false);
+  useNoIndex();
+
+  useEffect(() => {
+    if (!loading && !user) navigate(lp('/signin'), { replace: true });
+  }, [loading, user, navigate, lp]);
+
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    fetchMyActivity()
+      .then((data) => {
+        if (!cancelled) setActivity(data);
+      })
+      .catch(() => {
+        if (!cancelled) setActivity(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  if (!user) return null;
+
+  const displayName = user.displayName || user.username || user.email || t('nav.account');
+  const methods: Array<{ key: string; label: string; linked: boolean }> = [
+    { key: 'telegram', label: t('account.methodTelegram'), linked: user.telegramLinked },
+    { key: 'google', label: t('account.methodGoogle'), linked: user.googleLinked },
+    { key: 'apple', label: t('account.methodApple'), linked: user.appleLinked },
+    { key: 'email', label: t('account.methodEmail'), linked: Boolean(user.email) },
+    { key: 'password', label: t('account.methodPassword'), linked: user.hasPassword },
+  ];
+
+  const changeLocale = (next: Locale) => {
+    setLocale(next);
+    void saveProfile({ locale: next }).catch(() => {
+      /* local choice already applied */
+    });
+  };
+
+  return (
+    <main className="container page-main">
+      <section className="account-head">
+        <Avatar user={user} size={72} />
+        <div>
+          <h1>{displayName}</h1>
+          {user.email ? <p dir="ltr">{user.email}</p> : null}
+          {user.username ? <p dir="ltr">@{user.username}</p> : null}
+        </div>
+      </section>
+
+      <section className="account-section">
+        <h2>{t('account.signInMethods')}</h2>
+        <ul className="method-list">
+          {methods.map((method) => (
+            <li key={method.key}>
+              <span>{method.label}</span>
+              <span className={method.linked ? 'method-linked' : 'method-unlinked'}>
+                {method.linked ? t('account.linked') : t('account.notLinked')}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <button type="button" className="button button-secondary" onClick={() => setShowLink((v) => !v)}>
+          {t('account.linkMethod')}
+        </button>
+        {showLink ? (
+          <div className="account-link-box">
+            <p>{t('account.linkMethodHint')}</p>
+            <ProviderButtons onDone={() => setShowLink(false)} />
+          </div>
+        ) : null}
+      </section>
+
+      <section className="account-section">
+        <h2>{t('account.languagePref')}</h2>
+        <div className="lang-switcher" role="group" aria-label={t('lang.switcher')}>
+          {(['fa', 'ar', 'en'] as Locale[]).map((option) => (
+            <button
+              key={option}
+              type="button"
+              className={locale === option ? 'lang-option active' : 'lang-option'}
+              aria-pressed={locale === option}
+              onClick={() => changeLocale(option)}
+            >
+              {t(option === 'fa' ? 'lang.fa' : option === 'ar' ? 'lang.ar' : 'lang.en')}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="account-section">
+        <h2>{t('account.myLibrary')}</h2>
+        <div className="account-quick-links">
+          <Link className="button button-secondary" to={lp('/wishlist')}>{t('nav.wishlist')}</Link>
+          <Link className="button button-secondary" to={lp('/my-apps')}>{t('nav.myApps')}</Link>
+          <Link className="button button-secondary" to={lp('/settings')}>{t('nav.settings')}</Link>
+        </div>
+      </section>
+
+      {activity ? (
+        <section className="account-section">
+          <h2>{t('account.myActivity')}</h2>
+          {activity.submissions.length === 0 && activity.reviews.length === 0 && activity.ownedApps.length === 0 ? (
+            <p className="account-empty">{t('account.noActivity')}</p>
+          ) : null}
+          {activity.ownedApps.length > 0 ? (
+            <>
+              <h3>{t('account.myAppsList')}</h3>
+              <ul className="activity-list">
+                {activity.ownedApps.map((row) => (
+                  <li key={textOf(row, 'slug')}>
+                    <Link to={lp(`/app/${textOf(row, 'slug')}`)}>{textOf(row, 'name_fa') || textOf(row, 'name_en')}</Link>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+          {activity.submissions.length > 0 ? (
+            <>
+              <h3>{t('account.mySubmissions')}</h3>
+              <ul className="activity-list">
+                {activity.submissions.map((row) => (
+                  <li key={textOf(row, 'id')}>
+                    <span>{textOf(row, 'name')}</span>
+                    <span className="activity-status">{textOf(row, 'status')}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+          {activity.reviews.length > 0 ? (
+            <>
+              <h3>{t('account.myReviews')}</h3>
+              <ul className="activity-list">
+                {activity.reviews.map((row) => (
+                  <li key={textOf(row, 'id')}>
+                    <Link to={lp(`/app/${textOf(row, 'app_slug')}`)}>{textOf(row, 'app_slug')}</Link>
+                    <span className="activity-status">{textOf(row, 'rating')}★</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+        </section>
+      ) : null}
+
+      <section className="account-section">
+        <button
+          type="button"
+          className="button button-danger-ghost"
+          onClick={() => void signOut().then(() => navigate(lp('/')))}
+        >
+          {t('nav.signOut')}
+        </button>
+      </section>
+    </main>
+  );
+}
+
+/** Settings: profile name, language, session controls. */
+export function SettingsPage() {
+  const { t, lp, locale, setLocale } = useI18n();
+  const { user, loading, saveProfile, signOutEverywhere } = useAuth();
+  const navigate = useNavigate();
+  const [name, setName] = useState('');
+  const [saved, setSaved] = useState(false);
+  useNoIndex();
+
+  useEffect(() => {
+    if (!loading && !user) navigate(lp('/signin'), { replace: true });
+  }, [loading, user, navigate, lp]);
+
+  useEffect(() => {
+    if (user) setName(user.displayName);
+  }, [user]);
+
+  if (!user) return null;
+
+  const saveName = async (event: React.FormEvent) => {
+    event.preventDefault();
+    await saveProfile({ displayName: name });
+    setSaved(true);
+  };
+
+  return (
+    <main className="container page-main">
+      <h1 className="settings-title">{t('nav.settings')}</h1>
+
+      <section className="account-section">
+        <h2>{t('account.profile')}</h2>
+        <form className="email-auth-form" onSubmit={(event) => void saveName(event)}>
+          <label>
+            <span>{t('account.displayName')}</span>
+            <input type="text" value={name} onChange={(event) => setName(event.target.value)} maxLength={120} />
+          </label>
+          <button type="submit" className="button button-primary">{t('account.save')}</button>
+          {saved ? <p className="form-notice" role="status">{t('account.saved')}</p> : null}
+        </form>
+      </section>
+
+      <section className="account-section">
+        <h2>{t('account.languagePref')}</h2>
+        <div className="lang-switcher" role="group" aria-label={t('lang.switcher')}>
+          {(['fa', 'ar', 'en'] as Locale[]).map((option) => (
+            <button
+              key={option}
+              type="button"
+              className={locale === option ? 'lang-option active' : 'lang-option'}
+              aria-pressed={locale === option}
+              onClick={() => {
+                setLocale(option);
+                void saveProfile({ locale: option }).catch(() => {});
+              }}
+            >
+              {t(option === 'fa' ? 'lang.fa' : option === 'ar' ? 'lang.ar' : 'lang.en')}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="account-section">
+        <h2>{t('account.sessions')}</h2>
+        <p>{t('account.sessionsHint')}</p>
+        <button
+          type="button"
+          className="button button-danger-ghost"
+          onClick={() => void signOutEverywhere().then(() => navigate(lp('/')))}
+        >
+          {t('account.signOutEverywhere')}
+        </button>
+      </section>
+    </main>
+  );
+}

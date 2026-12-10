@@ -6,14 +6,14 @@ import { ScamMiniWidget } from '../components/ScamMiniWidget';
 import { ErrorState, LoadingState } from '../components/States';
 import { WishlistButton } from '../components/WishlistButton';
 import { useI18n } from '../i18n';
-import { fetchApp, fetchReviews, postReview, postReviewHelpful, upvoteApp } from '../lib/api';
+import { fetchApp, fetchDeveloper, fetchReviews, postReview, postReviewHelpful, upvoteApp } from '../lib/api';
 import { getPrerenderData } from '../lib/prerender';
 import { formatDateLocale, formatMonthlyUsersLocale, formatNumber, formatRatingLocale, languageLabelLocale } from '../lib/format';
 import { appSupportsLang, localizedDescription, localizedFeatures, localizedName, localizedShort } from '../lib/lang';
 import { recordRecent } from '../lib/library';
-import { asksWalletConnect, resolveDeveloper, securitySteps } from '../lib/safety';
+import { asksWalletConnect, resolveDataSafety, resolveDeveloper, resolvePricing, securitySteps } from '../lib/safety';
 import { getTelegramDisplayName, isTelegramMiniApp } from '../lib/telegram';
-import type { AppDetail as AppDetailType, AppReview } from '../types';
+import type { AppDetail as AppDetailType, AppReview, DeveloperAppSummary } from '../types';
 
 const HELPFUL_KEY = 'mb_helpful_voted';
 
@@ -94,6 +94,7 @@ export function AppDetailPage() {
   const [shared, setShared] = useState(false);
   const [helpfulVoted, setHelpfulVoted] = useState<number[]>(() => readHelpfulVoted());
   const [helpfulCounts, setHelpfulCounts] = useState<Record<number, number>>({});
+  const [developerApps, setDeveloperApps] = useState<DeveloperAppSummary[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -174,6 +175,158 @@ export function AppDetailPage() {
         return sharedB - sharedA || b.rating - a.rating;
       });
   }, [app]);
+
+  // "More by developer": the developer's other published apps.
+  useEffect(() => {
+    if (!app) return;
+    let cancelled = false;
+    const developerSlug = resolveDeveloper(app).slug;
+    fetchDeveloper(developerSlug)
+      .then((profile) => {
+        if (!cancelled) setDeveloperApps(profile.apps.filter((other) => other.slug !== app.slug));
+      })
+      .catch(() => {
+        if (!cancelled) setDeveloperApps([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [app]);
+
+  // Play-style page meta + structured data for SPA navigation: the
+  // prerender shell already carries these on direct load; this keeps
+  // title/meta/JSON-LD correct after in-app navigation. Ratings in
+  // JSON-LD come only from real loaded reviews, never the curated
+  // display rating.
+  useEffect(() => {
+    if (!app) return;
+    const name = localizedName(app, locale);
+    const categoryLabel = categoryNameByFa(app.category);
+    const pageUrl = `${window.location.origin}${lp(`/app/${app.slug}`)}`;
+    const description = localizedShort(app, locale);
+    const image = app.screenshots[0]
+      ? app.screenshots[0].startsWith('http')
+        ? app.screenshots[0]
+        : `${window.location.origin}${app.screenshots[0]}`
+      : `${window.location.origin}/og-image.png`;
+
+    const previousTitle = document.title;
+    document.title = `${name} — ${categoryLabel} | ${t('brand.name')}`;
+
+    const setMeta = (selector: string, attr: 'content' | 'href', value: string) => {
+      const el = document.querySelector<HTMLMetaElement | HTMLLinkElement>(selector);
+      if (!el) return () => undefined;
+      const previous = el.getAttribute(attr);
+      el.setAttribute(attr, value);
+      return () => {
+        if (previous !== null) el.setAttribute(attr, previous);
+      };
+    };
+    const restores = [
+      setMeta('meta[name="description"]', 'content', description),
+      setMeta('meta[property="og:title"]', 'content', document.title),
+      setMeta('meta[property="og:description"]', 'content', description),
+      setMeta('meta[property="og:image"]', 'content', image),
+      setMeta('meta[property="og:url"]', 'content', pageUrl),
+      setMeta('meta[name="twitter:title"]', 'content', document.title),
+      setMeta('meta[name="twitter:description"]', 'content', description),
+      setMeta('meta[name="twitter:image"]', 'content', image),
+      setMeta('link[rel="canonical"]', 'href', pageUrl),
+    ];
+
+    const CATEGORY_SCHEMA: Record<string, string> = {
+      'بازی': 'GameApplication',
+      'مالی': 'FinanceApplication',
+      'آموزش': 'EducationalApplication',
+      'موسیقی': 'MultimediaApplication',
+      'اخبار': 'CommunicationApplication',
+      'سرگرمی': 'EntertainmentApplication',
+      'ابزار مدیریت': 'BusinessApplication',
+      'ابزار': 'UtilitiesApplication',
+      'دستیار': 'UtilitiesApplication',
+    };
+    const payments = resolveDataSafety(app).payments;
+    const pricing = resolvePricing(app);
+    const iapParts = [
+      ...(pricing.stars !== null ? [`${pricing.stars} Telegram Stars`] : []),
+      ...(pricing.ton !== null ? [`${pricing.ton} TON`] : []),
+      ...(pricing.stars === null && pricing.ton === null && payments
+        ? [payments.stars ? 'Telegram Stars' : null, payments.ton ? 'TON' : null, payments.card ? 'bank card' : null].filter(
+            (part): part is string => part !== null,
+          )
+        : []),
+    ];
+    const developer = resolveDeveloper(app);
+    const schema: Record<string, unknown> = {
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareApplication',
+      name,
+      description: localizedDescription(app, locale).slice(0, 300),
+      url: pageUrl,
+      applicationCategory: CATEGORY_SCHEMA[app.category] || 'UtilitiesApplication',
+      operatingSystem: 'Telegram',
+      inLanguage: app.languages,
+      offers: iapParts.length
+        ? [
+            { '@type': 'Offer', price: '0', priceCurrency: 'USD', availability: 'https://schema.org/InStock' },
+            {
+              '@type': 'Offer',
+              description: `Free to open; in-app purchases available (${iapParts.join(', ')})`,
+              availability: 'https://schema.org/InStock',
+              url: pageUrl,
+            },
+          ]
+        : { '@type': 'Offer', price: '0', priceCurrency: 'USD', availability: 'https://schema.org/InStock' },
+      isAccessibleForFree: true,
+      installUrl: app.link,
+      potentialAction: { '@type': 'InstallAction', target: app.link },
+      author: {
+        '@type': 'Organization',
+        name: developer.name,
+        url: `${window.location.origin}${lp(`/developer/${encodeURIComponent(developer.slug)}`)}`,
+      },
+    };
+    const screenshotUrls = app.screenshots.map((src) => (src.startsWith('http') ? src : `${window.location.origin}${src}`));
+    if (screenshotUrls.length) {
+      schema.image = screenshotUrls;
+      schema.screenshot = screenshotUrls;
+    }
+    if (app.createdAt) schema.datePublished = String(app.createdAt).slice(0, 10);
+    if (app.updatedAt) schema.dateModified = String(app.updatedAt).slice(0, 10);
+    if (reviewAverage !== null && reviews.length > 0) {
+      schema.aggregateRating = {
+        '@type': 'AggregateRating',
+        ratingValue: String(reviewAverage),
+        reviewCount: reviews.length,
+        bestRating: '5',
+        worstRating: '1',
+      };
+    }
+    const categorySlug = categorySlugByFa(app.category);
+    const breadcrumbs = {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: t('brand.name'), item: `${window.location.origin}${lp('/')}` },
+        ...(categorySlug
+          ? [{ '@type': 'ListItem', position: 2, name: categoryLabel, item: `${window.location.origin}${lp(`/category/${categorySlug}`)}` }]
+          : []),
+        { '@type': 'ListItem', position: categorySlug ? 3 : 2, name, item: pageUrl },
+      ],
+    };
+    const script = document.createElement('script');
+    script.type = 'application/ld+json';
+    script.id = 'mb-app-jsonld';
+    script.textContent = JSON.stringify([schema, breadcrumbs]);
+    document.head.appendChild(script);
+
+    return () => {
+      document.title = previousTitle;
+      restores.forEach((restore) => restore());
+      script.remove();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [app, locale, reviewAverage, reviews.length]);
 
   async function handleReviewSubmit(event: FormEvent) {
     event.preventDefault();
@@ -287,7 +440,13 @@ export function AppDetailPage() {
         <AppIcon app={app} size="xl" />
         <div className="detail-title">
           <div className="detail-badges">
-            <span className="chip">{categoryNameByFa(app.category)}</span>
+            {categorySlugByFa(app.category) ? (
+              <Link className="chip" to={lp(`/category/${categorySlugByFa(app.category)}`)}>
+                {categoryNameByFa(app.category)}
+              </Link>
+            ) : (
+              <span className="chip">{categoryNameByFa(app.category)}</span>
+            )}
             <span className="chip chip-soft">{app.isMiniApp ? t('detail.miniAppTelegram') : t('detail.botTelegram')}</span>
             <LanguageBadges app={app} />
             <OriginBadge origin={app.origin} />
@@ -303,7 +462,7 @@ export function AppDetailPage() {
           </p>
           <p className="detail-short">{localizedShort(app, locale)}</p>
           <div className="detail-metrics">
-            <Stars rating={app.rating} />
+            <Stars rating={reviewAverage ?? app.rating} />
             {app.reviewCount > 0 && <span>{t('detail.reviewsCount', { count: formatNumber(locale, app.reviewCount) })}</span>}
             <span>👥 {formatMonthlyUsersLocale(locale, app.monthlyUsers, { million: t('common.monthlyUsersMillion'), thousand: t('common.monthlyUsersThousand'), plain: t('common.monthlyUsers') })}</span>
             <span>{t('detail.votes', { count: formatNumber(locale, app.upvotes) })}</span>
@@ -567,6 +726,26 @@ export function AppDetailPage() {
             <div><dt>{t('detail.infoOrigin')}</dt><dd>{t(app.origin === 'iran' ? 'common.originIran' : 'common.originGlobal')}</dd></div>
             <div><dt>{t('detail.infoLanguages')}</dt><dd>{languageLabelLocale(locale, app.languages)}</dd></div>
             <div><dt>{t('detail.infoCategory')}</dt><dd>{categorySlugByFa(app.category) ? <Link to={lp(`/category/${categorySlugByFa(app.category)}`)}>{categoryNameByFa(app.category)}</Link> : categoryNameByFa(app.category)}</dd></div>
+            <div>
+              <dt>{t('detail.priceTitle')}</dt>
+              <dd>
+                {(() => {
+                  const pricing = resolvePricing(app);
+                  const payments = resolveDataSafety(app).payments;
+                  const priced = [
+                    ...(pricing.stars !== null ? [t('detail.priceStars', { stars: pricing.stars })] : []),
+                    ...(pricing.ton !== null ? [t('detail.priceTon', { ton: pricing.ton })] : []),
+                  ];
+                  if (priced.length) return `${t('common.free')} · ${priced.join(' · ')}`;
+                  const names = payments
+                    ? [payments.stars ? t('detail.dsPayStars') : null, payments.ton ? t('detail.dsPayTon') : null, payments.card ? t('detail.dsPayCard') : null].filter(
+                        (part): part is string => part !== null,
+                      )
+                    : [];
+                  return names.length ? `${t('common.free')} · ${names.join(locale === 'en' ? ', ' : '، ')}` : t('common.free');
+                })()}
+              </dd>
+            </div>
             <div><dt>{t('detail.infoListedSince')}</dt><dd>{formatDateLocale(locale, app.createdAt)}</dd></div>
             <div><dt>{t('common.lastUpdated')}</dt><dd>{formatDateLocale(locale, app.updatedAt)}</dd></div>
             <div><dt>{t('detail.infoVerification')}</dt><dd>{app.verified ? t('common.verified') : t('detail.pendingVerification')}</dd></div>
@@ -584,6 +763,26 @@ export function AppDetailPage() {
           </div>
           <div className="app-rail">
             {similarApps.map((similar) => <AppCard key={similar.id} app={similar} />)}
+          </div>
+        </section>
+      )}
+
+      {developerApps.length > 0 && (
+        <section className="section-block">
+          <div className="section-heading">
+            <div>
+              <span className="section-kicker">{t('developer.kicker')}</span>
+              <h2>
+                <Link to={lp(`/developer/${encodeURIComponent(developer.slug)}`)}>{developer.name}</Link>
+              </h2>
+            </div>
+          </div>
+          <div className="app-rail">
+            {developerApps.map((other) => (
+              <Link key={other.slug} className="chip chip-soft" to={lp(`/app/${other.slug}`)}>
+                {locale === 'en' ? other.nameEn || other.nameFa : other.nameFa} · {categoryNameByFa(other.category)}
+              </Link>
+            ))}
           </div>
         </section>
       )}
