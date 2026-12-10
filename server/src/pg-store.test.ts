@@ -289,3 +289,59 @@ test('pg: snapshot seed syncs live state idempotently', async () => {
     await lite.close();
   }
 });
+
+test('pg: boot seed fills an empty catalog once, never overwrites live data', async () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const snapshot = JSON.parse(
+    readFileSync(join(here, '..', 'data', 'live-snapshot.json'), 'utf8'),
+  ) as LiveSnapshot;
+  const snapshotKalameh = snapshot.apps.find((app) => app.slug === 'kalameh');
+  assert.ok(snapshotKalameh);
+
+  const lite = new PGlite();
+  const queryFn: PgQueryFn = async (sql, params) => {
+    if (params.length === 0) {
+      const results = await lite.exec(sql);
+      const last = results[results.length - 1];
+      return {
+        rows: (last?.rows ?? []) as Array<Record<string, unknown>>,
+        rowCount: last?.affectedRows ?? 0,
+      };
+    }
+    const result = await lite.query(sql, params as unknown[]);
+    return {
+      rows: result.rows as Array<Record<string, unknown>>,
+      rowCount: result.affectedRows ?? result.rows.length,
+    };
+  };
+  const pgOptions = { mode: 'pg' as const, pgQueryFn: queryFn, pgCloseFn: async () => {} };
+
+  // First boot on the empty database: snapshot seed runs.
+  const first = await createStore({ ...pgOptions, bootSeedSnapshot: true });
+  try {
+    assert.equal(first.bootSeedError, null);
+    assert.equal(first.bootSeedReport?.appsUpserted, snapshot.apps.length);
+    assert.equal(first.bootSeedReport?.appsInserted, snapshot.apps.length);
+
+    const stats = await first.scamStats();
+    assert.equal(stats.appsListed, snapshot.trustStats.appsListed);
+    assert.equal(stats.greenCheckCount, snapshot.trustStats.greenCheckCount);
+
+    const upvoted = await first.upvoteApp('kalameh');
+    assert.equal(upvoted?.upvotes, snapshotKalameh.upvotes + 1);
+  } finally {
+    await first.close();
+  }
+
+  // Restart on the now-live database: no seed, upvote preserved.
+  const second = await createStore({ ...pgOptions, bootSeedSnapshot: true });
+  try {
+    assert.equal(second.bootSeedReport, null);
+    assert.equal(second.bootSeedError, null);
+    const kalameh = await second.getApp('kalameh');
+    assert.equal(kalameh?.upvotes, snapshotKalameh.upvotes + 1);
+  } finally {
+    await second.close();
+    await lite.close();
+  }
+});

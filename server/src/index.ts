@@ -5,7 +5,22 @@ import { verifyBotExists } from './security.js';
 import { createStore } from './store.js';
 
 const config = loadConfig();
-const store = await createStore({ mode: config.dbMode, databaseUrl: config.databaseUrl });
+const store = await createStore({
+  mode: config.dbMode,
+  databaseUrl: config.databaseUrl,
+  // Fresh PostgreSQL boots self-seed from data/live-snapshot.json;
+  // a non-empty catalog is never overwritten.
+  bootSeedSnapshot: config.dbMode === 'pg',
+});
+if (store.bootSeedReport) {
+  console.log(
+    `[minibazaar] pg boot seed from live snapshot: ${JSON.stringify(store.bootSeedReport)}`,
+  );
+} else if (store.bootSeedError) {
+  console.error(
+    `[minibazaar] pg boot seed failed (${store.bootSeedError}); fell back to seed catalog`,
+  );
+}
 const app = createApp(config, store);
 
 const server = app.listen(config.port, () => {

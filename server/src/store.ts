@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createDb, type Db, type DbOptions, type SqlRow } from './db.js';
@@ -8,6 +8,7 @@ import { MIGRATED_COLUMNS, PG_SCHEMA, POST_MIGRATION_INDEXES, SQLITE_SCHEMA } fr
 import { CATEGORIES } from './categories.js';
 import { CATEGORY_TOP_SLOT_LIMIT, HERO_SLOT_LIMIT, SUBSCRIPTION_PERIOD_DAYS } from './packages.js';
 import { SEED_APPS, SEED_SCAM_REPORTS } from './seed.js';
+import { seedPgFromSnapshot, type LiveSnapshot, type SeedReport } from './seed-pg.js';
 import {
   assessScamCheck,
   parseCheckInput,
@@ -55,6 +56,9 @@ import type {
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = join(HERE, '..', 'data');
 const DB_PATH = join(DATA_DIR, 'minibazaar.db');
+// HERE is src/ under tsx and dist/ in the built server; both resolve
+// to server/data/, so the committed snapshot is readable at runtime.
+const SNAPSHOT_PATH = join(DATA_DIR, 'live-snapshot.json');
 
 function bool(value: unknown): boolean {
   return value === 1 || value === true;
@@ -343,12 +347,37 @@ function normalizeSearch(input: string): string {
     .replace(/\s+/g, ' ');
 }
 
+export interface StoreCreateOptions {
+  /**
+   * PostgreSQL first boot: when the apps table is empty, seed from
+   * data/live-snapshot.json instead of the static seed catalog, so a
+   * DB_MODE=pg switch needs no manual seed step. Never runs on a
+   * non-empty catalog (restarts keep live upvotes/ratings). No effect
+   * in sqlite mode. Enabled by the server entrypoint only.
+   */
+  bootSeedSnapshot?: boolean;
+  /** Snapshot file override (tests). Defaults to data/live-snapshot.json. */
+  snapshotPath?: string;
+}
+
 export class MiniBazaarStore {
   private rootDb: Db;
   private txContext = new AsyncLocalStorage<Db>();
+  private bootSeedReportValue: SeedReport | null = null;
+  private bootSeedErrorValue: string | null = null;
 
   private constructor(db: Db) {
     this.rootDb = db;
+  }
+
+  /** Seed counts when the pg boot seed ran; null when it did not. */
+  get bootSeedReport(): SeedReport | null {
+    return this.bootSeedReportValue;
+  }
+
+  /** Why the pg boot seed fell back to the seed catalog, if it did. */
+  get bootSeedError(): string | null {
+    return this.bootSeedErrorValue;
   }
 
   /** Active DB handle: the transaction client inside `transaction()`. */
@@ -356,15 +385,16 @@ export class MiniBazaarStore {
     return this.txContext.getStore() ?? this.rootDb;
   }
 
-  static async create(db: Db): Promise<MiniBazaarStore> {
+  static async create(db: Db, options: StoreCreateOptions = {}): Promise<MiniBazaarStore> {
     const store = new MiniBazaarStore(db);
-    await store.init();
+    await store.init(options);
     return store;
   }
 
-  private async init(): Promise<void> {
+  private async init(options: StoreCreateOptions): Promise<void> {
     await this.db.exec(this.db.mode === 'pg' ? PG_SCHEMA : SQLITE_SCHEMA);
     await this.ensureColumns();
+    await this.bootSeedFromSnapshot(options);
     await this.seedIfEmpty();
     // Intake-reject counters start when this schema first lands;
     // earlier intake rejects left no stored record.
@@ -402,6 +432,28 @@ export class MiniBazaarStore {
     // Indexes on columns that may have just been added by the migration
     // above (or created by the schema on a fresh DB) — safe to run last.
     await this.db.exec(POST_MIGRATION_INDEXES);
+  }
+
+  /**
+   * PostgreSQL first boot only: an empty apps table means a fresh
+   * Enzonic database, so load the committed live snapshot (apps,
+   * reviews, warnings, trust counters) before the static seed check.
+   * A non-empty catalog is live data — never touched. Any failure
+   * (missing/corrupt snapshot) falls back to the static seed catalog
+   * so the server still boots; the entrypoint logs the outcome.
+   */
+  private async bootSeedFromSnapshot(options: StoreCreateOptions): Promise<void> {
+    if (this.db.mode !== 'pg' || !options.bootSeedSnapshot) return;
+    const appCount = (await this.db.get('SELECT COUNT(*) AS count FROM apps')) as SqlRow;
+    if (number(appCount.count) > 0) return;
+    try {
+      const snapshot = JSON.parse(
+        readFileSync(options.snapshotPath ?? SNAPSHOT_PATH, 'utf8'),
+      ) as LiveSnapshot;
+      this.bootSeedReportValue = await seedPgFromSnapshot(this.rootDb, snapshot);
+    } catch (error) {
+      this.bootSeedErrorValue = error instanceof Error ? error.message : String(error);
+    }
   }
 
   private async seedIfEmpty(): Promise<void> {
@@ -1890,7 +1942,7 @@ export class MiniBazaarStore {
 }
 
 export async function createStore(
-  options: string | Partial<DbOptions> = {},
+  options: string | (Partial<DbOptions> & StoreCreateOptions) = {},
 ): Promise<MiniBazaarStore> {
   const sqlitePath = typeof options === 'string' ? options : (options.sqlitePath ?? DB_PATH);
   const mode = typeof options === 'string' ? 'sqlite' : (options.mode ?? 'sqlite');
@@ -1904,5 +1956,5 @@ export async function createStore(
     pgQueryFn: typeof options === 'string' ? undefined : options.pgQueryFn,
     pgCloseFn: typeof options === 'string' ? undefined : options.pgCloseFn,
   });
-  return MiniBazaarStore.create(db);
+  return MiniBazaarStore.create(db, typeof options === 'string' ? {} : options);
 }
