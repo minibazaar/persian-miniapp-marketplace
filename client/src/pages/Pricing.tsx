@@ -10,7 +10,14 @@ const KIT_STRIPE_LINK = 'https://buy.stripe.com/cNi3cu6kQ5aQ8cL6sp3cc00';
 const KIT_GUMROAD_LINK = 'https://luckyflop.gumroad.com/l/qoxnb';
 const AUDIT_PAYMENT_LINK = 'https://buy.stripe.com/14AdR86kQdHmgJh5ol3cc01';
 
+const COURSE_LINKS: Record<string, { full: string; free: string }> = {
+  fa: { full: 'https://luckyflop.gumroad.com/l/drofn', free: 'https://luckyflop.gumroad.com/l/gxpebt' },
+  ar: { full: 'https://luckyflop.gumroad.com/l/aknmtj', free: 'https://luckyflop.gumroad.com/l/atzebo' },
+  en: { full: 'https://luckyflop.gumroad.com/l/drofn', free: 'https://luckyflop.gumroad.com/l/gxpebt' },
+};
+
 const KIT_FEATURES: MessageKey[] = ['pricing.kitF1', 'pricing.kitF2', 'pricing.kitF3', 'pricing.kitF4'];
+const COURSE_FEATURES: MessageKey[] = ['pricing.courseF1', 'pricing.courseF2', 'pricing.courseF3'];
 const AUDIT_FEATURES: MessageKey[] = ['pricing.auditF1', 'pricing.auditF2', 'pricing.auditF3'];
 
 /** Static fallback mirroring server/src/packages.ts, used until the live
@@ -94,6 +101,28 @@ export function PricingPage() {
           </a>
           <a className="button button-secondary" href={KIT_GUMROAD_LINK} target="_blank" rel="noopener noreferrer">
             {t('pricing.buyGumroad')}
+          </a>
+        </div>
+      </section>
+
+      <section className="audit-hero-card" aria-labelledby="pricing-course-title">
+        <h2 id="pricing-course-title">{t('pricing.courseTitle')}</h2>
+        <div className="audit-price">
+          <strong dir="ltr">{t('pricing.coursePrice')}</strong>
+          <span>{t('pricing.courseNote')}</span>
+        </div>
+        <p>{t('pricing.courseText')}</p>
+        <ul className="audit-facts">
+          {COURSE_FEATURES.map((key) => (
+            <li key={key}>{t(key)}</li>
+          ))}
+        </ul>
+        <div className="audit-cta-row pricing-cta-row">
+          <a className="button button-primary" href={(COURSE_LINKS[locale] ?? COURSE_LINKS.fa).full} target="_blank" rel="noopener noreferrer">
+            {t('pricing.courseCta')}
+          </a>
+          <a className="button button-secondary" href={(COURSE_LINKS[locale] ?? COURSE_LINKS.fa).free} target="_blank" rel="noopener noreferrer">
+            {t('pricing.courseFreeCta')}
           </a>
         </div>
       </section>
