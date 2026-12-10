@@ -4,22 +4,25 @@ import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { LoadingState, WakingBanner } from './components/States';
 import { I18nProvider, useI18n } from './i18n';
-import { AboutPage } from './pages/About';
-import { AuditPage, AuditThanksPage } from './pages/Audit';
-import { AppDetailPage } from './pages/AppDetail';
-import { BrowsePage } from './pages/Browse';
-import { BestMiniAppsPage, GuideArticlePage, GuidesIndexPage } from './pages/Guides';
 import { HomePage } from './pages/Home';
-import { MyAppsPage } from './pages/MyApps';
-import { PricingPage } from './pages/Pricing';
-import { PromotePage } from './pages/Promote';
-import { RulesPage } from './pages/Rules';
-import { AdminPage } from './pages/Admin';
-import { ScamCheckPage } from './pages/ScamCheck';
-import { SubmitPage } from './pages/Submit';
 
-// Code-split: trust/discovery pages load on demand, keeping the
+// Code-split: every non-home page loads on demand, keeping the
 // first paint (home + catalog) light.
+const AboutPage = lazy(() => import('./pages/About').then((m) => ({ default: m.AboutPage })));
+const AuditPage = lazy(() => import('./pages/Audit').then((m) => ({ default: m.AuditPage })));
+const AuditThanksPage = lazy(() => import('./pages/Audit').then((m) => ({ default: m.AuditThanksPage })));
+const AppDetailPage = lazy(() => import('./pages/AppDetail').then((m) => ({ default: m.AppDetailPage })));
+const BrowsePage = lazy(() => import('./pages/Browse').then((m) => ({ default: m.BrowsePage })));
+const GuidesIndexPage = lazy(() => import('./pages/Guides').then((m) => ({ default: m.GuidesIndexPage })));
+const GuideArticlePage = lazy(() => import('./pages/Guides').then((m) => ({ default: m.GuideArticlePage })));
+const BestMiniAppsPage = lazy(() => import('./pages/Guides').then((m) => ({ default: m.BestMiniAppsPage })));
+const MyAppsPage = lazy(() => import('./pages/MyApps').then((m) => ({ default: m.MyAppsPage })));
+const PricingPage = lazy(() => import('./pages/Pricing').then((m) => ({ default: m.PricingPage })));
+const PromotePage = lazy(() => import('./pages/Promote').then((m) => ({ default: m.PromotePage })));
+const RulesPage = lazy(() => import('./pages/Rules').then((m) => ({ default: m.RulesPage })));
+const AdminPage = lazy(() => import('./pages/Admin').then((m) => ({ default: m.AdminPage })));
+const ScamCheckPage = lazy(() => import('./pages/ScamCheck').then((m) => ({ default: m.ScamCheckPage })));
+const SubmitPage = lazy(() => import('./pages/Submit').then((m) => ({ default: m.SubmitPage })));
 const ChartsPage = lazy(() => import('./pages/Charts').then((m) => ({ default: m.ChartsPage })));
 const CheckResultPage = lazy(() => import('./pages/CheckResult').then((m) => ({ default: m.CheckResultPage })));
 const DeveloperPage = lazy(() => import('./pages/Developer').then((m) => ({ default: m.DeveloperPage })));
@@ -54,6 +57,7 @@ function ScrollToTop() {
 /** Route tree shared by the fa (unprefixed), ar (/ar) and en (/en) locales. */
 function AppRoutes() {
   return (
+    <Suspense fallback={<LazyFallback />}>
     <Routes>
       <Route index element={<HomePage />} />
       <Route path="search" element={<BrowsePage />} />
@@ -83,6 +87,7 @@ function AppRoutes() {
       <Route path="guides/best-mini-apps" element={<BestMiniAppsPage />} />
       <Route path="*" element={<Navigate to=".." replace />} />
     </Routes>
+    </Suspense>
   );
 }
 

@@ -19,15 +19,38 @@ import {
 } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { getTelegramLanguageCode } from '../lib/telegram';
-import { ar } from './ar';
-import { en } from './en';
 import { fa, type MessageKey } from './fa';
 
 export type Locale = 'fa' | 'ar' | 'en';
 
 export const LOCALES: Locale[] = ['fa', 'ar', 'en'];
 const STORAGE_KEY = 'minibazaar-locale';
-const DICTS: Record<Locale, Record<MessageKey, string>> = { fa, ar, en };
+/**
+ * fa ships in the main bundle (default locale + fallback). ar/en load
+ * on demand so first paint doesn't parse three dictionaries; until a
+ * dict arrives, translate() falls back to fa (prerender shells are
+ * already localized for crawlers and first paint).
+ */
+const DICTS: Partial<Record<Locale, Record<MessageKey, string>>> & {
+  fa: Record<MessageKey, string>;
+} = { fa };
+
+const dictLoaders: Record<Exclude<Locale, 'fa'>, () => Promise<Record<MessageKey, string>>> = {
+  ar: () => import('./ar').then((m) => m.ar),
+  en: () => import('./en').then((m) => m.en),
+};
+
+function ensureDict(locale: Locale, onReady: () => void): void {
+  if (locale === 'fa' || DICTS[locale]) return;
+  void dictLoaders[locale]()
+    .then((dict) => {
+      DICTS[locale] = dict;
+      onReady();
+    })
+    .catch(() => {
+      /* keep fa fallback */
+    });
+}
 
 export function isLocale(value: string | null | undefined): value is Locale {
   return value === 'fa' || value === 'ar' || value === 'en';
@@ -99,7 +122,7 @@ interface I18nContextValue {
 const I18nContext = createContext<I18nContextValue | null>(null);
 
 function translate(locale: Locale, key: MessageKey, params?: Record<string, string | number>): string {
-  let text = DICTS[locale][key] ?? DICTS.fa[key] ?? key;
+  let text = DICTS[locale]?.[key] ?? DICTS.fa[key] ?? key;
   if (params) {
     for (const [name, value] of Object.entries(params)) {
       text = text.replaceAll(`{${name}}`, String(value));
@@ -194,6 +217,11 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>(() =>
     detectInitialLocale(location.pathname, location.search),
   );
+  const [, setDictVersion] = useState(0);
+
+  useEffect(() => {
+    ensureDict(locale, () => setDictVersion((v) => v + 1));
+  }, [locale]);
 
   // The /ar and /en prefixes are authoritative; ?lang=ar|en on an
   // unprefixed URL upgrades the URL to its prefixed form once, then
