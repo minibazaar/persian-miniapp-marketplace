@@ -68,6 +68,14 @@ export interface AppRow {
   descriptionFa: string;
   /** Optional English description (developer-editable); '' when unset. */
   descriptionEn: string;
+  /** Arabic display name; '' when the app has no Arabic listing text. */
+  nameAr: string;
+  /** Arabic short line; '' when unset. */
+  shortAr: string;
+  /** Arabic long description; '' when unset. */
+  descriptionAr: string;
+  /** Arabic feature bullets; [] when unset. */
+  featuresAr: string[];
   featuresFa: string[];
   iconEmoji: string;
   iconColor: string;
@@ -209,6 +217,14 @@ export interface SubmissionInput {
   contact: string;
   origin: AppOrigin;
   supportsPersian: boolean;
+  /** Comma-separated UI language codes the app supports (e.g. "ar,en"). */
+  languages: string;
+  /** Arabic display name; '' when the app has no Arabic listing text. */
+  nameAr: string;
+  /** Arabic long description; '' when unset. */
+  descriptionAr: string;
+  /** English display name; '' falls back to `name` at approval. */
+  nameEn: string;
   /** Screenshot image URLs (max 5), validated before storage. */
   screenshots: string[];
   /** Telegram user id of the submitter (Mini App initData); null on web. */

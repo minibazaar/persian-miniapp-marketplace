@@ -4,6 +4,7 @@ import { LazyMount } from '../components/LazyMount';
 import { EmptyState, ErrorState, LoadingState } from '../components/States';
 import { useI18n } from '../i18n';
 import { fetchApps } from '../lib/api';
+import { filterAppsByLang } from '../lib/lang';
 import { getPrerenderData } from '../lib/prerender';
 import type { MarketplaceApp } from '../types';
 
@@ -12,9 +13,9 @@ function byRating(a: MarketplaceApp, b: MarketplaceApp): number {
 }
 
 export function ChartsPage() {
-  const { t, errorMessage } = useI18n();
+  const { t, locale, errorMessage } = useI18n();
   const embeddedApps = useMemo(() => getPrerenderData()?.apps ?? [], []);
-  const [apps, setApps] = useState<MarketplaceApp[]>(() => embeddedApps);
+  const [allApps, setAllApps] = useState<MarketplaceApp[]>(() => embeddedApps);
   const [loading, setLoading] = useState(() => embeddedApps.length === 0);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
@@ -25,7 +26,7 @@ export function ChartsPage() {
     setError('');
     fetchApps({ sort: 'top' })
       .then((rows) => {
-        if (!cancelled) setApps(rows);
+        if (!cancelled) setAllApps(rows);
       })
       .catch((err: unknown) => {
         if (!cancelled && embeddedApps.length === 0) setError(errorMessage(err, 'charts.loadError'));
@@ -39,6 +40,8 @@ export function ChartsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reloadKey]);
 
+  // Charts rank only apps that support the active UI language.
+  const apps = useMemo(() => filterAppsByLang(allApps, locale), [allApps, locale]);
   const topRated = useMemo(() => [...apps].sort(byRating).slice(0, 10), [apps]);
   const mostReviewed = useMemo(
     () => [...apps].sort((a, b) => b.reviewCount - a.reviewCount || byRating(a, b)).slice(0, 10),

@@ -51,7 +51,23 @@ export function getTelegramDisplayName(): string {
 
 /** Telegram UI language code (e.g. "ar", "fa"), or null outside Telegram. */
 export function getTelegramLanguageCode(): string | null {
-  return webApp()?.initDataUnsafe?.user?.language_code ?? null;
+  const fromWebApp = webApp()?.initDataUnsafe?.user?.language_code;
+  if (fromWebApp) return fromWebApp;
+  // Fallback before telegram-web-app.js loads: the launch hash carries
+  // tgWebAppData with the same (unsigned) user object. Used only for
+  // language detection, never for identity.
+  try {
+    const hash = window.location.hash.replace(/^#/, '');
+    const params = new URLSearchParams(hash);
+    const raw = params.get('tgWebAppData');
+    if (!raw) return null;
+    const userJson = new URLSearchParams(raw).get('user');
+    if (!userJson) return null;
+    const user = JSON.parse(userJson) as TelegramWebAppUser;
+    return user.language_code ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /** Opens a Stars invoice inside Telegram. Returns false on plain web. */

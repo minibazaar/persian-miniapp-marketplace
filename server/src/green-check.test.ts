@@ -3,6 +3,10 @@ import { describe, it } from 'node:test';
 import { computeSecurityBadge, type GreenCheckInput } from './green-check.js';
 
 const CLEAN_APP: GreenCheckInput = {
+  nameAr: '',
+  shortAr: '',
+  descriptionAr: '',
+  featuresAr: [],
   username: 'kalameh_game_bot',
   link: 'https://t.me/kalameh_game_bot/kalameh',
   nameFa: 'کلمه',

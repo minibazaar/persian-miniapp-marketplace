@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { AppCard, AppIcon, DeveloperBadge, GreenCheckBadge, OriginBadge, PersianBadge, Stars, VerifiedBadge } from '../components/AppCard';
+import { AppCard, AppIcon, DeveloperBadge, GreenCheckBadge, LanguageBadges, OriginBadge, Stars, VerifiedBadge } from '../components/AppCard';
 import { BeforeYouOpen, DataSafetySection } from '../components/DataSafety';
 import { ScamMiniWidget } from '../components/ScamMiniWidget';
 import { ErrorState, LoadingState } from '../components/States';
@@ -9,6 +9,7 @@ import { useI18n } from '../i18n';
 import { fetchApp, fetchReviews, postReview, postReviewHelpful, upvoteApp } from '../lib/api';
 import { getPrerenderData } from '../lib/prerender';
 import { formatDateLocale, formatMonthlyUsersLocale, formatNumber, formatRatingLocale, languageLabelLocale } from '../lib/format';
+import { appSupportsLang, localizedDescription, localizedFeatures, localizedName, localizedShort } from '../lib/lang';
 import { recordRecent } from '../lib/library';
 import { asksWalletConnect, resolveDeveloper, securitySteps } from '../lib/safety';
 import { getTelegramDisplayName, isTelegramMiniApp } from '../lib/telegram';
@@ -166,7 +167,7 @@ export function AppDetailPage() {
     if (!app) return [];
     const ownTags = new Set(app.tags ?? []);
     return [...app.similar]
-      .filter((similar) => similar.slug !== app.slug)
+      .filter((similar) => similar.slug !== app.slug && appSupportsLang(similar, locale))
       .sort((a, b) => {
         const sharedA = (a.tags ?? []).filter((tag) => ownTags.has(tag)).length;
         const sharedB = (b.tags ?? []).filter((tag) => ownTags.has(tag)).length;
@@ -223,7 +224,7 @@ export function AppDetailPage() {
     const url = `${window.location.origin}${lp(`/app/${app.slug}`)}`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: locale === 'en' ? app.nameEn || app.nameFa : app.nameFa, url });
+        await navigator.share({ title: localizedName(app, locale), url });
         return;
       } catch {
         /* dismissed — fall through to copy */
@@ -276,7 +277,7 @@ export function AppDetailPage() {
 
   const developer = resolveDeveloper(app);
   const walletWarning = asksWalletConnect(app);
-  const appName = locale === 'en' ? app.nameEn || app.nameFa : app.nameFa;
+  const appName = localizedName(app, locale);
 
   return (
     <main className="container page-main detail-page">
@@ -288,19 +289,19 @@ export function AppDetailPage() {
           <div className="detail-badges">
             <span className="chip">{categoryNameByFa(app.category)}</span>
             <span className="chip chip-soft">{app.isMiniApp ? t('detail.miniAppTelegram') : t('detail.botTelegram')}</span>
-            {app.supportsPersian && <PersianBadge />}
+            <LanguageBadges app={app} />
             <OriginBadge origin={app.origin} />
             {app.security?.greenCheck && <GreenCheckBadge />}
             {app.verified && <VerifiedBadge />}
             <DeveloperBadge app={app} />
           </div>
           <h1>{appName}</h1>
-          <p className="detail-english" dir="ltr">{locale === 'en' ? app.nameFa : app.nameEn} · @{app.username}</p>
+          <p className="detail-english" dir="ltr">{app.nameEn || app.nameFa} · @{app.username}</p>
           <p className="detail-developer-line">
             {t('detail.infoDeveloper')}:{' '}
             <Link to={lp(`/developer/${encodeURIComponent(developer.slug)}`)}>{developer.name}</Link>
           </p>
-          <p className="detail-short">{app.shortFa}</p>
+          <p className="detail-short">{localizedShort(app, locale)}</p>
           <div className="detail-metrics">
             <Stars rating={app.rating} />
             {app.reviewCount > 0 && <span>{t('detail.reviewsCount', { count: formatNumber(locale, app.reviewCount) })}</span>}
@@ -342,7 +343,7 @@ export function AppDetailPage() {
             >
               <img
                 src={src}
-                alt={t('detail.screenshotAlt', { name: app.nameFa })}
+                alt={t('detail.screenshotAlt', { name: appName })}
                 loading="lazy"
                 decoding="async"
                 width={270}
@@ -355,7 +356,7 @@ export function AppDetailPage() {
 
       {lightbox !== null && app.screenshots[lightbox] && (
         <div className="lightbox" role="dialog" aria-modal="true" aria-label={t('detail.screenshotsAria')} onClick={() => setLightbox(null)}>
-          <img src={app.screenshots[lightbox]} alt={t('detail.screenshotAlt', { name: app.nameFa })} />
+          <img src={app.screenshots[lightbox]} alt={t('detail.screenshotAlt', { name: appName })} />
           <div className="lightbox-controls" onClick={(event) => event.stopPropagation()}>
             <button
               type="button"
@@ -387,15 +388,9 @@ export function AppDetailPage() {
         <article className="detail-content">
           <section>
             <h2>{t('detail.aboutApp')}</h2>
-            {locale === 'en' ? (
-              <p>{app.descriptionEn || app.descriptionFa}</p>
-            ) : (
-              <>
-                <p>{app.descriptionFa}</p>
-                {app.descriptionEn && (
-                  <p className="detail-english-desc" dir="ltr">{app.descriptionEn}</p>
-                )}
-              </>
+            <p>{localizedDescription(app, locale)}</p>
+            {locale !== 'en' && app.descriptionEn && localizedDescription(app, locale) !== app.descriptionEn && (
+              <p className="detail-english-desc" dir="ltr">{app.descriptionEn}</p>
             )}
             {(app.tags ?? []).length > 0 && (
               <div className="detail-tags" aria-label={t('detail.tagsLabel')}>
@@ -411,7 +406,7 @@ export function AppDetailPage() {
           <section>
             <h2>{t('detail.features')}</h2>
             <ul className="feature-list">
-              {app.featuresFa.map((feature) => (
+              {localizedFeatures(app, locale).map((feature) => (
                 <li key={feature}><span aria-hidden="true">✓</span>{feature}</li>
               ))}
             </ul>

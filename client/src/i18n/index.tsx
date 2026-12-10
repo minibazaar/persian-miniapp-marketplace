@@ -3,10 +3,13 @@
  *
  * Locales: `fa` (default, unprefixed URLs), `ar` (URLs under /ar)
  * and `en` (URLs under /en). Resolution order: path prefix →
- * ?lang= → localStorage → Telegram language_code → fa. Switching
- * language rewrites the path prefix and persists the choice, so
- * shared links stay stable and crawlers see one canonical URL per
- * locale (see prerender.mjs).
+ * ?lang= → stored explicit choice → Telegram language_code →
+ * navigator.languages → fa. Only an explicit switch (or ?lang=)
+ * is persisted, so detection never fights the manual switcher and
+ * a shared /ar/ link does not overwrite a stored Persian choice.
+ * Switching language rewrites the path prefix, so shared links stay
+ * stable and crawlers see one canonical URL per locale
+ * (see prerender.mjs).
  */
 import {
   createContext,
@@ -107,21 +110,55 @@ export function localePath(locale: Locale, path: string): string {
   return `/${locale}${path.startsWith('/') ? path : `/${path}`}`;
 }
 
+/** Maps a BCP-47-ish code ("ar-EG", "fa", "en-US") to a site locale. */
+export function localeFromLanguageCode(code: string | null | undefined): Locale | null {
+  if (!code) return null;
+  const lower = code.toLowerCase();
+  if (lower.startsWith('ar')) return 'ar';
+  if (lower.startsWith('fa')) return 'fa';
+  if (lower.startsWith('en')) return 'en';
+  return null;
+}
+
+function readStoredLocale(): Locale | null {
+  try {
+    const stored = window.localStorage.getItem(STORAGE_KEY);
+    return isLocale(stored) ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
+function persistLocale(locale: Locale): void {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, locale);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
 function detectInitialLocale(pathname: string, search: string): Locale {
+  // URL language prefixes win when present.
   const fromPath = localeFromPath(pathname);
   if (fromPath !== 'fa') return fromPath;
   const params = new URLSearchParams(search);
   const langParam = params.get('lang');
   if (isLocale(langParam)) return langParam;
-  try {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
-    if (isLocale(stored)) return stored;
-  } catch {
-    /* storage unavailable */
+  // The visitor's explicit earlier choice.
+  const stored = readStoredLocale();
+  if (stored) return stored;
+  // Inside Telegram: the user's Telegram language.
+  const fromTelegram = localeFromLanguageCode(getTelegramLanguageCode());
+  if (fromTelegram) return fromTelegram;
+  // Plain web: the browser's preferred languages, in order.
+  const navLanguages =
+    typeof navigator !== 'undefined'
+      ? [...(navigator.languages ?? []), navigator.language].filter(Boolean)
+      : [];
+  for (const code of navLanguages) {
+    const fromNavigator = localeFromLanguageCode(code);
+    if (fromNavigator) return fromNavigator;
   }
-  const tgLang = getTelegramLanguageCode();
-  if (tgLang && tgLang.toLowerCase().startsWith('ar')) return 'ar';
-  if (tgLang && tgLang.toLowerCase().startsWith('en')) return 'en';
   return 'fa';
 }
 
@@ -216,8 +253,10 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       if (locale !== pathLocale) setLocaleState(pathLocale);
       return;
     }
-    if (isLocale(langParam) && langParam !== locale) {
-      setLocaleState(langParam);
+    if (isLocale(langParam)) {
+      // An explicit ?lang= link is a deliberate choice: persist it.
+      persistLocale(langParam);
+      if (langParam !== locale) setLocaleState(langParam);
       return;
     }
     // Keep URL and locale consistent: an ar/en session (from storage,
@@ -240,15 +279,14 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     document.title = translate(locale, 'meta.homeTitle');
     const meta = document.querySelector('meta[name="description"]');
     if (meta) meta.setAttribute('content', translate(locale, 'meta.homeDesc'));
-    try {
-      window.localStorage.setItem(STORAGE_KEY, locale);
-    } catch {
-      /* storage unavailable */
-    }
+    // No persistence here: only explicit switches (setLocale / ?lang=)
+    // write storage, so auto-detection stays free to re-detect and a
+    // shared prefixed link never overwrites the visitor's own choice.
   }, [locale]);
 
   const setLocale = useCallback(
     (next: Locale) => {
+      persistLocale(next);
       setLocaleState(next);
       const base = stripLocalePrefix(location.pathname);
       const params = new URLSearchParams(location.search);

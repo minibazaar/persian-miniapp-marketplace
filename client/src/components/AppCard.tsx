@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useI18n } from '../i18n';
 import type { MarketplaceApp } from '../types';
 import { formatCompactUsersLocale, formatDateLocale, formatRatingLocale } from '../lib/format';
+import { LANGUAGE_AUTONYMS, localizedName, localizedShort, siteLanguagesOf } from '../lib/lang';
 import { resolveDeveloper } from '../lib/safety';
 import { WishlistButton } from './WishlistButton';
 
@@ -64,6 +65,21 @@ export function GreenCheckBadge({ compact = false }: { compact?: boolean }) {
 export function PersianBadge() {
   const { t } = useI18n();
   return <span className="persian-badge">{t('common.persianSupport')}</span>;
+}
+
+/** Autonym chips for the site languages the app's UI supports. */
+export function LanguageBadges({ app }: { app: MarketplaceApp }) {
+  const codes = siteLanguagesOf(app);
+  if (codes.length === 0) return null;
+  return (
+    <>
+      {codes.map((code) => (
+        <span key={code} className="language-badge">
+          {LANGUAGE_AUTONYMS[code]}
+        </span>
+      ))}
+    </>
+  );
 }
 
 export function OriginBadge({ origin }: { origin: MarketplaceApp['origin'] }) {
@@ -133,7 +149,7 @@ export function AppCard({ app, featured = false }: { app: MarketplaceApp; featur
         <AppIcon app={app} size={featured ? 'lg' : 'md'} />
         <div className="app-card-heading">
           <div className="app-name-row">
-            <h3>{locale === 'en' ? app.nameEn || app.nameFa : app.nameFa}</h3>
+            <h3>{localizedName(app, locale)}</h3>
             {app.security?.greenCheck && <GreenCheckBadge compact />}
             {app.verified && <span className="verified-dot" title={t('common.verified')} aria-label={t('common.verified')}>✓</span>}
           </div>
@@ -147,7 +163,7 @@ export function AppCard({ app, featured = false }: { app: MarketplaceApp; featur
         <WishlistButton slug={app.slug} className="app-card-wishlist" />
       </div>
 
-      <p className="app-short">{app.shortFa}</p>
+      <p className="app-short">{localizedShort(app, locale)}</p>
 
       <div className="app-card-meta">
         {app.security?.greenCheck && <GreenCheckBadge />}
@@ -155,7 +171,7 @@ export function AppCard({ app, featured = false }: { app: MarketplaceApp; featur
         <SlotBadge app={app} />
         <span className="chip">{categoryNameByFa(app.category)}</span>
         <span className="chip chip-soft">{app.isMiniApp ? t('common.miniApp') : t('common.bot')}</span>
-        {app.supportsPersian && <PersianBadge />}
+        <LanguageBadges app={app} />
         <OriginBadge origin={app.origin} />
       </div>
 

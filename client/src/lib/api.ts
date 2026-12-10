@@ -181,13 +181,16 @@ export async function fetchApps(options: {
   category?: string;
   sort?: SortMode;
   supportsPersian?: boolean;
+  /** UI language filter (fa/ar/en); the server filters by app languages. */
+  lang?: string;
   origin?: AppOrigin;
 } = {}): Promise<MarketplaceApp[]> {
   const params = new URLSearchParams();
   if (options.search) params.set('search', options.search);
   if (options.category) params.set('category', options.category);
   if (options.sort) params.set('sort', options.sort);
-  if (options.supportsPersian) params.set('supportsPersian', 'true');
+  if (options.lang) params.set('lang', options.lang);
+  else if (options.supportsPersian) params.set('supportsPersian', 'true');
   if (options.origin) params.set('origin', options.origin);
   const query = params.toString();
   const data = await request<{ apps: MarketplaceApp[] }>(`/api/apps${query ? `?${query}` : ''}`);
@@ -206,10 +209,9 @@ export async function upvoteApp(slug: string): Promise<number> {
   return data.upvotes;
 }
 
-export async function fetchCategories(supportsPersian = false): Promise<CategorySummary[]> {
-  const data = await request<{ categories: CategorySummary[] }>(
-    `/api/categories${supportsPersian ? '?supportsPersian=true' : ''}`,
-  );
+export async function fetchCategories(supportsPersian = false, lang?: string): Promise<CategorySummary[]> {
+  const query = lang ? `?lang=${encodeURIComponent(lang)}` : supportsPersian ? '?supportsPersian=true' : '';
+  const data = await request<{ categories: CategorySummary[] }>(`/api/categories${query}`);
   return data.categories;
 }
 

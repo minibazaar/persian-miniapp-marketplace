@@ -88,6 +88,10 @@ for (const app of appsRes.apps) {
   apps.push({
     slug: app.slug,
     nameFa: app.nameFa,
+    nameAr: app.nameAr || '',
+    shortAr: app.shortAr || '',
+    descriptionAr: app.descriptionAr || '',
+    featuresAr: app.featuresAr || [],
     nameEn: app.nameEn,
     shortFa: app.shortFa,
     descriptionFa: app.descriptionFa,

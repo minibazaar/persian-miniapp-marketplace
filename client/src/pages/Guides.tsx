@@ -5,6 +5,7 @@ import { ErrorState, LoadingState } from '../components/States';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/fa';
 import { fetchApps, fetchCategories } from '../lib/api';
+import { filterAppsByLang } from '../lib/lang';
 import type { CategorySummary, MarketplaceApp } from '../types';
 
 type GuideSlug = 'build' | 'stars' | 'safe' | 'best';
@@ -274,7 +275,7 @@ function isPaid(app: MarketplaceApp): boolean {
 }
 
 export function BestMiniAppsPage() {
-  const { t, lp, categoryName, errorMessage } = useI18n();
+  const { t, lp, locale, categoryName, errorMessage } = useI18n();
   usePageMeta('guides.best.metaTitle', 'guides.best.metaDesc');
   const [apps, setApps] = useState<MarketplaceApp[]>([]);
   const [categories, setCategories] = useState<CategorySummary[]>([]);
@@ -304,7 +305,10 @@ export function BestMiniAppsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reloadKey]);
 
-  const ranked = useMemo(() => [...apps].sort((a, b) => rankScore(b) - rankScore(a)), [apps]);
+  const ranked = useMemo(
+    () => filterAppsByLang(apps, locale).sort((a, b) => rankScore(b) - rankScore(a)),
+    [apps, locale],
+  );
   const topOverall = ranked.slice(0, 8);
 
   return (

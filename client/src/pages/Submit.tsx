@@ -39,6 +39,10 @@ const initialForm: SubmitPayload = {
   contact: '',
   origin: 'iran',
   supportsPersian: true,
+  languages: 'fa',
+  nameAr: '',
+  descriptionAr: '',
+  nameEn: '',
   screenshots: ['', '', '', '', ''],
   fastTrack: false,
 };
@@ -94,6 +98,20 @@ export function SubmitPage() {
     setForm((current) => ({ ...current, [field]: value }));
   }
 
+  const selectedLanguages = (form.languages ?? 'fa').split(',').filter(Boolean);
+
+  function toggleLanguage(code: string, checked: boolean) {
+    const next = checked
+      ? [...selectedLanguages, code]
+      : selectedLanguages.filter((item) => item !== code);
+    const ordered = ['fa', 'ar', 'en'].filter((item) => next.includes(item));
+    setForm((current) => ({
+      ...current,
+      languages: ordered.join(','),
+      supportsPersian: ordered.includes('fa'),
+    }));
+  }
+
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setError('');
@@ -107,7 +125,11 @@ export function SubmitPage() {
       description: form.description.trim(),
       contact: form.contact.trim(),
       origin: form.origin,
-      supportsPersian: form.supportsPersian,
+      supportsPersian: selectedLanguages.includes('fa'),
+      languages: selectedLanguages.join(','),
+      nameAr: (form.nameAr ?? '').trim() || undefined,
+      descriptionAr: (form.descriptionAr ?? '').trim() || undefined,
+      nameEn: (form.nameEn ?? '').trim() || undefined,
       screenshots: (form.screenshots ?? []).map((url) => url.trim()).filter(Boolean),
       fastTrack: form.fastTrack === true,
     };
@@ -116,8 +138,8 @@ export function SubmitPage() {
       setError(t('submit.errFields'));
       return;
     }
-    if (!payload.supportsPersian) {
-      setError(t('submit.errPersian'));
+    if (selectedLanguages.length === 0) {
+      setError(t('submit.errLanguages'));
       return;
     }
     if (!/^https:\/\/(t\.me|telegram\.me)\//.test(payload.link)) {
@@ -295,14 +317,20 @@ export function SubmitPage() {
                 <option value="global">{t('common.originGlobal')}</option>
               </select>
             </label>
-            <label className="checkbox-field">
-              <input
-                type="checkbox"
-                checked={form.supportsPersian}
-                onChange={(e) => update('supportsPersian', e.target.checked)}
-              />
-              <span>{t('submit.persianCheck')}</span>
-            </label>
+            <fieldset className="language-fields">
+              <legend>{t('submit.languagesLegend')}</legend>
+              {(['fa', 'ar', 'en'] as const).map((code) => (
+                <label key={code} className="checkbox-field">
+                  <input
+                    type="checkbox"
+                    checked={selectedLanguages.includes(code)}
+                    onChange={(e) => toggleLanguage(code, e.target.checked)}
+                  />
+                  <span>{code === 'fa' ? 'فارسی' : code === 'ar' ? 'العربية' : 'English'}</span>
+                </label>
+              ))}
+              <p className="form-note">{t('submit.languagesNote')}</p>
+            </fieldset>
           </div>
 
           <label>
@@ -320,6 +348,30 @@ export function SubmitPage() {
               required
             />
           </label>
+
+          {selectedLanguages.includes('ar') && (
+            <>
+              <label>
+                {t('submit.nameAr')}
+                <input value={form.nameAr ?? ''} onChange={(e) => update('nameAr', e.target.value)} />
+              </label>
+              <label>
+                {t('submit.descriptionAr')}
+                <textarea
+                  value={form.descriptionAr ?? ''}
+                  onChange={(e) => update('descriptionAr', e.target.value)}
+                  rows={4}
+                />
+              </label>
+            </>
+          )}
+
+          {selectedLanguages.includes('en') && (
+            <label>
+              {t('submit.nameEn')}
+              <input dir="ltr" value={form.nameEn ?? ''} onChange={(e) => update('nameEn', e.target.value)} />
+            </label>
+          )}
 
           <label>
             {t('submit.contact')}

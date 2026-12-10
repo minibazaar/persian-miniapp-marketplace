@@ -105,6 +105,31 @@ function parsePaymentId(value: string | string[] | undefined): number | null {
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
+/** Site languages a listing must support at least one of. */
+const SITE_LANGUAGES = ['fa', 'ar', 'en'];
+
+/**
+ * Parses the submission `languages` value (comma string or array of
+ * codes) into a normalized comma list. Legacy clients that only send
+ * `supportsPersian: true` map to "fa". Returns null when no site
+ * language (fa/ar/en) is present.
+ */
+function parseSubmissionLanguages(body: Record<string, unknown>): string | null {
+  const raw: string[] = Array.isArray(body.languages)
+    ? body.languages.filter((item): item is string => typeof item === 'string')
+    : typeof body.languages === 'string'
+      ? body.languages.split(',')
+      : [];
+  const codes: string[] = [];
+  for (const item of raw) {
+    const code = item.trim().toLowerCase();
+    if (/^[a-z]{2,3}(-[a-z]{2})?$/.test(code) && !codes.includes(code)) codes.push(code);
+  }
+  if (body.supportsPersian === true && !codes.includes('fa')) codes.unshift('fa');
+  if (!codes.some((code) => SITE_LANGUAGES.includes(code))) return null;
+  return codes.join(',');
+}
+
 function parseSubmission(
   body: Record<string, unknown>,
   screenshots: string[],
@@ -117,10 +142,14 @@ function parseSubmission(
   const description = cleanText(body.description, 1200);
   const contact = cleanText(body.contact, 200);
   const origin = parseOrigin(body.origin) ?? 'iran';
-  const supportsPersian = body.supportsPersian === true;
+  const languages = parseSubmissionLanguages(body);
+  const nameAr = cleanText(body.nameAr, 120);
+  const descriptionAr = cleanText(body.descriptionAr, 1200);
+  const nameEn = cleanText(body.nameEn, 120);
 
   if (!name || !username || !link || !category || !description || !contact) return null;
-  if (!supportsPersian) return null;
+  if (!languages) return null;
+  const supportsPersian = languages.split(',').includes('fa');
   // Telegram usernames are 5–32 chars; the listing link must be an https
   // t.me URL for exactly this username (rejects shorteners and links to
   // a different bot than the one claimed).
@@ -137,6 +166,10 @@ function parseSubmission(
     contact,
     origin,
     supportsPersian,
+    languages,
+    nameAr,
+    descriptionAr,
+    nameEn,
     screenshots,
     submitterTgId,
   };
@@ -408,6 +441,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
         category: typeof req.query.category === 'string' ? req.query.category : undefined,
         sort: parseSort(req.query.sort),
         supportsPersian: parseBoolean(req.query.supportsPersian ?? req.query.persian),
+        lang: typeof req.query.lang === 'string' ? req.query.lang : undefined,
         origin: parseOrigin(req.query.origin),
       });
       res.json({ apps });
@@ -457,7 +491,12 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
   );
 
   app.get('/api/categories', asyncHandler(async (req, res) => {
-    res.json({ categories: await store.listCategories(parseBoolean(req.query.supportsPersian ?? req.query.persian)) });
+    res.json({
+      categories: await store.listCategories(
+        parseBoolean(req.query.supportsPersian ?? req.query.persian),
+        typeof req.query.lang === 'string' ? req.query.lang : undefined,
+      ),
+    });
   }));
 
   // ---------------------------------------------------------------------
@@ -581,6 +620,130 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
     }),
   );
 
+  /**
+   * Shared submission intake: validation, hard scam scan, blocklist,
+   * duplicate and bot-existence checks, then stores the pending
+   * submission. Used by the public /api/submit route and by the
+   * admin catalog-seeding route, so both get identical treatment.
+   */
+  async function intakeSubmission(
+    body: Record<string, unknown>,
+    submitterTgId: number | null,
+  ): Promise<
+    | { ok: true; id: number; reviewReasons: string[] }
+    | { ok: false; status: number; body: Record<string, unknown> }
+  > {
+    const screenshotsResult = validateScreenshots(body.screenshots);
+    if (!screenshotsResult.ok) {
+      return { ok: false, status: 400, body: { error: screenshotsResult.error, messageFa: screenshotsResult.messageFa } };
+    }
+
+    const submission = parseSubmission(body, screenshotsResult.screenshots, submitterTgId);
+    if (!submission) {
+      return {
+        ok: false,
+        status: 400,
+        body: {
+          error: 'invalid_submission',
+          messageFa: 'لطفاً همه فیلدها را کامل کنید؛ اپ باید دست‌کم از یکی از زبان‌های سایت (فارسی، عربی یا انگلیسی) پشتیبانی کند و نام کاربری، لینک تلگرام و دسته‌بندی باید معتبر باشند. لینک باید دقیقاً به همین نام کاربری در t.me اشاره کند.',
+        },
+      };
+    }
+
+    // Hard scam-pattern scan: drainer phrasing is rejected outright.
+    const scan = scanSubmissionText(
+      submission.name,
+      submission.description,
+      submission.nameAr,
+      submission.descriptionAr,
+      submission.nameEn,
+    );
+    if (scan.hard.length > 0) {
+      await store.bumpIntakeCounter('intake_scam_rejected');
+      return {
+        ok: false,
+        status: 400,
+        body: {
+          error: 'submission_rejected_security',
+          messageFa: 'این درخواست به دلیل نشانه‌های کلاهبرداری (مانند درخواست عبارت بازیابی، وعده سود تضمینی یا دو برابر کردن پول) رد شد.',
+        },
+      };
+    }
+
+    // Blocklist: usernames with scam reports can never be listed.
+    if (await store.isScamBlocked(submission.username)) {
+      await store.bumpIntakeCounter('intake_scam_rejected');
+      return {
+        ok: false,
+        status: 400,
+        body: {
+          error: 'submission_blocklisted',
+          messageFa: 'برای این نام کاربری گزارش کلاهبرداری ثبت شده است و امکان ثبت آن در مینی‌بازار وجود ندارد.',
+        },
+      };
+    }
+
+    // One listing per bot: reject duplicates of listed/pending apps.
+    if (await store.usernameTaken(submission.username)) {
+      return {
+        ok: false,
+        status: 409,
+        body: {
+          error: 'duplicate_username',
+          messageFa: 'این اپ قبلاً در مینی‌بازار ثبت شده یا در حال بررسی است.',
+        },
+      };
+    }
+
+    // Optional URL safety (Google Safe Browsing). Skipped silently
+    // when no API key is configured or the API errors.
+    const urlsToCheck = [
+      submission.link,
+      ...extractUrls(submission.description),
+      ...submission.screenshots.filter((url) => url.startsWith('https://')),
+    ];
+    const urlSafety = await checkUrlsSafety(config, urlsToCheck);
+    if (urlSafety === 'blocked') {
+      await store.bumpIntakeCounter('intake_scam_rejected');
+      return {
+        ok: false,
+        status: 400,
+        body: {
+          error: 'submission_rejected_url_safety',
+          messageFa: 'لینک ارسال‌شده در فهرست لینک‌های خطرناک (بدافزار یا فیشینگ) قرار دارد و درخواست رد شد.',
+        },
+      };
+    }
+
+    // Optional bot-existence verification. A definite "not found" or
+    // "not a bot" rejects; an API outage only flags for review so
+    // legitimate submissions are never blocked by our downtime.
+    const reviewReasons = [...scan.soft];
+    let botVerified = false;
+    if (config.botToken) {
+      const botCheck = await verifyBotExists(config, submission.username);
+      if (botCheck === 'not-found' || botCheck === 'not-bot') {
+        return {
+          ok: false,
+          status: 400,
+          body: {
+            error: 'bot_not_found',
+            messageFa: 'رباتی با این نام کاربری در تلگرام پیدا نشد. نام کاربری و لینک را بررسی کنید.',
+          },
+        };
+      }
+      if (botCheck === 'unknown') reviewReasons.push('bot_unverified');
+      botVerified = botCheck === 'bot';
+    }
+
+    const id = await store.createSubmission(submission, {
+      needsReview: reviewReasons.length > 0,
+      reviewReasons,
+      botVerified,
+    });
+    return { ok: true, id, reviewReasons };
+  }
+
   app.post(
     '/api/submit',
     submissionRateLimit,
@@ -597,91 +760,12 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       }
       const submitterTgId = telegramUser.kind === 'ok' ? telegramUser.userId : null;
 
-      const screenshotsResult = validateScreenshots(body.screenshots);
-      if (!screenshotsResult.ok) {
-        res.status(400).json({ error: screenshotsResult.error, messageFa: screenshotsResult.messageFa });
+      const intake = await intakeSubmission(body, submitterTgId);
+      if (!intake.ok) {
+        res.status(intake.status).json(intake.body);
         return;
       }
-
-      const submission = parseSubmission(body, screenshotsResult.screenshots, submitterTgId);
-      if (!submission) {
-        res.status(400).json({
-          error: 'invalid_submission',
-          messageFa: 'لطفاً همه فیلدها را کامل کنید؛ اپ باید فارسی یا دارای پشتیبانی فارسی باشد و نام کاربری، لینک تلگرام و دسته‌بندی باید معتبر باشند. لینک باید دقیقاً به همین نام کاربری در t.me اشاره کند.',
-        });
-        return;
-      }
-
-      // Hard scam-pattern scan: drainer phrasing is rejected outright.
-      const scan = scanSubmissionText(submission.name, submission.description);
-      if (scan.hard.length > 0) {
-        await store.bumpIntakeCounter('intake_scam_rejected');
-        res.status(400).json({
-          error: 'submission_rejected_security',
-          messageFa: 'این درخواست به دلیل نشانه‌های کلاهبرداری (مانند درخواست عبارت بازیابی، وعده سود تضمینی یا دو برابر کردن پول) رد شد.',
-        });
-        return;
-      }
-
-      // Blocklist: usernames with scam reports can never be listed.
-      if (await store.isScamBlocked(submission.username)) {
-        await store.bumpIntakeCounter('intake_scam_rejected');
-        res.status(400).json({
-          error: 'submission_blocklisted',
-          messageFa: 'برای این نام کاربری گزارش کلاهبرداری ثبت شده است و امکان ثبت آن در مینی‌بازار وجود ندارد.',
-        });
-        return;
-      }
-
-      // One listing per bot: reject duplicates of listed/pending apps.
-      if (await store.usernameTaken(submission.username)) {
-        res.status(409).json({
-          error: 'duplicate_username',
-          messageFa: 'این اپ قبلاً در مینی‌بازار ثبت شده یا در حال بررسی است.',
-        });
-        return;
-      }
-
-      // Optional URL safety (Google Safe Browsing). Skipped silently
-      // when no API key is configured or the API errors.
-      const urlsToCheck = [
-        submission.link,
-        ...extractUrls(submission.description),
-        ...submission.screenshots.filter((url) => url.startsWith('https://')),
-      ];
-      const urlSafety = await checkUrlsSafety(config, urlsToCheck);
-      if (urlSafety === 'blocked') {
-        await store.bumpIntakeCounter('intake_scam_rejected');
-        res.status(400).json({
-          error: 'submission_rejected_url_safety',
-          messageFa: 'لینک ارسال‌شده در فهرست لینک‌های خطرناک (بدافزار یا فیشینگ) قرار دارد و درخواست رد شد.',
-        });
-        return;
-      }
-
-      // Optional bot-existence verification. A definite "not found" or
-      // "not a bot" rejects; an API outage only flags for review so
-      // legitimate submissions are never blocked by our downtime.
-      const reviewReasons = [...scan.soft];
-      let botVerified = false;
-      if (config.botToken) {
-        const botCheck = await verifyBotExists(config, submission.username);
-        if (botCheck === 'not-found' || botCheck === 'not-bot') {
-          res.status(400).json({
-            error: 'bot_not_found',
-            messageFa: 'رباتی با این نام کاربری در تلگرام پیدا نشد. نام کاربری و لینک را بررسی کنید.',
-          });
-          return;
-        }
-        if (botCheck === 'unknown') reviewReasons.push('bot_unverified');
-        botVerified = botCheck === 'bot';
-      }
-
-      const id = await store.createSubmission(submission, {
-        needsReview: reviewReasons.length > 0,
-        reviewReasons,
-        botVerified,
-      });
+      const { id, reviewReasons } = intake;
 
       // Fast-track is an optional paid queue jump: the submission is
       // stored as pending either way, and priority flips only after the
@@ -1802,7 +1886,13 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
 
       // Re-run the hard checks at approval time: a username may have
       // been blocklisted, or text edited, after the original submission.
-      const scan = scanSubmissionText(submission.name, submission.description);
+      const scan = scanSubmissionText(
+        submission.name,
+        submission.description,
+        submission.nameAr,
+        submission.descriptionAr,
+        submission.nameEn,
+      );
       const blockReasons: string[] = [...scan.hard];
       if (await store.isScamBlocked(submission.username)) blockReasons.push('blocklisted');
       if (!isValidBotLink(submission.username, submission.link)) blockReasons.push('invalid_link');
@@ -1830,6 +1920,39 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       }
       const finalApp = await store.getApp(approved.app.slug) ?? approved.app;
       res.json({
+        ok: true,
+        submission: approved.submission,
+        app: finalApp,
+        messageFa: 'اپ تأیید و در مینی‌بازار منتشر شد.',
+      });
+    }),
+  );
+
+  // Admin catalog seeding: runs the exact public intake pipeline
+  // (validation, scam scan, blocklist, bot verification) and then
+  // approves immediately. Only the public per-IP rate limit is
+  // bypassed, so curated bulk additions stay fully screened.
+  app.post(
+    '/api/admin/apps',
+    adminGuard,
+    asyncHandler(async (req, res) => {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const intake = await intakeSubmission(body, null);
+      if (!intake.ok) {
+        res.status(intake.status).json(intake.body);
+        return;
+      }
+      const approved = await store.approveSubmission(intake.id);
+      if (!approved) {
+        res.status(409).json({ error: 'submission_not_pending', messageFa: 'این درخواست قبلاً بررسی شده است.' });
+        return;
+      }
+      if (!approved.app.security.steps.find((step) => step.key === 'bot_verified')?.passed && config.botToken) {
+        const botCheck = await verifyBotExists(config, approved.app.username);
+        if (botCheck === 'bot') await store.setBotVerified(approved.app.username, true);
+      }
+      const finalApp = (await store.getApp(approved.app.slug)) ?? approved.app;
+      res.status(201).json({
         ok: true,
         submission: approved.submission,
         app: finalApp,
@@ -2035,6 +2158,80 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
         ok: true,
         app: await store.applyAppEdit(slug, pending),
         messageFa: 'ویرایش تأیید و منتشر شد.',
+      });
+    }),
+  );
+
+  // Admin curation patch for a live listing: localized (Arabic/English)
+  // text, supported languages and icon. Hard scam patterns in any new
+  // text block the patch; username/link are never touched.
+  app.patch(
+    '/api/admin/apps/:slug',
+    adminGuard,
+    asyncHandler(async (req, res) => {
+      const slug = routeParam(req.params.slug);
+      const current = await store.getApp(slug);
+      if (!current) {
+        res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
+        return;
+      }
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const textField = (value: unknown, max: number): string | undefined =>
+        typeof value === 'string' ? cleanText(value, max) : undefined;
+      const listField = (value: unknown): string[] | undefined =>
+        Array.isArray(value)
+          ? value.filter((item): item is string => typeof item === 'string').map((item) => cleanText(item, 200)).filter(Boolean).slice(0, 8)
+          : undefined;
+
+      let languages: string | undefined;
+      if (body.languages !== undefined) {
+        const parsed = parseSubmissionLanguages({ languages: body.languages });
+        if (!parsed) {
+          res.status(400).json({
+            error: 'invalid_languages',
+            messageFa: 'زبان‌های اپ باید دست‌کم یکی از فارسی، عربی یا انگلیسی را شامل شوند.',
+          });
+          return;
+        }
+        languages = parsed;
+      }
+
+      const fields = {
+        nameAr: textField(body.nameAr, 120),
+        shortAr: textField(body.shortAr, 200),
+        descriptionAr: textField(body.descriptionAr, 1200),
+        featuresAr: listField(body.featuresAr),
+        nameEn: textField(body.nameEn, 120),
+        descriptionEn: textField(body.descriptionEn, 1200),
+        featuresFa: listField(body.featuresFa),
+        languages,
+        iconEmoji: textField(body.iconEmoji, 16),
+        iconColor: textField(body.iconColor, 16),
+        developer: textField(body.developer, 120),
+      };
+
+      const scan = scanSubmissionText(
+        fields.nameAr ?? '',
+        fields.shortAr ?? '',
+        fields.descriptionAr ?? '',
+        fields.nameEn ?? '',
+        fields.descriptionEn ?? '',
+        ...(fields.featuresAr ?? []),
+        ...(fields.featuresFa ?? []),
+      );
+      if (scan.hard.length > 0) {
+        res.status(422).json({
+          error: 'curation_blocked_security',
+          reasons: scan.hard,
+          messageFa: 'متن جدید به دلیل نشانه‌های امنیتی قابل اعمال نیست.',
+        });
+        return;
+      }
+
+      res.json({
+        ok: true,
+        app: await store.updateAppCuration(slug, fields),
+        messageFa: 'مشخصات اپ به‌روزرسانی شد.',
       });
     }),
   );

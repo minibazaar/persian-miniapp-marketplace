@@ -63,6 +63,11 @@ export interface MarketplaceApp {
   shortFa: string;
   descriptionFa: string;
   descriptionEn: string;
+  /** Arabic listing text (absent on older API/prerender snapshots). */
+  nameAr?: string;
+  shortAr?: string;
+  descriptionAr?: string;
+  featuresAr?: string[];
   featuresFa: string[];
   iconEmoji: string;
   iconColor: string;
@@ -197,6 +202,11 @@ export interface SubmitPayload {
   contact: string;
   origin: AppOrigin;
   supportsPersian: boolean;
+  /** Comma-separated UI language codes (must include fa, ar or en). */
+  languages: string;
+  nameAr?: string;
+  descriptionAr?: string;
+  nameEn?: string;
   screenshots?: string[];
   fastTrack?: boolean;
 }

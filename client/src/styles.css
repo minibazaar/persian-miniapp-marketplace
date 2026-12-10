@@ -937,7 +937,7 @@ img { max-width: 100%; }
 }
 
 /* Persian support, origin badges, toggles */
-.persian-badge, .origin-badge {
+.persian-badge, .origin-badge, .language-badge {
   display: inline-flex;
   align-items: center;
   padding: 3px 9px;
@@ -946,6 +946,16 @@ img { max-width: 100%; }
   font-weight: 900;
 }
 .persian-badge { color: #065f46; background: #d1fae5; border: 1px solid #a7f3d0; }
+.language-badge { color: #065f46; background: #d1fae5; border: 1px solid #a7f3d0; white-space: nowrap; }
+.language-fields {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px;
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+.language-fields legend { font-weight: 800; padding: 0 6px; }
 .origin-badge.iran { color: #7c2d12; background: #ffedd5; border: 1px solid #fed7aa; }
 .origin-badge.global { color: #3730a3; background: #e0e7ff; border: 1px solid #c7d2fe; }
 .slot-badge {

@@ -61,6 +61,12 @@ export const SEARCH_ALIASES: Record<string, string[]> = {
   admin: ['مدیریت', 'ادمین'],
   kalameh: ['کلمه'],
   minibazaar: ['مینی بازار', 'مینی‌بازار'],
+  quran: ['قرآن', 'قران'],
+  prayer: ['نماز', 'صلاة', 'مواقيت الصلاة'],
+  quiz: ['آزمون', 'اختبار', 'مسابقة'],
+  translate: ['ترجمه', 'ترجمة'],
+  reminder: ['یادآور', 'تذكير'],
+  games: ['بازی', 'ألعاب', 'العاب'],
 };
 
 function aliasExpansions(queryForms: string[]): string[] {
@@ -75,7 +81,18 @@ function aliasExpansions(queryForms: string[]): string[] {
 }
 
 function appHaystack(app: MarketplaceApp): string[] {
-  const parts = [app.nameFa, app.nameEn, app.username, app.shortFa, app.category, app.developer, ...(app.tags ?? [])];
+  const parts = [
+    app.nameFa,
+    app.nameEn,
+    app.nameAr ?? '',
+    app.username,
+    app.shortFa,
+    app.shortAr ?? '',
+    app.descriptionAr ?? '',
+    app.category,
+    app.developer,
+    ...(app.tags ?? []),
+  ];
   return parts.flatMap(forms);
 }
 

@@ -378,7 +378,15 @@ export const MIGRATED_COLUMNS: Array<{ table: string; column: string; definition
   { table: 'payments', column: 'billing', definition: "TEXT NOT NULL DEFAULT 'one_off'" },
   { table: 'apps', column: 'verified_until', definition: 'TEXT' },
   { table: 'apps', column: 'bot_verified', definition: 'INTEGER NOT NULL DEFAULT 0' },
+  { table: 'apps', column: 'name_ar', definition: "TEXT NOT NULL DEFAULT ''" },
+  { table: 'apps', column: 'short_ar', definition: "TEXT NOT NULL DEFAULT ''" },
+  { table: 'apps', column: 'description_ar', definition: "TEXT NOT NULL DEFAULT ''" },
+  { table: 'apps', column: 'features_ar', definition: "TEXT NOT NULL DEFAULT '[]'" },
   { table: 'submissions', column: 'bot_verified', definition: 'INTEGER NOT NULL DEFAULT 0' },
+  { table: 'submissions', column: 'languages', definition: "TEXT NOT NULL DEFAULT 'fa'" },
+  { table: 'submissions', column: 'name_ar', definition: "TEXT NOT NULL DEFAULT ''" },
+  { table: 'submissions', column: 'description_ar', definition: "TEXT NOT NULL DEFAULT ''" },
+  { table: 'submissions', column: 'name_en', definition: "TEXT NOT NULL DEFAULT ''" },
 ];
 
 export const POST_MIGRATION_INDEXES = `

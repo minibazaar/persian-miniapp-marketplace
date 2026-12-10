@@ -5,6 +5,7 @@ import { ErrorState, LoadingState } from '../components/States';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/fa';
 import { fetchApps, fetchCategories } from '../lib/api';
+import { appSupportsLang, localizedName } from '../lib/lang';
 import { getPrerenderData } from '../lib/prerender';
 import { formatNumber } from '../lib/format';
 import { matchesQuery } from '../lib/search';
@@ -23,7 +24,6 @@ export function BrowsePage() {
   const navigate = useNavigate();
   const query = searchParams.get('q') ?? '';
   const sort = parseSort(searchParams.get('sort'));
-  const persianOnly = searchParams.get('persian') !== '0';
   const greenCheckOnly = searchParams.get('green') === '1';
 
   const embedded = useMemo(() => getPrerenderData(), []);
@@ -39,7 +39,7 @@ export function BrowsePage() {
 
   useEffect(() => {
     let cancelled = false;
-    fetchCategories(persianOnly)
+    fetchCategories(false)
       .then((rows) => {
         if (!cancelled) setCategories(rows);
       })
@@ -47,7 +47,7 @@ export function BrowsePage() {
     return () => {
       cancelled = true;
     };
-  }, [persianOnly]);
+  }, []);
 
   const activeCategory = useMemo(
     () => categories.find((category) => category.slug === slug),
@@ -61,10 +61,10 @@ export function BrowsePage() {
     let cancelled = false;
     if (!embedded?.apps?.length) setLoading(true);
     setError('');
+    // The whole (small) catalog is fetched once; language and
+    // category filters run client-side so chip counts stay exact.
     fetchApps({
-      category: activeCategory?.name,
       sort: sort === 'name' ? 'top' : sort,
-      supportsPersian: persianOnly,
     })
       .then((rows) => {
         if (!cancelled) setApps(rows);
@@ -79,7 +79,7 @@ export function BrowsePage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeCategory?.name, persianOnly, reloadKey, sort]);
+  }, [reloadKey, sort]);
 
   function syncQuery(value: string) {
     const next = new URLSearchParams(searchParams);
@@ -106,13 +106,6 @@ export function BrowsePage() {
     setSearchParams(next);
   }
 
-  function handlePersianToggle() {
-    const next = new URLSearchParams(searchParams);
-    if (persianOnly) next.set('persian', '0');
-    else next.delete('persian');
-    setSearchParams(next);
-  }
-
   function handleGreenCheckToggle() {
     const next = new URLSearchParams(searchParams);
     if (greenCheckOnly) next.delete('green');
@@ -120,24 +113,44 @@ export function BrowsePage() {
     setSearchParams(next);
   }
 
+  // Per-language catalog: only apps supporting the active UI
+  // language are listed (fa → Persian apps, ar → Arabic, en → English).
+  const localeApps = useMemo(
+    () => apps.filter((app) => appSupportsLang(app, locale)),
+    [apps, locale],
+  );
+
   const visibleApps = useMemo(() => {
-    const filtered = apps.filter(
-      (app) => matchesQuery(app, searchInput) && (!greenCheckOnly || app.security?.greenCheck),
+    const filtered = localeApps.filter(
+      (app) =>
+        (!activeCategory || app.category === activeCategory.name) &&
+        matchesQuery(app, searchInput) &&
+        (!greenCheckOnly || app.security?.greenCheck),
     );
     if (sort === 'name') {
-      const nameOf = (app: MarketplaceApp) => (locale === 'en' ? app.nameEn || app.nameFa : app.nameFa);
-      return [...filtered].sort((a, b) => nameOf(a).localeCompare(nameOf(b), locale === 'fa' ? 'fa' : 'en'));
+      const nameOf = (app: MarketplaceApp) => localizedName(app, locale);
+      return [...filtered].sort((a, b) => nameOf(a).localeCompare(nameOf(b), locale === 'en' ? 'en' : locale));
     }
     return filtered;
-  }, [apps, searchInput, greenCheckOnly, sort, locale]);
+  }, [localeApps, activeCategory, searchInput, greenCheckOnly, sort, locale]);
 
+  const localeCategories = useMemo(
+    () =>
+      categories
+        .map((category) => ({
+          ...category,
+          count: localeApps.filter((app) => app.category === category.name).length,
+        }))
+        .filter((category) => category.count > 0 || category.slug === slug),
+    [categories, localeApps, slug],
+  );
   const popularCategories = useMemo(
-    () => [...categories].sort((a, b) => b.count - a.count).slice(0, 4),
-    [categories],
+    () => [...localeCategories].sort((a, b) => b.count - a.count).slice(0, 4),
+    [localeCategories],
   );
   const suggestedApps = useMemo(
-    () => [...apps].sort((a, b) => b.rating - a.rating || b.reviewCount - a.reviewCount).slice(0, 4),
-    [apps],
+    () => [...localeApps].sort((a, b) => b.rating - a.rating || b.reviewCount - a.reviewCount).slice(0, 4),
+    [localeApps],
   );
 
   function categoryGuidePath(categorySlug: string): string {
@@ -200,15 +213,15 @@ export function BrowsePage() {
         <button
           type="button"
           className={!slug ? 'category-chip active' : 'category-chip'}
-          onClick={() => navigate(lp(`/search?sort=${sort}${query ? `&q=${encodeURIComponent(query)}` : ''}${persianOnly ? '' : '&persian=0'}`))}
+          onClick={() => navigate(lp(`/search?sort=${sort}${query ? `&q=${encodeURIComponent(query)}` : ''}`))}
         >
           {t('browse.all')}
         </button>
-        {categories.map((category) => (
+        {localeCategories.map((category) => (
           <Link
             key={category.slug}
             className={category.slug === slug ? 'category-chip active' : 'category-chip'}
-            to={lp(`/category/${category.slug}?sort=${sort}${query ? `&q=${encodeURIComponent(query)}` : ''}${persianOnly ? '' : '&persian=0'}`)}
+            to={lp(`/category/${category.slug}?sort=${sort}${query ? `&q=${encodeURIComponent(query)}` : ''}`)}
           >
             <span aria-hidden="true">{category.icon}</span> {categoryName(category.slug, category.name)}
           </Link>
@@ -226,15 +239,6 @@ export function BrowsePage() {
           >
             <span className="toggle-track" aria-hidden="true"><span /></span>
             {t('browse.greenCheckOnly')}
-          </button>
-          <button
-            type="button"
-            className={persianOnly ? 'persian-toggle dark active' : 'persian-toggle dark'}
-            onClick={handlePersianToggle}
-            aria-pressed={persianOnly}
-          >
-            <span className="toggle-track" aria-hidden="true"><span /></span>
-            {t('home.persianSupportToggle')}
           </button>
           <label>
             {t('browse.sortLabel')}

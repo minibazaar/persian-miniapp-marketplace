@@ -6,6 +6,7 @@ import { ErrorState, LoadingState } from '../components/States';
 import { useI18n } from '../i18n';
 import { fetchApps, fetchCategories, fetchScamStats, fetchStats } from '../lib/api';
 import { formatCompactUsersLocale, formatMonthlyUsersLocale, formatNumber } from '../lib/format';
+import { filterAppsByLang, localizedName, localizedShort } from '../lib/lang';
 import { useRecent, useWishlist } from '../lib/library';
 import { getPrerenderData } from '../lib/prerender';
 import type { CategorySummary, MarketplaceApp, MarketplaceStats, ScamStats } from '../types';
@@ -34,38 +35,56 @@ export function HomePage() {
   // First paint from the prerender snapshot embedded in the shell;
   // the API refresh below replaces it in the background.
   const embedded = useMemo(() => getPrerenderData(), []);
-  const [apps, setApps] = useState<MarketplaceApp[]>(() =>
-    (embedded?.apps ?? []).filter((app) => app.supportsPersian),
-  );
+  const [allApps, setAllApps] = useState<MarketplaceApp[]>(() => embedded?.apps ?? []);
   const [categories, setCategories] = useState<CategorySummary[]>(() => embedded?.categories ?? []);
   const [stats, setStats] = useState<MarketplaceStats | null>(() => embedded?.stats ?? null);
   const [scamStats, setScamStats] = useState<ScamStats | null>(() => embedded?.scamStats ?? null);
   const [search, setSearch] = useState('');
-  const [persianOnly, setPersianOnly] = useState(true);
   const [loading, setLoading] = useState(() => !embedded?.apps?.length);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   const recentSlugs = useRecent();
   const wishlistSlugs = useWishlist();
 
+  // Per-language catalog: discovery surfaces show only apps that
+  // support the active UI language. The full list stays available
+  // for the personal recent/wishlist rails.
+  const apps = useMemo(() => filterAppsByLang(allApps, locale), [allApps, locale]);
+  const visibleCategories = useMemo(
+    () =>
+      categories
+        .map((category) => ({
+          ...category,
+          count: apps.filter((app) => app.category === category.name).length,
+        }))
+        .filter((category) => category.count > 0),
+    [categories, apps],
+  );
+  const localeStats = useMemo(
+    () => ({
+      apps: apps.length,
+      greenChecked: apps.filter((app) => app.security?.greenCheck).length,
+      iranApps: apps.filter((app) => app.origin === 'iran').length,
+      globalApps: apps.filter((app) => app.origin === 'global').length,
+      totalUsers: apps.reduce((sum, app) => sum + app.monthlyUsers, 0),
+    }),
+    [apps],
+  );
+
   useEffect(() => {
     let cancelled = false;
-    if (embedded?.apps?.length) {
-      // Initial state already holds the persian-filtered snapshot;
-      // only re-apply when the toggle flips away from the default.
-      if (!persianOnly) setApps(embedded.apps);
-    } else {
+    if (!embedded?.apps?.length) {
       setLoading(true);
     }
     setError('');
     Promise.all([
-      fetchApps({ sort: 'top', supportsPersian: persianOnly }),
-      fetchCategories(persianOnly),
+      fetchApps({ sort: 'top' }),
+      fetchCategories(false),
       fetchStats(),
     ])
       .then(([appRows, categoryRows, statRows]) => {
         if (cancelled) return;
-        setApps(appRows);
+        setAllApps(appRows);
         setCategories(categoryRows);
         setStats(statRows);
       })
@@ -82,7 +101,7 @@ export function HomePage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [persianOnly, reloadKey]);
+  }, [reloadKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -96,7 +115,7 @@ export function HomePage() {
     };
   }, []);
 
-  const bySlug = useMemo(() => new Map(apps.map((app) => [app.slug, app])), [apps]);
+  const bySlug = useMemo(() => new Map(allApps.map((app) => [app.slug, app])), [allApps]);
   const recentApps = useMemo(
     () => recentSlugs.map((slug) => bySlug.get(slug)).filter((app): app is MarketplaceApp => app !== undefined),
     [recentSlugs, bySlug],
@@ -119,8 +138,7 @@ export function HomePage() {
   function handleSearch(event: FormEvent) {
     event.preventDefault();
     const query = search.trim();
-    const persianParam = persianOnly ? '' : '&persian=0';
-    navigate(lp(query ? `/search?q=${encodeURIComponent(query)}${persianParam}` : `/search${persianOnly ? '' : '?persian=0'}`));
+    navigate(lp(query ? `/search?q=${encodeURIComponent(query)}` : '/search'));
   }
 
   return (
@@ -144,27 +162,18 @@ export function HomePage() {
             </form>
 
             <div className="hero-actions">
-              <Link className="button button-light" to={lp(persianOnly ? '/search' : '/search?persian=0')}>{t('home.seeAllApps')}</Link>
+              <Link className="button button-light" to={lp('/search')}>{t('home.seeAllApps')}</Link>
               <Link className="button button-ghost-light" to={lp('/charts')}>{t('charts.title')}</Link>
               <Link className="button button-ghost-light" to={lp('/scam-check')}>{t('nav.scamCheck')}</Link>
-              <button
-                type="button"
-                className={persianOnly ? 'persian-toggle active' : 'persian-toggle'}
-                onClick={() => setPersianOnly((value) => !value)}
-                aria-pressed={persianOnly}
-              >
-                <span className="toggle-track" aria-hidden="true"><span /></span>
-                {t('home.persianSupportToggle')}
-              </button>
             </div>
 
             {stats && (
               <div className="hero-stats" aria-label={t('home.statsAria')}>
-                <span><strong>{formatNumber(locale, stats.apps)}</strong> {t('home.statApps')}</span>
-                <span><strong>{formatNumber(locale, stats.persianApps)}</strong> {t('home.statPersian')}</span>
-                <span><strong>{formatNumber(locale, stats.iranApps)}</strong> {t('home.statIran')}</span>
-                <span><strong>{formatNumber(locale, stats.globalApps)}</strong> {t('home.statGlobal')}</span>
-                <span><strong>{formatMonthlyUsersLocale(locale, stats.totalUsers, { million: t('common.monthlyUsersMillion'), thousand: t('common.monthlyUsersThousand'), plain: t('common.monthlyUsers') })}</strong></span>
+                <span><strong>{formatNumber(locale, localeStats.apps)}</strong> {t('home.statApps')}</span>
+                <span><strong>{formatNumber(locale, localeStats.greenChecked)}</strong> {t('security.greenCheck')}</span>
+                <span><strong>{formatNumber(locale, localeStats.iranApps)}</strong> {t('home.statIran')}</span>
+                <span><strong>{formatNumber(locale, localeStats.globalApps)}</strong> {t('home.statGlobal')}</span>
+                <span><strong>{formatMonthlyUsersLocale(locale, localeStats.totalUsers, { million: t('common.monthlyUsersMillion'), thousand: t('common.monthlyUsersThousand'), plain: t('common.monthlyUsers') })}</strong></span>
               </div>
             )}
           </div>
@@ -185,7 +194,7 @@ export function HomePage() {
                   ))}
                 {!loading &&
                   heroTopApps.map((app) => (
-                    <Link key={app.id} className="phone-app-tile" to={lp(`/app/${app.slug}`)} aria-label={locale === 'en' ? app.nameEn || app.nameFa : app.nameFa}>
+                    <Link key={app.id} className="phone-app-tile" to={lp(`/app/${app.slug}`)} aria-label={localizedName(app, locale)}>
                       <span
                         className="phone-app-icon"
                         style={{ background: `linear-gradient(145deg, ${app.iconColor}, ${app.iconColor}bb)` }}
@@ -193,7 +202,7 @@ export function HomePage() {
                       >
                         {app.iconEmoji}
                       </span>
-                      <span className="phone-app-name">{locale === 'en' ? app.nameEn || app.nameFa : app.nameFa}</span>
+                      <span className="phone-app-name">{localizedName(app, locale)}</span>
                     </Link>
                   ))}
                 {!loading &&
@@ -222,8 +231,8 @@ export function HomePage() {
                     {heroFeaturedApp.iconEmoji}
                   </span>
                   <span className="phone-featured-copy">
-                    <strong>{locale === 'en' ? heroFeaturedApp.nameEn || heroFeaturedApp.nameFa : heroFeaturedApp.nameFa}</strong>
-                    <small>{heroFeaturedApp.shortFa}</small>
+                    <strong>{localizedName(heroFeaturedApp, locale)}</strong>
+                    <small>{localizedShort(heroFeaturedApp, locale)}</small>
                   </span>
                   <span className="phone-featured-users">👥 {formatCompactUsersLocale(locale, heroFeaturedApp.monthlyUsers)}</span>
                 </Link>
@@ -253,17 +262,17 @@ export function HomePage() {
                   <span className="section-kicker">{t('home.kickerDiscover')}</span>
                   <h2 id="categories-title">{t('common.categories')}</h2>
                 </div>
-                <Link to={lp(persianOnly ? '/search' : '/search?persian=0')}>{t('common.viewAll')}</Link>
+                <Link to={lp('/search')}>{t('common.viewAll')}</Link>
               </div>
               <div className="category-chips home-chips" aria-label={t('common.categories')}>
-                {categories.map((category) => (
+                {visibleCategories.map((category) => (
                   <Link key={category.slug} className="category-chip" to={lp(`/category/${category.slug}`)}>
                     <span aria-hidden="true">{category.icon}</span> {categoryName(category.slug, category.name)}
                   </Link>
                 ))}
               </div>
               <div className="category-grid">
-                {categories.map((category) => (
+                {visibleCategories.map((category) => (
                   <Link className="category-card" key={category.slug} to={lp(`/category/${category.slug}`)}>
                     <span className="category-icon" aria-hidden="true">{category.icon}</span>
                     <span className="category-copy">
@@ -281,7 +290,7 @@ export function HomePage() {
               <Suspense fallback={<div className="sections-placeholder" aria-hidden="true" />}>
                 <HomeSections
                   apps={apps}
-                  categories={categories}
+                  categories={visibleCategories}
                   scamStats={scamStats}
                   recentApps={recentApps}
                   wishlistApps={wishlistApps}

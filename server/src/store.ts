@@ -152,6 +152,10 @@ function rowToApp(row: SqlRow, security: SecurityContext): AppRow {
       shortFa: text(row.short_fa),
       descriptionFa: text(row.description_fa),
       descriptionEn: text(row.description_en),
+      nameAr: text(row.name_ar),
+      shortAr: text(row.short_ar),
+      descriptionAr: text(row.description_ar),
+      featuresAr: parseStringArray(row.features_ar),
       featuresFa: parseStringArray(row.features_fa),
       screenshots,
       botVerified: bool(row.bot_verified),
@@ -173,6 +177,10 @@ function rowToApp(row: SqlRow, security: SecurityContext): AppRow {
     shortFa: text(row.short_fa),
     descriptionFa: text(row.description_fa),
     descriptionEn: text(row.description_en),
+    nameAr: text(row.name_ar),
+    shortAr: text(row.short_ar),
+    descriptionAr: text(row.description_ar),
+    featuresAr: parseStringArray(row.features_ar),
     featuresFa: parseStringArray(row.features_fa),
     iconEmoji: text(row.icon_emoji),
     iconColor: text(row.icon_color),
@@ -322,6 +330,10 @@ function rowToSubmission(row: SqlRow): SubmissionRow {
     contact: text(row.contact),
     origin: text(row.origin) === 'global' ? 'global' : 'iran',
     supportsPersian: bool(row.supports_persian),
+    languages: text(row.languages) || 'fa',
+    nameAr: text(row.name_ar),
+    descriptionAr: text(row.description_ar),
+    nameEn: text(row.name_en),
     screenshots: parseStringArray(row.screenshots),
     submitterTgId: submitterTgId > 0 ? submitterTgId : null,
     status: status === 'approved' || status === 'rejected' ? status : 'pending',
@@ -331,6 +343,14 @@ function rowToSubmission(row: SqlRow): SubmissionRow {
     priority: bool(row.priority),
     createdAt: text(row.created_at),
   };
+}
+
+/** Splits the stored comma-separated `languages` value into codes. */
+export function appLanguages(languages: string): string[] {
+  return languages
+    .split(',')
+    .map((code) => code.trim().toLowerCase())
+    .filter(Boolean);
 }
 
 export function normalizeUsername(input: string): string {
@@ -465,10 +485,11 @@ export class MiniBazaarStore {
             `
         INSERT INTO apps (
           slug, name_fa, name_en, username, link, category, short_fa,
-          description_fa, description_en, features_fa, icon_emoji, icon_color,
+          description_fa, description_en, features_fa, name_ar, short_ar,
+          description_ar, features_ar, icon_emoji, icon_color,
           monthly_users, rating, upvotes, verified, is_miniapp, featured, featured_until,
           supports_persian, origin, languages, developer, screenshots, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
             [
               app.slug,
@@ -481,6 +502,10 @@ export class MiniBazaarStore {
               app.descriptionFa,
               app.descriptionEn,
               JSON.stringify(app.featuresFa),
+              app.nameAr,
+              app.shortAr,
+              app.descriptionAr,
+              JSON.stringify(app.featuresAr),
               app.iconEmoji,
               app.iconColor,
               app.monthlyUsers,
@@ -552,13 +577,16 @@ export class MiniBazaarStore {
     return await this.db.get(`${MiniBazaarStore.APP_SELECT} WHERE a.slug = ?`, [slug]) as SqlRow | undefined;
   }
 
-  async listApps(options: { search?: string; category?: string; sort?: SortMode; supportsPersian?: boolean; origin?: 'iran' | 'global' } = {}): Promise<AppRow[]> {
+  async listApps(options: { search?: string; category?: string; sort?: SortMode; supportsPersian?: boolean; lang?: string; origin?: 'iran' | 'global' } = {}): Promise<AppRow[]> {
     const sort = options.sort ?? 'top';
     const search = normalizeSearch(options.search ?? '');
     const category = options.category?.trim();
 
     let apps = await this.allApps();
-    if (options.supportsPersian) {
+    if (options.lang) {
+      const lang = options.lang.toLowerCase();
+      apps = apps.filter((app) => appLanguages(app.languages).includes(lang));
+    } else if (options.supportsPersian) {
       apps = apps.filter((app) => app.supportsPersian);
     }
     if (options.origin) {
@@ -570,7 +598,7 @@ export class MiniBazaarStore {
     if (search) {
       apps = apps.filter((app) => {
         const haystack = normalizeSearch(
-          [app.nameFa, app.nameEn, app.username, app.shortFa, app.descriptionFa, app.category, app.developer].join(' '),
+          [app.nameFa, app.nameEn, app.nameAr, app.username, app.shortFa, app.shortAr, app.descriptionFa, app.descriptionAr, app.category, app.developer].join(' '),
         );
         return search.split(' ').every((term) => haystack.includes(term));
       });
@@ -612,7 +640,21 @@ export class MiniBazaarStore {
     return row ? rowToApp(row, await this.securityContext()) : null;
   }
 
-  async listCategories(supportsPersian = false): Promise<CategorySummary[]> {
+  async listCategories(supportsPersian = false, lang?: string): Promise<CategorySummary[]> {
+    if (lang) {
+      const wanted = lang.toLowerCase();
+      const apps = await this.allApps();
+      const counts = new Map<string, number>();
+      for (const app of apps) {
+        if (appLanguages(app.languages).includes(wanted)) {
+          counts.set(app.category, (counts.get(app.category) ?? 0) + 1);
+        }
+      }
+      return CATEGORIES.map((category) => ({
+        ...category,
+        count: counts.get(category.name) ?? 0,
+      }));
+    }
     const rows = await this.db.query(
         supportsPersian
           ? 'SELECT category, COUNT(*) AS count FROM apps WHERE supports_persian = 1 GROUP BY category'
@@ -635,10 +677,11 @@ export class MiniBazaarStore {
     const result = await this.db.run(`
         INSERT INTO submissions (
           name, username, link, category, description, contact, origin,
-          supports_persian, status, needs_review, review_reasons, screenshots,
+          supports_persian, languages, name_ar, description_ar, name_en,
+          status, needs_review, review_reasons, screenshots,
           submitter_tg_id, bot_verified, created_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?)
       `, [input.name,
         normalizeUsername(input.username),
         input.link,
@@ -647,6 +690,10 @@ export class MiniBazaarStore {
         input.contact,
         input.origin,
         input.supportsPersian ? 1 : 0,
+        input.languages,
+        input.nameAr,
+        input.descriptionAr,
+        input.nameEn,
         review.needsReview ? 1 : 0,
         JSON.stringify(review.reviewReasons),
         JSON.stringify(input.screenshots),
@@ -739,22 +786,29 @@ export class MiniBazaarStore {
 
     await this.transaction(async () => {
       const now = new Date().toISOString();
+      const languages = submission.languages || (submission.supportsPersian ? 'fa' : 'fa');
+      const supportsArabic = appLanguages(languages).includes('ar');
       await this.db.run(`
           INSERT INTO apps (
             slug, name_fa, name_en, username, link, category, short_fa,
-            description_fa, features_fa, icon_emoji, icon_color,
+            description_fa, features_fa, name_ar, short_ar, description_ar,
+            features_ar, icon_emoji, icon_color,
             monthly_users, rating, upvotes, verified, is_miniapp, featured,
             featured_until, supports_persian, origin, languages, developer,
             screenshots, owner_tg_id, bot_verified, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `, [slug,
           submission.name,
-          submission.name,
+          submission.nameEn || submission.name,
           submission.username,
           submission.link,
           submission.category,
           submission.description.slice(0, 160),
           submission.description,
+          '[]',
+          submission.nameAr || (supportsArabic ? submission.name : ''),
+          submission.descriptionAr.slice(0, 160),
+          submission.descriptionAr,
           '[]',
           '🤖',
           '#64748b',
@@ -765,9 +819,9 @@ export class MiniBazaarStore {
           linkPathSegments > 1 ? 1 : 0,
           0,
           null,
-          submission.supportsPersian ? 1 : 0,
+          appLanguages(languages).includes('fa') ? 1 : 0,
           submission.origin,
-          'fa',
+          languages,
           'توسعه‌دهنده مستقل',
           JSON.stringify(submission.screenshots),
           submission.submitterTgId,
@@ -1460,6 +1514,55 @@ export class MiniBazaarStore {
         new Date().toISOString(),
         slug,]);
     return await this.getAppOwnerView(slug);
+  }
+
+  /**
+   * Admin curation patch: localized listing text, languages and icon
+   * for a live app (e.g. adding the Arabic name/description to an app
+   * that supports Arabic). Only allowlisted columns change; username
+   * and link are immutable. Callers must re-run the hard scam scan.
+   */
+  async updateAppCuration(
+    slug: string,
+    fields: {
+      nameAr?: string;
+      shortAr?: string;
+      descriptionAr?: string;
+      featuresAr?: string[];
+      nameEn?: string;
+      descriptionEn?: string;
+      featuresFa?: string[];
+      languages?: string;
+      iconEmoji?: string;
+      iconColor?: string;
+      developer?: string;
+    },
+  ): Promise<AppRow | null> {
+    const current = await this.getApp(slug);
+    if (!current) return null;
+    const languages = fields.languages ?? current.languages;
+    await this.db.run(`
+        UPDATE apps
+        SET name_ar = ?, short_ar = ?, description_ar = ?, features_ar = ?,
+            name_en = ?, description_en = ?, features_fa = ?,
+            languages = ?, supports_persian = ?, icon_emoji = ?,
+            icon_color = ?, developer = ?, updated_at = ?
+        WHERE slug = ?
+      `, [fields.nameAr ?? current.nameAr,
+        fields.shortAr ?? current.shortAr,
+        fields.descriptionAr ?? current.descriptionAr,
+        JSON.stringify(fields.featuresAr ?? current.featuresAr),
+        fields.nameEn ?? current.nameEn,
+        fields.descriptionEn ?? current.descriptionEn,
+        JSON.stringify(fields.featuresFa ?? current.featuresFa),
+        languages,
+        appLanguages(languages).includes('fa') ? 1 : 0,
+        fields.iconEmoji ?? current.iconEmoji,
+        fields.iconColor ?? current.iconColor,
+        fields.developer ?? current.developer,
+        new Date().toISOString(),
+        slug,]);
+    return await this.getApp(slug);
   }
 
   /** Stores a flagged developer edit without touching the live listing. */

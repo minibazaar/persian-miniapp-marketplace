@@ -180,6 +180,12 @@ const HARD_PATTERNS: ScamPattern[] = [
   { code: 'guaranteed_profit', pattern: /سود\s*تضمینی/ },
   { code: 'guaranteed_profit', pattern: /سود\s*قطعی/ },
   { code: 'guaranteed_profit', pattern: /درآمد\s*تضمینی/ },
+  { code: 'seed_phrase_request', pattern: /عبارة\s*(الاسترداد|البذرة|السرية)/ },
+  { code: 'seed_phrase_request', pattern: /كلمات\s*الاسترداد/ },
+  { code: 'seed_phrase_request', pattern: /المفتاح\s*الخاص/ },
+  { code: 'fake_wallet_verification', pattern: /(تحقق|تأكيد|توثيق)\s*(من\s*)?(محفظتك|المحفظة)/ },
+  { code: 'guaranteed_profit', pattern: /(ربح|أرباح|عائد)\s*مضمون/ },
+  { code: 'fund_doubling', pattern: /(ضاعف|مضاعفة)\s*(أموالك|مالك|رصيدك)/ },
 ];
 
 /**
@@ -208,6 +214,11 @@ const SOFT_PATTERNS: ScamPattern[] = [
   { code: 'free_crypto_claim', pattern: /ارز\s*رایگان/ },
   { code: 'claim_now', pattern: /claim\s+now/i },
   { code: 'claim_now', pattern: /همین\s*حالا\s*دریافت/ },
+  { code: 'airdrop', pattern: /إيردروب|ايردروب/ },
+  { code: 'wallet_connect', pattern: /(اربط|ربط)\s*(محفظتك|المحفظة)/ },
+  { code: 'earn_claim', pattern: /(اربح|اكسب)\s*(المال|الدولار|الكريبتو)/ },
+  { code: 'risk_free_claim', pattern: /بدون\s*(مخاطر|خسارة)/ },
+  { code: 'free_crypto_claim', pattern: /عملات\s*(رقمية\s*)?مجانية/ },
 ];
 
 export interface ScamScanResult {

@@ -81,6 +81,10 @@ test('pg: submission lifecycle, approval transaction, bot verification', async (
       contact: '@tester',
       origin: 'iran',
       supportsPersian: true,
+      languages: 'fa,ar',
+      nameAr: 'بوت اختبار',
+      descriptionAr: 'تطبيق مصغر للاختبار.',
+      nameEn: 'PG Test Bot',
       screenshots: [],
       submitterTgId: 1234567890123,
     });
@@ -95,6 +99,19 @@ test('pg: submission lifecycle, approval transaction, bot verification', async (
     assert.equal(approved.submission.status, 'approved');
     assert.equal(approved.app.slug, 'new-pg-bot');
     assert.equal(approved.app.developerVerified, true);
+    assert.equal(approved.app.languages, 'fa,ar');
+    assert.equal(approved.app.nameAr, 'بوت اختبار');
+    assert.equal(approved.app.descriptionAr, 'تطبيق مصغر للاختبار.');
+    assert.equal(approved.app.supportsPersian, true);
+
+    const arabicApps = await store.listApps({ lang: 'ar' });
+    assert.ok(arabicApps.some((app) => app.slug === 'new-pg-bot'));
+    const curated = await store.updateAppCuration('new-pg-bot', {
+      shortAr: 'وصف قصير',
+      languages: 'ar,en',
+    });
+    assert.equal(curated?.shortAr, 'وصف قصير');
+    assert.equal(curated?.supportsPersian, false);
 
     const ownerView = await store.getAppOwnerView('new-pg-bot');
     assert.equal(ownerView?.ownerTgId, 1234567890123);

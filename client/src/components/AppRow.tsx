@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useI18n } from '../i18n';
 import { formatCompactUsersLocale, formatNumber, formatRatingLocale } from '../lib/format';
+import { localizedName } from '../lib/lang';
 import { resolveDeveloper } from '../lib/safety';
 import type { MarketplaceApp } from '../types';
 import { AppIcon, DeveloperBadge, GreenCheckBadge, Stars } from './AppCard';
@@ -15,7 +16,7 @@ import { WishlistButton } from './WishlistButton';
 export function AppRow({ app, rank }: { app: MarketplaceApp; rank?: number }) {
   const { locale, t, lp, categoryNameByFa } = useI18n();
   const [whyOpen, setWhyOpen] = useState(false);
-  const name = locale === 'en' ? app.nameEn || app.nameFa : app.nameFa;
+  const name = localizedName(app, locale);
   const developer = resolveDeveloper(app);
   const whyParts = [
     t('charts.whyRating', { rating: formatRatingLocale(locale, app.rating) }),
