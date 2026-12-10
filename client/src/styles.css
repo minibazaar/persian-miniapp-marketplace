@@ -152,8 +152,8 @@ img { max-width: 100%; }
 .brand-name-alt::before { content: '·'; margin-inline-end: 7px; opacity: 0.7; }
 .footer-brand .brand-name-alt { color: rgba(255, 255, 255, 0.72); }
 .brand-text small { color: var(--muted); font-size: 0.78rem; font-weight: 500; }
-.desktop-nav { display: flex; align-items: center; gap: 6px; margin-inline-start: auto; }
-.nav-link { padding: 8px 12px; border-radius: 999px; color: #3f4a5d; font-weight: 600; }
+.desktop-nav { display: flex; align-items: center; gap: 6px; margin-inline-start: auto; min-width: 0; }
+.nav-link { padding: 8px 12px; border-radius: 999px; color: #3f4a5d; font-weight: 600; white-space: nowrap; }
 .nav-link:hover { background: var(--surface-2); color: var(--teal-dark); }
 .nav-link.active { background: #e6f4f1; color: var(--teal-dark); }
 .header-cta {
@@ -1520,7 +1520,8 @@ button.pricing-card { cursor: pointer; }
 .account-avatar { border-radius: 50%; object-fit: cover; display: block; }
 .account-avatar-initial { display: grid; place-items: center; color: #fff; font-weight: 900; background: linear-gradient(135deg, var(--teal), var(--violet)); }
 .account-menu-loading { width: 38px; height: 38px; flex-shrink: 0; }
-.header-signin { padding: 9px 16px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--teal-dark); font-weight: 800; white-space: nowrap; }
+.header-signin { display: inline-flex; align-items: center; gap: 7px; padding: 9px 16px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--teal-dark); font-weight: 800; white-space: nowrap; flex-shrink: 0; }
+.header-signin-icon { flex: none; }
 .header-signin:hover { border-color: #bfe3da; background: #e9f5f2; }
 .account-dropdown { position: absolute; inset-inline-end: 0; top: calc(100% + 10px); z-index: 80; width: min(320px, calc(100vw - 32px)); padding: 8px; border: 1px solid var(--line); border-radius: 20px; background: #fff; box-shadow: var(--shadow-md); }
 .account-dropdown-head { display: flex; align-items: center; gap: 12px; padding: 10px; border-bottom: 1px solid #eee9dd; margin-bottom: 6px; }
@@ -1578,9 +1579,69 @@ button.pricing-card { cursor: pointer; }
 }
 @media (max-width: 560px) {
   .header-inner { gap: 8px; }
-  .brand { min-width: 0; }
+  /* Brand is the only flexible item: it yields width so the language
+     switcher and the sign-in/avatar control never leave the screen. */
+  .brand { flex-shrink: 1; min-width: 0; gap: 8px; }
   .brand-logo { width: 36px; height: 36px; border-radius: 12px; }
+  .brand-text { min-width: 0; overflow: hidden; }
   .brand-text strong { font-size: 1rem; }
-  .lang-option { padding: 5px 8px; font-size: 0.78rem; }
-  .header-signin { padding: 7px 10px; font-size: 0.82rem; }
+  .brand-names > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+  .lang-switcher { padding: 2px; }
+  .lang-option { padding: 5px 7px; font-size: 0.75rem; }
+  /* Sign-in collapses to a tappable icon button (label stays in the
+     aria-label); the avatar button is already icon-sized. */
+  .header-signin { width: 40px; height: 40px; padding: 0; justify-content: center; border-radius: 50%; }
+  .header-signin-label { display: none; }
+}
+@media (max-width: 420px) {
+  .header-inner { gap: 6px; }
+  .brand-logo { width: 32px; height: 32px; border-radius: 10px; }
+  .brand-text strong { font-size: 0.92rem; }
+  .lang-option { padding: 4px 5px; font-size: 0.7rem; }
+  .header-signin { width: 38px; height: 38px; }
+}
+
+/* Desktop header budget: the container caps at 1180px at every
+   viewport width, and brand + 9 nav links + switcher + CTA + sign-in
+   exceed it (English labels are widest) — that crushed the nav,
+   wrapped the tagline, and pushed sign-in off-screen. So the compact
+   header is the desktop default: brand yields width first, secondary
+   links (My apps / Promote / About) live in the footer and mobile
+   nav, and the CTA stays. */
+.header-inner { gap: 14px; }
+.brand { flex-shrink: 1; min-width: 0; }
+.brand-text { min-width: 0; overflow: hidden; }
+.brand-names > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.site-header .brand-name-alt, .site-header .brand-text small { display: none; }
+.desktop-nav { gap: 2px; }
+.nav-link { padding: 8px 8px; font-size: 0.9rem; }
+.desktop-nav .nav-link:nth-child(6),
+.desktop-nav .nav-link:nth-child(7),
+.desktop-nav .nav-link:nth-child(9) { display: none; }
+.header-cta { white-space: nowrap; flex-shrink: 0; }
+
+/* Tablets: bottom mobile nav takes over earlier so the top header
+   only carries brand + switcher + sign-in/avatar. */
+@media (max-width: 1024px) {
+  .desktop-nav { display: none; }
+  .lang-switcher { margin-inline-start: auto; }
+  .mobile-nav {
+    position: fixed;
+    inset-inline: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    z-index: 60;
+    display: grid;
+    grid-template-columns: repeat(9, minmax(0, 1fr));
+    padding: 7px;
+    border: 1px solid rgba(229,224,213,0.95);
+    border-radius: 22px;
+    background: rgba(255,255,255,0.94);
+    box-shadow: 0 18px 44px rgba(23,32,51,0.18);
+    backdrop-filter: blur(16px);
+  }
+  .mobile-nav-link { display: grid; place-items: center; align-content: center; gap: 2px; min-width: 0; min-height: 54px; padding: 5px 1px; border-radius: 16px; color: var(--muted); line-height: 1.2; }
+  .mobile-nav-link span { font-size: 1.15rem; line-height: 1; font-weight: 900; }
+  .mobile-nav-link small { max-width: 100%; font-size: clamp(0.46rem, 2.1vw, 0.56rem); line-height: 1.15; font-weight: 800; text-align: center; overflow: hidden; }
+  .mobile-nav-link.active { color: var(--teal-dark); background: #e6f4f1; }
+  .footer-bottom { padding-bottom: calc(24px + 86px + env(safe-area-inset-bottom, 0px)); }
 }

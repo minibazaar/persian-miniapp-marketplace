@@ -38,8 +38,12 @@ export function AccountMenu() {
 
   if (!user) {
     return (
-      <Link className="header-signin" to={lp('/signin')}>
-        {t('nav.signIn')}
+      <Link className="header-signin" to={lp('/signin')} aria-label={t('nav.signIn')}>
+        <svg className="header-signin-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <circle cx="12" cy="8" r="3.6" />
+          <path d="M4.5 20c1.2-3.4 4-5 7.5-5s6.3 1.6 7.5 5" />
+        </svg>
+        <span className="header-signin-label">{t('nav.signIn')}</span>
       </Link>
     );
   }
