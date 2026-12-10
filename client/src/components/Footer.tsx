@@ -95,6 +95,8 @@ export function Footer() {
           <Link to={lp('/pricing')}>{t('footer.pricing')}</Link>
           <Link to={`${lp('/rules')}#refunds`}>{t('rules.refundTitle')}</Link>
           <Link to={lp('/guides')}>{t('footer.guides')}</Link>
+          <Link to={lp('/guides/what-is-telegram-mini-app')}>{t('guides.whatis.short')}</Link>
+          <Link to={lp('/persian-mini-apps')}>{t('hub.persian.short')}</Link>
           <Link to={lp('/guides/build-mini-app')}>{t('guides.build.short')}</Link>
           <Link to={lp('/guides/stars-payments')}>{t('guides.stars.short')}</Link>
           <Link to={lp('/guides/stay-safe')}>{t('guides.safe.short')}</Link>

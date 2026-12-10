@@ -1003,6 +1003,8 @@ ${appLinks}
 <li><a href="${prefix}/trust">${esc(copy.trust)}</a></li>
 <li><a href="${prefix}/developers">${esc(copy.developers)}</a></li>
 <li><a href="${prefix}/guides">${esc(copy.guides)}</a></li>
+<li><a href="${prefix}/guides/what-is-telegram-mini-app">${esc(gt(locale, 'guides.whatis.short'))}</a></li>
+<li><a href="${prefix}/persian-mini-apps">${esc(gt(locale, 'hub.persian.short'))}</a></li>
 <li><a href="${prefix}/submit">${esc(copy.submit)}</a></li>
 </ul>`;
 }
@@ -1032,6 +1034,8 @@ ${topApps.map(appListItem).join('\n')}
 ${faq.map((item) => `<h3>${esc(item.q)}</h3>\n<p>${esc(item.a)}</p>`).join('\n')}
 <h2>راهنمای مینی‌اپ‌های تلگرام</h2>
 <ul>
+<li><a href="/guides/what-is-telegram-mini-app">مینی اپ تلگرام چیست؟ راهنمای ساده برای شروع امن</a></li>
+<li><a href="/persian-mini-apps">مینی‌اپ‌های فارسی تلگرام؛ فهرست کامل و بررسی‌شده</a></li>
 <li><a href="/guides/build-mini-app">ساخت مینی‌اپ تلگرام؛ آموزش گام‌به‌گام</a></li>
 <li><a href="/guides/stars-payments">پرداخت با استارز تلگرام؛ خرید امن و فروش</a></li>
 <li><a href="/guides/stay-safe">تشخیص مینی‌اپ کلاهبرداری تلگرام</a></li>
@@ -1453,6 +1457,8 @@ ${categories.map((cat) => `<li><a href="/category/${cat.slug}">مینی‌اپ�
 </ul>
 <h2>راهنمای مینی‌اپ‌های تلگرام</h2>
 <ul>
+<li><a href="/guides/what-is-telegram-mini-app">مینی اپ تلگرام چیست؟ راهنمای ساده برای شروع امن</a></li>
+<li><a href="/persian-mini-apps">مینی‌اپ‌های فارسی تلگرام؛ فهرست کامل و بررسی‌شده</a></li>
 <li><a href="/guides/build-mini-app">ساخت مینی‌اپ تلگرام؛ آموزش گام‌به‌گام</a></li>
 <li><a href="/guides/stars-payments">پرداخت با استارز تلگرام؛ خرید امن و فروش</a></li>
 <li><a href="/guides/stay-safe">تشخیص مینی‌اپ کلاهبرداری تلگرام</a></li>
@@ -1489,6 +1495,26 @@ ${categories.map((cat) => `<li><a href="/category/${cat.slug}">مینی‌اپ�
  * dictionaries parsed above. */
 
 const GUIDE_STRUCTURE = {
+  whatis: {
+    path: '/guides/what-is-telegram-mini-app',
+    faqCount: 6,
+    sections: [
+      { h: 's1h', paras: ['s1p1', 's1p2'] },
+      { h: 's2h', paras: ['s2p1'], list: ['s2l1', 's2l2', 's2l3', 's2l4'], ordered: true },
+      { h: 's3h', paras: ['s3p1', 's3p2'] },
+      { h: 's4h', list: ['s4l1', 's4l2', 's4l3', 's4l4', 's4l5'], ordered: true },
+      { h: 's5h', paras: ['s5p1', 's5p2'] },
+      { h: 's6h', paras: ['s6p1'], list: ['s6l1', 's6l2', 's6l3', 's6l4', 's6l5'], after: ['s6p2'] },
+    ],
+    ctaTo: '/guides/best-mini-apps',
+    ctaKey: 'guides.best.short',
+    nextLinks: [
+      { to: '/guides/best-telegram-games', labelKey: 'guides.games.short' },
+      { to: '/persian-mini-apps', labelKey: 'hub.persian.short' },
+      { to: '/guides/stay-safe', labelKey: 'guides.safe.short' },
+      { to: '/scam-check', labelKey: 'nav.scamCheck' },
+    ],
+  },
   build: {
     path: '/guides/build-mini-app',
     sections: [
@@ -1551,8 +1577,8 @@ const GUIDE_STRUCTURE = {
     ctaKey: 'footer.submitNew',
     nextLinks: [
       { to: '/guides/best-telegram-games', labelKey: 'guides.games.short' },
+      { to: '/persian-mini-apps', labelKey: 'hub.persian.short' },
       { to: '/guides/stay-safe', labelKey: 'guides.safe.short' },
-      { to: '/browse', labelKey: 'footer.discoverAll' },
       { to: '/scam-check', labelKey: 'nav.scamCheck' },
     ],
   },
@@ -1563,6 +1589,7 @@ const GUIDE_STRUCTURE = {
     ctaKey: 'guides.games.ctaButton',
     nextLinks: [
       { to: '/guides/best-mini-apps', labelKey: 'guides.best.short' },
+      { to: '/persian-mini-apps', labelKey: 'hub.persian.short' },
       { to: '/guides/stay-safe', labelKey: 'guides.safe.short' },
       { to: '/scam-check', labelKey: 'nav.scamCheck' },
     ],
@@ -1571,13 +1598,14 @@ const GUIDE_STRUCTURE = {
 
 const GUIDE_SLUGS = Object.keys(GUIDE_STRUCTURE);
 const GUIDE_FAQ_COUNT = 5;
+const guideFaqCount = (slug) => GUIDE_STRUCTURE[slug]?.faqCount || GUIDE_FAQ_COUNT;
 
 function guideFaqLd(locale, slug) {
   return {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
     inLanguage: locale,
-    mainEntity: Array.from({ length: GUIDE_FAQ_COUNT }, (_, i) => i + 1).map((n) => ({
+    mainEntity: Array.from({ length: guideFaqCount(slug) }, (_, i) => i + 1).map((n) => ({
       '@type': 'Question',
       name: gt(locale, `guides.${slug}.faq${n}Q`),
       acceptedAnswer: { '@type': 'Answer', text: gt(locale, `guides.${slug}.faq${n}A`) },
@@ -1592,7 +1620,7 @@ function guideArticleLd(locale, slug, path) {
     headline: gt(locale, `guides.${slug}.title`),
     description: gt(locale, `guides.${slug}.metaDesc`),
     inLanguage: locale,
-    datePublished: slug === 'games' ? BUILD_DATE : '2026-12-09',
+    datePublished: slug === 'games' || slug === 'whatis' ? BUILD_DATE : '2026-12-09',
     dateModified: BUILD_DATE,
     author: { '@type': 'Organization', name: locale === 'ar' ? 'ميني بازار' : locale === 'en' ? 'MiniBazaar' : 'مینی‌بازار', url: SITE },
     publisher: {
@@ -1607,7 +1635,7 @@ function guideArticleLd(locale, slug, path) {
 }
 
 function guideFaqBody(locale, slug) {
-  return `<h2>${esc(gt(locale, 'guides.common.faqTitle'))}</h2>\n${Array.from({ length: GUIDE_FAQ_COUNT }, (_, i) => i + 1)
+  return `<h2>${esc(gt(locale, 'guides.common.faqTitle'))}</h2>\n${Array.from({ length: guideFaqCount(slug) }, (_, i) => i + 1)
     .map((n) => `<h3>${esc(gt(locale, `guides.${slug}.faq${n}Q`))}</h3>\n<p>${esc(gt(locale, `guides.${slug}.faq${n}A`))}</p>`)
     .join('\n')}`;
 }
@@ -1622,7 +1650,7 @@ function guideRelatedBody(locale, currentSlug) {
 
 /* Each guide cross-links to one relevant catalog category plus the
  * scam check, so guide shells feed crawlable paths into the catalog. */
-const GUIDE_CATEGORY = { build: 'tools', stars: 'finance', safe: 'games', best: 'games', games: 'games' };
+const GUIDE_CATEGORY = { whatis: 'tools', build: 'tools', stars: 'finance', safe: 'games', best: 'games', games: 'games' };
 
 function guideCtaBody(locale, def) {
   const prefix = localePrefix(locale);
@@ -1885,6 +1913,7 @@ ${arTopApps.map((app) => appListItem(app, 'ar')).join('\n')}
 ${faqAr.map((item) => `<h3>${esc(item.q)}</h3>\n<p>${esc(item.a)}</p>`).join('\n')}
 <h2>دليل تطبيقات تيليغرام المصغّرة</h2>
 <ul>
+<li><a href="/ar/guides/what-is-telegram-mini-app">ما هي تطبيقات تيليغرام المصغّرة؟ دليل بسيط وآمن للبدء</a></li>
 <li><a href="/ar/guides/build-mini-app">إنشاء تطبيق تيليغرام مصغّر؛ دليل خطوة بخطوة</a></li>
 <li><a href="/ar/guides/stars-payments">الدفع بنجوم تيليغرام؛ الشراء الآمن والبيع</a></li>
 <li><a href="/ar/guides/stay-safe">كشف تطبيقات تيليغرام الاحتيالية</a></li>
@@ -2299,6 +2328,7 @@ ${categories.map((cat) => `<li><a href="/ar/category/${cat.slug}">تطبيقات
 </ul>
 <h2>دليل تطبيقات تيليغرام المصغّرة</h2>
 <ul>
+<li><a href="/ar/guides/what-is-telegram-mini-app">ما هي تطبيقات تيليغرام المصغّرة؟ دليل بسيط وآمن للبدء</a></li>
 <li><a href="/ar/guides/build-mini-app">إنشاء تطبيق تيليغرام مصغّر؛ دليل خطوة بخطوة</a></li>
 <li><a href="/ar/guides/stars-payments">الدفع بنجوم تيليغرام؛ الشراء الآمن والبيع</a></li>
 <li><a href="/ar/guides/stay-safe">كشف تطبيقات تيليغرام الاحتيالية</a></li>
@@ -2402,6 +2432,8 @@ ${enTopApps.map((app) => appListItem(app, 'en')).join('\n')}
 ${faqEn.map((item) => `<h3>${esc(item.q)}</h3>\n<p>${esc(item.a)}</p>`).join('\n')}
 <h2>Telegram Mini App guides</h2>
 <ul>
+<li><a href="/en/guides/what-is-telegram-mini-app">What is a Telegram Mini App? A simple, safe starter guide</a></li>
+<li><a href="/en/persian-mini-apps">Persian Telegram Mini Apps — the complete screened list</a></li>
 <li><a href="/en/guides/build-mini-app">Build a Telegram Mini App — step-by-step guide</a></li>
 <li><a href="/en/guides/stars-payments">Paying with Telegram Stars — safe buying and selling</a></li>
 <li><a href="/en/guides/stay-safe">Spotting Telegram Mini App scams</a></li>
@@ -2813,6 +2845,8 @@ ${categories.map((cat) => `<li><a href="/en/category/${cat.slug}">${esc(gt('en',
 </ul>
 <h2>Telegram Mini App guides</h2>
 <ul>
+<li><a href="/en/guides/what-is-telegram-mini-app">What is a Telegram Mini App? A simple, safe starter guide</a></li>
+<li><a href="/en/persian-mini-apps">Persian Telegram Mini Apps — the complete screened list</a></li>
 <li><a href="/en/guides/build-mini-app">Build a Telegram Mini App — step-by-step guide</a></li>
 <li><a href="/en/guides/stars-payments">Paying with Telegram Stars — safe buying and selling</a></li>
 <li><a href="/en/guides/stay-safe">Spotting Telegram Mini App scams</a></li>
@@ -2845,6 +2879,108 @@ ${categories.map((cat) => `<li><a href="/en/category/${cat.slug}">${esc(gt('en',
 }
 
 writeGuideShells('en');
+
+/* ---------------- Persian hub: /persian-mini-apps ----------------
+ * Landing page listing every catalog app with Persian support,
+ * grouped by category. Indexed in fa + en; the ar shell exists for
+ * direct links but is noindex until an Arabic hub is warranted. */
+function writePersianHubShell(locale) {
+  const prefix = localePrefix(locale);
+  const brand = locale === 'ar' ? 'ميني بازار' : locale === 'en' ? 'MiniBazaar' : 'مینی‌بازار';
+  const homePath = locale === 'fa' ? '/' : `/${locale}/`;
+  const path = `${prefix}/persian-mini-apps`;
+  const persianApps = rankedApps('fa');
+  const top = persianApps.slice(0, 10);
+  const countLabel = locale === 'fa' ? faNumber(persianApps.length) : String(persianApps.length);
+  const countLine = gt(locale, 'hub.persian.countLine').replace('{count}', countLabel);
+  const byCategory = categories
+    .map((cat) => {
+      const list = persianApps.filter((app) => app.category === cat.name);
+      if (!list.length) return '';
+      const catName = locale === 'ar' ? AR_CATEGORY[cat.slug]?.name || cat.name : locale === 'en' ? gt('en', `cat.${cat.slug}.name`) : cat.name;
+      return `<h3><a href="${prefix}/category/${cat.slug}">${esc(catName)}</a> (${list.length})</h3>\n<ol>\n${list.map((app) => bestListItem(app, locale)).join('\n')}\n</ol>`;
+    })
+    .filter(Boolean)
+    .join('\n');
+  const faqLd = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    inLanguage: locale,
+    mainEntity: [1, 2, 3, 4, 5].map((n) => ({
+      '@type': 'Question',
+      name: gt(locale, `hub.persian.faq${n}Q`),
+      acceptedAnswer: { '@type': 'Answer', text: gt(locale, `hub.persian.faq${n}A`) },
+    })),
+  };
+  const faqBody = `<h2>${esc(gt(locale, 'guides.common.faqTitle'))}</h2>\n${[1, 2, 3, 4, 5]
+    .map((n) => `<h3>${esc(gt(locale, `hub.persian.faq${n}Q`))}</h3>\n<p>${esc(gt(locale, `hub.persian.faq${n}A`))}</p>`)
+    .join('\n')}`;
+  const relatedBody = `<h2>${esc(gt(locale, 'guides.common.relatedTitle'))}</h2>\n<ul>\n${GUIDE_SLUGS.map(
+    (slug) => `<li><a href="${prefix}${GUIDE_STRUCTURE[slug].path}">${esc(gt(locale, `guides.${slug}.title`))}</a></li>`,
+  ).join('\n')}\n</ul>`;
+  const body = `
+${breadcrumbNav(
+  [
+    { name: brand, path: homePath },
+    { name: gt(locale, 'hub.persian.short'), path },
+  ],
+  locale,
+)}
+<h1>${esc(gt(locale, 'hub.persian.title'))}</h1>
+<p>${esc(gt(locale, 'hub.persian.subtitle'))}</p>
+<p>${esc(gt(locale, 'hub.persian.intro1'))}</p>
+<p>${esc(gt(locale, 'hub.persian.intro2'))}</p>
+<p>${esc(countLine)}</p>
+<h2>${esc(gt(locale, 'hub.persian.methodTitle'))}</h2>
+<p>${esc(gt(locale, 'hub.persian.methodP'))}</p>
+<h2>${esc(gt(locale, 'hub.persian.topTitle'))}</h2>
+<ol>
+${top.map((app) => bestListItem(app, locale)).join('\n')}
+</ol>
+<h2>${esc(gt(locale, 'hub.persian.byCategoryTitle'))}</h2>
+${byCategory}
+<h2>${esc(gt(locale, 'hub.persian.chooseTitle'))}</h2>
+<p>${esc(gt(locale, 'hub.persian.chooseP'))}</p>
+${faqBody}
+${relatedBody}
+<h2>${esc(gt(locale, 'hub.persian.ctaTitle'))}</h2>
+<p>${esc(gt(locale, 'hub.persian.ctaText'))}</p>
+<p><a href="${prefix}/submit">${esc(gt(locale, 'footer.submitNew'))}</a> · <a href="${prefix}/guides/best-mini-apps">${esc(gt(locale, 'guides.best.short'))}</a> · <a href="${prefix}/guides/best-telegram-games">${esc(gt(locale, 'guides.games.short'))}</a> · <a href="${prefix}/scam-check">${esc(gt(locale, 'nav.scamCheck'))}</a> · <a href="${prefix}/category/games">${locale === 'ar' ? 'تطبيقات الألعاب المصغّرة' : locale === 'en' ? 'Games Mini Apps' : 'مینی‌اپ‌های بازی تلگرام'}</a> · <a href="${prefix}/charts">${locale === 'ar' ? 'جداول أفضل التطبيقات المصغّرة' : locale === 'en' ? 'Top Mini Apps charts' : 'جدول برترین مینی‌اپ‌ها'}</a> · <a href="${prefix}/trust">${locale === 'ar' ? 'كيف يفحص ميني بازار التطبيقات؟' : locale === 'en' ? 'How MiniBazaar screens apps' : 'مینی‌بازار چطور اپ‌ها را بررسی می‌کند؟'}</a></p>`;
+  writeShell(
+    path,
+    buildShell({
+      path,
+      locale,
+      title: gt(locale, 'hub.persian.metaTitle'),
+      description: gt(locale, 'hub.persian.metaDesc'),
+      body,
+      hreflangLocales: ['fa', 'en'],
+      robots: locale === 'ar' ? 'noindex,follow' : undefined,
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: gt(locale, 'hub.persian.title'),
+          description: gt(locale, 'hub.persian.metaDesc'),
+          url: `${SITE}${path}`,
+          inLanguage: locale,
+          isPartOf: { '@type': 'WebSite', name: brand, url: SITE },
+        },
+        itemList(gt(locale, 'hub.persian.topTitle'), top, path, locale),
+        faqLd,
+        breadcrumbs([
+          { name: brand, path: homePath },
+          { name: gt(locale, 'hub.persian.short'), path },
+        ]),
+      ],
+    }),
+  );
+}
+
+writePersianHubShell('fa');
+writePersianHubShell('ar');
+writePersianHubShell('en');
+
 
 writeShell(
   '/en/my-apps',
@@ -3636,7 +3772,9 @@ function sitemapUrl({ path, lastmod, changefreq, priority, images = [] }) {
     ? appHreflang(sitemapApp)
     : sitemapDev
       ? ['fa', 'ar', 'en'].filter((loc) => sitemapDev.appSlugs.some((slug) => appBySlug.get(slug) && appSupports(appBySlug.get(slug), loc)))
-      : ['fa', 'ar', 'en'];
+      : faPath === '/persian-mini-apps'
+        ? ['fa', 'en']
+        : ['fa', 'ar', 'en'];
   const altUrls = { fa: faUrl, ar: arUrl, en: enUrl };
   const alternates =
     altLocales.map((loc) => `\n    <xhtml:link rel="alternate" hreflang="${loc}" href="${altUrls[loc]}"/>`).join('') +
@@ -3688,6 +3826,7 @@ const sitemapEntries = [
     changefreq: 'weekly',
     priority: '0.8',
   })),
+  { path: '/persian-mini-apps', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.9' },
   { path: '/ar/', lastmod: BUILD_DATE, changefreq: 'daily', priority: '1.0' },
   { path: '/ar/browse', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.9' },
   { path: '/ar/charts', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.8' },
@@ -3774,6 +3913,7 @@ const sitemapEntries = [
     changefreq: 'weekly',
     priority: '0.8',
   })),
+  { path: '/en/persian-mini-apps', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.9' },
 ];
 
 /* Private/account routes never enter the sitemap, even if a future

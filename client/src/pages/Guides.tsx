@@ -5,16 +5,17 @@ import { ErrorState, LoadingState } from '../components/States';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/fa';
 import { fetchApps, fetchCategories } from '../lib/api';
-import { filterAppsByLang } from '../lib/lang';
+import { appSupportsLang, filterAppsByLang } from '../lib/lang';
 import type { CategorySummary, MarketplaceApp } from '../types';
 
-type GuideSlug = 'build' | 'stars' | 'safe' | 'best' | 'games';
+type GuideSlug = 'whatis' | 'build' | 'stars' | 'safe' | 'best' | 'games';
 
 interface GuideSection {
   h: string;
   paras?: string[];
   list?: string[];
   ordered?: boolean;
+  after?: string[];
 }
 
 interface GuideDef {
@@ -28,6 +29,27 @@ interface GuideDef {
 }
 
 const GUIDE_DEFS: GuideDef[] = [
+  {
+    slug: 'whatis',
+    path: '/guides/what-is-telegram-mini-app',
+    sections: [
+      { h: 's1h', paras: ['s1p1', 's1p2'] },
+      { h: 's2h', paras: ['s2p1'], list: ['s2l1', 's2l2', 's2l3', 's2l4'], ordered: true },
+      { h: 's3h', paras: ['s3p1', 's3p2'] },
+      { h: 's4h', list: ['s4l1', 's4l2', 's4l3', 's4l4', 's4l5'], ordered: true },
+      { h: 's5h', paras: ['s5p1', 's5p2'] },
+      { h: 's6h', paras: ['s6p1'], list: ['s6l1', 's6l2', 's6l3', 's6l4', 's6l5'], after: ['s6p2'] },
+    ],
+    faqCount: 6,
+    ctaTo: '/guides/best-mini-apps',
+    ctaKey: 'guides.best.short',
+    nextLinks: [
+      { to: '/guides/best-telegram-games', labelKey: 'guides.games.short' },
+      { to: '/persian-mini-apps', labelKey: 'hub.persian.short' },
+      { to: '/guides/stay-safe', labelKey: 'guides.safe.short' },
+      { to: '/scam-check', labelKey: 'nav.scamCheck' },
+    ],
+  },
   {
     slug: 'build',
     path: '/guides/build-mini-app',
@@ -100,8 +122,8 @@ const BEST_DEF: GuideDef = {
   ctaKey: 'footer.submitNew',
   nextLinks: [
     { to: '/guides/best-telegram-games', labelKey: 'guides.games.short' },
+    { to: '/persian-mini-apps', labelKey: 'hub.persian.short' },
     { to: '/guides/stay-safe', labelKey: 'guides.safe.short' },
-    { to: '/browse', labelKey: 'footer.discoverAll' },
     { to: '/scam-check', labelKey: 'nav.scamCheck' },
   ],
 };
@@ -115,6 +137,7 @@ const GAMES_DEF: GuideDef = {
   ctaKey: 'guides.games.ctaButton',
   nextLinks: [
     { to: '/guides/best-mini-apps', labelKey: 'guides.best.short' },
+    { to: '/persian-mini-apps', labelKey: 'hub.persian.short' },
     { to: '/guides/stay-safe', labelKey: 'guides.safe.short' },
     { to: '/scam-check', labelKey: 'nav.scamCheck' },
   ],
@@ -200,7 +223,7 @@ function GuideCta({ def }: { def: GuideDef }) {
   );
 }
 
-export function GuideArticlePage({ slug }: { slug: 'build' | 'stars' | 'safe' }) {
+export function GuideArticlePage({ slug }: { slug: 'whatis' | 'build' | 'stars' | 'safe' }) {
   const { t } = useI18n();
   const def = GUIDE_DEFS.find((guide) => guide.slug === slug) as GuideDef;
   usePageMeta(gk(slug, 'metaTitle'), gk(slug, 'metaDesc'));
@@ -236,6 +259,9 @@ export function GuideArticlePage({ slug }: { slug: 'build' | 'stars' | 'safe' })
                   ))}
                 </ul>
               ))}
+            {section.after?.map((para) => (
+              <p key={para}>{t(gk(slug, para))}</p>
+            ))}
             {slug === 'build' && section.h === 's1h' && <p>{t(gk(slug, 's1p2'))}</p>}
             {slug === 'build' && section.h === 's2h' && <p>{t(gk(slug, 's2p2'))}</p>}
             {slug === 'stars' && section.h === 's5h' && <p>{t(gk(slug, 's5p1'))}</p>}
@@ -274,6 +300,12 @@ export function GuidesIndexPage() {
             <span>{t('guides.index.cardCta')}</span>
           </Link>
         ))}
+        <Link className="guide-card" to={lp('/persian-mini-apps')}>
+          <span className="section-kicker">{t('hub.persian.kicker')}</span>
+          <strong>{t('hub.persian.title')}</strong>
+          <p>{t('hub.persian.subtitle')}</p>
+          <span>{t('guides.index.cardCta')}</span>
+        </Link>
       </div>
     </main>
   );
@@ -511,6 +543,173 @@ export function GamesGuidePage() {
       <GuideFaq slug="games" count={GAMES_DEF.faqCount} />
       <RelatedGuides current="games" />
       <GuideCta def={GAMES_DEF} />
+    </main>
+  );
+}
+
+/* Persian-language hub: every catalog app with Persian support,
+ * grouped by category. The listing always targets Persian apps,
+ * whatever the UI language (fa + en are the indexed versions). */
+export function PersianHubPage() {
+  const { t, lp, locale, categoryName, errorMessage } = useI18n();
+  usePageMeta('hub.persian.metaTitle', 'hub.persian.metaDesc');
+  const [apps, setApps] = useState<MarketplaceApp[]>([]);
+  const [categories, setCategories] = useState<CategorySummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError('');
+    Promise.all([fetchApps({ sort: 'top' }), fetchCategories(false)])
+      .then(([appRows, categoryRows]) => {
+        if (cancelled) return;
+        setApps(appRows);
+        setCategories(categoryRows);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(errorMessage(err, 'home.loadError'));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reloadKey]);
+
+  const persianApps = useMemo(
+    () => apps.filter((app) => appSupportsLang(app, 'fa')).sort((a, b) => rankScore(b) - rankScore(a)),
+    [apps],
+  );
+  const topPersian = persianApps.slice(0, 8);
+  const countLabel = persianApps.length.toLocaleString(locale === 'fa' ? 'fa-IR' : 'en-US');
+
+  return (
+    <main className="container page-main guide-page">
+      <nav className="guide-breadcrumb" aria-label={t('guides.common.breadcrumbGuides')}>
+        <Link to={lp('/')}>{t('brand.name')}</Link>
+        <span aria-hidden="true"> › </span>
+        <span aria-current="page">{t('hub.persian.short')}</span>
+      </nav>
+      <div className="page-heading narrow">
+        <span className="section-kicker">{t('hub.persian.kicker')}</span>
+        <h1>{t('hub.persian.title')}</h1>
+        <p>{t('hub.persian.subtitle')}</p>
+      </div>
+
+      <article className="guide-article">
+        <p>{t('hub.persian.intro1')}</p>
+        <p>{t('hub.persian.intro2')}</p>
+        {!loading && !error && <p>{t('hub.persian.countLine', { count: countLabel })}</p>}
+        <section className="guide-section" aria-labelledby="hub-method-title">
+          <h2 id="hub-method-title">{t('hub.persian.methodTitle')}</h2>
+          <p>{t('hub.persian.methodP')}</p>
+        </section>
+      </article>
+
+      {loading && <LoadingState message={t('home.loading')} />}
+      {!loading && error && <ErrorState message={error} onRetry={() => setReloadKey((key) => key + 1)} />}
+
+      {!loading && !error && (
+        <>
+          <section className="section-block" aria-labelledby="hub-top-title">
+            <div className="section-heading">
+              <div>
+                <span className="section-kicker">{t('hub.persian.kicker')}</span>
+                <h2 id="hub-top-title">{t('hub.persian.topTitle')}</h2>
+              </div>
+            </div>
+            <div className="app-grid">
+              {topPersian.map((app) => (
+                <div className="guide-rank-wrap" key={app.id}>
+                  {isPaid(app) && <span className="paid-chip">{t('guides.common.paidLabel')}</span>}
+                  <AppCard app={app} featured={isPaid(app)} />
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="section-block" aria-labelledby="hub-by-category-title">
+            <div className="section-heading">
+              <div>
+                <span className="section-kicker">{t('hub.persian.kicker')}</span>
+                <h2 id="hub-by-category-title">{t('hub.persian.byCategoryTitle')}</h2>
+              </div>
+            </div>
+            {categories.map((category) => {
+              const list = persianApps.filter((app) => app.category === category.name);
+              if (!list.length) return null;
+              return (
+                <div className="guide-category-block" key={category.slug}>
+                  <h3>
+                    <Link to={lp(`/category/${category.slug}`)}>{categoryName(category.slug, category.name)}</Link>
+                  </h3>
+                  <div className="app-grid">
+                    {list.map((app) => (
+                      <div className="guide-rank-wrap" key={app.id}>
+                        {isPaid(app) && <span className="paid-chip">{t('guides.common.paidLabel')}</span>}
+                        <AppCard app={app} featured={isPaid(app)} />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+        </>
+      )}
+
+      <article className="guide-article">
+        <section className="guide-section" aria-labelledby="hub-choose-title">
+          <h2 id="hub-choose-title">{t('hub.persian.chooseTitle')}</h2>
+          <p>{t('hub.persian.chooseP')}</p>
+        </section>
+      </article>
+
+      <section className="guide-section seo-faq" aria-labelledby="hub-faq">
+        <h2 id="hub-faq">{t('guides.common.faqTitle')}</h2>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <details className="faq-item" key={n}>
+            <summary>{t(`hub.persian.faq${n}Q` as MessageKey)}</summary>
+            <p>{t(`hub.persian.faq${n}A` as MessageKey)}</p>
+          </details>
+        ))}
+      </section>
+
+      <section className="guide-section" aria-labelledby="hub-related-title">
+        <h2 id="hub-related-title">{t('guides.common.relatedTitle')}</h2>
+        <div className="guide-cards">
+          {ALL_GUIDES.map((guide) => (
+            <Link className="guide-card" key={guide.slug} to={lp(guide.path)}>
+              <strong>{t(gk(guide.slug, 'short'))}</strong>
+              <span>{t('guides.index.cardCta')}</span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      <section className="audit-hero-card audit-final-cta guide-cta">
+        <h2>{t('hub.persian.ctaTitle')}</h2>
+        <p>{t('hub.persian.ctaText')}</p>
+        <div className="guide-cta-actions">
+          <Link className="button button-primary" to={lp('/submit')}>
+            {t('footer.submitNew')}
+          </Link>
+          <Link className="button button-secondary" to={lp('/guides/best-mini-apps')}>
+            {t('guides.best.short')}
+          </Link>
+          <Link className="button button-secondary" to={lp('/guides/best-telegram-games')}>
+            {t('guides.games.short')}
+          </Link>
+          <Link className="button button-secondary" to={lp('/scam-check')}>
+            {t('nav.scamCheck')}
+          </Link>
+        </div>
+      </section>
     </main>
   );
 }

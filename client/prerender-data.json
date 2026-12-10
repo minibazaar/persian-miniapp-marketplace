@@ -110,7 +110,7 @@
         "level": "safe",
         "status": "verified",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:24:52.222Z"
+        "checkedAt": "2026-12-10T20:19:19.617Z"
       },
       "createdAt": "2026-12-05T10:00:00.000Z",
       "updatedAt": "2026-12-10T15:15:00.639Z"
@@ -222,7 +222,7 @@
         "level": "safe",
         "status": "verified",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:24:55.116Z"
+        "checkedAt": "2026-12-10T20:19:24.927Z"
       },
       "createdAt": "2026-12-04T10:00:00.000Z",
       "updatedAt": "2026-12-10T15:15:04.592Z"
@@ -331,7 +331,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:24:57.912Z"
+        "checkedAt": "2026-12-10T20:19:30.258Z"
       },
       "createdAt": "2026-12-06T09:00:00.000Z",
       "updatedAt": "2026-12-10T15:14:56.823Z"
@@ -433,7 +433,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:25:00.782Z"
+        "checkedAt": "2026-12-10T20:19:35.551Z"
       },
       "createdAt": "2026-10-12T09:00:00.000Z",
       "updatedAt": "2026-10-12T09:00:00.000Z"
@@ -535,7 +535,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:25:03.461Z"
+        "checkedAt": "2026-12-10T20:19:41.047Z"
       },
       "createdAt": "2026-10-22T09:00:00.000Z",
       "updatedAt": "2026-10-22T09:00:00.000Z"
@@ -639,7 +639,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:25:06.322Z"
+        "checkedAt": "2026-12-10T20:19:46.320Z"
       },
       "createdAt": "2026-11-24T09:00:00.000Z",
       "updatedAt": "2026-11-24T09:00:00.000Z"
@@ -743,7 +743,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:25:09.212Z"
+        "checkedAt": "2026-12-10T20:19:51.536Z"
       },
       "createdAt": "2026-11-18T09:00:00.000Z",
       "updatedAt": "2026-12-10T15:15:08.490Z"
@@ -845,7 +845,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:25:12.109Z"
+        "checkedAt": "2026-12-10T20:19:56.831Z"
       },
       "createdAt": "2026-10-28T09:00:00.000Z",
       "updatedAt": "2026-10-28T09:00:00.000Z"
@@ -947,7 +947,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:25:14.904Z"
+        "checkedAt": "2026-12-10T20:20:02.024Z"
       },
       "createdAt": "2026-10-15T09:00:00.000Z",
       "updatedAt": "2026-10-15T09:00:00.000Z"
@@ -1051,7 +1051,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:25:17.866Z"
+        "checkedAt": "2026-12-10T20:20:07.423Z"
       },
       "createdAt": "2026-11-20T09:00:00.000Z",
       "updatedAt": "2026-11-20T09:00:00.000Z"
@@ -1155,7 +1155,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:25:20.716Z"
+        "checkedAt": "2026-12-10T20:20:12.747Z"
       },
       "createdAt": "2026-12-06T10:00:00.000Z",
       "updatedAt": "2026-12-10T15:14:41.818Z"
@@ -1259,7 +1259,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:25:23.552Z"
+        "checkedAt": "2026-12-10T20:20:18.022Z"
       },
       "createdAt": "2026-11-21T09:00:00.000Z",
       "updatedAt": "2026-11-21T09:00:00.000Z"
@@ -1361,7 +1361,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:25:26.409Z"
+        "checkedAt": "2026-12-10T20:20:23.516Z"
       },
       "createdAt": "2026-10-20T09:00:00.000Z",
       "updatedAt": "2026-10-20T09:00:00.000Z"
@@ -1463,7 +1463,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:25:29.026Z"
+        "checkedAt": "2026-12-10T20:20:28.512Z"
       },
       "createdAt": "2026-10-25T09:00:00.000Z",
       "updatedAt": "2026-10-25T09:00:00.000Z"
@@ -1567,7 +1567,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:25:31.810Z"
+        "checkedAt": "2026-12-10T20:20:33.817Z"
       },
       "createdAt": "2026-12-06T13:00:00.000Z",
       "updatedAt": "2026-12-10T15:14:53.102Z"
@@ -1671,7 +1671,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:25:34.639Z"
+        "checkedAt": "2026-12-10T20:20:39.244Z"
       },
       "createdAt": "2026-11-22T09:00:00.000Z",
       "updatedAt": "2026-11-22T09:00:00.000Z"
@@ -1780,7 +1780,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:25:37.411Z"
+        "checkedAt": "2026-12-10T20:20:44.602Z"
       },
       "createdAt": "2026-12-06T11:00:00.000Z",
       "updatedAt": "2026-12-10T15:14:45.662Z"
@@ -1882,7 +1882,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:25:40.368Z"
+        "checkedAt": "2026-12-10T20:20:49.802Z"
       },
       "createdAt": "2026-11-05T09:00:00.000Z",
       "updatedAt": "2026-11-05T09:00:00.000Z"
@@ -1986,7 +1986,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:25:43.097Z"
+        "checkedAt": "2026-12-10T20:20:55.113Z"
       },
       "createdAt": "2026-11-23T09:00:00.000Z",
       "updatedAt": "2026-12-10T15:15:12.212Z"
@@ -2090,7 +2090,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:25:46.048Z"
+        "checkedAt": "2026-12-10T20:21:00.533Z"
       },
       "createdAt": "2026-12-06T12:00:00.000Z",
       "updatedAt": "2026-12-10T15:14:49.383Z"
@@ -2192,7 +2192,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:25:48.897Z"
+        "checkedAt": "2026-12-10T20:21:05.739Z"
       },
       "createdAt": "2026-11-02T09:00:00.000Z",
       "updatedAt": "2026-12-10T15:15:15.978Z"
@@ -2296,7 +2296,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:25:51.607Z"
+        "checkedAt": "2026-12-10T20:21:11.007Z"
       },
       "createdAt": "2026-11-25T09:00:00.000Z",
       "updatedAt": "2026-11-25T09:00:00.000Z"
@@ -2398,7 +2398,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:25:54.390Z"
+        "checkedAt": "2026-12-10T20:21:16.128Z"
       },
       "createdAt": "2026-10-18T09:00:00.000Z",
       "updatedAt": "2026-10-18T09:00:00.000Z"
@@ -2495,10 +2495,331 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:25:57.365Z"
+        "checkedAt": "2026-12-10T20:21:21.670Z"
       },
       "createdAt": "2026-12-10T15:13:37.894Z",
       "updatedAt": "2026-12-10T15:13:43.566Z"
+    },
+    {
+      "slug": "limzorobot",
+      "nameFa": "لیمزو — مدیریت گروه",
+      "nameAr": "ليمزو — إدارة المجموعات",
+      "shortAr": "إدارة مجموعات تيليغرام وتحليلاتها بواجهة عربية وفارسية.",
+      "descriptionAr": "تطبيق مصغّر لإدارة مجموعات تيليغرام وتحليلاتها بواجهة عربية وفارسية: إشراف على المجموعة وإحصاءات نشاط وأدوات لإدارة الأعضاء بأربع عشرة لغة.",
+      "featuresAr": [
+        "إشراف على المجموعات",
+        "إحصاءات نشاط الأعضاء",
+        "أدوات إدارة الأعضاء",
+        "١٤ لغة للواجهة"
+      ],
+      "nameEn": "Limzo",
+      "shortFa": "مینی‌اپ مدیریت و آمار گروه تلگرام با رابط فارسی و عربی: نظارت بر گروه، آمار فعالیت و ابزارهای مدیریت اعضا در چهارده زبان.",
+      "descriptionFa": "مینی‌اپ مدیریت و آمار گروه تلگرام با رابط فارسی و عربی: نظارت بر گروه، آمار فعالیت و ابزارهای مدیریت اعضا در چهارده زبان.",
+      "descriptionEn": "Limzo is a Telegram mini app for sending anonymous messages and receiving honest feedback through your personal link. Share your link, collect anonymous notes and reply from inside Telegram. Available in English, Arabic, Persian and many more languages.",
+      "featuresFa": [
+        "نظارت بر گروه‌ها",
+        "آمار فعالیت اعضا",
+        "ابزار مدیریت اعضا",
+        "۱۴ زبان رابط کاربری"
+      ],
+      "category": "ابزار مدیریت",
+      "iconEmoji": "🛡️",
+      "iconColor": "#7c3aed",
+      "iconUrl": "",
+      "link": "https://t.me/LimzoRobot",
+      "username": "limzorobot",
+      "developer": "Limzo",
+      "developerSlug": "limzo",
+      "developerTelegram": "",
+      "developerWebsite": "",
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "supportsPersian": true,
+      "languages": "ar,fa,en,ru,es,id,pt,tr,it,hi,vi,am,ms,uk",
+      "monthlyUsers": 0,
+      "upvotes": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "origin": "global",
+      "price": null,
+      "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "scamCheck": {
+        "score": 30,
+        "level": "low",
+        "status": "warning",
+        "reportCount": 0,
+        "checkedAt": "2026-12-10T20:21:26.982Z"
+      },
+      "createdAt": "2026-12-10T14:43:29.803Z",
+      "updatedAt": "2026-12-10T15:15:42.788Z"
+    },
+    {
+      "slug": "global-prayer-bot",
+      "nameFa": "مواقيت الصلاة العالمية",
+      "nameAr": "مواقيت الصلاة العالمية",
+      "shortAr": "مواقيت الصلاة اليومية واتجاه القبلة والتاريخ الهجري لأي مدينة.",
+      "descriptionAr": "بوت مواقيت الصلاة لأي مدينة في العالم: يعرض مواقيت الصلاة اليومية واتجاه القبلة والتاريخ الهجري، ومع تطبيق مصغّر للإعدادات تختار المدينة وطريقة الحساب. الواجهة بالعربية.",
+      "featuresAr": [
+        "مواقيت الصلاة اليومية حسب المدينة",
+        "اتجاه القبلة",
+        "التاريخ الهجري",
+        "تطبيق مصغّر للإعدادات"
+      ],
+      "nameEn": "Global Prayer Times",
+      "shortFa": "ربات مواقيت نماز برای هر شهر جهان: زمان‌های نماز روزانه، جهت قبله و تاریخ هجری را نشان می‌دهد و با یک مینی‌اپ تنظیمات، شهر و روش محاسبه را انتخاب می‌کنید. رابط ",
+      "descriptionFa": "ربات مواقيت نماز برای هر شهر جهان: زمان‌های نماز روزانه، جهت قبله و تاریخ هجری را نشان می‌دهد و با یک مینی‌اپ تنظیمات، شهر و روش محاسبه را انتخاب می‌کنید. رابط کاربری عربی دارد.",
+      "descriptionEn": "Global Prayer Times is a Telegram mini app that shows accurate daily prayer times for your city, with reminders for each prayer and a qibla direction helper. It supports many languages including English and Arabic, and works for locations worldwide. A reliable daily companion for Muslim users on Telegram.",
+      "featuresFa": [
+        "زمان‌های نماز روزانه بر اساس شهر",
+        "جهت قبله",
+        "تاریخ هجری",
+        "مینی‌اپ تنظیمات"
+      ],
+      "category": "دستیار",
+      "iconEmoji": "🕌",
+      "iconColor": "#0f766e",
+      "iconUrl": "",
+      "link": "https://t.me/global_prayer_bot",
+      "username": "global_prayer_bot",
+      "developer": "توسعه‌دهنده مستقل",
+      "developerSlug": "tvsah-dhndh-mstghl",
+      "developerTelegram": "",
+      "developerWebsite": "",
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "supportsPersian": false,
+      "languages": "ar,en,tr,es,fr,ru,uz,tt",
+      "monthlyUsers": 0,
+      "upvotes": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "origin": "global",
+      "price": null,
+      "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "scamCheck": {
+        "score": 30,
+        "level": "low",
+        "status": "warning",
+        "reportCount": 0,
+        "checkedAt": "2026-12-10T20:21:32.338Z"
+      },
+      "createdAt": "2026-12-10T14:42:31.664Z",
+      "updatedAt": "2026-12-10T15:15:19.725Z"
+    },
+    {
+      "slug": "alfurqanrobot",
+      "nameFa": "بوت القرآن الكريم",
+      "nameAr": "بوت القرآن الكريم",
+      "shortAr": "آيات القرآن بالنص العربي مع الترجمة والتفسير والتلاوة الصوتية.",
+      "descriptionAr": "بوت القرآن الكريم: يرسل أي آية برقم السورة والآية بالنص العربي مع الترجمة والتفسير والتلاوة الصوتية. يدعم أيضًا جدولة إرسال الآيات يوميًا، وهو مشروع مفتوح المصدر.",
+      "featuresAr": [
+        "جلب الآية برقم السورة والآية",
+        "ترجمات متعددة وتفسير",
+        "تلاوة صوتية",
+        "جدولة يومية للآيات"
+      ],
+      "nameEn": "The Quran Bot",
+      "shortFa": "ربات قرآن کریم: هر آیه را با شماره سوره و آیه به متن عربی همراه با ترجمه و تفسیر و تلاوت صوتی می‌فرستد. امکان برنامه‌ریزی ارسال روزانه آیات هم دارد و پروژه‌ای م",
+      "descriptionFa": "ربات قرآن کریم: هر آیه را با شماره سوره و آیه به متن عربی همراه با ترجمه و تفسیر و تلاوت صوتی می‌فرستد. امکان برنامه‌ریزی ارسال روزانه آیات هم دارد و پروژه‌ای متن‌باز است.",
+      "descriptionEn": "The Quran Bot sends any Quran verse by surah and ayah number with Arabic text, translation, tafsir and audio recitation, and can schedule daily verses. It is an open-source project and one of the most used Quran bots on Telegram, with English and Arabic support.",
+      "featuresFa": [
+        "دریافت آیه با شماره سوره و آیه",
+        "ترجمه‌های متعدد و تفسیر",
+        "تلاوت صوتی",
+        "برنامه‌ریزی روزانه آیات"
+      ],
+      "category": "آموزش",
+      "iconEmoji": "📖",
+      "iconColor": "#166534",
+      "iconUrl": "",
+      "link": "https://t.me/AlFurqanRobot",
+      "username": "alfurqanrobot",
+      "developer": "The Quran Project",
+      "developerSlug": "the-quran-project",
+      "developerTelegram": "",
+      "developerWebsite": "",
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "supportsPersian": false,
+      "languages": "ar,en",
+      "monthlyUsers": 0,
+      "upvotes": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "origin": "global",
+      "price": null,
+      "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "scamCheck": {
+        "score": 30,
+        "level": "low",
+        "status": "warning",
+        "reportCount": 0,
+        "checkedAt": "2026-12-10T20:21:37.756Z"
+      },
+      "createdAt": "2026-12-10T14:42:41.475Z",
+      "updatedAt": "2026-12-10T15:15:23.644Z"
     },
     {
       "slug": "binance-moonbix-bot",
@@ -2592,7 +2913,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:26:00.224Z"
+        "checkedAt": "2026-12-10T20:21:43.262Z"
       },
       "createdAt": "2026-12-10T15:13:46.970Z",
       "updatedAt": "2026-12-10T15:13:52.678Z"
@@ -2699,117 +3020,10 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:26:03.013Z"
+        "checkedAt": "2026-12-10T20:21:48.824Z"
       },
       "createdAt": "2026-12-10T14:43:00.620Z",
       "updatedAt": "2026-12-10T15:15:31.234Z"
-    },
-    {
-      "slug": "limzorobot",
-      "nameFa": "لیمزو — مدیریت گروه",
-      "nameAr": "ليمزو — إدارة المجموعات",
-      "shortAr": "إدارة مجموعات تيليغرام وتحليلاتها بواجهة عربية وفارسية.",
-      "descriptionAr": "تطبيق مصغّر لإدارة مجموعات تيليغرام وتحليلاتها بواجهة عربية وفارسية: إشراف على المجموعة وإحصاءات نشاط وأدوات لإدارة الأعضاء بأربع عشرة لغة.",
-      "featuresAr": [
-        "إشراف على المجموعات",
-        "إحصاءات نشاط الأعضاء",
-        "أدوات إدارة الأعضاء",
-        "١٤ لغة للواجهة"
-      ],
-      "nameEn": "Limzo",
-      "shortFa": "مینی‌اپ مدیریت و آمار گروه تلگرام با رابط فارسی و عربی: نظارت بر گروه، آمار فعالیت و ابزارهای مدیریت اعضا در چهارده زبان.",
-      "descriptionFa": "مینی‌اپ مدیریت و آمار گروه تلگرام با رابط فارسی و عربی: نظارت بر گروه، آمار فعالیت و ابزارهای مدیریت اعضا در چهارده زبان.",
-      "descriptionEn": "Limzo is a Telegram mini app for sending anonymous messages and receiving honest feedback through your personal link. Share your link, collect anonymous notes and reply from inside Telegram. Available in English, Arabic, Persian and many more languages.",
-      "featuresFa": [
-        "نظارت بر گروه‌ها",
-        "آمار فعالیت اعضا",
-        "ابزار مدیریت اعضا",
-        "۱۴ زبان رابط کاربری"
-      ],
-      "category": "ابزار مدیریت",
-      "iconEmoji": "🛡️",
-      "iconColor": "#7c3aed",
-      "iconUrl": "",
-      "link": "https://t.me/LimzoRobot",
-      "username": "limzorobot",
-      "developer": "Limzo",
-      "developerSlug": "limzo",
-      "developerTelegram": "",
-      "developerWebsite": "",
-      "verified": false,
-      "verifiedUntil": null,
-      "isMiniApp": false,
-      "supportsPersian": true,
-      "languages": "ar,fa,en,ru,es,id,pt,tr,it,hi,vi,am,ms,uk",
-      "monthlyUsers": 0,
-      "upvotes": 0,
-      "rating": 0,
-      "reviewCount": 0,
-      "reviewAverage": null,
-      "screenshots": [],
-      "featured": false,
-      "featuredUntil": null,
-      "heroUntil": null,
-      "categoryTopUntil": null,
-      "origin": "global",
-      "price": null,
-      "priceCurrency": null,
-      "pricing": {
-        "stars": null,
-        "ton": null
-      },
-      "dataSafety": {
-        "walletConnect": false,
-        "seedPhraseAsk": false,
-        "payments": {
-          "stars": false,
-          "ton": false,
-          "card": false
-        },
-        "externalLinks": false,
-        "dataCollected": [
-          "unknown"
-        ]
-      },
-      "developerVerified": false,
-      "security": {
-        "greenCheck": true,
-        "steps": [
-          {
-            "key": "link_valid",
-            "passed": true
-          },
-          {
-            "key": "scan_clean",
-            "passed": true
-          },
-          {
-            "key": "bot_verified",
-            "passed": true
-          },
-          {
-            "key": "no_reports",
-            "passed": true
-          },
-          {
-            "key": "no_impersonation",
-            "passed": true
-          },
-          {
-            "key": "screenshots_valid",
-            "passed": true
-          }
-        ]
-      },
-      "scamCheck": {
-        "score": 30,
-        "level": "low",
-        "status": "warning",
-        "reportCount": 0,
-        "checkedAt": "2026-12-10T15:26:05.922Z"
-      },
-      "createdAt": "2026-12-10T14:43:29.803Z",
-      "updatedAt": "2026-12-10T15:15:42.788Z"
     },
     {
       "slug": "learn-lang-bot",
@@ -2913,117 +3127,10 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:26:08.809Z"
+        "checkedAt": "2026-12-10T20:21:54.202Z"
       },
       "createdAt": "2026-12-10T14:43:10.222Z",
       "updatedAt": "2026-12-10T15:15:35.028Z"
-    },
-    {
-      "slug": "world-translate-bot",
-      "nameFa": "مترجم جهانی",
-      "nameAr": "المترجم العالمي",
-      "shortAr": "ترجمة النصوص والصور وملفات PDF إلى ٨٦ لغة منها العربية.",
-      "descriptionAr": "بوت لترجمة النصوص والصور وملفات PDF إلى ٨٦ لغة منها العربية. أرسل النص أو ارفع صورة أو مستندًا لتحصل على الترجمة.",
-      "featuresAr": [
-        "ترجمة نصوص إلى ٨٦ لغة",
-        "ترجمة الصور",
-        "ترجمة ملفات PDF",
-        "دعم العربية"
-      ],
-      "nameEn": "World Translate",
-      "shortFa": "ربات ترجمه متن، عکس و فایل PDF به ۸۶ زبان از جمله عربی. متن را بفرستید یا عکس و سند را آپلود کنید تا ترجمه را دریافت کنید.",
-      "descriptionFa": "ربات ترجمه متن، عکس و فایل PDF به ۸۶ زبان از جمله عربی. متن را بفرستید یا عکس و سند را آپلود کنید تا ترجمه را دریافت کنید.",
-      "descriptionEn": "World Translate is a translation Telegram mini app that translates text between many languages right inside Telegram chats. Send a phrase, pick the target language and share the result — a fast everyday utility with English and Arabic support.",
-      "featuresFa": [
-        "ترجمه متن به ۸۶ زبان",
-        "ترجمه عکس",
-        "ترجمه فایل PDF",
-        "پشتیبانی عربی"
-      ],
-      "category": "ابزار",
-      "iconEmoji": "🌐",
-      "iconColor": "#0284c7",
-      "iconUrl": "",
-      "link": "https://t.me/world_translate_bot",
-      "username": "world_translate_bot",
-      "developer": "World Translate",
-      "developerSlug": "world-translate",
-      "developerTelegram": "",
-      "developerWebsite": "",
-      "verified": false,
-      "verifiedUntil": null,
-      "isMiniApp": false,
-      "supportsPersian": false,
-      "languages": "ar,en",
-      "monthlyUsers": 0,
-      "upvotes": 0,
-      "rating": 0,
-      "reviewCount": 0,
-      "reviewAverage": null,
-      "screenshots": [],
-      "featured": false,
-      "featuredUntil": null,
-      "heroUntil": null,
-      "categoryTopUntil": null,
-      "origin": "global",
-      "price": null,
-      "priceCurrency": null,
-      "pricing": {
-        "stars": null,
-        "ton": null
-      },
-      "dataSafety": {
-        "walletConnect": false,
-        "seedPhraseAsk": false,
-        "payments": {
-          "stars": false,
-          "ton": false,
-          "card": false
-        },
-        "externalLinks": false,
-        "dataCollected": [
-          "unknown"
-        ]
-      },
-      "developerVerified": false,
-      "security": {
-        "greenCheck": true,
-        "steps": [
-          {
-            "key": "link_valid",
-            "passed": true
-          },
-          {
-            "key": "scan_clean",
-            "passed": true
-          },
-          {
-            "key": "bot_verified",
-            "passed": true
-          },
-          {
-            "key": "no_reports",
-            "passed": true
-          },
-          {
-            "key": "no_impersonation",
-            "passed": true
-          },
-          {
-            "key": "screenshots_valid",
-            "passed": true
-          }
-        ]
-      },
-      "scamCheck": {
-        "score": 30,
-        "level": "low",
-        "status": "warning",
-        "reportCount": 0,
-        "checkedAt": "2026-12-10T15:26:11.534Z"
-      },
-      "createdAt": "2026-12-10T14:44:18.699Z",
-      "updatedAt": "2026-12-10T15:16:01.793Z"
     },
     {
       "slug": "pixelversexyzbot",
@@ -3117,7 +3224,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:26:14.307Z"
+        "checkedAt": "2026-12-10T20:21:59.607Z"
       },
       "createdAt": "2026-12-10T15:13:55.863Z",
       "updatedAt": "2026-12-10T15:14:02.249Z"
@@ -3224,7 +3331,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:26:17.071Z"
+        "checkedAt": "2026-12-10T20:22:05.094Z"
       },
       "createdAt": "2026-12-10T14:44:08.934Z",
       "updatedAt": "2026-12-10T15:15:57.975Z"
@@ -3331,10 +3438,117 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:26:19.897Z"
+        "checkedAt": "2026-12-10T20:22:10.457Z"
       },
       "createdAt": "2026-12-10T14:43:59.024Z",
       "updatedAt": "2026-12-10T15:15:54.188Z"
+    },
+    {
+      "slug": "world-translate-bot",
+      "nameFa": "مترجم جهانی",
+      "nameAr": "المترجم العالمي",
+      "shortAr": "ترجمة النصوص والصور وملفات PDF إلى ٨٦ لغة منها العربية.",
+      "descriptionAr": "بوت لترجمة النصوص والصور وملفات PDF إلى ٨٦ لغة منها العربية. أرسل النص أو ارفع صورة أو مستندًا لتحصل على الترجمة.",
+      "featuresAr": [
+        "ترجمة نصوص إلى ٨٦ لغة",
+        "ترجمة الصور",
+        "ترجمة ملفات PDF",
+        "دعم العربية"
+      ],
+      "nameEn": "World Translate",
+      "shortFa": "ربات ترجمه متن، عکس و فایل PDF به ۸۶ زبان از جمله عربی. متن را بفرستید یا عکس و سند را آپلود کنید تا ترجمه را دریافت کنید.",
+      "descriptionFa": "ربات ترجمه متن، عکس و فایل PDF به ۸۶ زبان از جمله عربی. متن را بفرستید یا عکس و سند را آپلود کنید تا ترجمه را دریافت کنید.",
+      "descriptionEn": "World Translate is a translation Telegram mini app that translates text between many languages right inside Telegram chats. Send a phrase, pick the target language and share the result — a fast everyday utility with English and Arabic support.",
+      "featuresFa": [
+        "ترجمه متن به ۸۶ زبان",
+        "ترجمه عکس",
+        "ترجمه فایل PDF",
+        "پشتیبانی عربی"
+      ],
+      "category": "ابزار",
+      "iconEmoji": "🌐",
+      "iconColor": "#0284c7",
+      "iconUrl": "",
+      "link": "https://t.me/world_translate_bot",
+      "username": "world_translate_bot",
+      "developer": "World Translate",
+      "developerSlug": "world-translate",
+      "developerTelegram": "",
+      "developerWebsite": "",
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "supportsPersian": false,
+      "languages": "ar,en",
+      "monthlyUsers": 0,
+      "upvotes": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "origin": "global",
+      "price": null,
+      "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "scamCheck": {
+        "score": 30,
+        "level": "low",
+        "status": "warning",
+        "reportCount": 0,
+        "checkedAt": "2026-12-10T20:22:15.923Z"
+      },
+      "createdAt": "2026-12-10T14:44:18.699Z",
+      "updatedAt": "2026-12-10T15:16:01.793Z"
     },
     {
       "slug": "theyescoin-bot",
@@ -3428,7 +3642,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:26:22.694Z"
+        "checkedAt": "2026-12-10T20:22:21.311Z"
       },
       "createdAt": "2026-12-10T15:13:19.534Z",
       "updatedAt": "2026-12-10T15:13:25.097Z"
@@ -3525,7 +3739,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:26:25.509Z"
+        "checkedAt": "2026-12-10T20:22:26.602Z"
       },
       "createdAt": "2026-12-10T15:13:03.449Z",
       "updatedAt": "2026-12-10T15:13:10.095Z"
@@ -3622,7 +3836,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:26:28.320Z"
+        "checkedAt": "2026-12-10T20:22:31.933Z"
       },
       "createdAt": "2026-12-10T15:13:28.954Z",
       "updatedAt": "2026-12-10T15:13:34.485Z"
@@ -3719,117 +3933,10 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:26:31.178Z"
+        "checkedAt": "2026-12-10T20:22:37.243Z"
       },
       "createdAt": "2026-12-10T15:14:14.581Z",
       "updatedAt": "2026-12-10T15:14:20.087Z"
-    },
-    {
-      "slug": "global-prayer-bot",
-      "nameFa": "مواقيت الصلاة العالمية",
-      "nameAr": "مواقيت الصلاة العالمية",
-      "shortAr": "مواقيت الصلاة اليومية واتجاه القبلة والتاريخ الهجري لأي مدينة.",
-      "descriptionAr": "بوت مواقيت الصلاة لأي مدينة في العالم: يعرض مواقيت الصلاة اليومية واتجاه القبلة والتاريخ الهجري، ومع تطبيق مصغّر للإعدادات تختار المدينة وطريقة الحساب. الواجهة بالعربية.",
-      "featuresAr": [
-        "مواقيت الصلاة اليومية حسب المدينة",
-        "اتجاه القبلة",
-        "التاريخ الهجري",
-        "تطبيق مصغّر للإعدادات"
-      ],
-      "nameEn": "Global Prayer Times",
-      "shortFa": "ربات مواقيت نماز برای هر شهر جهان: زمان‌های نماز روزانه، جهت قبله و تاریخ هجری را نشان می‌دهد و با یک مینی‌اپ تنظیمات، شهر و روش محاسبه را انتخاب می‌کنید. رابط ",
-      "descriptionFa": "ربات مواقيت نماز برای هر شهر جهان: زمان‌های نماز روزانه، جهت قبله و تاریخ هجری را نشان می‌دهد و با یک مینی‌اپ تنظیمات، شهر و روش محاسبه را انتخاب می‌کنید. رابط کاربری عربی دارد.",
-      "descriptionEn": "Global Prayer Times is a Telegram mini app that shows accurate daily prayer times for your city, with reminders for each prayer and a qibla direction helper. It supports many languages including English and Arabic, and works for locations worldwide. A reliable daily companion for Muslim users on Telegram.",
-      "featuresFa": [
-        "زمان‌های نماز روزانه بر اساس شهر",
-        "جهت قبله",
-        "تاریخ هجری",
-        "مینی‌اپ تنظیمات"
-      ],
-      "category": "دستیار",
-      "iconEmoji": "🕌",
-      "iconColor": "#0f766e",
-      "iconUrl": "",
-      "link": "https://t.me/global_prayer_bot",
-      "username": "global_prayer_bot",
-      "developer": "توسعه‌دهنده مستقل",
-      "developerSlug": "tvsah-dhndh-mstghl",
-      "developerTelegram": "",
-      "developerWebsite": "",
-      "verified": false,
-      "verifiedUntil": null,
-      "isMiniApp": false,
-      "supportsPersian": false,
-      "languages": "ar,en,tr,es,fr,ru,uz,tt",
-      "monthlyUsers": 0,
-      "upvotes": 0,
-      "rating": 0,
-      "reviewCount": 0,
-      "reviewAverage": null,
-      "screenshots": [],
-      "featured": false,
-      "featuredUntil": null,
-      "heroUntil": null,
-      "categoryTopUntil": null,
-      "origin": "global",
-      "price": null,
-      "priceCurrency": null,
-      "pricing": {
-        "stars": null,
-        "ton": null
-      },
-      "dataSafety": {
-        "walletConnect": false,
-        "seedPhraseAsk": false,
-        "payments": {
-          "stars": false,
-          "ton": false,
-          "card": false
-        },
-        "externalLinks": false,
-        "dataCollected": [
-          "unknown"
-        ]
-      },
-      "developerVerified": false,
-      "security": {
-        "greenCheck": true,
-        "steps": [
-          {
-            "key": "link_valid",
-            "passed": true
-          },
-          {
-            "key": "scan_clean",
-            "passed": true
-          },
-          {
-            "key": "bot_verified",
-            "passed": true
-          },
-          {
-            "key": "no_reports",
-            "passed": true
-          },
-          {
-            "key": "no_impersonation",
-            "passed": true
-          },
-          {
-            "key": "screenshots_valid",
-            "passed": true
-          }
-        ]
-      },
-      "scamCheck": {
-        "score": 30,
-        "level": "low",
-        "status": "warning",
-        "reportCount": 0,
-        "checkedAt": "2026-12-10T15:26:34.025Z"
-      },
-      "createdAt": "2026-12-10T14:42:31.664Z",
-      "updatedAt": "2026-12-10T15:15:19.725Z"
     },
     {
       "slug": "bismillahbot",
@@ -3933,7 +4040,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:26:36.891Z"
+        "checkedAt": "2026-12-10T20:22:42.455Z"
       },
       "createdAt": "2026-12-10T14:42:51.044Z",
       "updatedAt": "2026-12-10T15:15:27.379Z"
@@ -4030,7 +4137,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:26:39.818Z"
+        "checkedAt": "2026-12-10T20:22:47.845Z"
       },
       "createdAt": "2026-12-10T15:23:18.355Z",
       "updatedAt": "2026-12-10T15:23:24.322Z"
@@ -4127,117 +4234,10 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:26:42.884Z"
+        "checkedAt": "2026-12-10T20:22:53.139Z"
       },
       "createdAt": "2026-12-10T15:23:57.893Z",
       "updatedAt": "2026-12-10T15:24:04.016Z"
-    },
-    {
-      "slug": "chatgamesforgroupsbot",
-      "nameFa": "بازی‌های گروهی چت",
-      "nameAr": "ألعاب المجموعات",
-      "shortAr": "ألعاب جماعية للمحادثات مع قوائم كلمات عربية وفارسية.",
-      "descriptionAr": "ألعاب جماعية لمحادثات تيليغرام، منها لعبة تخمين الكلمات بقوائم كلمات عربية وفارسية. تُختار لغة اللعبة من لغة تيليغرام لدى المضيف.",
-      "featuresAr": [
-        "ألعاب جماعية داخل المحادثة",
-        "قوائم كلمات عربية وفارسية",
-        "لغة تلقائية من لغة المضيف",
-        "لعب مباشر دون تثبيت"
-      ],
-      "nameEn": "Chat Games for Groups",
-      "shortFa": "بازی‌های گروهی برای چت‌های تلگرام، از جمله بازی حدس کلمه با فهرست واژه‌های عربی و فارسی. زبان بازی از زبان تلگرام برگزارکننده انتخاب می‌شود.",
-      "descriptionFa": "بازی‌های گروهی برای چت‌های تلگرام، از جمله بازی حدس کلمه با فهرست واژه‌های عربی و فارسی. زبان بازی از زبان تلگرام برگزارکننده انتخاب می‌شود.",
-      "descriptionEn": "Chat Games for Groups brings multiplayer party games to Telegram group chats: start a game in the group and let everyone join with a tap. A fun social mini app for communities, with English, Arabic and Persian support.",
-      "featuresFa": [
-        "بازی‌های گروهی داخل چت",
-        "فهرست واژه‌های فارسی و عربی",
-        "زبان خودکار از زبان برگزارکننده",
-        "بازی مستقیم بدون نصب"
-      ],
-      "category": "بازی",
-      "iconEmoji": "🎭",
-      "iconColor": "#db2777",
-      "iconUrl": "",
-      "link": "https://t.me/ChatGamesForGroupsBot",
-      "username": "chatgamesforgroupsbot",
-      "developer": "HandyBots",
-      "developerSlug": "handybots",
-      "developerTelegram": "",
-      "developerWebsite": "",
-      "verified": false,
-      "verifiedUntil": null,
-      "isMiniApp": false,
-      "supportsPersian": true,
-      "languages": "ar,fa,en",
-      "monthlyUsers": 0,
-      "upvotes": 0,
-      "rating": 0,
-      "reviewCount": 0,
-      "reviewAverage": null,
-      "screenshots": [],
-      "featured": false,
-      "featuredUntil": null,
-      "heroUntil": null,
-      "categoryTopUntil": null,
-      "origin": "global",
-      "price": null,
-      "priceCurrency": null,
-      "pricing": {
-        "stars": null,
-        "ton": null
-      },
-      "dataSafety": {
-        "walletConnect": false,
-        "seedPhraseAsk": false,
-        "payments": {
-          "stars": false,
-          "ton": false,
-          "card": false
-        },
-        "externalLinks": false,
-        "dataCollected": [
-          "unknown"
-        ]
-      },
-      "developerVerified": false,
-      "security": {
-        "greenCheck": true,
-        "steps": [
-          {
-            "key": "link_valid",
-            "passed": true
-          },
-          {
-            "key": "scan_clean",
-            "passed": true
-          },
-          {
-            "key": "bot_verified",
-            "passed": true
-          },
-          {
-            "key": "no_reports",
-            "passed": true
-          },
-          {
-            "key": "no_impersonation",
-            "passed": true
-          },
-          {
-            "key": "screenshots_valid",
-            "passed": true
-          }
-        ]
-      },
-      "scamCheck": {
-        "score": 30,
-        "level": "low",
-        "status": "warning",
-        "reportCount": 0,
-        "checkedAt": "2026-12-10T15:26:45.800Z"
-      },
-      "createdAt": "2026-12-10T14:43:39.451Z",
-      "updatedAt": "2026-12-10T15:15:46.536Z"
     },
     {
       "slug": "tribute",
@@ -4331,7 +4331,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:26:48.711Z"
+        "checkedAt": "2026-12-10T20:22:58.411Z"
       },
       "createdAt": "2026-12-10T15:23:28.330Z",
       "updatedAt": "2026-12-10T15:23:34.319Z"
@@ -4428,7 +4428,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:26:51.884Z"
+        "checkedAt": "2026-12-10T20:23:03.720Z"
       },
       "createdAt": "2026-12-10T15:23:38.330Z",
       "updatedAt": "2026-12-10T15:23:44.218Z"
@@ -4525,117 +4525,10 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:26:57.347Z"
+        "checkedAt": "2026-12-10T20:23:09.118Z"
       },
       "createdAt": "2026-12-10T15:24:35.684Z",
       "updatedAt": "2026-12-10T15:24:41.725Z"
-    },
-    {
-      "slug": "alfurqanrobot",
-      "nameFa": "بوت القرآن الكريم",
-      "nameAr": "بوت القرآن الكريم",
-      "shortAr": "آيات القرآن بالنص العربي مع الترجمة والتفسير والتلاوة الصوتية.",
-      "descriptionAr": "بوت القرآن الكريم: يرسل أي آية برقم السورة والآية بالنص العربي مع الترجمة والتفسير والتلاوة الصوتية. يدعم أيضًا جدولة إرسال الآيات يوميًا، وهو مشروع مفتوح المصدر.",
-      "featuresAr": [
-        "جلب الآية برقم السورة والآية",
-        "ترجمات متعددة وتفسير",
-        "تلاوة صوتية",
-        "جدولة يومية للآيات"
-      ],
-      "nameEn": "The Quran Bot",
-      "shortFa": "ربات قرآن کریم: هر آیه را با شماره سوره و آیه به متن عربی همراه با ترجمه و تفسیر و تلاوت صوتی می‌فرستد. امکان برنامه‌ریزی ارسال روزانه آیات هم دارد و پروژه‌ای م",
-      "descriptionFa": "ربات قرآن کریم: هر آیه را با شماره سوره و آیه به متن عربی همراه با ترجمه و تفسیر و تلاوت صوتی می‌فرستد. امکان برنامه‌ریزی ارسال روزانه آیات هم دارد و پروژه‌ای متن‌باز است.",
-      "descriptionEn": "The Quran Bot sends any Quran verse by surah and ayah number with Arabic text, translation, tafsir and audio recitation, and can schedule daily verses. It is an open-source project and one of the most used Quran bots on Telegram, with English and Arabic support.",
-      "featuresFa": [
-        "دریافت آیه با شماره سوره و آیه",
-        "ترجمه‌های متعدد و تفسیر",
-        "تلاوت صوتی",
-        "برنامه‌ریزی روزانه آیات"
-      ],
-      "category": "آموزش",
-      "iconEmoji": "📖",
-      "iconColor": "#166534",
-      "iconUrl": "",
-      "link": "https://t.me/AlFurqanRobot",
-      "username": "alfurqanrobot",
-      "developer": "The Quran Project",
-      "developerSlug": "the-quran-project",
-      "developerTelegram": "",
-      "developerWebsite": "",
-      "verified": false,
-      "verifiedUntil": null,
-      "isMiniApp": false,
-      "supportsPersian": false,
-      "languages": "ar,en",
-      "monthlyUsers": 0,
-      "upvotes": 0,
-      "rating": 0,
-      "reviewCount": 0,
-      "reviewAverage": null,
-      "screenshots": [],
-      "featured": false,
-      "featuredUntil": null,
-      "heroUntil": null,
-      "categoryTopUntil": null,
-      "origin": "global",
-      "price": null,
-      "priceCurrency": null,
-      "pricing": {
-        "stars": null,
-        "ton": null
-      },
-      "dataSafety": {
-        "walletConnect": false,
-        "seedPhraseAsk": false,
-        "payments": {
-          "stars": false,
-          "ton": false,
-          "card": false
-        },
-        "externalLinks": false,
-        "dataCollected": [
-          "unknown"
-        ]
-      },
-      "developerVerified": false,
-      "security": {
-        "greenCheck": true,
-        "steps": [
-          {
-            "key": "link_valid",
-            "passed": true
-          },
-          {
-            "key": "scan_clean",
-            "passed": true
-          },
-          {
-            "key": "bot_verified",
-            "passed": true
-          },
-          {
-            "key": "no_reports",
-            "passed": true
-          },
-          {
-            "key": "no_impersonation",
-            "passed": true
-          },
-          {
-            "key": "screenshots_valid",
-            "passed": true
-          }
-        ]
-      },
-      "scamCheck": {
-        "score": 30,
-        "level": "low",
-        "status": "warning",
-        "reportCount": 0,
-        "checkedAt": "2026-12-10T15:27:00.151Z"
-      },
-      "createdAt": "2026-12-10T14:42:41.475Z",
-      "updatedAt": "2026-12-10T15:15:23.644Z"
     },
     {
       "slug": "cryptobot",
@@ -4729,7 +4622,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:27:02.968Z"
+        "checkedAt": "2026-12-10T20:23:14.308Z"
       },
       "createdAt": "2026-12-10T15:14:05.807Z",
       "updatedAt": "2026-12-10T15:14:11.254Z"
@@ -4826,7 +4719,7 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:27:05.809Z"
+        "checkedAt": "2026-12-10T20:23:19.596Z"
       },
       "createdAt": "2026-12-10T15:23:48.166Z",
       "updatedAt": "2026-12-10T15:23:53.977Z"
@@ -4933,10 +4826,214 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:27:08.618Z"
+        "checkedAt": "2026-12-10T20:23:25.529Z"
       },
       "createdAt": "2026-12-10T14:43:20.021Z",
       "updatedAt": "2026-12-10T15:15:38.888Z"
+    },
+    {
+      "slug": "major",
+      "nameFa": "Major",
+      "nameAr": "",
+      "shortAr": "",
+      "descriptionAr": "",
+      "featuresAr": [],
+      "nameEn": "Major",
+      "shortFa": "Major is a popular Telegram mini app built around a social rating game: grow your rating, spin the daily roulette, join squads and compete on leaderboards insid",
+      "descriptionFa": "Major is a popular Telegram mini app built around a social rating game: grow your rating, spin the daily roulette, join squads and compete on leaderboards inside Telegram. It is one of the best-known Telegram games, with Telegram Stars integration, an in-app marketplace and regular in-game events. If you are looking for a famous Telegram mini game with a simple daily loop, Major is a strong place to start.",
+      "descriptionEn": "Major is a popular Telegram mini app built around a social rating game: grow your rating, spin the daily roulette, join squads and compete on leaderboards inside Telegram. It is one of the best-known Telegram games, with Telegram Stars integration, an in-app marketplace and regular in-game events. If you are looking for a famous Telegram mini game with a simple daily loop, Major is a strong place to start.",
+      "featuresFa": [],
+      "category": "بازی",
+      "iconEmoji": "⭐",
+      "iconColor": "#f59e0b",
+      "iconUrl": "",
+      "link": "https://t.me/major",
+      "username": "major",
+      "developer": "Major",
+      "developerSlug": "major",
+      "developerTelegram": "",
+      "developerWebsite": "",
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "supportsPersian": false,
+      "languages": "en,ru",
+      "monthlyUsers": 0,
+      "upvotes": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "origin": "global",
+      "price": null,
+      "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": true,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "scamCheck": {
+        "score": 30,
+        "level": "low",
+        "status": "warning",
+        "reportCount": 0,
+        "checkedAt": "2026-12-10T20:23:30.742Z"
+      },
+      "createdAt": "2026-12-10T15:23:08.341Z",
+      "updatedAt": "2026-12-10T15:23:14.326Z"
+    },
+    {
+      "slug": "chatgamesforgroupsbot",
+      "nameFa": "بازی‌های گروهی چت",
+      "nameAr": "ألعاب المجموعات",
+      "shortAr": "ألعاب جماعية للمحادثات مع قوائم كلمات عربية وفارسية.",
+      "descriptionAr": "ألعاب جماعية لمحادثات تيليغرام، منها لعبة تخمين الكلمات بقوائم كلمات عربية وفارسية. تُختار لغة اللعبة من لغة تيليغرام لدى المضيف.",
+      "featuresAr": [
+        "ألعاب جماعية داخل المحادثة",
+        "قوائم كلمات عربية وفارسية",
+        "لغة تلقائية من لغة المضيف",
+        "لعب مباشر دون تثبيت"
+      ],
+      "nameEn": "Chat Games for Groups",
+      "shortFa": "بازی‌های گروهی برای چت‌های تلگرام، از جمله بازی حدس کلمه با فهرست واژه‌های عربی و فارسی. زبان بازی از زبان تلگرام برگزارکننده انتخاب می‌شود.",
+      "descriptionFa": "بازی‌های گروهی برای چت‌های تلگرام، از جمله بازی حدس کلمه با فهرست واژه‌های عربی و فارسی. زبان بازی از زبان تلگرام برگزارکننده انتخاب می‌شود.",
+      "descriptionEn": "Chat Games for Groups brings multiplayer party games to Telegram group chats: start a game in the group and let everyone join with a tap. A fun social mini app for communities, with English, Arabic and Persian support.",
+      "featuresFa": [
+        "بازی‌های گروهی داخل چت",
+        "فهرست واژه‌های فارسی و عربی",
+        "زبان خودکار از زبان برگزارکننده",
+        "بازی مستقیم بدون نصب"
+      ],
+      "category": "بازی",
+      "iconEmoji": "🎭",
+      "iconColor": "#db2777",
+      "iconUrl": "",
+      "link": "https://t.me/ChatGamesForGroupsBot",
+      "username": "chatgamesforgroupsbot",
+      "developer": "HandyBots",
+      "developerSlug": "handybots",
+      "developerTelegram": "",
+      "developerWebsite": "",
+      "verified": false,
+      "verifiedUntil": null,
+      "isMiniApp": false,
+      "supportsPersian": true,
+      "languages": "ar,fa,en",
+      "monthlyUsers": 0,
+      "upvotes": 0,
+      "rating": 0,
+      "reviewCount": 0,
+      "reviewAverage": null,
+      "screenshots": [],
+      "featured": false,
+      "featuredUntil": null,
+      "heroUntil": null,
+      "categoryTopUntil": null,
+      "origin": "global",
+      "price": null,
+      "priceCurrency": null,
+      "pricing": {
+        "stars": null,
+        "ton": null
+      },
+      "dataSafety": {
+        "walletConnect": false,
+        "seedPhraseAsk": false,
+        "payments": {
+          "stars": false,
+          "ton": false,
+          "card": false
+        },
+        "externalLinks": false,
+        "dataCollected": [
+          "unknown"
+        ]
+      },
+      "developerVerified": false,
+      "security": {
+        "greenCheck": true,
+        "steps": [
+          {
+            "key": "link_valid",
+            "passed": true
+          },
+          {
+            "key": "scan_clean",
+            "passed": true
+          },
+          {
+            "key": "bot_verified",
+            "passed": true
+          },
+          {
+            "key": "no_reports",
+            "passed": true
+          },
+          {
+            "key": "no_impersonation",
+            "passed": true
+          },
+          {
+            "key": "screenshots_valid",
+            "passed": true
+          }
+        ]
+      },
+      "scamCheck": {
+        "score": 30,
+        "level": "low",
+        "status": "warning",
+        "reportCount": 0,
+        "checkedAt": "2026-12-10T20:23:36.047Z"
+      },
+      "createdAt": "2026-12-10T14:43:39.451Z",
+      "updatedAt": "2026-12-10T15:15:46.536Z"
     },
     {
       "slug": "minigamesinchatbot",
@@ -5040,107 +5137,10 @@
         "level": "low",
         "status": "warning",
         "reportCount": 0,
-        "checkedAt": "2026-12-10T15:27:11.395Z"
+        "checkedAt": "2026-12-10T20:23:41.357Z"
       },
       "createdAt": "2026-12-10T14:43:49.058Z",
       "updatedAt": "2026-12-10T15:15:50.347Z"
-    },
-    {
-      "slug": "major",
-      "nameFa": "Major",
-      "nameAr": "",
-      "shortAr": "",
-      "descriptionAr": "",
-      "featuresAr": [],
-      "nameEn": "Major",
-      "shortFa": "Major is a popular Telegram mini app built around a social rating game: grow your rating, spin the daily roulette, join squads and compete on leaderboards insid",
-      "descriptionFa": "Major is a popular Telegram mini app built around a social rating game: grow your rating, spin the daily roulette, join squads and compete on leaderboards inside Telegram. It is one of the best-known Telegram games, with Telegram Stars integration, an in-app marketplace and regular in-game events. If you are looking for a famous Telegram mini game with a simple daily loop, Major is a strong place to start.",
-      "descriptionEn": "Major is a popular Telegram mini app built around a social rating game: grow your rating, spin the daily roulette, join squads and compete on leaderboards inside Telegram. It is one of the best-known Telegram games, with Telegram Stars integration, an in-app marketplace and regular in-game events. If you are looking for a famous Telegram mini game with a simple daily loop, Major is a strong place to start.",
-      "featuresFa": [],
-      "category": "بازی",
-      "iconEmoji": "⭐",
-      "iconColor": "#f59e0b",
-      "iconUrl": "",
-      "link": "https://t.me/major",
-      "username": "major",
-      "developer": "Major",
-      "developerSlug": "major",
-      "developerTelegram": "",
-      "developerWebsite": "",
-      "verified": false,
-      "verifiedUntil": null,
-      "isMiniApp": false,
-      "supportsPersian": false,
-      "languages": "en,ru",
-      "monthlyUsers": 0,
-      "upvotes": 0,
-      "rating": 0,
-      "reviewCount": 0,
-      "reviewAverage": null,
-      "screenshots": [],
-      "featured": false,
-      "featuredUntil": null,
-      "heroUntil": null,
-      "categoryTopUntil": null,
-      "origin": "global",
-      "price": null,
-      "priceCurrency": null,
-      "pricing": {
-        "stars": null,
-        "ton": null
-      },
-      "dataSafety": {
-        "walletConnect": false,
-        "seedPhraseAsk": false,
-        "payments": {
-          "stars": true,
-          "ton": false,
-          "card": false
-        },
-        "externalLinks": false,
-        "dataCollected": [
-          "unknown"
-        ]
-      },
-      "developerVerified": false,
-      "security": {
-        "greenCheck": true,
-        "steps": [
-          {
-            "key": "link_valid",
-            "passed": true
-          },
-          {
-            "key": "scan_clean",
-            "passed": true
-          },
-          {
-            "key": "bot_verified",
-            "passed": true
-          },
-          {
-            "key": "no_reports",
-            "passed": true
-          },
-          {
-            "key": "no_impersonation",
-            "passed": true
-          },
-          {
-            "key": "screenshots_valid",
-            "passed": true
-          }
-        ]
-      },
-      "scamCheck": {
-        "score": 30,
-        "level": "low",
-        "status": "warning",
-        "reportCount": 0,
-        "checkedAt": "2026-12-10T15:27:14.155Z"
-      },
-      "createdAt": "2026-12-10T15:23:08.341Z",
-      "updatedAt": "2026-12-10T15:23:14.326Z"
     }
   ],
   "categories": [
@@ -5215,8 +5215,8 @@
         "iran-weather",
         "file-tools",
         "joke-bot",
-        "readquran-bot",
         "global-prayer-bot",
+        "readquran-bot",
         "bismillahbot"
       ]
     },
@@ -5373,18 +5373,6 @@
       ]
     },
     {
-      "slug": "binance",
-      "name": "Binance",
-      "nameEn": "",
-      "bio": "",
-      "telegram": "",
-      "website": "",
-      "type": "",
-      "appSlugs": [
-        "binance-moonbix-bot"
-      ]
-    },
-    {
       "slug": "limzo",
       "name": "Limzo",
       "nameEn": "",
@@ -5397,6 +5385,30 @@
       ]
     },
     {
+      "slug": "the-quran-project",
+      "name": "The Quran Project",
+      "nameEn": "",
+      "bio": "",
+      "telegram": "",
+      "website": "",
+      "type": "",
+      "appSlugs": [
+        "alfurqanrobot"
+      ]
+    },
+    {
+      "slug": "binance",
+      "name": "Binance",
+      "nameEn": "",
+      "bio": "",
+      "telegram": "",
+      "website": "",
+      "type": "",
+      "appSlugs": [
+        "binance-moonbix-bot"
+      ]
+    },
+    {
       "slug": "laraue-com",
       "name": "laraue.com",
       "nameEn": "",
@@ -5406,18 +5418,6 @@
       "type": "",
       "appSlugs": [
         "learn-lang-bot"
-      ]
-    },
-    {
-      "slug": "world-translate",
-      "name": "World Translate",
-      "nameEn": "",
-      "bio": "",
-      "telegram": "",
-      "website": "",
-      "type": "",
-      "appSlugs": [
-        "world-translate-bot"
       ]
     },
     {
@@ -5454,6 +5454,18 @@
       "type": "",
       "appSlugs": [
         "quizbot"
+      ]
+    },
+    {
+      "slug": "world-translate",
+      "name": "World Translate",
+      "nameEn": "",
+      "bio": "",
+      "telegram": "",
+      "website": "",
+      "type": "",
+      "appSlugs": [
+        "world-translate-bot"
       ]
     },
     {
@@ -5565,18 +5577,6 @@
       ]
     },
     {
-      "slug": "the-quran-project",
-      "name": "The Quran Project",
-      "nameEn": "",
-      "bio": "",
-      "telegram": "",
-      "website": "",
-      "type": "",
-      "appSlugs": [
-        "alfurqanrobot"
-      ]
-    },
-    {
       "slug": "crypto-pay",
       "name": "Crypto Pay",
       "nameEn": "",
@@ -5626,7 +5626,7 @@
     }
   ],
   "trustStats": {
-    "checksRun": 187,
+    "checksRun": 237,
     "scamsFlagged": 0,
     "reportsReceived": 0,
     "reportsConfirmed": 0,
@@ -5637,7 +5637,7 @@
     "greenCheckCount": 45,
     "intakeCountersSince": "2026-12-10T10:24:47.280Z",
     "source": "/api/trust-stats",
-    "fetchedAt": "2026-12-10T15:27:17.505Z"
+    "fetchedAt": "2026-12-10T20:23:44.776Z"
   },
-  "refreshedAt": "2026-12-10T15:27:17.506Z"
+  "refreshedAt": "2026-12-10T20:23:44.776Z"
 }

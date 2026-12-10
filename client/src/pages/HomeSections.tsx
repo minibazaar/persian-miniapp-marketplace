@@ -319,6 +319,14 @@ export function HomeSections({ apps, categories, scamStats, recentApps, wishlist
               </div>
               <p>{t('home.guidesText')}</p>
               <div className="guide-cards home-guide-cards">
+                <Link className="guide-card" to={lp('/guides/what-is-telegram-mini-app')}>
+                  <strong>{t('guides.whatis.title')}</strong>
+                  <span>{t('guides.index.cardCta')}</span>
+                </Link>
+                <Link className="guide-card" to={lp('/persian-mini-apps')}>
+                  <strong>{t('hub.persian.title')}</strong>
+                  <span>{t('guides.index.cardCta')}</span>
+                </Link>
                 <Link className="guide-card" to={lp('/guides/build-mini-app')}>
                   <strong>{t('guides.build.title')}</strong>
                   <span>{t('guides.index.cardCta')}</span>
