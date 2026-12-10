@@ -25,6 +25,37 @@ export interface SecurityBadge {
   steps: SecurityStep[];
 }
 
+/**
+ * Data-safety facts for one app, derived only from what MiniBazaar can
+ * actually observe: the listing text (security scan signals), the
+ * listing metadata (Mini App or not, screenshot/link URLs) and the
+ * green-check pipeline. `walletConnect: 'unknown'` means the listing
+ * mentions wallets without advertising a connect flow; payment flags
+ * mean "advertised in the listing text", not a guarantee about
+ * in-app behaviour. `dataCollected` lists platform-exposed fields for
+ * Mini Apps plus 'unknown' when anything beyond that is undisclosed.
+ */
+export interface DataSafety {
+  walletConnect: boolean | 'unknown';
+  /** Listing text asks for a seed/recovery phrase or private key. */
+  seedPhraseAsk: boolean;
+  payments: { stars: boolean; ton: boolean; card: boolean };
+  /** Listing text or screenshots link outside Telegram/MiniBazaar. */
+  externalLinks: boolean;
+  dataCollected: string[];
+  /** The 6-step green-check breakdown (same as `security.steps`). */
+  greenCheckSteps: SecurityStep[];
+}
+
+/** Developer summary attached to app payloads and developer pages. */
+export interface DeveloperSummary {
+  /** URL slug for GET /api/developers/:slug; null for generic names. */
+  slug: string | null;
+  name: string;
+  /** True when claimed via the Telegram /my-apps flow (owner linked). */
+  verified: boolean;
+}
+
 export interface AppRow {
   id: number;
   slug: string;
@@ -75,6 +106,44 @@ export interface AppRow {
   updatedAt: string;
   /** Green-check security badge (all steps must pass). */
   security: SecurityBadge;
+  /** Data-safety facts derived from the security scan + listing. */
+  dataSafety: DataSafety;
+  /** Top-level alias of `security.steps` / `dataSafety.greenCheckSteps`. */
+  greenCheckSteps: SecurityStep[];
+  /**
+   * Developer page slug (see GET /api/developers/:slug). Canonical
+   * algorithm shared with the SEO workstream: Latin slugify, else
+   * Persian/Arabic letter-by-letter transliteration. Null only for
+   * empty developer names.
+   */
+  developerSlug: string | null;
+  /** True when the developer claimed the listing via Telegram /my-apps. */
+  developerVerified: boolean;
+}
+
+/** One app summary inside a developer page payload. */
+export interface DeveloperAppSummary {
+  slug: string;
+  nameFa: string;
+  nameEn: string;
+  username: string;
+  category: string;
+  verified: boolean;
+  greenCheck: boolean;
+  rating: number;
+  monthlyUsers: number;
+  createdAt: string;
+}
+
+/** GET /api/developers/:slug payload. */
+export interface DeveloperProfile {
+  slug: string;
+  name: string;
+  /** True when at least one app is claimed via Telegram /my-apps. */
+  verified: boolean;
+  apps: DeveloperAppSummary[];
+  /** Earliest listing date among the developer's apps (ISO), if any. */
+  joinedAt: string | null;
 }
 
 export interface AppDetail extends AppRow {
@@ -109,6 +178,8 @@ export interface ReviewRow {
   rating: number;
   text: string;
   status: ReviewStatus;
+  /** Number of "helpful" votes (one per anonymous client token). */
+  helpful: number;
   createdAt: string;
 }
 
@@ -186,6 +257,125 @@ export interface ScamCheckResult {
   reportCount: number;
   /** Set when the name closely imitates a catalog app or known brand. */
   impersonation?: { target: string; distance: number; isBrand: boolean };
+}
+
+// ---------------------------------------------------------------------------
+// Scam-check v2 (POST /api/scam-check, GET /api/scam-check/:slug)
+// ---------------------------------------------------------------------------
+
+export type ScamCheckInputType =
+  | 'telegram'
+  | 'url'
+  | 'wallet-ton'
+  | 'wallet-evm'
+  | 'wallet-solana'
+  | 'unknown';
+
+export type ScamVerdict = 'safe' | 'caution' | 'danger' | 'unknown';
+
+export type ScamFactorSeverity = 'info' | 'warn' | 'danger';
+
+/**
+ * One v2 risk factor. `id` is the stable i18n key; `detail` is an
+ * English fallback explanation. `key`/`points`/`data` mirror the
+ * legacy factor shape so pre-v2 clients keep working (additive only).
+ */
+export interface ScamCheckFactorV2 {
+  id: string;
+  severity: ScamFactorSeverity;
+  detail: string;
+  /** Legacy alias of `id` (pre-v2 clients localize `scam.factor.<key>`). */
+  key: string;
+  /** Legacy score contribution (negative = risk-reducing). */
+  points: number;
+  data?: Record<string, string | number>;
+}
+
+export interface ScamCheckCatalogMatch {
+  slug: string;
+  name: string;
+  greenCheck: boolean;
+}
+
+export interface ScamCheckImpersonation {
+  similarTo: string;
+  /** 0–1 similarity on confusable-folded forms (1 = visual clone). */
+  similarity: number;
+  kind: 'catalog' | 'brand';
+  /** Legacy aliases for pre-v2 clients. */
+  target: string;
+  distance: number;
+  isBrand: boolean;
+}
+
+export interface RelatedCheck {
+  slug: string;
+  label: string;
+  verdict: ScamVerdict;
+}
+
+/** The v2 scam-check response (legacy fields are merged in additively). */
+export interface ScamCheckV2Result {
+  inputType: ScamCheckInputType;
+  /** Canonical form: lowercase username, host+path, or wallet address. */
+  normalized: string;
+  /** URL-safe id for /check/<slug> and GET /api/scam-check/:slug. */
+  slug: string;
+  /** Risk score 0–100, higher = riskier. */
+  score: number;
+  verdict: ScamVerdict;
+  factors: ScamCheckFactorV2[];
+  catalogMatch: ScamCheckCatalogMatch | null;
+  impersonation: ScamCheckImpersonation | null;
+  /** ISO timestamp of this check. */
+  checkedAt: string;
+  /** Co-checked inputs (same session token, else same-category apps). */
+  relatedChecks: RelatedCheck[];
+}
+
+/**
+ * Full POST /api/scam-check response: the v2 shape plus every legacy
+ * field the pre-v2 client reads (status, messageFa, username, app,
+ * level, reportCount). `score`, `factors` and `impersonation` are
+ * dual-shaped so both clients can consume them.
+ */
+export type ScamCheckResponse = ScamCheckV2Result & {
+  status: 'verified' | 'warning' | 'unknown';
+  messageFa: string;
+  username: string;
+  app?: ScamCheckResult['app'];
+  level: ScamRiskLevel;
+  reportCount: number;
+};
+
+/** GET /api/scam-stats and GET /api/trust-stats payload. */
+export interface ScamStats {
+  checksRun: number;
+  /** Distinct checked inputs flagged with verdict 'danger'. */
+  scamsFlagged: number;
+  /** Public scam reports received (all review states). */
+  reportsReceived: number;
+  /** Confirmed (admin-approved) scam reports, excluding seeded demos. */
+  reportsConfirmed: number;
+  /** High-confidence automated flags (verdict danger), newest first. */
+  recentlyFlagged: Array<{
+    slug: string;
+    label: string;
+    verdict: ScamVerdict;
+    checkedAt: string;
+  }>;
+  /** Submissions screened (stored submissions + intake rejects). */
+  appsScreened: number;
+  /** Rejected submissions + blocklisted usernames + intake scam rejects. */
+  scamsRejected: number;
+  appsListed: number;
+  greenCheckCount: number;
+  /**
+   * ISO date from which intake-reject counters run. Intake rejects
+   * before this date were refused without a stored record, so
+   * appsScreened/scamsRejected undercount earlier history.
+   */
+  intakeCountersSince: string;
 }
 
 /** A confirmed blocklist entry shown on the public warnings wall. */

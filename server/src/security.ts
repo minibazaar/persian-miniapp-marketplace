@@ -53,7 +53,7 @@ export function isValidBotLink(username: string, link: string): boolean {
 // ---------------------------------------------------------------------------
 
 /** Well-known URL shorteners: rejected so screenshot links stay auditable. */
-const SHORTENER_HOSTS = new Set([
+export const URL_SHORTENER_HOSTS = new Set([
   'bit.ly',
   't.co',
   'tinyurl.com',
@@ -93,7 +93,7 @@ export function isValidScreenshotUrl(value: string): boolean {
   }
   if (url.protocol !== 'https:') return false;
   if (!url.hostname.includes('.')) return false;
-  if (SHORTENER_HOSTS.has(url.hostname.toLowerCase())) return false;
+  if (URL_SHORTENER_HOSTS.has(url.hostname.toLowerCase())) return false;
   return true;
 }
 

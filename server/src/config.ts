@@ -45,6 +45,12 @@ export interface Config {
    * success/cancel redirects. Defaults to the production site.
    */
   siteUrl: string;
+  /**
+   * Scam-check v2: enables the future DD.xyz risk provider slot.
+   * Off by default; the provider is a stub that contributes no
+   * factors until a real integration (with keys) is configured.
+   */
+  ddXyzProviderEnabled: boolean;
 }
 
 /** True when card payments can be created (Stripe secret key present). */
@@ -83,5 +89,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     stripeSecretKey: (env.STRIPE_SECRET_KEY ?? '').trim(),
     stripeWebhookSecret: (env.STRIPE_WEBHOOK_SECRET ?? '').trim(),
     siteUrl: (env.SITE_URL ?? 'https://minibazaar.app').trim().replace(/\/+$/, ''),
+    ddXyzProviderEnabled: (env.DD_XYZ_ENABLED ?? '').trim().toLowerCase() === 'true',
   };
 }

@@ -15,6 +15,10 @@ export type SeedApp = Omit<
   | 'updatedAt'
   | 'descriptionEn'
   | 'security'
+  | 'dataSafety'
+  | 'greenCheckSteps'
+  | 'developerSlug'
+  | 'developerVerified'
 > &
   Partial<
     Pick<
@@ -569,7 +573,12 @@ const GLOBAL_PERSIAN_SEED_APPS: SeedApp[] = [
   },
 ];
 
-export const SEED_APPS: Array<Omit<AppRow, 'id' | 'security'>> = [
+export const SEED_APPS: Array<
+  Omit<
+    AppRow,
+    'id' | 'security' | 'dataSafety' | 'greenCheckSteps' | 'developerSlug' | 'developerVerified'
+  >
+> = [
   ...PERSIAN_MADE_SEED_APPS.map((app) => ({
     ...app,
     featuredUntil: app.featuredUntil ?? null,

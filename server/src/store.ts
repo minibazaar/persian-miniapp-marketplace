@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -5,6 +6,14 @@ import { fileURLToPath } from 'node:url';
 import { CATEGORIES } from './categories.js';
 import { CATEGORY_TOP_SLOT_LIMIT, HERO_SLOT_LIMIT, SUBSCRIPTION_PERIOD_DAYS } from './packages.js';
 import { SEED_APPS, SEED_SCAM_REPORTS } from './seed.js';
+import {
+  assessScamCheck,
+  parseCheckInput,
+  type CatalogEntryFacts,
+  type RiskProvider,
+  type UrlResolution,
+} from './check-v2.js';
+import { computeDataSafety, developerSlugFor, GENERIC_DEVELOPER_NAMES } from './data-safety.js';
 import { computeSecurityBadge } from './green-check.js';
 import { DEMO_SCAM_USERNAMES, scoreScamRisk } from './scam-risk.js';
 import type {
@@ -14,6 +23,7 @@ import type {
   CategorySummary,
   CreatePaymentInput,
   CreateReviewInput,
+  DeveloperProfile,
   MarketplaceStats,
   PackageId,
   PaymentRow,
@@ -21,8 +31,12 @@ import type {
   PendingEdit,
   ReviewRow,
   ReviewStatus,
+  RelatedCheck,
+  ScamCheckInputType,
+  ScamCheckResponse,
   ScamCheckResult,
   ScamReportStatus,
+  ScamStats,
   ScamReportSubmission,
   ScamWarning,
   SlotAvailability,
@@ -167,6 +181,37 @@ const SCHEMA = `
     created_at TEXT NOT NULL
   );
 
+  CREATE TABLE IF NOT EXISTS scam_checks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT NOT NULL,
+    input_hash TEXT NOT NULL,
+    input_type TEXT NOT NULL,
+    normalized TEXT NOT NULL,
+    score INTEGER NOT NULL,
+    verdict TEXT NOT NULL,
+    result_json TEXT NOT NULL,
+    session_hash TEXT NOT NULL DEFAULT '',
+    cached INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS review_helpful (
+    review_id INTEGER NOT NULL,
+    token_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (review_id, token_hash)
+  );
+
+  CREATE TABLE IF NOT EXISTS trust_counters (
+    key TEXT PRIMARY KEY,
+    value INTEGER NOT NULL DEFAULT 0
+  );
+
+  CREATE TABLE IF NOT EXISTS store_meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+
   CREATE INDEX IF NOT EXISTS idx_apps_category ON apps(category);
   CREATE INDEX IF NOT EXISTS idx_apps_username ON apps(username);
   CREATE INDEX IF NOT EXISTS idx_apps_persian_origin ON apps(supports_persian, origin);
@@ -174,6 +219,9 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS idx_scam_username ON scam_reports(username);
   CREATE INDEX IF NOT EXISTS idx_submissions_username ON submissions(username);
   CREATE INDEX IF NOT EXISTS idx_submissions_status ON submissions(status, created_at);
+  CREATE INDEX IF NOT EXISTS idx_scam_checks_slug ON scam_checks(slug, created_at);
+  CREATE INDEX IF NOT EXISTS idx_scam_checks_hash ON scam_checks(input_hash, created_at);
+  CREATE INDEX IF NOT EXISTS idx_scam_checks_session ON scam_checks(session_hash, created_at);
 `;
 
 type SqlRow = Record<string, unknown>;
@@ -255,6 +303,25 @@ function rowToApp(row: SqlRow, security: SecurityContext): AppRow {
   const createdAt = text(row.created_at);
   const username = text(row.username);
   const screenshots = parseStringArray(row.screenshots);
+  const securityBadge = computeSecurityBadge(
+    {
+      username,
+      link: text(row.link),
+      nameFa: text(row.name_fa),
+      nameEn: text(row.name_en),
+      shortFa: text(row.short_fa),
+      descriptionFa: text(row.description_fa),
+      descriptionEn: text(row.description_en),
+      featuresFa: parseStringArray(row.features_fa),
+      screenshots,
+      botVerified: bool(row.bot_verified),
+    },
+    {
+      reportCount: security.reportCounts.get(username.toLowerCase()) ?? 0,
+      catalogUsernames: security.catalogUsernames,
+    },
+  );
+  const developer = text(row.developer);
   return {
     id: number(row.id),
     slug: text(row.slug),
@@ -294,10 +361,9 @@ function rowToApp(row: SqlRow, security: SecurityContext): AppRow {
     screenshots,
     createdAt,
     updatedAt: text(row.updated_at) || createdAt,
-    security: computeSecurityBadge(
+    security: securityBadge,
+    dataSafety: computeDataSafety(
       {
-        username,
-        link: text(row.link),
         nameFa: text(row.name_fa),
         nameEn: text(row.name_en),
         shortFa: text(row.short_fa),
@@ -305,13 +371,14 @@ function rowToApp(row: SqlRow, security: SecurityContext): AppRow {
         descriptionEn: text(row.description_en),
         featuresFa: parseStringArray(row.features_fa),
         screenshots,
-        botVerified: bool(row.bot_verified),
+        isMiniApp: bool(row.is_miniapp),
       },
-      {
-        reportCount: security.reportCounts.get(username.toLowerCase()) ?? 0,
-        catalogUsernames: security.catalogUsernames,
-      },
+      securityBadge,
     ),
+    greenCheckSteps: securityBadge.steps,
+    developerSlug: developerSlugFor(developer),
+    // Claimed via the Telegram /my-apps flow = an owner is linked.
+    developerVerified: number(row.owner_tg_id) > 0,
   };
 }
 
@@ -335,6 +402,7 @@ function rowToReview(row: SqlRow): ReviewRow {
     rating: number(row.rating),
     text: text(row.text),
     status: status === 'pending' || status === 'rejected' ? status : 'approved',
+    helpful: number(row.helpful_count),
     createdAt: text(row.created_at),
   };
 }
@@ -450,6 +518,11 @@ export class MiniBazaarStore {
     this.db.exec(SCHEMA);
     this.ensureColumns();
     this.seedIfEmpty();
+    // Intake-reject counters start when this schema first lands;
+    // earlier intake rejects left no stored record.
+    this.db
+      .prepare("INSERT OR IGNORE INTO store_meta (key, value) VALUES ('intake_counters_since', ?)")
+      .run(new Date().toISOString());
   }
 
   close(): void {
@@ -1546,9 +1619,12 @@ export class MiniBazaarStore {
   }
 
   getReview(id: number): ReviewRow | null {
-    const row = this.db.prepare('SELECT * FROM reviews WHERE id = ?').get(id) as
-      | SqlRow
-      | undefined;
+    const row = this.db
+      .prepare(
+        `SELECT r.*, (SELECT COUNT(*) FROM review_helpful h WHERE h.review_id = r.id) AS helpful_count
+         FROM reviews r WHERE r.id = ?`,
+      )
+      .get(id) as SqlRow | undefined;
     return row ? rowToReview(row) : null;
   }
 
@@ -1556,7 +1632,10 @@ export class MiniBazaarStore {
   listAppReviews(slug: string): { reviews: ReviewRow[]; count: number; average: number | null } {
     const rows = this.db
       .prepare(
-        "SELECT * FROM reviews WHERE app_slug = ? AND status = 'approved' ORDER BY created_at DESC, id DESC",
+        `SELECT r.*, (SELECT COUNT(*) FROM review_helpful h WHERE h.review_id = r.id) AS helpful_count
+         FROM reviews r
+         WHERE r.app_slug = ? AND r.status = 'approved'
+         ORDER BY r.created_at DESC, r.id DESC`,
       )
       .all(slug) as SqlRow[];
     const reviews = rows.map(rowToReview);
@@ -1661,6 +1740,484 @@ export class MiniBazaarStore {
       .run(slug);
     if (Number(result.changes) === 0) return null;
     return this.getAppOwnerView(slug);
+  }
+
+  // -------------------------------------------------------------------
+  // Scam-check v2: check log, cache, stats, related checks
+  // -------------------------------------------------------------------
+
+  /** Catalog facts for the v2 engine (name = Persian display name). */
+  catalogEntryFacts(): CatalogEntryFacts[] {
+    return this.allApps().map((app) => ({
+      slug: app.slug,
+      name: app.nameFa,
+      username: app.username.toLowerCase(),
+      greenCheck: app.security.greenCheck,
+      category: app.category,
+    }));
+  }
+
+  /**
+   * True when a wallet address appears in the confirmed scam
+   * blocklist. EVM and TON-raw addresses compare case-insensitively;
+   * case-sensitive encodings (TON friendly, Solana) compare exactly.
+   */
+  isWalletBlocklisted(normalized: string, inputType: ScamCheckInputType): boolean {
+    const caseInsensitive =
+      inputType === 'wallet-evm' || (inputType === 'wallet-ton' && normalized.includes(':'));
+    const row = caseInsensitive
+      ? (this.db
+          .prepare('SELECT id FROM scam_reports WHERE lower(username) = ? LIMIT 1')
+          .get(normalized.toLowerCase()) as SqlRow | undefined)
+      : (this.db
+          .prepare('SELECT id FROM scam_reports WHERE username = ? LIMIT 1')
+          .get(normalized) as SqlRow | undefined);
+    return row !== undefined;
+  }
+
+  private confirmedReportCount(username: string): number {
+    const row = this.db
+      .prepare('SELECT COUNT(*) AS count FROM scam_reports WHERE lower(username) = ?')
+      .get(username.toLowerCase()) as SqlRow;
+    return number(row.count);
+  }
+
+  /**
+   * Co-checked inputs for "users also checked": other inputs checked
+   * under the same anonymous session token; when no session history
+   * exists and the input matched a catalog app, checks of other apps
+   * in the same category. Empty when neither applies.
+   */
+  relatedChecksFor(slug: string, sessionHash: string, catalogSlug: string | null): RelatedCheck[] {
+    const collect = (rows: SqlRow[]): RelatedCheck[] => {
+      const seen = new Set<string>();
+      const related: RelatedCheck[] = [];
+      for (const row of rows) {
+        const rowSlug = text(row.slug);
+        if (!rowSlug || rowSlug === slug || seen.has(rowSlug)) continue;
+        seen.add(rowSlug);
+        const verdict = text(row.verdict);
+        related.push({
+          slug: rowSlug,
+          label: text(row.normalized),
+          verdict:
+            verdict === 'safe' || verdict === 'caution' || verdict === 'danger' ? verdict : 'unknown',
+        });
+        if (related.length >= 5) break;
+      }
+      return related;
+    };
+
+    if (sessionHash) {
+      const rows = this.db
+        .prepare(
+          'SELECT slug, normalized, verdict FROM scam_checks WHERE session_hash = ? ORDER BY created_at DESC, id DESC LIMIT 50',
+        )
+        .all(sessionHash) as SqlRow[];
+      const related = collect(rows);
+      if (related.length > 0) return related;
+    }
+
+    if (catalogSlug) {
+      const app = this.getApp(catalogSlug);
+      if (app) {
+        const siblingSlugs = this.listApps({ category: app.category })
+          .filter((sibling) => sibling.slug !== catalogSlug)
+          .map((sibling) => sibling.slug);
+        if (siblingSlugs.length > 0) {
+          const placeholders = siblingSlugs.map(() => '?').join(', ');
+          const rows = this.db
+            .prepare(
+              `SELECT slug, normalized, verdict FROM scam_checks WHERE slug IN (${placeholders}) ORDER BY created_at DESC, id DESC LIMIT 50`,
+            )
+            .all(...siblingSlugs) as SqlRow[];
+          return collect(rows);
+        }
+      }
+    }
+    return [];
+  }
+
+  private recordScamCheck(input: {
+    slug: string;
+    inputHash: string;
+    inputType: ScamCheckInputType;
+    normalized: string;
+    score: number;
+    verdict: string;
+    resultJson: string;
+    sessionHash: string;
+    cached: boolean;
+    createdAt: string;
+  }): void {
+    this.db
+      .prepare(
+        `INSERT INTO scam_checks
+          (slug, input_hash, input_type, normalized, score, verdict, result_json, session_hash, cached, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        input.slug,
+        input.inputHash,
+        input.inputType,
+        input.normalized,
+        input.score,
+        input.verdict,
+        input.resultJson,
+        input.sessionHash,
+        input.cached ? 1 : 0,
+        input.createdAt,
+      );
+  }
+
+  /**
+   * Runs a scam-check v2 assessment, persisting it to the check log.
+   * Identical normalized inputs are served from a 1-hour cache (the
+   * hit is still logged); the cache is bypassed when a confirmed
+   * report exists so a fresh blocklist entry never serves stale.
+   */
+  async runScamCheck(
+    rawInput: string,
+    options: {
+      sessionToken?: string;
+      providers?: RiskProvider[];
+      resolveUrl?: (url: string) => Promise<UrlResolution>;
+      now?: number;
+    } = {},
+  ): Promise<ScamCheckResponse> {
+    const now = options.now ?? Date.now();
+    const checkedAt = new Date(now).toISOString();
+    const sessionHash = options.sessionToken
+      ? createHash('sha256').update(options.sessionToken).digest('hex')
+      : '';
+    const preliminary = parseCheckInput(rawInput);
+    // Homoglyph clones hash separately so they never share the
+    // genuine account's cache entry.
+    const inputHash = createHash('sha256')
+      .update(
+        `${preliminary.inputType}:${preliminary.normalized}${preliminary.homoglyph ? ':homoglyph' : ''}`,
+      )
+      .digest('hex');
+
+    const telegramUsername =
+      preliminary.inputType === 'telegram' ? preliminary.normalized : null;
+    const hasConfirmedReport =
+      telegramUsername !== null && this.confirmedReportCount(telegramUsername) > 0;
+
+    if (!hasConfirmedReport) {
+      // Cache expiry is anchored to the last real (non-cached)
+      // assessment so cache hits cannot extend the window forever.
+      const cachedRow = this.db
+        .prepare(
+          'SELECT result_json, slug, input_type, normalized, score, verdict, created_at FROM scam_checks WHERE input_hash = ? AND cached = 0 ORDER BY created_at DESC, id DESC LIMIT 1',
+        )
+        .get(inputHash) as SqlRow | undefined;
+      if (cachedRow) {
+        const cachedAt = Date.parse(text(cachedRow.created_at));
+        if (Number.isFinite(cachedAt) && now - cachedAt < 60 * 60 * 1000) {
+          const response = JSON.parse(text(cachedRow.result_json)) as ScamCheckResponse;
+          response.checkedAt = checkedAt;
+          response.relatedChecks = this.relatedChecksFor(
+            response.slug,
+            sessionHash,
+            response.catalogMatch?.slug ?? null,
+          );
+          this.recordScamCheck({
+            slug: response.slug,
+            inputHash,
+            inputType: response.inputType,
+            normalized: response.normalized,
+            score: response.score,
+            verdict: response.verdict,
+            resultJson: JSON.stringify(response),
+            sessionHash,
+            cached: true,
+            createdAt: checkedAt,
+          });
+          return response;
+        }
+      }
+    }
+
+    const assessment = await assessScamCheck(rawInput, {
+      catalog: this.catalogEntryFacts(),
+      legacyCheck: (username) => {
+        const legacy = this.checkScam(username);
+        return {
+          score: legacy.score,
+          factors: legacy.factors,
+          reportCount: legacy.reportCount,
+          ...(legacy.impersonation ? { impersonation: legacy.impersonation } : {}),
+        };
+      },
+      walletBlocklisted: (normalized, inputType) => this.isWalletBlocklisted(normalized, inputType),
+      ...(options.resolveUrl ? { resolveUrl: options.resolveUrl } : {}),
+      ...(options.providers ? { providers: options.providers } : {}),
+      now: () => now,
+    });
+
+    const response = this.buildScamCheckResponse(assessment, sessionHash);
+    this.recordScamCheck({
+      slug: response.slug,
+      inputHash,
+      inputType: response.inputType,
+      normalized: response.normalized,
+      score: response.score,
+      verdict: response.verdict,
+      resultJson: JSON.stringify(response),
+      sessionHash,
+      cached: false,
+      createdAt: response.checkedAt,
+    });
+    return response;
+  }
+
+  /** Merges the v2 assessment with the legacy response fields. */
+  private buildScamCheckResponse(
+    assessment: Awaited<ReturnType<typeof assessScamCheck>>,
+    sessionHash: string,
+  ): ScamCheckResponse {
+    const relatedChecks = this.relatedChecksFor(
+      assessment.slug,
+      sessionHash,
+      assessment.catalogMatch?.slug ?? null,
+    );
+    const base = {
+      inputType: assessment.parsed.inputType,
+      normalized: assessment.normalized,
+      slug: assessment.slug,
+      score: assessment.score,
+      verdict: assessment.verdict,
+      factors: assessment.factors,
+      catalogMatch: assessment.catalogMatch,
+      impersonation: assessment.impersonation,
+      checkedAt: assessment.checkedAt,
+      relatedChecks,
+    };
+
+    // Homoglyph clones get synthesized legacy fields: the genuine
+    // account's legacy verdict must never attach to its clone.
+    if (assessment.parsed.inputType === 'telegram' && !assessment.parsed.homoglyph) {
+      const legacy = this.checkScam(assessment.normalized);
+      return {
+        ...base,
+        status: legacy.status,
+        messageFa: legacy.messageFa,
+        username: legacy.username,
+        ...(legacy.app ? { app: legacy.app } : {}),
+        level: legacy.level,
+        reportCount: legacy.reportCount,
+      };
+    }
+
+    const walletBlocklisted = assessment.factors.some((f) => f.id === 'wallet_blocklisted');
+    const level: ScamCheckResponse['level'] =
+      assessment.verdict === 'safe'
+        ? 'safe'
+        : assessment.verdict === 'danger'
+          ? walletBlocklisted
+            ? 'confirmed-scam'
+            : 'high'
+          : 'medium';
+    const messageFa =
+      assessment.verdict === 'danger'
+        ? 'این ورودی نشانه‌های جدی کلاهبرداری دارد. از پرداخت، اتصال کیف پول یا وارد کردن اطلاعات حساس خودداری کنید.'
+        : assessment.verdict === 'safe'
+          ? 'این ورودی با یک منبع رسمی شناخته‌شده مطابقت دارد. با این حال همیشه نشانی را خودتان بررسی کنید.'
+          : assessment.verdict === 'caution'
+            ? 'این ورودی تأیید نشده است و نشانه‌هایی از ریسک دارد. پیش از پرداخت یا اتصال کیف پول با احتیاط کامل بررسی کنید.'
+            : 'درباره این ورودی اطلاعات کافی برای قضاوت وجود ندارد. ناشناخته بودن به معنی امن بودن نیست.';
+    return {
+      ...base,
+      status: assessment.verdict === 'safe' ? 'verified' : assessment.verdict === 'danger' ? 'warning' : 'unknown',
+      messageFa,
+      username: assessment.normalized,
+      level,
+      reportCount: walletBlocklisted ? 1 : 0,
+    };
+  }
+
+  /**
+   * Latest stored check for a slug (catalog usernames resolve to
+   * their app slug). Null when the input was never checked.
+   */
+  getScamCheckBySlug(slug: string): ScamCheckResponse | null {
+    const lookup = (candidate: string): SqlRow | undefined =>
+      this.db
+        .prepare('SELECT result_json, session_hash FROM scam_checks WHERE slug = ? ORDER BY created_at DESC, id DESC LIMIT 1')
+        .get(candidate) as SqlRow | undefined;
+
+    let row = lookup(slug);
+    if (!row) {
+      const appRow = this.db
+        .prepare('SELECT slug FROM apps WHERE lower(username) = ? LIMIT 1')
+        .get(slug.toLowerCase()) as SqlRow | undefined;
+      if (appRow) row = lookup(text(appRow.slug));
+    }
+    if (!row) return null;
+    const response = JSON.parse(text(row.result_json)) as ScamCheckResponse;
+    response.relatedChecks = this.relatedChecksFor(
+      response.slug,
+      text(row.session_hash),
+      response.catalogMatch?.slug ?? null,
+    );
+    return response;
+  }
+
+  /** Increments a persistent trust counter (intake rejects etc.). */
+  bumpIntakeCounter(key: string): void {
+    this.db
+      .prepare(
+        'INSERT INTO trust_counters (key, value) VALUES (?, 1) ON CONFLICT(key) DO UPDATE SET value = value + 1',
+      )
+      .run(key);
+  }
+
+  private intakeCounter(key: string): number {
+    const row = this.db.prepare('SELECT value FROM trust_counters WHERE key = ?').get(key) as
+      | SqlRow
+      | undefined;
+    return row ? number(row.value) : 0;
+  }
+
+  /** GET /api/scam-stats + /api/trust-stats payload. */
+  scamStats(): ScamStats {
+    const checksRun = number(
+      (this.db.prepare('SELECT COUNT(*) AS count FROM scam_checks').get() as SqlRow).count,
+    );
+    const flaggedRows = this.db
+      .prepare(
+        "SELECT slug, normalized, verdict, created_at FROM scam_checks WHERE verdict = 'danger' AND input_type != 'unknown' ORDER BY created_at DESC, id DESC LIMIT 200",
+      )
+      .all() as SqlRow[];
+    const seenSlugs = new Set<string>();
+    const recentlyFlagged: ScamStats['recentlyFlagged'] = [];
+    for (const row of flaggedRows) {
+      const normalized = text(row.normalized);
+      if (DEMO_SCAM_USERNAMES.has(normalized.toLowerCase())) continue;
+      const slug = text(row.slug);
+      if (seenSlugs.has(slug)) continue;
+      seenSlugs.add(slug);
+      recentlyFlagged.push({
+        slug,
+        label: normalized,
+        verdict: 'danger',
+        checkedAt: text(row.created_at),
+      });
+      if (recentlyFlagged.length >= 20) break;
+    }
+
+    const reportsReceived = number(
+      (this.db.prepare('SELECT COUNT(*) AS count FROM scam_report_submissions').get() as SqlRow).count,
+    );
+    const reportsConfirmed = number(
+      (
+        this.db
+          .prepare(
+            "SELECT COUNT(*) AS count FROM scam_reports WHERE lower(username) NOT IN ('example_scam_bot', 'fake_prize_claim')",
+          )
+          .get() as SqlRow
+      ).count,
+    );
+    const submissionsTotal = number(
+      (this.db.prepare('SELECT COUNT(*) AS count FROM submissions').get() as SqlRow).count,
+    );
+    const submissionsRejected = number(
+      (this.db.prepare("SELECT COUNT(*) AS count FROM submissions WHERE status = 'rejected'").get() as SqlRow).count,
+    );
+    const blocklistedRow = this.db
+      .prepare('SELECT lower(username) AS username FROM scam_reports GROUP BY lower(username)')
+      .all() as SqlRow[];
+    const blocklistedCount = blocklistedRow.filter(
+      (row) => !DEMO_SCAM_USERNAMES.has(text(row.username)),
+    ).length;
+    const intakeScamRejected = this.intakeCounter('intake_scam_rejected');
+
+    const apps = this.allApps();
+    const sinceRow = this.db
+      .prepare("SELECT value FROM store_meta WHERE key = 'intake_counters_since'")
+      .get() as SqlRow | undefined;
+
+    const scamsFlagged = number(
+      (
+        this.db
+          .prepare(
+            "SELECT COUNT(DISTINCT slug) AS count FROM scam_checks WHERE verdict = 'danger' AND input_type != 'unknown' AND lower(normalized) NOT IN ('example_scam_bot', 'fake_prize_claim')",
+          )
+          .get() as SqlRow
+      ).count,
+    );
+
+    return {
+      checksRun,
+      scamsFlagged,
+      reportsReceived,
+      reportsConfirmed,
+      recentlyFlagged,
+      appsScreened: submissionsTotal + intakeScamRejected,
+      scamsRejected: submissionsRejected + blocklistedCount + intakeScamRejected,
+      appsListed: apps.length,
+      greenCheckCount: apps.filter((app) => app.security.greenCheck).length,
+      intakeCountersSince: sinceRow ? text(sinceRow.value) : new Date().toISOString(),
+    };
+  }
+
+  // -------------------------------------------------------------------
+  // Review helpful votes + developer pages
+  // -------------------------------------------------------------------
+
+  /**
+   * Records one helpful vote per anonymous client token. Returns the
+   * new count, or null when the review does not exist / is not
+   * publicly approved.
+   */
+  voteReviewHelpful(
+    reviewId: number,
+    tokenHash: string,
+  ): { helpful: number; alreadyVoted: boolean } | null {
+    const review = this.getReview(reviewId);
+    if (!review || review.status !== 'approved') return null;
+    const result = this.db
+      .prepare('INSERT OR IGNORE INTO review_helpful (review_id, token_hash, created_at) VALUES (?, ?, ?)')
+      .run(reviewId, tokenHash, new Date().toISOString());
+    const countRow = this.db
+      .prepare('SELECT COUNT(*) AS count FROM review_helpful WHERE review_id = ?')
+      .get(reviewId) as SqlRow;
+    return { helpful: number(countRow.count), alreadyVoted: Number(result.changes) === 0 };
+  }
+
+  /**
+   * Developer page by slug. Linkage comes from apps.developer (the
+   * display name stored on each listing); `verified` means at least
+   * one app is claimed via the Telegram /my-apps flow
+   * (apps.owner_tg_id, set from the submission's submitter_tg_id at
+   * approval). Generic placeholder names have no page.
+   */
+  getDeveloper(slug: string): DeveloperProfile | null {
+    const apps = this.allApps().filter((app) => app.developerSlug === slug);
+    if (apps.length === 0) return null;
+    const sorted = [...apps].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    const isGeneric = GENERIC_DEVELOPER_NAMES.has(sorted[0].developer.trim().toLowerCase());
+    return {
+      slug,
+      name: sorted[0].developer,
+      // A generic placeholder page is never "verified": claiming one
+      // app must not verify every stranger sharing the placeholder.
+      verified: !isGeneric && apps.some((app) => app.developerVerified),
+      apps: sorted.map((app) => ({
+        slug: app.slug,
+        nameFa: app.nameFa,
+        nameEn: app.nameEn,
+        username: app.username,
+        category: app.category,
+        verified: app.verified,
+        greenCheck: app.security.greenCheck,
+        rating: app.rating,
+        monthlyUsers: app.monthlyUsers,
+        createdAt: app.createdAt,
+      })),
+      joinedAt: sorted[0].createdAt,
+    };
   }
 
   stats(): MarketplaceStats {

@@ -1,4 +1,4 @@
-import { timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { CATEGORIES } from './categories.js';
 import { stripeEnabled, type Config } from './config.js';
@@ -36,6 +36,7 @@ import {
   validateScreenshots,
   verifyBotExists,
 } from './security.js';
+import { DdXyzProvider, HeuristicProvider, type RiskProvider } from './check-v2.js';
 import { normalizeUsername, type MiniBazaarStore } from './store.js';
 import { parseTelegramUsername, SCAM_REPORT_CATEGORIES } from './scam-risk.js';
 import type {
@@ -238,6 +239,9 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
   const paymentRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 10 });
   const upvoteRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 30 });
   const scamCheckRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 60 });
+  // Reads (stored checks, stats, developer pages) get a lighter limit.
+  const scamCheckReadRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 300 });
+  const helpfulRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 60 });
   const scamReportRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 5 });
   const reviewRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 5 });
 
@@ -251,7 +255,10 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       res.setHeader('Vary', 'Origin');
     }
     res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Telegram-Init-Data, X-Admin-Token');
+    res.setHeader(
+      'Access-Control-Allow-Headers',
+      'Content-Type, X-Telegram-Init-Data, X-Admin-Token, X-Client-Token, X-Session-Token',
+    );
     if (req.method === 'OPTIONS') {
       res.status(allowed ? 204 : 403).end();
       return;
@@ -529,6 +536,51 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
     }),
   );
 
+  // "Helpful" votes on reviews: one per anonymous client token
+  // (body {token} or X-Client-Token header). The token is stored
+  // only as a SHA-256 hash.
+  app.post(
+    '/api/reviews/:id/helpful',
+    helpfulRateLimit,
+    asyncHandler((req, res) => {
+      const reviewId = Number.parseInt(routeParam(req.params.id), 10);
+      if (!Number.isInteger(reviewId) || reviewId <= 0) {
+        res.status(404).json({ error: 'review_not_found', messageFa: 'این نظر پیدا نشد.' });
+        return;
+      }
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const token = cleanText(body.token, 200) || (req.header('x-client-token') ?? '').slice(0, 200);
+      if (token.length < 8) {
+        res.status(400).json({
+          error: 'invalid_token',
+          messageFa: 'توکن رأی معتبر نیست.',
+        });
+        return;
+      }
+      const tokenHash = createHash('sha256').update(token).digest('hex');
+      const result = store.voteReviewHelpful(reviewId, tokenHash);
+      if (!result) {
+        res.status(404).json({ error: 'review_not_found', messageFa: 'این نظر پیدا نشد.' });
+        return;
+      }
+      res.json(result);
+    }),
+  );
+
+  // Developer page: apps grouped by the canonical developer slug.
+  app.get(
+    '/api/developers/:slug',
+    scamCheckReadRateLimit,
+    asyncHandler((req, res) => {
+      const developer = store.getDeveloper(routeParam(req.params.slug));
+      if (!developer) {
+        res.status(404).json({ error: 'developer_not_found', messageFa: 'این توسعه‌دهنده پیدا نشد.' });
+        return;
+      }
+      res.json(developer);
+    }),
+  );
+
   app.post(
     '/api/submit',
     submissionRateLimit,
@@ -563,6 +615,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       // Hard scam-pattern scan: drainer phrasing is rejected outright.
       const scan = scanSubmissionText(submission.name, submission.description);
       if (scan.hard.length > 0) {
+        store.bumpIntakeCounter('intake_scam_rejected');
         res.status(400).json({
           error: 'submission_rejected_security',
           messageFa: 'این درخواست به دلیل نشانه‌های کلاهبرداری (مانند درخواست عبارت بازیابی، وعده سود تضمینی یا دو برابر کردن پول) رد شد.',
@@ -572,6 +625,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
 
       // Blocklist: usernames with scam reports can never be listed.
       if (store.isScamBlocked(submission.username)) {
+        store.bumpIntakeCounter('intake_scam_rejected');
         res.status(400).json({
           error: 'submission_blocklisted',
           messageFa: 'برای این نام کاربری گزارش کلاهبرداری ثبت شده است و امکان ثبت آن در مینی‌بازار وجود ندارد.',
@@ -597,6 +651,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       ];
       const urlSafety = await checkUrlsSafety(config, urlsToCheck);
       if (urlSafety === 'blocked') {
+        store.bumpIntakeCounter('intake_scam_rejected');
         res.status(400).json({
           error: 'submission_rejected_url_safety',
           messageFa: 'لینک ارسال‌شده در فهرست لینک‌های خطرناک (بدافزار یا فیشینگ) قرار دارد و درخواست رد شد.',
@@ -1414,10 +1469,50 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
     res.json({ received: true });
   });
 
+  // Scam-check v2 providers: heuristics always; the DD.xyz slot is a
+  // stub that stays off unless its config flag is enabled.
+  const scamCheckProviders: RiskProvider[] = [
+    new HeuristicProvider(),
+    ...(config.ddXyzProviderEnabled ? [new DdXyzProvider()] : []),
+  ];
+
+  const sessionTokenOf = (req: Request, body?: Record<string, unknown>): string => {
+    const fromBody = body ? cleanText(body.sessionToken, 200) : '';
+    if (fromBody) return fromBody;
+    const header = req.header('x-session-token');
+    return header ? header.slice(0, 200) : '';
+  };
+
+  // v2: accepts {input} (any Telegram handle/link, URL or wallet
+  // address) and legacy {username}. The response carries the v2
+  // shape plus every legacy field the pre-v2 client reads.
+  app.post(
+    '/api/scam-check',
+    scamCheckRateLimit,
+    asyncHandler(async (req, res) => {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const input = cleanText(body.input, 500) || cleanText(body.username, 500);
+      if (!input) {
+        res.status(400).json({
+          error: 'input_required',
+          messageFa: 'نام کاربری، لینک یا نشانی کیف پول را وارد کنید.',
+        });
+        return;
+      }
+      const result = await store.runScamCheck(input, {
+        sessionToken: sessionTokenOf(req, body),
+        providers: scamCheckProviders,
+      });
+      res.json(result);
+    }),
+  );
+
+  // Legacy GET form (?username=) kept for pre-v2 clients, including
+  // its original 400s; the payload is the merged v2+legacy shape.
   app.get(
     '/api/scam-check',
     scamCheckRateLimit,
-    asyncHandler((req, res) => {
+    asyncHandler(async (req, res) => {
       const raw = typeof req.query.username === 'string' ? req.query.username : '';
       const parsed = parseTelegramUsername(raw);
       if (!parsed.ok) {
@@ -1434,9 +1529,38 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
         });
         return;
       }
-      res.json(store.checkScam(parsed.username));
+      res.json(
+        await store.runScamCheck(parsed.username, {
+          sessionToken: sessionTokenOf(req),
+          providers: scamCheckProviders,
+        }),
+      );
     }),
   );
+
+  // Stored check by slug (for /check/<slug> pages). 404 when the
+  // input was never checked.
+  app.get(
+    '/api/scam-check/:slug',
+    scamCheckReadRateLimit,
+    asyncHandler((req, res) => {
+      const result = store.getScamCheckBySlug(routeParam(req.params.slug));
+      if (!result) {
+        res.status(404).json({ error: 'not_found' });
+        return;
+      }
+      res.json(result);
+    }),
+  );
+
+  // Trust stats (scam-check counters + screening totals). The same
+  // payload serves both paths; recentlyFlagged entries are automated
+  // flags, not confirmed findings.
+  const scamStatsHandler = asyncHandler((_req: Request, res: Response) => {
+    res.json(store.scamStats());
+  });
+  app.get('/api/scam-stats', scamCheckReadRateLimit, scamStatsHandler);
+  app.get('/api/trust-stats', scamCheckReadRateLimit, scamStatsHandler);
 
   // Public warnings wall: confirmed (admin-approved) blocklist entries.
   app.get('/api/scam-warnings', (_req, res) => {
