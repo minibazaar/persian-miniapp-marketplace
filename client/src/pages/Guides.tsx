@@ -8,7 +8,7 @@ import { fetchApps, fetchCategories } from '../lib/api';
 import { filterAppsByLang } from '../lib/lang';
 import type { CategorySummary, MarketplaceApp } from '../types';
 
-type GuideSlug = 'build' | 'stars' | 'safe' | 'best';
+type GuideSlug = 'build' | 'stars' | 'safe' | 'best' | 'games';
 
 interface GuideSection {
   h: string;
@@ -99,13 +99,28 @@ const BEST_DEF: GuideDef = {
   ctaTo: '/submit',
   ctaKey: 'footer.submitNew',
   nextLinks: [
+    { to: '/guides/best-telegram-games', labelKey: 'guides.games.short' },
     { to: '/guides/stay-safe', labelKey: 'guides.safe.short' },
     { to: '/browse', labelKey: 'footer.discoverAll' },
     { to: '/scam-check', labelKey: 'nav.scamCheck' },
   ],
 };
 
-const ALL_GUIDES: GuideDef[] = [...GUIDE_DEFS, BEST_DEF];
+const GAMES_DEF: GuideDef = {
+  slug: 'games',
+  path: '/guides/best-telegram-games',
+  sections: [],
+  faqCount: 5,
+  ctaTo: '/category/games',
+  ctaKey: 'guides.games.ctaButton',
+  nextLinks: [
+    { to: '/guides/best-mini-apps', labelKey: 'guides.best.short' },
+    { to: '/guides/stay-safe', labelKey: 'guides.safe.short' },
+    { to: '/scam-check', labelKey: 'nav.scamCheck' },
+  ],
+};
+
+const ALL_GUIDES: GuideDef[] = [...GUIDE_DEFS, BEST_DEF, GAMES_DEF];
 
 function gk(slug: GuideSlug, suffix: string): MessageKey {
   return `guides.${slug}.${suffix}` as MessageKey;
@@ -396,6 +411,106 @@ export function BestMiniAppsPage() {
       <GuideFaq slug="best" count={BEST_DEF.faqCount} />
       <RelatedGuides current="best" />
       <GuideCta def={BEST_DEF} />
+    </main>
+  );
+}
+
+export function GamesGuidePage() {
+  const { t, lp, locale, errorMessage } = useI18n();
+  usePageMeta('guides.games.metaTitle', 'guides.games.metaDesc');
+  const [apps, setApps] = useState<MarketplaceApp[]>([]);
+  const [categories, setCategories] = useState<CategorySummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError('');
+    Promise.all([fetchApps({ sort: 'top' }), fetchCategories(false)])
+      .then(([appRows, categoryRows]) => {
+        if (cancelled) return;
+        setApps(appRows);
+        setCategories(categoryRows);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(errorMessage(err, 'home.loadError'));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reloadKey]);
+
+  const games = useMemo(() => {
+    const gamesName = categories.find((category) => category.slug === 'games')?.name;
+    return filterAppsByLang(apps, locale)
+      .filter((app) => app.category === gamesName)
+      .sort((a, b) => rankScore(b) - rankScore(a));
+  }, [apps, categories, locale]);
+
+  return (
+    <main className="container page-main guide-page">
+      <GuideBreadcrumb currentKey="guides.games.short" />
+      <div className="page-heading narrow">
+        <span className="section-kicker">{t('guides.games.kicker')}</span>
+        <h1>{t('guides.games.title')}</h1>
+        <p>{t('guides.games.subtitle')}</p>
+      </div>
+
+      <article className="guide-article">
+        <p>{t('guides.games.intro1')}</p>
+        <p>{t('guides.games.intro2')}</p>
+        <section className="guide-section" aria-labelledby="games-method-title">
+          <h2 id="games-method-title">{t('guides.games.methodTitle')}</h2>
+          <p>{t('guides.games.methodP')}</p>
+        </section>
+      </article>
+
+      {loading && <LoadingState message={t('home.loading')} />}
+      {!loading && error && <ErrorState message={error} onRetry={() => setReloadKey((key) => key + 1)} />}
+
+      {!loading && !error && (
+        <section className="section-block" aria-labelledby="games-list-title">
+          <div className="section-heading">
+            <div>
+              <span className="section-kicker">{t('guides.games.kicker')}</span>
+              <h2 id="games-list-title">{t('guides.games.listTitle')}</h2>
+            </div>
+          </div>
+          <div className="app-grid">
+            {games.slice(0, 12).map((app) => (
+              <div className="guide-rank-wrap" key={app.id}>
+                {isPaid(app) && <span className="paid-chip">{t('guides.common.paidLabel')}</span>}
+                <AppCard app={app} featured={isPaid(app)} />
+              </div>
+            ))}
+          </div>
+          <p>
+            <Link to={lp('/category/games')}>{t('guides.games.ctaButton')}</Link>
+          </p>
+        </section>
+      )}
+
+      <article className="guide-article">
+        <section className="guide-section" aria-labelledby="games-picks-title">
+          <h2 id="games-picks-title">{t('guides.games.picksTitle')}</h2>
+          <p>{t('guides.games.picksP1')}</p>
+          <p>{t('guides.games.picksP2')}</p>
+        </section>
+        <section className="guide-section" aria-labelledby="games-choose-title">
+          <h2 id="games-choose-title">{t('guides.games.chooseTitle')}</h2>
+          <p>{t('guides.games.chooseP')}</p>
+        </section>
+      </article>
+
+      <GuideFaq slug="games" count={GAMES_DEF.faqCount} />
+      <RelatedGuides current="games" />
+      <GuideCta def={GAMES_DEF} />
     </main>
   );
 }

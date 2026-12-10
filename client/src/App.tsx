@@ -17,6 +17,7 @@ const BrowsePage = lazy(() => import('./pages/Browse').then((m) => ({ default: m
 const GuidesIndexPage = lazy(() => import('./pages/Guides').then((m) => ({ default: m.GuidesIndexPage })));
 const GuideArticlePage = lazy(() => import('./pages/Guides').then((m) => ({ default: m.GuideArticlePage })));
 const BestMiniAppsPage = lazy(() => import('./pages/Guides').then((m) => ({ default: m.BestMiniAppsPage })));
+const GamesGuidePage = lazy(() => import('./pages/Guides').then((m) => ({ default: m.GamesGuidePage })));
 const MyAppsPage = lazy(() => import('./pages/MyApps').then((m) => ({ default: m.MyAppsPage })));
 const PricingPage = lazy(() => import('./pages/Pricing').then((m) => ({ default: m.PricingPage })));
 const PromotePage = lazy(() => import('./pages/Promote').then((m) => ({ default: m.PromotePage })));
@@ -112,6 +113,7 @@ function AppRoutes() {
       <Route path="guides/stars-payments" element={<DictGate><GuideArticlePage slug="stars" /></DictGate>} />
       <Route path="guides/stay-safe" element={<DictGate><GuideArticlePage slug="safe" /></DictGate>} />
       <Route path="guides/best-mini-apps" element={<DictGate><BestMiniAppsPage /></DictGate>} />
+      <Route path="guides/best-telegram-games" element={<DictGate><GamesGuidePage /></DictGate>} />
       <Route path="*" element={<Navigate to=".." replace />} />
     </Routes>
     </Suspense>

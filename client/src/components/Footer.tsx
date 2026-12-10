@@ -99,6 +99,7 @@ export function Footer() {
           <Link to={lp('/guides/stars-payments')}>{t('guides.stars.short')}</Link>
           <Link to={lp('/guides/stay-safe')}>{t('guides.safe.short')}</Link>
           <Link to={lp('/guides/best-mini-apps')}>{t('guides.best.short')}</Link>
+          <Link to={lp('/guides/best-telegram-games')}>{t('guides.games.short')}</Link>
           <Link to={lp('/about')}>{t('footer.aboutLink')}</Link>
           <Link to={lp('/rules')}>{t('footer.rules')}</Link>
           <a href="https://ko-fi.com/madirax" target="_blank" rel="noopener noreferrer">{t('footer.kofi')}</a>

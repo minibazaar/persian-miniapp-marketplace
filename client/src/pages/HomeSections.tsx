@@ -335,6 +335,10 @@ export function HomeSections({ apps, categories, scamStats, recentApps, wishlist
                   <strong>{t('guides.best.title')}</strong>
                   <span>{t('guides.index.cardCta')}</span>
                 </Link>
+                <Link className="guide-card" to={lp('/guides/best-telegram-games')}>
+                  <strong>{t('guides.games.title')}</strong>
+                  <span>{t('guides.index.cardCta')}</span>
+                </Link>
               </div>
             </section>
 
