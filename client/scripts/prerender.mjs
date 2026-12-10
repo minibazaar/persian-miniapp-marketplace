@@ -99,7 +99,10 @@ function esc(value) {
 
 function truncate(value, max) {
   const text = String(value ?? '').replace(/\s+/g, ' ').trim();
-  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max - 1);
+  const lastSpace = cut.lastIndexOf(' ');
+  return `${(lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
 }
 
 function faNumber(n) {
@@ -3511,6 +3514,10 @@ ${developers.map((dev) => `<li><a href="${prefix}/developer/${dev.slug}"><strong
 
   for (const dev of developers) {
     const devApps = dev.appSlugs.map((slug) => appBySlug.get(slug)).filter(Boolean);
+    /* SEO: a developer profile is only an indexable equivalent in
+     * locales where the developer actually has supported apps. */
+    const devLocales = ['fa', 'ar', 'en'].filter((loc) => devApps.some((app) => appSupports(app, loc)));
+    const devLocaleApps = devApps.filter((app) => appSupports(app, locale));
     const devName = locale === 'en' ? dev.nameEn || dev.name : dev.name;
     const path = `${prefix}/developer/${dev.slug}`;
     const telegramUrl = dev.telegram
@@ -3533,7 +3540,7 @@ ${breadcrumbNav([
 ${dev.bio ? `<p>${esc(dev.bio)}</p>` : ''}
 <h2>${esc(c.devApps(devName))}</h2>
 <ul>
-${devApps.map((app) => appListItem(app, locale)).join('\n')}
+${(devLocaleApps.length ? devLocaleApps : devApps).map((app) => appListItem(app, locale)).join('\n')}
 </ul>
 ${telegramUrl ? `<p><a href="${esc(telegramUrl)}" rel="noopener">${locale === 'ar' ? 'تيليغرام المطوّر' : locale === 'en' ? 'Developer on Telegram' : 'تلگرام توسعه‌دهنده'}</a></p>` : ''}
 ${devCategories.length ? `<h2>${esc(c.category)}</h2>\n<ul>\n${devCategories.map((cat) => `<li><a href="${prefix}/category/${cat.slug}">${esc(categoryDisplayName(cat, locale))}</a></li>`).join('\n')}\n</ul>` : ''}
@@ -3543,6 +3550,8 @@ ${devCategories.length ? `<h2>${esc(c.category)}</h2>\n<ul>\n${devCategories.map
       buildShell({
         path,
         locale,
+        hreflangLocales: devLocales,
+        robots: devLocaleApps.length ? undefined : 'noindex,follow',
         title:
           locale === 'fa'
             ? `${devName}؛ توسعه‌دهنده مینی‌اپ تلگرام | مینی‌بازار`
@@ -3621,7 +3630,13 @@ function sitemapUrl({ path, lastmod, changefreq, priority, images = [] }) {
    * (mirrors the head hreflang + noindex rule for fallback copies). */
   const appSlugMatch = faPath.match(/^\/(?:app|check)\/(.+)$/);
   const sitemapApp = appSlugMatch ? appBySlug.get(appSlugMatch[1]) : null;
-  const altLocales = sitemapApp ? appHreflang(sitemapApp) : ['fa', 'ar', 'en'];
+  const devSlugMatch = faPath.match(/^\/developer\/(.+)$/);
+  const sitemapDev = devSlugMatch ? developers.find((dev) => dev.slug === devSlugMatch[1]) : null;
+  const altLocales = sitemapApp
+    ? appHreflang(sitemapApp)
+    : sitemapDev
+      ? ['fa', 'ar', 'en'].filter((loc) => sitemapDev.appSlugs.some((slug) => appBySlug.get(slug) && appSupports(appBySlug.get(slug), loc)))
+      : ['fa', 'ar', 'en'];
   const altUrls = { fa: faUrl, ar: arUrl, en: enUrl };
   const alternates =
     altLocales.map((loc) => `\n    <xhtml:link rel="alternate" hreflang="${loc}" href="${altUrls[loc]}"/>`).join('') +
@@ -3635,7 +3650,7 @@ const sitemapEntries = [
   { path: '/charts', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.8' },
   { path: '/trust', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
   { path: '/developers', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.6' },
-  ...developers.map((dev) => ({
+  ...developers.filter((dev) => dev.appSlugs.some((slug) => appBySlug.get(slug) && appSupports(appBySlug.get(slug), 'fa'))).map((dev) => ({
     path: `/developer/${dev.slug}`,
     lastmod: BUILD_DATE,
     changefreq: 'weekly',
@@ -3678,7 +3693,7 @@ const sitemapEntries = [
   { path: '/ar/charts', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.8' },
   { path: '/ar/trust', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
   { path: '/ar/developers', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.6' },
-  ...developers.map((dev) => ({
+  ...developers.filter((dev) => dev.appSlugs.some((slug) => appBySlug.get(slug) && appSupports(appBySlug.get(slug), 'ar'))).map((dev) => ({
     path: `/ar/developer/${dev.slug}`,
     lastmod: BUILD_DATE,
     changefreq: 'weekly',
@@ -3721,7 +3736,7 @@ const sitemapEntries = [
   { path: '/en/charts', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.8' },
   { path: '/en/trust', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
   { path: '/en/developers', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.6' },
-  ...developers.map((dev) => ({
+  ...developers.filter((dev) => dev.appSlugs.some((slug) => appBySlug.get(slug) && appSupports(appBySlug.get(slug), 'en'))).map((dev) => ({
     path: `/en/developer/${dev.slug}`,
     lastmod: BUILD_DATE,
     changefreq: 'weekly',

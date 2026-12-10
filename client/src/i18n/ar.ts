@@ -184,7 +184,7 @@ export const ar: Record<MessageKey, string> = {
   'home.seoP3f': 'من هنا',
   'home.seoP3g': '.',
   'home.kickerFaq': 'أسئلة وأجوبة',
-  'home.faqTitle': 'الأسئلة الشائعة حول تطبيقات تيليغرام المصغّرة بالفارسية',
+  'home.faqTitle': 'الأسئلة الشائعة حول تطبيقات تيليغرام المصغّرة بالعربية',
   'browse.loadError': 'تعذّر تحميل قائمة التطبيقات.',
   'browse.searchTitle': 'نتائج البحث عن «{query}»',
   'browse.title': 'جميع التطبيقات',
