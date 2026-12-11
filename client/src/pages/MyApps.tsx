@@ -297,6 +297,7 @@ export function MyAppsPage() {
               key={app.id}
               app={app}
               categories={categories}
+              stats={analytics.get(app.slug)}
               onSaved={(updated) =>
                 setApps((current) => current.map((item) => (item.id === updated.id ? updated : item)))
               }
