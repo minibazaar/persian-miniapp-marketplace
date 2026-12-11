@@ -156,6 +156,23 @@ export function TrustPage() {
         <p>{t('trust.stepsNote')}</p>
       </section>
 
+      <section className="section-block" aria-labelledby="trust-ranking-title">
+        <div className="section-heading">
+          <div>
+            <span className="section-kicker">{t('trust.rankingKicker')}</span>
+            <h2 id="trust-ranking-title">{t('trust.rankingTitle')}</h2>
+          </div>
+        </div>
+        <p>{t('trust.gateText')}</p>
+        <p>{t('trust.scoreText')}</p>
+        <p>{t('trust.completenessText')}</p>
+        <p>{t('trust.freshnessText')}</p>
+        <p>{t('trust.sponsoredExcluded')}</p>
+        <h3>{t('trust.statusTitle')}</h3>
+        <p>{t('trust.statusText')}</p>
+        <p>{t('trust.scanHistoryText')}</p>
+      </section>
+
       <section className="section-block trust-check" aria-labelledby="trust-check-title">
         <h2 id="trust-check-title">{t('trust.checkTitle')}</h2>
         <p>{t('trust.checkText')}</p>

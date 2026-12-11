@@ -96,5 +96,7 @@ export function computeSecurityBadge(
   };
 
   const steps = STEP_KEYS.map((key) => ({ key, passed: passed[key] }));
-  return { greenCheck: steps.every((step) => step.passed), steps };
+  // checkedAt/scanCount describe the recorded scan history; the
+  // store fills them in from security_scans (null/0 = no scan yet).
+  return { greenCheck: steps.every((step) => step.passed), steps, checkedAt: null, scanCount: 0 };
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { AppCard, AppIcon, DeveloperBadge, GreenCheckBadge, GreenCheckTrustLine, LanguageBadges, OriginBadge, ReviewSummary, SlotBadge, Stars, VerifiedBadge } from '../components/AppCard';
+import { AppCard, AppIcon, DeveloperBadge, GreenCheckBadge, GreenCheckTrustLine, LanguageBadges, OriginBadge, ReviewSummary, SecurityStatusBadge, SlotBadge, Stars, VerifiedBadge } from '../components/AppCard';
 import { BeforeYouOpen, DataSafetySection } from '../components/DataSafety';
 import { ScamMiniWidget } from '../components/ScamMiniWidget';
 import { ErrorState, LoadingState } from '../components/States';
@@ -10,6 +10,7 @@ import { fetchApp, fetchDeveloper, fetchReviews, postReview, postReviewHelpful, 
 import { getPrerenderData } from '../lib/prerender';
 import { formatDateLocale, formatMonthlyUsersLocale, formatNumber, formatRatingLocale, languageLabelLocale } from '../lib/format';
 import { appSupportsLang, localizedDescription, localizedFeatures, localizedName, localizedShort } from '../lib/lang';
+import { byTrustScore, securityStatus, trustTier, verificationDate } from '../lib/catalog';
 import { recordRecent } from '../lib/library';
 import { asksWalletConnect, resolveDataSafety, resolveDeveloper, resolvePricing, securitySteps } from '../lib/safety';
 import { getTelegramDisplayName, isTelegramMiniApp } from '../lib/telegram';
@@ -162,8 +163,9 @@ export function AppDetailPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, [lightbox]);
 
-  // Similar apps: same category from the API, re-ranked by shared
-  // tags when the catalog provides them.
+  // Similar apps: same category from the API. Recommendations are
+  // a trust surface, so the security gate leads (green tier above
+  // non-green), then shared tags, then the trust score.
   const similarApps = useMemo(() => {
     if (!app) return [];
     const ownTags = new Set(app.tags ?? []);
@@ -172,9 +174,9 @@ export function AppDetailPage() {
       .sort((a, b) => {
         const sharedA = (a.tags ?? []).filter((tag) => ownTags.has(tag)).length;
         const sharedB = (b.tags ?? []).filter((tag) => ownTags.has(tag)).length;
-        return sharedB - sharedA || b.rating - a.rating;
+        return trustTier(a) - trustTier(b) || sharedB - sharedA || byTrustScore(locale)(a, b);
       });
-  }, [app]);
+  }, [app, locale]);
 
   // "More by developer": the developer's other published apps.
   useEffect(() => {
@@ -450,11 +452,16 @@ export function AppDetailPage() {
             <span className="chip chip-soft">{app.isMiniApp ? t('detail.miniAppTelegram') : t('detail.botTelegram')}</span>
             <LanguageBadges app={app} />
             <OriginBadge origin={app.origin} />
-            {app.security?.greenCheck && <GreenCheckBadge />}
+            <SecurityStatusBadge app={app} />
             {app.verified && <VerifiedBadge />}
             <SlotBadge app={app} />
             <DeveloperBadge app={app} />
           </div>
+          {securityStatus(app) === 'reported' && (
+            <p className="security-status-note reported" role="note">
+              {t('security.status.reportedNote')}
+            </p>
+          )}
           {app.security?.greenCheck && (
             <p className="detail-trust-line">
               <GreenCheckTrustLine app={app} />
@@ -620,6 +627,23 @@ export function AppDetailPage() {
                 </>
               ) : (
                 <p className="security-status">{t('security.notEarnedText')}</p>
+              )}
+              {securityStatus(app) === 'reported' ? (
+                <p className="security-status-note reported">{t('security.status.reportedNote')}</p>
+              ) : securityStatus(app) === 'unverified' ? (
+                <p className="security-status-note">{t('security.status.unverifiedNote')}</p>
+              ) : null}
+              {(app.securityScanCount ?? app.security?.scanCount ?? 0) > 0 && (
+                <p className="scan-history-line">
+                  {t(
+                    verificationDate(app).perApp ? 'trust.checkedOn' : 'trust.checkedCatalog',
+                    { date: formatDateLocale(locale, verificationDate(app).date) },
+                  )}
+                  {' · '}
+                  {t('trust.scanCount', {
+                    count: formatNumber(locale, app.securityScanCount ?? app.security?.scanCount ?? 0),
+                  })}
+                </p>
               )}
             </section>
           )}

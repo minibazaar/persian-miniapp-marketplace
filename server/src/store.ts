@@ -18,6 +18,11 @@ import {
 } from './check-v2.js';
 import { computeDataSafety, developerSlugFor, GENERIC_DEVELOPER_NAMES } from './data-safety.js';
 import { computeSecurityBadge } from './green-check.js';
+import {
+  compareByTrust,
+  deriveSecurityStatus,
+  type TrustScoreInput,
+} from './trust.js';
 import { DEMO_SCAM_USERNAMES, scoreScamRisk } from './scam-risk.js';
 import type {
   AdminKpis,
@@ -44,6 +49,8 @@ import type {
   ScamCheckResult,
   ScamReportStatus,
   ScamStats,
+  SecurityScanRow,
+  SecurityStepKey,
   ScamReportSubmission,
   ScamWarning,
   SlotAvailability,
@@ -137,6 +144,10 @@ function rowToScamReportSubmission(row: SqlRow): ScamReportSubmission {
 interface SecurityContext {
   /** Confirmed scam-report counts keyed by lowercase username. */
   reportCounts: Map<string, number>;
+  /** Open (pending) user-report counts keyed by lowercase username. */
+  openReportCounts: Map<string, number>;
+  /** Recorded scan history per app id: count + latest scan time. */
+  scanStats: Map<number, { count: number; lastAt: string | null }>;
   catalogUsernames: string[];
 }
 
@@ -170,6 +181,14 @@ function rowToApp(row: SqlRow, security: SecurityContext): AppRow {
     },
   );
   const developer = text(row.developer);
+  const appId = number(row.id);
+  const scans = security.scanStats.get(appId);
+  const openReportCount = security.openReportCounts.get(username.toLowerCase()) ?? 0;
+  const badge = {
+    ...securityBadge,
+    checkedAt: scans?.lastAt ?? null,
+    scanCount: scans?.count ?? 0,
+  };
   return {
     id: number(row.id),
     slug: text(row.slug),
@@ -213,7 +232,7 @@ function rowToApp(row: SqlRow, security: SecurityContext): AppRow {
     screenshots,
     createdAt,
     updatedAt: text(row.updated_at) || createdAt,
-    security: securityBadge,
+    security: badge,
     dataSafety: computeDataSafety(
       {
         nameFa: text(row.name_fa),
@@ -231,6 +250,42 @@ function rowToApp(row: SqlRow, security: SecurityContext): AppRow {
     developerSlug: developerSlugFor(developer),
     // Claimed via the Telegram /my-apps flow = an owner is linked.
     developerVerified: number(row.owner_tg_id) > 0,
+    securityStatus: deriveSecurityStatus(badge.greenCheck, openReportCount),
+    openReportCount,
+    securityCheckedAt: badge.checkedAt,
+    securityScanCount: badge.scanCount,
+  };
+}
+
+/** Trust-score inputs for one app payload (see trust.ts weights). */
+function trustInputFromApp(app: AppRow): TrustScoreInput & { slug: string } {
+  const langs = appLanguages(app.languages);
+  return {
+    slug: app.slug,
+    greenCheck: app.security.greenCheck,
+    monthlyUsers: app.monthlyUsers,
+    reviewCount: app.reviewCount,
+    reviewAverage: app.reviewAverage,
+    upvotes: app.upvotes,
+    descriptionFa: app.descriptionFa,
+    descriptionEn: app.descriptionEn,
+    descriptionAr: app.descriptionAr,
+    screenshotCount: app.screenshots.length,
+    languages: app.languages,
+    developer: app.developer,
+    developerVerified: app.developerVerified,
+    localeText: {
+      fa: !!app.nameFa,
+      ar: !!(app.nameAr || app.shortAr || app.descriptionAr),
+      en: !!(app.nameEn || app.descriptionEn),
+    },
+    supportsLocale: {
+      fa: langs.includes('fa'),
+      ar: langs.includes('ar'),
+      en: langs.includes('en'),
+    },
+    updatedAt: app.updatedAt,
+    securityCheckedAt: app.securityCheckedAt,
   };
 }
 
@@ -443,6 +498,7 @@ export class MiniBazaarStore {
     await this.ensureColumns();
     await this.bootSeedFromSnapshot(options);
     await this.seedIfEmpty();
+    await this.backfillSecurityScans();
     // Intake-reject counters start when this schema first lands;
     // earlier intake rejects left no stored record.
     await this.db.run(
@@ -585,13 +641,117 @@ export class MiniBazaarStore {
     ) r ON r.app_slug = a.slug
   `;
 
-  /** Live green-check inputs: confirmed-report counts + catalog names. */
+  /** Live green-check inputs: report counts, scan history, catalog names. */
   private async securityContext(): Promise<SecurityContext> {
     const reportRows = await this.db.query('SELECT lower(username) AS username, COUNT(*) AS count FROM scam_reports GROUP BY lower(username)') as SqlRow[];
     const reportCounts = new Map<string, number>();
     for (const row of reportRows) reportCounts.set(text(row.username), number(row.count));
+    const openRows = await this.db.query(
+      "SELECT lower(username) AS username, COUNT(*) AS count FROM scam_report_submissions WHERE status = 'pending' GROUP BY lower(username)",
+    ) as SqlRow[];
+    const openReportCounts = new Map<string, number>();
+    for (const row of openRows) openReportCounts.set(text(row.username), number(row.count));
+    const scanRows = await this.db.query(
+      'SELECT app_id, COUNT(*) AS count, MAX(scanned_at) AS last_at FROM security_scans GROUP BY app_id',
+    ) as SqlRow[];
+    const scanStats = new Map<number, { count: number; lastAt: string | null }>();
+    for (const row of scanRows) {
+      scanStats.set(number(row.app_id), { count: number(row.count), lastAt: text(row.last_at) || null });
+    }
     const catalogRows = await this.db.query('SELECT username FROM apps') as SqlRow[];
-    return { reportCounts, catalogUsernames: catalogRows.map((row) => text(row.username)) };
+    return { reportCounts, openReportCounts, scanStats, catalogUsernames: catalogRows.map((row) => text(row.username)) };
+  }
+
+  /**
+   * Appends one row to the append-only security-scan history.
+   * History rows are never updated or deleted; a re-check adds a
+   * new row so "checked N times" and the last-checked date stay
+   * honest.
+   */
+  private async recordSecurityScan(
+    appId: number,
+    badge: { greenCheck: boolean; steps: Array<{ key: SecurityStepKey; passed: boolean }> },
+    trigger: string,
+    scannedAt: string = new Date().toISOString(),
+  ): Promise<void> {
+    const signals = JSON.stringify({
+      steps: badge.steps,
+      failed: badge.steps.filter((step) => !step.passed).map((step) => step.key),
+    });
+    await this.db.run(
+      'INSERT INTO security_scans (app_id, scanned_at, passed, signals, trigger) VALUES (?, ?, ?, ?, ?)',
+      [appId, scannedAt, badge.greenCheck ? 1 : 0, signals, trigger],
+    );
+  }
+
+  /** Recomputes one app's badge from live data and records the run. */
+  private async scanAppRow(row: SqlRow, trigger: string, scannedAt?: string): Promise<void> {
+    const app = rowToApp(row, await this.securityContext());
+    await this.recordSecurityScan(app.id, app.security, trigger, scannedAt);
+  }
+
+  /**
+   * One-time backfill: every listed app without scan history gets a
+   * single row reflecting its current green-check state, timestamped
+   * at its last listing update (the last time its facts were known
+   * to change). Runs at boot; apps that already have history are
+   * untouched.
+   */
+  private async backfillSecurityScans(): Promise<void> {
+    const missing = await this.db.query(
+      `SELECT a.id FROM apps a
+       LEFT JOIN security_scans s ON s.app_id = a.id
+       WHERE s.id IS NULL`,
+    ) as SqlRow[];
+    if (missing.length === 0) return;
+    const security = await this.securityContext();
+    for (const entry of missing) {
+      const row = await this.db.get(`${MiniBazaarStore.APP_SELECT} WHERE a.id = ?`, [number(entry.id)]) as SqlRow | undefined;
+      if (!row) continue;
+      const app = rowToApp(row, security);
+      await this.recordSecurityScan(app.id, app.security, 'backfill', app.updatedAt || app.createdAt);
+    }
+  }
+
+  /**
+   * Admin re-check: re-runs the green-check pipeline for one app,
+   * appends the run to its scan history (never overwrites), and
+   * returns the refreshed app payload. Null when the app is missing.
+   */
+  async recheckAppSecurity(slug: string): Promise<AppDetail | null> {
+    const row = await this.appRowBySlug(slug);
+    if (!row) return null;
+    await this.scanAppRow(row, 'admin-recheck');
+    return this.getApp(slug);
+  }
+
+  /** Full scan history for one app, newest first (admin/tests). */
+  async listSecurityScans(slug: string): Promise<SecurityScanRow[]> {
+    const app = await this.db.get('SELECT id FROM apps WHERE slug = ?', [slug]) as SqlRow | undefined;
+    if (!app) return [];
+    const rows = await this.db.query(
+      'SELECT id, app_id, scanned_at, passed, signals, trigger FROM security_scans WHERE app_id = ? ORDER BY scanned_at DESC, id DESC',
+      [number(app.id)],
+    ) as SqlRow[];
+    return rows.map((row) => {
+      let failedSteps: SecurityStepKey[] = [];
+      try {
+        const parsed = JSON.parse(text(row.signals)) as { failed?: unknown };
+        if (Array.isArray(parsed.failed)) {
+          failedSteps = parsed.failed.filter((item): item is SecurityStepKey => typeof item === 'string');
+        }
+      } catch {
+        failedSteps = [];
+      }
+      return {
+        id: number(row.id),
+        appId: number(row.app_id),
+        scannedAt: text(row.scanned_at),
+        passed: bool(row.passed),
+        failedSteps,
+        trigger: text(row.trigger),
+      };
+    });
   }
 
   private async allApps(): Promise<AppRow[]> {
@@ -654,8 +814,13 @@ export class MiniBazaarStore {
     const row = await this.appRowBySlug(slug);
     if (!row) return null;
     const app = rowToApp(row, await this.securityContext());
+    // Recommendations are a trust surface: order by the gated trust
+    // ranking (green tier first, then extended score), never by
+    // paid slots. fa is the catalog's baseline locale server-side;
+    // the client re-ranks per UI language with the same weights.
     const similar = (await this.listApps({ category: app.category, sort: 'top' }))
       .filter((candidate) => candidate.slug !== app.slug)
+      .sort((a, b) => compareByTrust(trustInputFromApp(a), trustInputFromApp(b), 'fa'))
       .slice(0, 4);
     const counts = await this.appEventCounts(app.id);
     return { ...app, similar, viewCount: counts.views, clickCount: counts.clicks };
@@ -939,6 +1104,13 @@ export class MiniBazaarStore {
   /** Records the latest Bot-API existence result for a listed app. */
   async setBotVerified(username: string, verified: boolean): Promise<void> {
     await this.db.run('UPDATE apps SET bot_verified = ? WHERE lower(username) = ?', [verified ? 1 : 0, normalizeUsername(username)]);
+    // A Bot-API re-verification is a green-check re-run: record it
+    // in the append-only scan history with the refreshed badge.
+    const row = await this.db.get(
+      `${MiniBazaarStore.APP_SELECT} WHERE lower(a.username) = ?`,
+      [normalizeUsername(username)],
+    ) as SqlRow | undefined;
+    if (row) await this.scanAppRow(row, 'bot-refresh');
   }
 
   /** True when the username appears in scam_reports (the blocklist). */
@@ -1026,8 +1198,12 @@ export class MiniBazaarStore {
     });
 
     const approved = await this.getSubmission(id);
+    const listed = await this.getApp(slug);
+    if (!approved || !listed) throw new Error('Approved submission could not be reloaded');
+    // First listing = first recorded security scan.
+    await this.recordSecurityScan(listed.id, listed.security, 'approval');
     const app = await this.getApp(slug);
-    if (!approved || !app) throw new Error('Approved submission could not be reloaded');
+    if (!app) throw new Error('Approved submission could not be reloaded');
     return { submission: approved, app };
   }
 

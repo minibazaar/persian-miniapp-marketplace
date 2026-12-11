@@ -3078,6 +3078,28 @@ export function createApp(
     }),
   );
 
+  // Admin security re-check: re-runs the green-check pipeline and
+  // appends the run to the app's scan history (history is
+  // append-only; earlier runs are never overwritten).
+  app.post(
+    '/api/admin/apps/:slug/recheck-security',
+    adminGuard,
+    asyncHandler(async (req, res) => {
+      const slug = routeParam(req.params.slug);
+      const app = await store.recheckAppSecurity(slug);
+      if (!app) {
+        res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
+        return;
+      }
+      res.json({
+        ok: true,
+        app,
+        scans: await store.listSecurityScans(slug),
+        messageFa: 'بررسی امنیتی دوباره انجام و در تاریخچه ثبت شد.',
+      });
+    }),
+  );
+
   // Admin curation patch for a live listing: localized (Arabic/English)
   // text, supported languages and icon. Hard scam patterns in any new
   // text block the patch; username/link are never touched.

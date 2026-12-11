@@ -23,6 +23,10 @@ export type SeedApp = Omit<
   | 'greenCheckSteps'
   | 'developerSlug'
   | 'developerVerified'
+  | 'securityStatus'
+  | 'openReportCount'
+  | 'securityCheckedAt'
+  | 'securityScanCount'
 > &
   Partial<
     Pick<
@@ -600,7 +604,16 @@ const GLOBAL_PERSIAN_SEED_APPS: SeedApp[] = [
 export const SEED_APPS: Array<
   Omit<
     AppRow,
-    'id' | 'security' | 'dataSafety' | 'greenCheckSteps' | 'developerSlug' | 'developerVerified'
+    | 'id'
+    | 'security'
+    | 'dataSafety'
+    | 'greenCheckSteps'
+    | 'developerSlug'
+    | 'developerVerified'
+    | 'securityStatus'
+    | 'openReportCount'
+    | 'securityCheckedAt'
+    | 'securityScanCount'
   >
 > = [
   ...PERSIAN_MADE_SEED_APPS.map((app) => ({

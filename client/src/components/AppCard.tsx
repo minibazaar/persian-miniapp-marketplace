@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { useI18n } from '../i18n';
 import type { MarketplaceApp } from '../types';
 import { formatCompactUsersLocale, formatDateLocale, formatNumber, formatRatingLocale } from '../lib/format';
-import { isEditorialPick, isPaidPlacement, reviewRating, verificationDate } from '../lib/catalog';
+import { isEditorialPick, isPaidPlacement, reviewRating, securityStatus, verificationDate } from '../lib/catalog';
 import { LANGUAGE_AUTONYMS, localizedName, localizedShort, siteLanguagesOf } from '../lib/lang';
 import { resolveDeveloper } from '../lib/safety';
 import { WishlistButton } from './WishlistButton';
@@ -59,6 +59,26 @@ export function GreenCheckBadge({ compact = false }: { compact?: boolean }) {
         />
       </svg>
       {!compact && t('security.greenCheck')}
+    </span>
+  );
+}
+
+/**
+ * Security tri-state badge: Verified (green check passed),
+ * Unverified (checks not passed/run), or Reported — under review
+ * (open user reports; overrides the other two, never a guilt
+ * finding). Distinct from the paid "verified" badge.
+ */
+export function SecurityStatusBadge({ app }: { app: MarketplaceApp }) {
+  const { t } = useI18n();
+  const status = securityStatus(app);
+  return (
+    <span
+      className={`security-status-badge ${status}`}
+      title={t(`security.status.${status}Title`)}
+    >
+      <span aria-hidden="true">{status === 'verified' ? '✓' : status === 'reported' ? '!' : '—'}</span>
+      {t(`security.status.${status}`)}
     </span>
   );
 }
@@ -222,7 +242,7 @@ export function AppCard({ app, featured = false }: { app: MarketplaceApp; featur
       <p className="app-short">{localizedShort(app, locale)}</p>
 
       <div className="app-card-meta">
-        {app.security?.greenCheck && <GreenCheckBadge />}
+        <SecurityStatusBadge app={app} />
         <DeveloperBadge app={app} compact />
         <SlotBadge app={app} />
         <span className="chip">{categoryNameByFa(app.category)}</span>
@@ -236,6 +256,14 @@ export function AppCard({ app, featured = false }: { app: MarketplaceApp; featur
           {t(
             verificationDate(app).perApp ? 'trust.checkedOn' : 'trust.checkedCatalog',
             { date: formatDateLocale(locale, verificationDate(app).date) },
+          )}
+          {(app.securityScanCount ?? app.security?.scanCount ?? 0) > 0 && (
+            <>
+              {' · '}
+              {t('trust.scanCount', {
+                count: formatNumber(locale, app.securityScanCount ?? app.security?.scanCount ?? 0),
+              })}
+            </>
           )}{' '}
           · {t('trust.notGuarantee')}
         </p>

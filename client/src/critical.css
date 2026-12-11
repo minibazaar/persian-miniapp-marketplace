@@ -217,6 +217,24 @@ img { max-width: 100%; }
   background: #f0fdf4;
 }
 .green-check-badge.compact svg { width: 18px; height: 18px; }
+.security-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1px solid var(--border, #d8dee9);
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 900;
+  line-height: 1.4;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.security-status-badge.verified { border-color: #16a34a; color: #15803d; background: #dcfce7; }
+.security-status-badge.unverified { color: var(--muted); background: var(--surface-muted, #f1f5f9); }
+.security-status-badge.reported { border-color: #d97706; color: #b45309; background: #fef3c7; }
+.security-status-note { margin: 10px 0 0; font-size: 0.88rem; line-height: 1.6; }
+.security-status-note.reported { color: #b45309; }
 .security-steps {
   list-style: none;
   margin: 12px 0 0;
@@ -243,8 +261,6 @@ img { max-width: 100%; }
 .security-steps li.passed .step-mark { color: #fff; background: #16a34a; }
 .security-steps li.failed { color: var(--muted, #64748b); }
 .security-steps li.failed .step-mark { color: #fff; background: #94a3b8; }
-.security-status { margin-top: 12px; font-weight: 800; }
-.security-status.earned { color: #15803d; }
 .stars { display: inline-flex; align-items: center; gap: 6px; color: #d97706; font-weight: 900; }
 .stars span { letter-spacing: 1px; font-size: 0.92rem; }
 .stars strong { color: var(--ink); }

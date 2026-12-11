@@ -74,7 +74,10 @@ export function ChartsPage() {
         <p className="charts-transparency">{t('charts.transparencyNote')}</p>
         <div className="catalog-methodology">
           <strong>{t('trust.scoreTitle')}</strong>
+          <p>{t('trust.gateText')}</p>
           <p>{t('trust.scoreText')}</p>
+          <p>{t('trust.completenessText')}</p>
+          <p>{t('trust.freshnessText')}</p>
           <p>{t('trust.sponsoredExcluded')}</p>
           <p>{t('catalog.mergedNote')}</p>
         </div>

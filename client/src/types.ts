@@ -19,8 +19,17 @@ export interface SecurityBadge {
   greenCheck: boolean;
   steps: SecurityStep[];
   /** Per-app verification timestamp when the server provides one. */
-  checkedAt?: string;
+  checkedAt?: string | null;
+  /** Recorded security-scan count (append-only history length). */
+  scanCount?: number;
 }
+
+/**
+ * Security display tri-state (server-computed): 'reported' (open
+ * user reports under review — not a guilt finding) overrides
+ * 'verified' (green check passed) and 'unverified'.
+ */
+export type SecurityStatus = 'verified' | 'unverified' | 'reported';
 
 /** Tri-state safety signal: true/false when verified, 'unknown' when not. */
 export type SafetySignal = boolean | 'unknown';
@@ -107,7 +116,13 @@ export interface MarketplaceApp {
   dataCollected?: string[];
   greenCheckSteps?: SecurityStep[];
   /** Per-app security-verification timestamp, when provided. */
-  securityCheckedAt?: string;
+  securityCheckedAt?: string | null;
+  /** Security display tri-state, when provided by the server. */
+  securityStatus?: SecurityStatus;
+  /** Open (pending, unresolved) user reports against this app. */
+  openReportCount?: number;
+  /** Recorded security-scan count (append-only history length). */
+  securityScanCount?: number;
   pricing?: AppPricing;
   priceStars?: number;
   priceTon?: number;

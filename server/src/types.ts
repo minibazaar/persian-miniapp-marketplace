@@ -23,6 +23,32 @@ export interface SecurityStep {
 export interface SecurityBadge {
   greenCheck: boolean;
   steps: SecurityStep[];
+  /** ISO timestamp of the latest recorded security scan, null if none. */
+  checkedAt: string | null;
+  /** Number of recorded security scans (append-only history length). */
+  scanCount: number;
+}
+
+/**
+ * Display tri-state derived from the green check + open user
+ * reports (see trust.ts): 'reported' (≥1 open/unresolved report,
+ * under review — not a guilt finding) overrides 'verified'
+ * (green check passed) and 'unverified' (checks not passed/run).
+ */
+export type SecurityStatus = 'verified' | 'unverified' | 'reported';
+
+/** One append-only security-scan history record. */
+export interface SecurityScanRow {
+  id: number;
+  appId: number;
+  /** ISO timestamp of the scan run. */
+  scannedAt: string;
+  /** True when every green-check step passed in this run. */
+  passed: boolean;
+  /** Step keys that failed in this run ([] when passed). */
+  failedSteps: SecurityStepKey[];
+  /** What triggered the run: backfill | approval | bot-refresh | admin-recheck. */
+  trigger: string;
 }
 
 /**
@@ -127,6 +153,14 @@ export interface AppRow {
   developerSlug: string | null;
   /** True when the developer claimed the listing via Telegram /my-apps. */
   developerVerified: boolean;
+  /** Security display tri-state (reported overrides verified/unverified). */
+  securityStatus: SecurityStatus;
+  /** Open (pending, unresolved) user scam reports against this app. */
+  openReportCount: number;
+  /** ISO timestamp of the latest recorded security scan, null if none. */
+  securityCheckedAt: string | null;
+  /** Number of recorded security scans in the append-only history. */
+  securityScanCount: number;
 }
 
 /** One app summary inside a developer page payload. */

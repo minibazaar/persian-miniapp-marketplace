@@ -42,6 +42,7 @@ const ID_TABLES = new Set([
   'payments',
   'subscriptions',
   'scam_checks',
+  'security_scans',
   'app_views',
   'app_clicks',
 ]);
