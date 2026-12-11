@@ -6,7 +6,7 @@ import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/fa';
 import { fetchApps, fetchCategories } from '../lib/api';
 import { byTrustScore } from '../lib/catalog';
-import { formatNumber } from '../lib/format';
+import { formatDateLocale, formatNumber } from '../lib/format';
 import { appSupportsLang, filterAppsByLang, localizedShort } from '../lib/lang';
 import type { CategorySummary, MarketplaceApp } from '../types';
 
@@ -28,12 +28,34 @@ interface GuideDef {
   ctaTo: string;
   ctaKey: MessageKey;
   nextLinks: { to: string; labelKey: MessageKey }[];
+  /** ISO date the editorial team last reviewed this guide. */
+  reviewedAt: string;
+  /** Factual sources behind the guide (official docs / catalog). */
+  sources: { label: string; href: string }[];
+  /** True when rankings come from the live catalog (source note shown). */
+  catalogSourced?: boolean;
 }
+
+const TELEGRAM_WEBAPPS_SOURCE = {
+  label: 'Telegram Mini Apps documentation',
+  href: 'https://core.telegram.org/bots/webapps',
+};
+const TELEGRAM_BOTS_SOURCE = {
+  label: 'Telegram Bots documentation',
+  href: 'https://core.telegram.org/bots',
+};
+const TELEGRAM_STARS_SOURCE = {
+  label: 'Telegram Stars payments documentation',
+  href: 'https://core.telegram.org/bots/payments-stars',
+};
+const GUIDE_REVIEWED_AT = '2026-12-11';
 
 const GUIDE_DEFS: GuideDef[] = [
   {
     slug: 'whatis',
     path: '/guides/what-is-telegram-mini-app',
+    reviewedAt: GUIDE_REVIEWED_AT,
+    sources: [TELEGRAM_WEBAPPS_SOURCE, TELEGRAM_BOTS_SOURCE],
     sections: [
       { h: 's1h', paras: ['s1p1', 's1p2'] },
       { h: 's2h', paras: ['s2p1'], list: ['s2l1', 's2l2', 's2l3', 's2l4'], ordered: true },
@@ -55,6 +77,8 @@ const GUIDE_DEFS: GuideDef[] = [
   {
     slug: 'build',
     path: '/guides/build-mini-app',
+    reviewedAt: GUIDE_REVIEWED_AT,
+    sources: [TELEGRAM_WEBAPPS_SOURCE, TELEGRAM_BOTS_SOURCE],
     sections: [
       { h: 's1h', paras: ['s1p1'], list: ['s1l1', 's1l2', 's1l3', 's1l4'] },
       { h: 's2h', paras: ['s2p1'], list: ['s2l1', 's2l2', 's2l3', 's2l4'], ordered: true },
@@ -77,6 +101,8 @@ const GUIDE_DEFS: GuideDef[] = [
   {
     slug: 'stars',
     path: '/guides/stars-payments',
+    reviewedAt: GUIDE_REVIEWED_AT,
+    sources: [TELEGRAM_STARS_SOURCE],
     sections: [
       { h: 's1h', paras: ['s1p1', 's1p2'] },
       { h: 's2h', paras: ['s2p1', 's2p2'] },
@@ -97,6 +123,8 @@ const GUIDE_DEFS: GuideDef[] = [
   {
     slug: 'safe',
     path: '/guides/stay-safe',
+    reviewedAt: GUIDE_REVIEWED_AT,
+    sources: [TELEGRAM_WEBAPPS_SOURCE, { label: 'MiniBazaar trust methodology', href: '/trust' }],
     sections: [
       { h: 's1h', list: ['s1l1', 's1l2', 's1l3', 's1l4', 's1l5', 's1l6', 's1l7', 's1l8', 's1l9', 's1l10'], ordered: true },
       { h: 's2h', list: ['s2l1', 's2l2', 's2l3', 's2l4', 's2l5'], ordered: true },
@@ -118,6 +146,9 @@ const GUIDE_DEFS: GuideDef[] = [
 const BEST_DEF: GuideDef = {
   slug: 'best',
   path: '/guides/best-mini-apps',
+  reviewedAt: GUIDE_REVIEWED_AT,
+  sources: [],
+  catalogSourced: true,
   sections: [],
   faqCount: 5,
   ctaTo: '/submit',
@@ -133,6 +164,9 @@ const BEST_DEF: GuideDef = {
 const GAMES_DEF: GuideDef = {
   slug: 'games',
   path: '/guides/best-telegram-games',
+  reviewedAt: GUIDE_REVIEWED_AT,
+  sources: [],
+  catalogSourced: true,
   sections: [],
   faqCount: 5,
   ctaTo: '/category/games',
@@ -148,6 +182,9 @@ const GAMES_DEF: GuideDef = {
 const ADMINBOTS_DEF: GuideDef = {
   slug: 'adminbots',
   path: '/guides/telegram-group-admin-bots',
+  reviewedAt: GUIDE_REVIEWED_AT,
+  sources: [],
+  catalogSourced: true,
   sections: [],
   faqCount: 5,
   ctaTo: '/category/admin-tools',
@@ -163,6 +200,9 @@ const ADMINBOTS_DEF: GuideDef = {
 const UTILITY_DEF: GuideDef = {
   slug: 'utility',
   path: '/guides/best-telegram-utility-bots',
+  reviewedAt: GUIDE_REVIEWED_AT,
+  sources: [],
+  catalogSourced: true,
   sections: [],
   faqCount: 5,
   ctaTo: '/category/tools',
@@ -178,6 +218,9 @@ const UTILITY_DEF: GuideDef = {
 const FINANCE_DEF: GuideDef = {
   slug: 'finance',
   path: '/guides/best-telegram-finance-apps',
+  reviewedAt: GUIDE_REVIEWED_AT,
+  sources: [],
+  catalogSourced: true,
   sections: [],
   faqCount: 5,
   ctaTo: '/category/finance',
@@ -193,6 +236,9 @@ const FINANCE_DEF: GuideDef = {
 const AI_DEF: GuideDef = {
   slug: 'ai',
   path: '/guides/best-ai-telegram-mini-apps',
+  reviewedAt: GUIDE_REVIEWED_AT,
+  sources: [],
+  catalogSourced: true,
   sections: [],
   faqCount: 5,
   ctaTo: '/category/ai',
@@ -218,6 +264,61 @@ function usePageMeta(titleKey: MessageKey, descKey: MessageKey) {
     const meta = document.querySelector('meta[name="description"]');
     if (meta) meta.setAttribute('content', t(descKey));
   }, [t, locale, titleKey, descKey]);
+}
+
+
+/**
+ * Editorial metadata for a guide: author line, last-reviewed date,
+ * sources behind factual claims, and Article JSON-LD with
+ * dateModified. Rankings sourced from the live catalog say so.
+ */
+function GuideMeta({ def }: { def: GuideDef }) {
+  const { t, locale, lp } = useI18n();
+  useEffect(() => {
+    const script = document.createElement('script');
+    script.type = 'application/ld+json';
+    script.dataset.guideMeta = def.slug;
+    script.textContent = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'Article',
+      headline: t(gk(def.slug, 'title')),
+      author: { '@type': 'Organization', name: t('guides.meta.author') },
+      dateModified: def.reviewedAt,
+      inLanguage: locale,
+      mainEntityOfPage: `https://minibazaar.app${lp(def.path)}`,
+    });
+    document.head.appendChild(script);
+    return () => {
+      script.remove();
+    };
+  }, [def, locale, lp, t]);
+  return (
+    <div className="guide-meta">
+      <p className="guide-meta-line">
+        <span>{t('guides.meta.author')}</span>
+        <span aria-hidden="true"> · </span>
+        <span>{t('guides.meta.reviewedOn', { date: formatDateLocale(locale, def.reviewedAt) })}</span>
+      </p>
+      {def.catalogSourced && <p className="guide-meta-note">{t('guides.meta.catalogSource')}</p>}
+      {def.sources.length > 0 && (
+        <p className="guide-meta-sources">
+          <strong>{t('guides.meta.sources')}:</strong>{' '}
+          {def.sources.map((source, index) => (
+            <span key={source.href}>
+              {index > 0 && <span aria-hidden="true"> · </span>}
+              {source.href.startsWith('/') ? (
+                <Link to={lp(source.href)}>{source.label}</Link>
+              ) : (
+                <a href={source.href} target="_blank" rel="noopener noreferrer">
+                  {source.label}
+                </a>
+              )}
+            </span>
+          ))}
+        </p>
+      )}
+    </div>
+  );
 }
 
 function GuideBreadcrumb({ currentKey }: { currentKey: MessageKey }) {
@@ -297,6 +398,7 @@ export function GuideArticlePage({ slug }: { slug: 'whatis' | 'build' | 'stars' 
         <h1>{t(gk(slug, 'title'))}</h1>
         <p>{t(gk(slug, 'subtitle'))}</p>
       </div>
+      <GuideMeta def={def} />
 
       <article className="guide-article">
         <p>{t(gk(slug, 'intro1'))}</p>
@@ -428,6 +530,7 @@ export function BestMiniAppsPage() {
         <h1>{t('guides.best.title')}</h1>
         <p>{t('guides.best.subtitle')}</p>
       </div>
+      <GuideMeta def={BEST_DEF} />
 
       <article className="guide-article">
         <p>{t('guides.best.intro1')}</p>
@@ -555,6 +658,7 @@ export function GamesGuidePage() {
         <h1>{t('guides.games.title')}</h1>
         <p>{t('guides.games.subtitle')}</p>
       </div>
+      <GuideMeta def={GAMES_DEF} />
 
       <article className="guide-article">
         <p>{t('guides.games.intro1')}</p>
@@ -658,6 +762,7 @@ function CategoryGuidePage({ def, categorySlugs }: { def: GuideDef; categorySlug
         <h1>{t(gk(def.slug, 'title'))}</h1>
         <p>{t(gk(def.slug, 'subtitle'))}</p>
       </div>
+      <GuideMeta def={def} />
 
       <article className="guide-article">
         <p>{t(gk(def.slug, 'intro1'))}</p>
@@ -833,6 +938,7 @@ function TrustGuideShell({
         <h1>{t(gk(def.slug, 'title'))}</h1>
         <p>{t(gk(def.slug, 'subtitle'))}</p>
       </div>
+      <GuideMeta def={def} />
 
       <article className="guide-article">
         <p>{t(gk(def.slug, 'intro1'))}</p>

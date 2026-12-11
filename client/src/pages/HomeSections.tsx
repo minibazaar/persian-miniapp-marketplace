@@ -7,8 +7,10 @@ import { ScamMiniWidget } from '../components/ScamMiniWidget';
 import { useI18n } from '../i18n';
 import { fetchRecommendations } from '../lib/api';
 import {
+  beginnerApps,
   byTrustScore,
   editorChoiceApps,
+  freeNoPaymentApps,
   isPaidPlacement,
   mostUsedApps,
   topRatedApps,
@@ -16,7 +18,8 @@ import {
   usefulApps,
   verifiedApps,
 } from '../lib/catalog';
-import { appSupportsLang } from '../lib/lang';
+import { appSupportsLang, localizedEditorNote, localizedName } from '../lib/lang';
+import { HONEST_REVIEWS, honestReviewText } from '../lib/honest-reviews';
 import { rankForYouLocal } from '../lib/recommend';
 import { formatNumber } from '../lib/format';
 import seoFaq from '../lib/seo-faq.json';
@@ -90,6 +93,25 @@ export function HomeSections({ apps, categories, scamStats, recentApps, wishlist
   const editorsPicks = useMemo(() => editorChoiceApps(apps, locale).slice(0, 6), [apps, locale]);
   // "Useful Mini Apps" editorial collection (admin usefulPick flag).
   const usefulPicks = useMemo(() => usefulApps(apps, locale).slice(0, 6), [apps, locale]);
+  // "Free, no in-app payments": only apps editors explicitly
+  // marked hasPayments='no' — unknown status never appears.
+  const freeNoPay = useMemo(() => freeNoPaymentApps(apps, locale).slice(0, 6), [apps, locale]);
+  // Beginner-friendly: editorial flag, labelled as such.
+  const beginnerPicks = useMemo(() => beginnerApps(apps, locale).slice(0, 6), [apps, locale]);
+  // Honest Reviews preview: editorial reviews whose app is in
+  // this language's catalog slice.
+  const honestPreview = useMemo(
+    () =>
+      HONEST_REVIEWS.map((review) => ({
+        review,
+        app: apps.find((candidate) => candidate.slug === review.slug),
+      }))
+        .filter((entry): entry is { review: (typeof HONEST_REVIEWS)[number]; app: MarketplaceApp } =>
+          Boolean(entry.app),
+        )
+        .slice(0, 3),
+    [apps],
+  );
   const newVerified = useMemo(
     () =>
       [...greenChecked]
@@ -228,10 +250,20 @@ export function HomeSections({ apps, categories, scamStats, recentApps, wishlist
                   <Link to={`${lp('/rankings')}#editors`}>{t('home.editorsCta')}</Link>
                 </div>
                 <p>{t('home.editorsText')}</p>
-                <div className="app-rail">
-                  {editorsPicks.map((app) => (
-                    <AppCard key={app.id} app={app} />
-                  ))}
+                <div className="editor-picks-grid">
+                  {editorsPicks.map((app) => {
+                    const note = localizedEditorNote(app, locale);
+                    return (
+                      <div className="editor-pick" key={app.id}>
+                        <AppCard app={app} />
+                        {note && (
+                          <p className="editor-note">
+                            <strong>{t('home.editorNoteLabel')}</strong> {note}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </section>
             )}
@@ -250,6 +282,72 @@ export function HomeSections({ apps, categories, scamStats, recentApps, wishlist
                   {usefulPicks.map((app) => (
                     <AppCard key={app.id} app={app} />
                   ))}
+                </div>
+              </section>
+            )}
+
+            {freeNoPay.length > 0 && (
+              <section className="section-block" aria-labelledby="free-nopay-title">
+                <div className="section-heading">
+                  <div>
+                    <span className="section-kicker">{t('home.freeNoPayKicker')}</span>
+                    <h2 id="free-nopay-title">{t('home.freeNoPayTitle')}</h2>
+                  </div>
+                  <Link to={`${lp('/search')}?collection=free-no-payments`}>{t('home.freeNoPayCta')}</Link>
+                </div>
+                <p>{t('home.freeNoPayText')}</p>
+                <div className="app-rail">
+                  {freeNoPay.map((app) => (
+                    <AppCard key={app.id} app={app} />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {beginnerPicks.length > 0 && (
+              <section className="section-block" aria-labelledby="beginner-title">
+                <div className="section-heading">
+                  <div>
+                    <span className="section-kicker">{t('home.beginnerKicker')}</span>
+                    <h2 id="beginner-title">{t('home.beginnerTitle')}</h2>
+                  </div>
+                  <Link to={`${lp('/search')}?collection=beginner`}>{t('home.beginnerCta')}</Link>
+                </div>
+                <p>{t('home.beginnerText')}</p>
+                <div className="app-rail">
+                  {beginnerPicks.map((app) => (
+                    <AppCard key={app.id} app={app} />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {honestPreview.length > 0 && (
+              <section className="section-block" aria-labelledby="honest-reviews-title">
+                <div className="section-heading">
+                  <div>
+                    <span className="section-kicker">{t('home.honestReviewsKicker')}</span>
+                    <h2 id="honest-reviews-title">{t('home.honestReviewsTitle')}</h2>
+                  </div>
+                  <Link to={lp('/reviews')}>{t('home.honestReviewsCta')}</Link>
+                </div>
+                <p>{t('home.honestReviewsText')}</p>
+                <div className="honest-review-grid">
+                  {honestPreview.map(({ review, app }) => {
+                    const text = honestReviewText(review, locale);
+                    return (
+                      <article className="honest-review-card" key={review.slug}>
+                        <h3>
+                          <Link to={lp(`/app/${app.slug}`)}>{localizedName(app, locale)}</Link>
+                        </h3>
+                        <p className="honest-review-verdict">{text.verdict}</p>
+                        <p className="honest-review-meta">
+                          {t('reviews.editorialNote')}
+                        </p>
+                        <Link to={`${lp('/reviews')}#${review.slug}`}>{t('home.honestReviewsCta')}</Link>
+                      </article>
+                    );
+                  })}
                 </div>
               </section>
             )}

@@ -95,6 +95,8 @@ export function BrowsePage() {
   const sort = parseSort(searchParams.get('sort'));
   const greenCheckOnly = searchParams.get('green') === '1';
   const collectionUseful = searchParams.get('collection') === 'useful';
+  const collectionFreeNoPay = searchParams.get('collection') === 'free-no-payments';
+  const collectionBeginner = searchParams.get('collection') === 'beginner';
   const langFilter = parseLang(searchParams.get('lang'));
   const priceFilter = parsePrice(searchParams.get('price'));
   const walletFilter = parseWallet(searchParams.get('wallet'));
@@ -197,6 +199,20 @@ export function BrowsePage() {
     });
   }
 
+  function handleFreeNoPayToggle() {
+    updateParams((next) => {
+      if (collectionFreeNoPay) next.delete('collection');
+      else next.set('collection', 'free-no-payments');
+    });
+  }
+
+  function handleBeginnerToggle() {
+    updateParams((next) => {
+      if (collectionBeginner) next.delete('collection');
+      else next.set('collection', 'beginner');
+    });
+  }
+
   function clearFilters() {
     updateParams((next) => {
       next.delete('lang');
@@ -220,7 +236,7 @@ export function BrowsePage() {
     (minRatingFilter ? 1 : 0) +
     (updatedFilter ? 1 : 0) +
     (activityFilter !== 'all' ? 1 : 0) +
-    (collectionUseful ? 1 : 0);
+    (collectionUseful || collectionFreeNoPay || collectionBeginner ? 1 : 0);
 
   // Catalog-wide category counts drive small-category handling:
   // a category below the visibility threshold is hidden from
@@ -279,6 +295,8 @@ export function BrowsePage() {
           matchesQuery(app, searchInput) &&
           (!greenCheckOnly || app.security?.greenCheck) &&
           (!collectionUseful || app.usefulPick === true) &&
+          (!collectionFreeNoPay || app.hasPayments === 'no') &&
+          (!collectionBeginner || app.beginnerFriendly === true) &&
           (priceFilter === 'all' || (priceFilter === 'purchases' ? hasPurchases(app) : !hasPurchases(app))) &&
           (walletFilter === 'all' || walletState(app) === walletFilter) &&
           (networkFilter === 'all' || (app.network ?? 'none') === networkFilter) &&
@@ -295,6 +313,8 @@ export function BrowsePage() {
       searchInput,
       greenCheckOnly,
       collectionUseful,
+      collectionFreeNoPay,
+      collectionBeginner,
       priceFilter,
       walletFilter,
       networkFilter,
@@ -621,6 +641,24 @@ export function BrowsePage() {
           <span className="toggle-track" aria-hidden="true"><span /></span>
           {t('browse.collectionUseful')}
         </button>
+        <button
+          type="button"
+          className={collectionFreeNoPay ? 'persian-toggle dark active' : 'persian-toggle dark'}
+          onClick={handleFreeNoPayToggle}
+          aria-pressed={collectionFreeNoPay}
+        >
+          <span className="toggle-track" aria-hidden="true"><span /></span>
+          {t('browse.collectionFreeNoPay')}
+        </button>
+        <button
+          type="button"
+          className={collectionBeginner ? 'persian-toggle dark active' : 'persian-toggle dark'}
+          onClick={handleBeginnerToggle}
+          aria-pressed={collectionBeginner}
+        >
+          <span className="toggle-track" aria-hidden="true"><span /></span>
+          {t('browse.collectionBeginner')}
+        </button>
         {activeFilterCount > 0 && (
           <span className="browse-filters-active">
             {t('filter.activeCount', { count: formatNumber(locale, activeFilterCount) })}{' '}
@@ -632,6 +670,8 @@ export function BrowsePage() {
       </div>
       <p className="browse-filter-notes">
         {collectionUseful ? `${t('browse.collectionUsefulNote')} ` : ''}
+        {collectionFreeNoPay ? `${t('browse.collectionFreeNoPayNote')} ` : ''}
+        {collectionBeginner ? `${t('browse.collectionBeginnerNote')} ` : ''}
         {t('filter.priceNote')} {t('filter.walletNote')} {t('filter.networkNote')}{' '}
         {t('filter.minRatingNote')} {t('filter.activityNote')}
       </p>

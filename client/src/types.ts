@@ -103,6 +103,18 @@ export interface MarketplaceApp {
   editorChoice?: boolean;
   /** "Useful Mini Apps" editorial collection pick. */
   usefulPick?: boolean;
+  /** One-line editorial reason shown with Editor's Choice picks. */
+  editorNoteFa?: string;
+  editorNoteEn?: string;
+  editorNoteAr?: string;
+  /**
+   * Editorial payment-presence mark: 'no' means the editors
+   * verified no in-app payments; 'unknown' (default) is never
+   * presented as free. Absent on older snapshots.
+   */
+  hasPayments?: 'unknown' | 'yes' | 'no';
+  /** Editorial beginner-friendly pick (simple, no wallet needed). */
+  beginnerFriendly?: boolean;
   /** Network advertised by the listing text ('ton' | 'crypto' | 'none'). */
   network?: 'ton' | 'crypto' | 'none';
   /** Recorded views/clicks in the last 7/30 days (real events only). */
@@ -184,6 +196,48 @@ export interface DevAppAnalytics {
   /** Clicks/views % (1 decimal); null when the window has no views. */
   conversion7d: number | null;
   conversion30d: number | null;
+  /** Developer Pro only: 90-day windows + per-app view share. */
+  views90d?: number;
+  clicks90d?: number;
+  conversion90d?: number | null;
+  viewShare90d?: number | null;
+}
+
+/** Developer Pro entitlement (GET /api/dev/pro/status, analytics). */
+export interface DevProStatus {
+  active: boolean;
+  plan: 'dev-pro' | null;
+  status: 'active' | 'past_due' | 'canceled' | 'expired' | 'none';
+  method: 'stripe' | 'stars' | 'ton' | null;
+  /** True only for the Stripe monthly subscription. */
+  autoRenew: boolean;
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+}
+
+export interface DevProPricing {
+  eurMonthlyAmount: number;
+  starsPassAmount: number;
+  tonPassAmount: number;
+  passDays: number;
+  stripeEnabled: boolean;
+  starsDemo: boolean;
+  tonDemo: boolean;
+}
+
+export interface DevProCheckoutResult {
+  ok: boolean;
+  demo: boolean;
+  paymentId: number;
+  memo: string;
+  invoiceLink?: string;
+  invoiceRef?: string;
+  walletAddress?: string;
+  amountTon?: number;
+  amountNano?: string;
+  checkoutUrl?: string;
+  pro: DevProStatus;
+  messageFa?: string;
 }
 
 /** Admin KPI summary (GET /api/admin/kpis). */
@@ -216,6 +270,8 @@ export interface AppReview {
   helpfulCount?: number;
   /** Server field name for the helpful-vote count. */
   helpful?: number;
+  /** True when the signed-in viewer already voted this helpful. */
+  votedByMe?: boolean;
 }
 
 export interface ReviewsResult {
@@ -579,7 +635,18 @@ export interface ScamReportSubmission {
 /* ---------------- security-audit orders (B+G server) ---------------- */
 
 export type AuditCurrency = 'stars' | 'ton' | 'eur' | 'paypal';
+export type AuditTier = 'standard' | 'advanced';
 export type AuditOrderStatus = 'pending' | 'paid' | 'failed';
+
+/** One audit tier's prices + reviewed scope (GET /api/audit/pricing). */
+export interface AuditTierPricing {
+  id: string;
+  eurAmount: number;
+  starsAmount: number;
+  tonAmount: number;
+  basis: string;
+  scope: string[];
+}
 
 /** Response of GET /api/audit/pricing. Amounts: EUR in cents. */
 export interface AuditPricing {
@@ -588,10 +655,16 @@ export interface AuditPricing {
   starsAmount: number;
   tonAmount: number;
   basis: string;
+  tiers?: {
+    standard: AuditTierPricing;
+    advanced: AuditTierPricing;
+  };
   paymentModes: {
     starsDemo: boolean;
     tonDemo: boolean;
     stripeEnabled: boolean;
+    /** Advanced-tier card checkout ready (Stripe price ID set). */
+    stripeAdvancedEnabled?: boolean;
     /** Server supports PayPal checkout (absent on old builds). */
     paypalEnabled?: boolean;
   };
@@ -600,6 +673,9 @@ export interface AuditPricing {
 /** Buyer view of an audit order (POST /api/audit/orders, GET /:id). */
 export interface AuditOrder {
   id: number;
+  tier?: AuditTier;
+  /** What the purchased tier actually reviews (scope keys). */
+  scope?: string[];
   currency: AuditCurrency;
   amount: number;
   target: string;

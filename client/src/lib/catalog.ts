@@ -308,3 +308,36 @@ export function usefulApps(apps: MarketplaceApp[], locale: Locale): MarketplaceA
 export function trustRankingApps(apps: MarketplaceApp[], locale: Locale): MarketplaceApp[] {
   return apps.filter((app) => !isPaidPlacement(app)).sort(byTrustScore(locale));
 }
+
+/**
+ * "Free, no in-app payments": only apps the editors explicitly
+ * marked `hasPayments: 'no'` (verified no in-app payments).
+ * 'unknown' never appears here — payment status is not guessed.
+ * Paid placements and reported apps are excluded, trust order.
+ */
+export function freeNoPaymentApps(apps: MarketplaceApp[], locale: Locale): MarketplaceApp[] {
+  return apps
+    .filter(
+      (app) =>
+        app.hasPayments === 'no' &&
+        !isPaidPlacement(app) &&
+        securityStatus(app) !== 'reported',
+    )
+    .sort(byTrustScore(locale));
+}
+
+/**
+ * Beginner-friendly: the editorial `beginnerFriendly` flag
+ * (simple apps that need no wallet or prior knowledge). Labelled
+ * editorial wherever shown; payment never buys a place here.
+ */
+export function beginnerApps(apps: MarketplaceApp[], locale: Locale): MarketplaceApp[] {
+  return apps
+    .filter(
+      (app) =>
+        app.beginnerFriendly === true &&
+        !isPaidPlacement(app) &&
+        securityStatus(app) !== 'reported',
+    )
+    .sort(byTrustScore(locale));
+}

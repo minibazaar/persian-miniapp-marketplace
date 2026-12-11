@@ -83,3 +83,10 @@ export function localizedFeatures(app: MarketplaceApp, locale: Locale): string[]
   if (locale === 'ar') return ar.length > 0 ? ar : en.length > 0 ? en : fa;
   return fa.length > 0 ? fa : en;
 }
+
+/** One-line editorial reason for an Editor's Choice pick ('' when none). */
+export function localizedEditorNote(app: MarketplaceApp, locale: Locale): string {
+  if (locale === 'ar') return app.editorNoteAr || app.editorNoteFa || app.editorNoteEn || '';
+  if (locale === 'en') return app.editorNoteEn || app.editorNoteFa || app.editorNoteAr || '';
+  return app.editorNoteFa || app.editorNoteEn || app.editorNoteAr || '';
+}

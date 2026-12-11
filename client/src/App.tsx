@@ -34,6 +34,7 @@ const ChartsPage = lazy(() => import('./pages/Charts').then((m) => ({ default: m
 const ComparePage = lazy(() => import('./pages/Compare').then((m) => ({ default: m.ComparePage })));
 const TrendingPage = lazy(() => import('./pages/Trending').then((m) => ({ default: m.TrendingPage })));
 const RankingsPage = lazy(() => import('./pages/Rankings').then((m) => ({ default: m.RankingsPage })));
+const HonestReviewsPage = lazy(() => import('./pages/HonestReviews').then((m) => ({ default: m.HonestReviewsPage })));
 const CheckResultPage = lazy(() => import('./pages/CheckResult').then((m) => ({ default: m.CheckResultPage })));
 const DeveloperPage = lazy(() => import('./pages/Developer').then((m) => ({ default: m.DeveloperPage })));
 const DevelopersPage = lazy(() => import('./pages/Developers').then((m) => ({ default: m.DevelopersPage })));
@@ -107,6 +108,7 @@ function AppRoutes() {
       <Route path="compare" element={<DictGate><ComparePage /></DictGate>} />
       <Route path="trending" element={<DictGate><TrendingPage /></DictGate>} />
       <Route path="rankings" element={<DictGate><RankingsPage /></DictGate>} />
+      <Route path="reviews" element={<DictGate><HonestReviewsPage /></DictGate>} />
       <Route path="check/:slug" element={<Suspense fallback={<LazyFallback />}><CheckResultPage /></Suspense>} />
       <Route path="wishlist" element={<Suspense fallback={<LazyFallback />}><WishlistPage /></Suspense>} />
       <Route path="signin" element={<DictGate><SignInPage /></DictGate>} />
