@@ -1,8 +1,7 @@
 import { Link } from 'react-router-dom';
+import { AuditOrderForm } from '../components/AuditOrderForm';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/fa';
-
-const AUDIT_PAYMENT_LINK = 'https://buy.stripe.com/14AdR86kQdHmgJh5ol3cc01';
 
 const CHECKS: { titleKey: MessageKey; textKey: MessageKey }[] = [
   { titleKey: 'audit.check1Title', textKey: 'audit.check1Text' },
@@ -46,12 +45,8 @@ export function AuditPage() {
           <li>{t('audit.delivery')}</li>
           <li>{t('audit.languages')}</li>
         </ul>
-        <div className="audit-cta-row">
-          <a className="button button-primary" href={AUDIT_PAYMENT_LINK}>
-            {t('audit.cta')}
-          </a>
-          <p>{t('audit.ctaNote')}</p>
-        </div>
+        <AuditOrderForm />
+        <p>{t('audit.ctaNote')}</p>
       </section>
 
       <section className="audit-section" aria-labelledby="audit-checks-title">
@@ -99,8 +94,8 @@ export function AuditPage() {
       <section className="audit-hero-card audit-final-cta">
         <h2>{t('audit.finalCtaTitle')}</h2>
         <p>{t('audit.finalCtaText')}</p>
-        <a className="button button-primary" href={AUDIT_PAYMENT_LINK}>
-          {t('audit.cta')}
+        <a className="button button-primary" href="#audit-order">
+          {t('audit.orderTitle')}
         </a>
       </section>
     </main>

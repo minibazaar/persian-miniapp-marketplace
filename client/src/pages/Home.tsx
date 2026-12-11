@@ -1,10 +1,12 @@
 import { Suspense, lazy, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { HeroScamCheck } from '../components/HeroScamCheck';
 import { LazyMount } from '../components/LazyMount';
 import { Logo } from '../components/Logo';
 import { ErrorState, LoadingState } from '../components/States';
 import { useI18n } from '../i18n';
 import { fetchApps, fetchCategories, fetchScamStats, fetchStats } from '../lib/api';
+import { isPaidPlacement } from '../lib/catalog';
 import { formatCompactUsersLocale, formatMonthlyUsersLocale, formatNumber } from '../lib/format';
 import { filterAppsByLang, localizedName, localizedShort } from '../lib/lang';
 import { useRecent, useWishlist } from '../lib/library';
@@ -125,10 +127,13 @@ export function HomePage() {
     [wishlistSlugs, bySlug],
   );
   // Hero phone mockup: most-used apps first (monthlyUsers is the catalog's
-  // popularity signal; upvotes/reviews break ties).
+  // popularity signal; upvotes/reviews break ties). Paid placements are
+  // excluded — the mock has no room for a Sponsored label, so paid
+  // hero-slot apps never appear here unlabeled (CDE flag).
   const heroTopApps = useMemo(
     () =>
-      [...apps]
+      apps
+        .filter((app) => !isPaidPlacement(app))
         .sort((a, b) => b.monthlyUsers - a.monthlyUsers || b.upvotes - a.upvotes || b.reviewCount - a.reviewCount)
         .slice(0, 8),
     [apps],
@@ -149,6 +154,8 @@ export function HomePage() {
             <span className="eyebrow">{t('home.eyebrow')}</span>
             <h1>{t('home.title')}</h1>
             <p>{t('home.subtitle')}</p>
+
+            <HeroScamCheck />
 
             <form className="hero-search" onSubmit={handleSearch} role="search">
               <label className="sr-only" htmlFor="home-search">{t('home.searchLabel')}</label>

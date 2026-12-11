@@ -125,7 +125,7 @@ function breadcrumbs(items) {
       '@type': 'ListItem',
       position: i + 1,
       name: item.name,
-      item: `${SITE}${item.path}`,
+      item: canonUrl(item.path),
     })),
   };
 }
@@ -166,6 +166,20 @@ function arPath(path) {
 /** URL prefix for a locale (fa unprefixed). */
 function localePrefix(locale) {
   return locale === 'fa' ? '' : `/${locale}`;
+}
+
+/* Cloudflare Pages serves each prerendered directory shell at its
+ * trailing-slash URL (308 from the bare path), so the canonical form
+ * of every non-root URL carries the slash. Canonical tags, hreflang,
+ * og:url, sitemap locs/alternates and JSON-LD URLs all use it —
+ * one canonical per page, pointing at the URL that actually serves
+ * 200 (F1). */
+function canonPath(path) {
+  return path === '/' || path.endsWith('/') ? path : `${path}/`;
+}
+
+function canonUrl(path) {
+  return `${SITE}${canonPath(path)}`;
 }
 
 const STATIC_STYLE = `<style>
@@ -272,11 +286,11 @@ function embeddedDataFor(faPath) {
 }
 
 function buildShell({ path, title, description, body, jsonLd = [], robots = 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1', ogType = 'website', ogImage = OG_IMAGE, locale = 'fa', hreflangLocales = null }) {
-  const url = `${SITE}${path === '/' ? '/' : path}`;
+  const url = canonUrl(path);
   const faPath = path === '/ar/' || path === '/en/' ? '/' : path.startsWith('/ar/') || path.startsWith('/en/') ? path.slice(3) : path;
-  const faUrl = `${SITE}${faPath === '/' ? '/' : faPath}`;
-  const arUrl = `${SITE}${faPath === '/' ? '/ar/' : `/ar${faPath}`}`;
-  const enUrl = `${SITE}${faPath === '/' ? '/en/' : `/en${faPath}`}`;
+  const faUrl = canonUrl(faPath);
+  const arUrl = canonUrl(faPath === '/' ? '/ar' : `/ar${faPath}`);
+  const enUrl = canonUrl(faPath === '/' ? '/en' : `/en${faPath}`);
   let html = shell;
   html = html.replace(/<html lang="[^"]*"/, `<html lang="${locale}"`);
   html = html.replace(/<html lang="[^"]*" dir="[^"]*"/, `<html lang="${locale}" dir="${locale === 'en' ? 'ltr' : 'rtl'}"`);
@@ -414,14 +428,14 @@ function itemList(name, listApps, path, locale = 'fa') {
     '@context': 'https://schema.org',
     '@type': 'ItemList',
     name,
-    url: `${SITE}${path}`,
+    url: canonUrl(path),
     inLanguage: locale,
     numberOfItems: listApps.length,
     itemListElement: listApps.map((app, i) => ({
       '@type': 'ListItem',
       position: i + 1,
       name: locale === 'en' ? app.nameEn || app.nameFa : app.nameFa,
-      url: `${SITE}${prefix}/app/${app.slug}`,
+      url: canonUrl(`${prefix}/app/${app.slug}`),
     })),
   };
 }
@@ -480,7 +494,7 @@ function appSchema(app, locale = 'fa') {
             '@type': 'Offer',
             description: `Free to open; in-app purchases available (${iapParts.join(', ')})`,
             availability: 'https://schema.org/InStock',
-            url: `${SITE}${prefix}/app/${app.slug}`,
+            url: canonUrl(`${prefix}/app/${app.slug}`),
           },
         ]
       : freeOffer
@@ -489,14 +503,14 @@ function appSchema(app, locale = 'fa') {
           '@type': 'Offer',
           description: `Premium: ${app.price} Telegram Stars`,
           availability: 'https://schema.org/InStock',
-          url: `${SITE}${prefix}/app/${app.slug}`,
+          url: canonUrl(`${prefix}/app/${app.slug}`),
         }
       : {
           '@type': 'Offer',
           price: String(app.price),
           priceCurrency: app.priceCurrency || 'USD',
           availability: 'https://schema.org/InStock',
-          url: `${SITE}${prefix}/app/${app.slug}`,
+          url: canonUrl(`${prefix}/app/${app.slug}`),
         };
   const schema = {
     '@context': 'https://schema.org',
@@ -511,7 +525,7 @@ function appSchema(app, locale = 'fa') {
           : app.descriptionFa || app.shortFa,
       300,
     ),
-    url: `${SITE}${prefix}/app/${app.slug}`,
+    url: canonUrl(`${prefix}/app/${app.slug}`),
     applicationCategory: CATEGORY_SCHEMA[app.category] || 'UtilitiesApplication',
     operatingSystem: 'Telegram',
     inLanguage: languages.length ? languages : 'fa',
@@ -538,7 +552,7 @@ function appSchema(app, locale = 'fa') {
     schema.author = {
       '@type': 'Organization',
       name: app.developer,
-      url: `${SITE}${prefix}/developer/${app.developerSlug || slugifyDeveloper(app.developer)}`,
+      url: canonUrl(`${prefix}/developer/${app.developerSlug || slugifyDeveloper(app.developer)}`),
     };
   }
   if (app.createdAt) schema.datePublished = String(app.createdAt).slice(0, 10);
@@ -920,6 +934,8 @@ const LINK_COPY = {
     trust: 'اعتماد و امنیت',
     developers: 'توسعه‌دهندگان',
     guides: 'راهنماها',
+    audit: 'ممیزی مینی‌اپ — امنیت و کیفیت',
+    pricing: 'قیمت‌ها — کیت شروع، ممیزی و ارتقای جایگاه',
     submit: 'ثبت رایگان اپ',
     categoryApps: (name) => `مینی‌اپ‌های ${name}`,
   },
@@ -934,6 +950,8 @@ const LINK_COPY = {
     trust: 'الثقة والأمان',
     developers: 'المطوّرون',
     guides: 'الأدلة',
+    audit: 'تدقيق التطبيق المصغّر — الأمان والجودة',
+    pricing: 'الأسعار — حقيبة البدء والتدقيق والترقية',
     submit: 'إضافة تطبيق مجانًا',
     categoryApps: (name) => `تطبيقات ${name} المصغّرة`,
   },
@@ -948,6 +966,8 @@ const LINK_COPY = {
     trust: 'Trust & safety',
     developers: 'Developers',
     guides: 'Guides',
+    audit: 'Mini App audit — security & quality',
+    pricing: 'Pricing — starter kit, audit & promotion',
     submit: 'List your app free',
     categoryApps: (name) => `${name} Mini Apps`,
   },
@@ -1005,6 +1025,8 @@ ${appLinks}
 <li><a href="${prefix}/guides">${esc(copy.guides)}</a></li>
 <li><a href="${prefix}/guides/what-is-telegram-mini-app">${esc(gt(locale, 'guides.whatis.short'))}</a></li>
 <li><a href="${prefix}/persian-mini-apps">${esc(gt(locale, 'hub.persian.short'))}</a></li>
+<li><a href="${prefix}/audit">${esc(copy.audit)}</a></li>
+<li><a href="${prefix}/pricing">${esc(copy.pricing)}</a></li>
 <li><a href="${prefix}/submit">${esc(copy.submit)}</a></li>
 </ul>`;
 }
@@ -1015,8 +1037,8 @@ const topApps = [...faApps].sort((a, b) => (b.upvotes || 0) - (a.upvotes || 0)).
 
 const homeBody = `
 <h1>مینی‌بازار · ميني بازار؛ بازار مینی‌اپ برای کاربران ایرانی و عربی</h1>
-<p>مینی‌بازار · ميني بازار بازار مینی‌اپ برای کاربران ایرانی و عربی است: مینی‌اپ‌ها و ربات‌های فارسی و عربی تلگرام، اپ‌های ساخته‌شده در ایران و مینی‌اپ‌های جهانیِ دارای پشتیبانی فارسی یا عربی، همه در یک بازار دو‌زبانه. هر مینی‌اپ صفحه اختصاصی با توضیح فارسی، قابلیت‌ها، امتیاز و نظر کاربران و نشان تأیید دارد تا پیش از باز کردن یا پرداخت، انتخاب آگاهانه‌تری داشته باشید.</p>
-<p>در حال حاضر ${faNumber(faApps.length)} مینی‌اپ و ربات فارسی در ${faNumber(categoriesForLocale('fa').length)} دسته‌بندی در مینی‌بازار ثبت شده است. همه اپ‌ها پیش از انتشار از بررسی امنیتی عبور می‌کنند تا ربات‌های کلاهبردار و درینرها به بازار نرسند. اگر دنبال بهترین مینی‌اپ‌های تلگرام به زبان فارسی هستید، از دسته‌بندی‌ها شروع کنید یا فهرست کامل را ببینید.</p>
+<h2>بررسی کلاهبرداری ربات و مینی‌اپ تلگرام</h2>
+<p>نام کاربری یا لینک t.me هر ربات یا مینی‌اپی را در <a href="/scam-check">ابزار بررسی کلاهبرداری مینی‌بازار</a> وارد کنید تا امتیاز ریسک، وضعیت تیک سبز امنیتی و نشانه‌های جعل هویت آن را ببینید؛ پیش از پرداخت یا وصل کردن کیف پول، اول امنیتش را چک کنید.</p>
 ${categoryChips('fa')}
 <h2>دسته‌بندی مینی‌اپ‌های فارسی تلگرام</h2>
 <ul>
@@ -1027,6 +1049,8 @@ ${categoriesForLocale('fa').map((cat) => `<li><a href="/category/${cat.slug}"><s
 ${topApps.map(appListItem).join('\n')}
 </ul>
 <p><a href="/browse">مشاهده همه مینی‌اپ‌های فارسی تلگرام</a></p>
+<p>مینی‌بازار · ميني بازار بازار مینی‌اپ برای کاربران ایرانی و عربی است: مینی‌اپ‌ها و ربات‌های فارسی و عربی تلگرام، اپ‌های ساخته‌شده در ایران و مینی‌اپ‌های جهانیِ دارای پشتیبانی فارسی یا عربی، همه در یک بازار دو‌زبانه. هر مینی‌اپ صفحه اختصاصی با توضیح فارسی، قابلیت‌ها، امتیاز و نظر کاربران و نشان تأیید دارد تا پیش از باز کردن یا پرداخت، انتخاب آگاهانه‌تری داشته باشید.</p>
+<p>در حال حاضر ${faNumber(faApps.length)} مینی‌اپ و ربات فارسی در ${faNumber(categoriesForLocale('fa').length)} دسته‌بندی در مینی‌بازار ثبت شده است. همه اپ‌ها پیش از انتشار از بررسی امنیتی عبور می‌کنند تا ربات‌های کلاهبردار و درینرها به بازار نرسند. اگر دنبال بهترین مینی‌اپ‌های تلگرام به زبان فارسی هستید، از دسته‌بندی‌ها شروع کنید یا فهرست کامل را ببینید.</p>
 <h2>چرا مینی‌بازار؟</h2>
 <p>تلگرام پر از مینی‌اپ و ربات است، اما پیدا کردن نمونه‌های فارسیِ سالم میان انبوه ربات‌های جعلی آسان نیست. مینی‌بازار اپ‌های فارسی‌زبان را یکجا جمع می‌کند، برای هر کدام صفحه فارسی با اسکرین‌شات و نظر واقعی کاربران می‌سازد و ابزار بررسی کلاهبرداری دارد تا نام کاربری مشکوک را پیش از پرداخت چک کنید. توسعه‌دهندگان هم می‌توانند مینی‌اپ یا رباتشان را رایگان ثبت کنند و با استارز یا TON جایگاهشان را ارتقا دهند.</p>
 <p>${esc(gt('fa', 'home.seoP4'))}</p>
@@ -1042,20 +1066,6 @@ ${faq.map((item) => `<h3>${esc(item.q)}</h3>\n<p>${esc(item.a)}</p>`).join('\n')
 <li><a href="/guides/best-mini-apps">بهترین مینی‌اپ‌های تلگرام در ۲۰۲۶</a></li>
 <li><a href="/guides/best-telegram-games">بهترین بازی‌های مینی‌اپ تلگرام در ۲۰۲۶</a></li>
 <li><a href="/guides">همه راهنماها</a></li>
-</ul>
-<h2>دسترسی سریع</h2>
-<ul>
-<li><a href="/browse">همه مینی‌اپ‌ها</a></li>
-<li><a href="/charts">جدول برترین مینی‌اپ‌های تلگرام</a></li>
-<li><a href="/scam-check">بررسی کلاهبرداری ربات و مینی‌اپ</a></li>
-<li><a href="/trust">اعتماد و امنیت در مینی‌بازار؛ آمار بررسی‌ها</a></li>
-<li><a href="/developers">توسعه‌دهندگان مینی‌بازار</a></li>
-<li><a href="/submit">ثبت رایگان مینی‌اپ در مینی‌بازار</a></li>
-<li><a href="/promote">ارتقای اپ با استارز و TON</a></li>
-<li><a href="/about">مینی‌بازار چیست؟</a></li>
-<li><a href="/audit">ممیزی مینی‌اپ — امنیت و کیفیت (€49)</a></li>
-<li><a href="/pricing">قیمت‌ها — کیت شروع، ممیزی و ارتقای جایگاه</a></li>
-<li><a href="/rules">قوانین و حریم خصوصی</a></li>
 </ul>`;
 
 writeShell(
@@ -1357,12 +1367,12 @@ const STATIC_PAGES = [
     path: '/audit',
     priority: '0.7',
     title: 'ممیزی مینی‌اپ تلگرام — امنیت و کیفیت | مینی‌بازار',
-    description: 'ممیزی مستقل امنیت و کیفیت مینی‌اپ تلگرام توسط تیم مینی‌بازار: توکن و بات، initData، پرداخت Stars و TON، ریسک کلاهبرداری، حریم خصوصی و نشانه‌های اعتماد. گزارش ظرف ۳ روز کاری، €49.',
+    description: 'ممیزی مستقل امنیت و کیفیت مینی‌اپ تلگرام توسط تیم مینی‌بازار: توکن و بات، initData، پرداخت Stars و TON، ریسک کلاهبرداری، حریم خصوصی و نشانه‌های اعتماد. گزارش ظرف ۳ روز کاری، €49 یا ۲٬۵۰۰ استارز یا ۱۵ TON.',
     h1: 'ممیزی مینی‌اپ تلگرام',
     paragraphs: [
-      'ممیزی مستقل امنیت و کیفیت مینی‌اپ تلگرام شما توسط تیم مینی‌بازار. گزارش کتبی با درجه‌بندی شدت و راه‌حل مشخص ظرف ۳ روز کاری تحویل می‌شود؛ ممیزی تمیز، نشان «ممیزی‌شده» را روی صفحه اپ شما در مینی‌بازار می‌نشاند. قیمت ممیزی €49 و پرداخت یک‌باره است؛ گزارش به فارسی، عربی یا انگلیسی تحویل می‌شود.',
+      'ممیزی مستقل امنیت و کیفیت مینی‌اپ تلگرام شما توسط تیم مینی‌بازار. گزارش کتبی با درجه‌بندی شدت و راه‌حل مشخص ظرف ۳ روز کاری تحویل می‌شود؛ ممیزی تمیز، نشان «ممیزی‌شده» را روی صفحه اپ شما در مینی‌بازار می‌نشاند. قیمت ممیزی €49 (یا ۲٬۵۰۰ استارز تلگرام یا ۱۵ TON) و پرداخت یک‌باره است؛ گزارش به فارسی، عربی یا انگلیسی تحویل می‌شود.',
       'در ممیزی شش حوزه بررسی می‌شود: مدیریت بات و توکن (نگهداری توکن، وب‌هوک یا پولینگ و محدوده دسترسی ادمین)، اعتبارسنجی initData در سمت سرور و مقاومت در برابر بازپخش، جریان پرداخت Stars و TON (فاکتور، pre-checkout، ثبت پرداخت موفق و تأیید روی شبکه)، ریسک‌های الگوی کلاهبرداری (درخواست عبارت بازیابی، درینر و جعل هویت)، حریم خصوصی و دسترسی‌ها، و نشانه‌های اعتماد مثل لینک رسمی و شفافیت شرایط.',
-      'روند کار ساده است: با کارت پرداخت می‌کنید و لینک اپ و زبان گزارش را وارد می‌کنید؛ تیم مینی‌بازار اپ را بررسی می‌کند؛ گزارش ظرف ۳ روز کاری به ایمیل شما می‌رسد. یک بازبینی مجدد اصلاحات ظرف ۳۰ روز رایگان است و اگر ممیزی ممکن نباشد، مبلغ کامل برگردانده می‌شود.',
+      'روند کار ساده است: در فرم سفارش، نام کاربری یا لینک اپ و زبان گزارش را وارد می‌کنید و با استارز تلگرام، TON یا کارت پرداخت می‌کنید؛ تیم مینی‌بازار اپ را بررسی می‌کند؛ گزارش ظرف ۳ روز کاری به ایمیل شما می‌رسد. یک بازبینی مجدد اصلاحات ظرف ۳۰ روز رایگان است و اگر ممیزی ممکن نباشد، مبلغ کامل برگردانده می‌شود.',
     ],
     bodyExtra: `
 <h2>پرسش‌های پرتکرار ممیزی مینی‌اپ</h2>
@@ -1376,7 +1386,7 @@ const STATIC_PAGES = [
 <p>بله، اگر ممیزی به هر دلیل ممکن نباشد مبلغ کامل بدون قید و شرط برگردانده می‌شود.</p>
 <h3>نشان «ممیزی‌شده» چطور صادر می‌شود؟</h3>
 <p>وقتی هیچ یافته بحرانی یا با شدت بالا باز نمانده باشد. اگر رفتار اپ بعداً تغییر کند یا گزارش معتبر کلاهبرداری ثبت شود، نشان برداشته می‌شود.</p>
-<p><a href="https://buy.stripe.com/14AdR86kQdHmgJh5ol3cc01">شروع ممیزی مینی‌اپ — پرداخت €49</a></p>`,
+<p><a href="/audit/">سفارش ممیزی مینی‌اپ — پرداخت با استارز، TON یا کارت</a> · <a href="https://buy.stripe.com/14AdR86kQdHmgJh5ol3cc01">پرداخت €49 با کارت</a></p>`,
     extraLd: [
       {
         '@context': 'https://schema.org',
@@ -1386,13 +1396,27 @@ const STATIC_PAGES = [
         provider: { '@type': 'Organization', name: 'مینی‌بازار', url: SITE },
         areaServed: 'Worldwide',
         availableLanguage: ['fa', 'ar', 'en'],
-        offers: {
-          '@type': 'Offer',
-          price: '49',
-          priceCurrency: 'EUR',
-          url: 'https://buy.stripe.com/14AdR86kQdHmgJh5ol3cc01',
-          availability: 'https://schema.org/InStock',
-        },
+        offers: [
+          {
+            '@type': 'Offer',
+            price: '49',
+            priceCurrency: 'EUR',
+            url: 'https://buy.stripe.com/14AdR86kQdHmgJh5ol3cc01',
+            availability: 'https://schema.org/InStock',
+          },
+          {
+            '@type': 'Offer',
+            description: 'Pay with 2,500 Telegram Stars',
+            url: canonUrl('/audit'),
+            availability: 'https://schema.org/InStock',
+          },
+          {
+            '@type': 'Offer',
+            description: 'Pay with 15 TON',
+            url: canonUrl('/audit'),
+            availability: 'https://schema.org/InStock',
+          },
+        ],
       },
       {
         '@context': 'https://schema.org',
@@ -1417,7 +1441,7 @@ const STATIC_PAGES = [
     paragraphs: [
       'هر چیزی که مینی‌بازار می‌فروشد با قیمت شفاف در این صفحه است: کیت شروع مینی‌اپ تلگرام، ممیزی مستقل مینی‌اپ و پکیج‌های ارتقای جایگاه اپ. ثبت استاندارد اپ در مینی‌بازار همیشه رایگان است.',
       'کیت شروع مینی‌اپ تلگرام — Pro با قیمت €12 و پرداخت یک‌باره عرضه می‌شود و بلافاصله پس از پرداخت به‌صورت فایل ZIP قابل دانلود است. این همان کیتی است که سه مینی‌اپ واقعی با آن ساخته و منتشر شدند: مینی‌بازار، بازی کلمه و ابزارهای مدیریت گروه. اسکلت آماده اجرای React و TypeScript و سرور Express، احراز هویت امن initData، پرداخت‌های Telegram Stars و TON، چندزبانگی راست‌چین، اسکنر ضدکلاهبرداری، تست‌های واحد و پلی‌بوک انتشار را شامل می‌شود.',
-      'ممیزی مینی‌اپ تلگرام €49 است و گزارش کتبی درجه‌بندی‌شده ظرف ۳ روز کاری به فارسی، عربی یا انگلیسی تحویل می‌شود. پکیج‌های ارتقای جایگاه با کارت (یورو)، Telegram Stars یا TON پرداخت می‌شوند: اشتراک ماهانه ویژه €4، نشان تأییدشده €7، اسلات ویترین صفحه اصلی €15 و اسلات بالای دسته‌بندی €9؛ خرید یک‌باره به‌ترتیب €5، €9، €19 و €11؛ و بررسی سریع ثبت €2.',
+      'ممیزی مینی‌اپ تلگرام €49 (یا ۲٬۵۰۰ استارز یا ۱۵ TON) است و گزارش کتبی درجه‌بندی‌شده ظرف ۳ روز کاری به فارسی، عربی یا انگلیسی تحویل می‌شود. پکیج‌های ارتقای جایگاه با کارت (یورو)، Telegram Stars یا TON پرداخت می‌شوند: اشتراک ماهانه ویژه €4، نشان تأییدشده €7، اسلات ویترین صفحه اصلی €15 و اسلات بالای دسته‌بندی €9؛ خرید یک‌باره به‌ترتیب €5، €9، €19 و €11؛ و بررسی سریع ثبت €2.',
       'قیمت‌ها به یورو هستند و مالیات بر ارزش افزوده ممکن است بسته به کشور خریدار توسط ارائه‌دهنده پرداخت اضافه شود. همه محصولات دیجیتالی‌اند. شرایط بازپرداخت در بخش «سیاست بازپرداخت» صفحه قوانین آمده است.',
     ],
     bodyExtra: `
@@ -1425,7 +1449,7 @@ const STATIC_PAGES = [
 <ul>
 <li><a href="https://buy.stripe.com/cNi3cu6kQ5aQ8cL6sp3cc00">کیت شروع مینی‌اپ تلگرام — Pro — خرید با کارت €12</a></li>
 <li><a href="https://luckyflop.gumroad.com/l/qoxnb">کیت شروع مینی‌اپ تلگرام — Pro — خرید در Gumroad</a></li>
-<li><a href="https://buy.stripe.com/14AdR86kQdHmgJh5ol3cc01">ممیزی مینی‌اپ تلگرام — پرداخت €49</a></li>
+<li><a href="/audit/">ممیزی مینی‌اپ تلگرام — سفارش با استارز، TON یا کارت (€49)</a></li>
 <li><a href="/promote">ارتقای جایگاه اپ — پکیج‌ها و پرداخت</a></li>
 <li><a href="/rules#refunds">سیاست بازپرداخت مینی‌بازار</a></li>
 </ul>`,
@@ -1438,7 +1462,9 @@ const STATIC_PAGES = [
         itemListElement: [
           { '@type': 'Offer', name: 'کیت شروع مینی‌اپ تلگرام — Pro', price: '12', priceCurrency: 'EUR', url: 'https://buy.stripe.com/cNi3cu6kQ5aQ8cL6sp3cc00', availability: 'https://schema.org/InStock' },
           { '@type': 'Offer', name: 'ممیزی مینی‌اپ تلگرام', price: '49', priceCurrency: 'EUR', url: 'https://buy.stripe.com/14AdR86kQdHmgJh5ol3cc01', availability: 'https://schema.org/InStock' },
-          { '@type': 'Offer', name: 'پکیج ارتقای جایگاه اپ', price: '2', priceCurrency: 'EUR', url: 'https://minibazaar.app/promote', availability: 'https://schema.org/InStock' },
+          { '@type': 'Offer', name: 'ممیزی مینی‌اپ تلگرام', description: 'Pay with 2,500 Telegram Stars', url: canonUrl('/audit'), availability: 'https://schema.org/InStock' },
+          { '@type': 'Offer', name: 'ممیزی مینی‌اپ تلگرام', description: 'Pay with 15 TON', url: canonUrl('/audit'), availability: 'https://schema.org/InStock' },
+          { '@type': 'Offer', name: 'پکیج ارتقای جایگاه اپ', price: '2', priceCurrency: 'EUR', url: 'https://minibazaar.app/promote/', availability: 'https://schema.org/InStock' },
         ],
       },
     ],
@@ -1478,7 +1504,7 @@ ${categories.map((cat) => `<li><a href="/category/${cat.slug}">مینی‌اپ�
           '@context': 'https://schema.org',
           '@type': 'WebPage',
           name: page.h1,
-          url: `${SITE}${page.path}`,
+          url: canonUrl(page.path),
           inLanguage: 'fa',
           isPartOf: { '@type': 'WebSite', name: 'مینی‌بازار', url: SITE },
         },
@@ -1748,7 +1774,7 @@ ${GUIDE_SLUGS.map((slug) => `<li><a href="${prefix}${GUIDE_STRUCTURE[slug].path}
           '@context': 'https://schema.org',
           '@type': 'CollectionPage',
           name: gt(locale, 'guides.index.title'),
-          url: `${SITE}${indexPath}`,
+          url: canonUrl(indexPath),
           inLanguage: locale,
           isPartOf: { '@type': 'WebSite', name: brand, url: SITE },
         },
@@ -1937,8 +1963,8 @@ const arTopApps = [...arApps].sort((a, b) => (b.upvotes || 0) - (a.upvotes || 0)
 
 const arHomeBody = `
 <h1>ميني بازار · مینی‌بازار؛ سوق التطبيقات المصغّرة للمستخدمين العرب والإيرانيين</h1>
-<p>ميني بازار · مینی‌بازار سوق التطبيقات المصغّرة للمستخدمين العرب والإيرانيين: تطبيقات تيليغرام المصغّرة والبوتات بالعربية والفارسية، والتطبيقات المصنوعة في إيران والتطبيقات العالمية التي تدعم العربية أو الفارسية، كلّها في سوق واحد ثنائي اللغة. لكل تطبيق مصغّر صفحة مخصّصة بوصف بالعربية والمزايا والتقييمات وآراء المستخدمين وشارة التوثيق، لتختار بوعي أكبر قبل الفتح أو الدفع.</p>
-<p>يوجد حاليًا ${arNumber(arApps.length)} تطبيقًا مصغّرًا وبوتًا بالعربية في ${arNumber(categoriesForLocale('ar').length)} تصنيفًا في ميني بازار. تجتاز جميع التطبيقات مراجعة أمنية قبل النشر كي لا تصل بوتات الاحتيال وبرمجيات السرقة إلى السوق. إن كنت تبحث عن أفضل تطبيقات تيليغرام المصغّرة بالعربية، ابدأ من التصنيفات أو شاهد القائمة الكاملة.</p>
+<h2>فحص احتيال بوتات وتطبيقات تيليغرام المصغّرة</h2>
+<p>أدخل اسم مستخدم أي بوت أو تطبيق مصغّر أو رابط t.me في <a href="/ar/scam-check">أداة فحص الاحتيال في ميني بازار</a> لمشاهدة درجة الخطر وحالة العلامة الخضراء الأمنية وإشارات الانتحال؛ تحقّق قبل الدفع أو ربط محفظتك.</p>
 ${categoryChips('ar')}
 <h2>تصنيفات تطبيقات تيليغرام المصغّرة بالعربية</h2>
 <ul>
@@ -1949,6 +1975,8 @@ ${categoriesForLocale('ar').map((cat) => `<li><a href="/ar/category/${cat.slug}"
 ${arTopApps.map((app) => appListItem(app, 'ar')).join('\n')}
 </ul>
 <p><a href="/ar/browse">شاهد جميع تطبيقات تيليغرام المصغّرة بالعربية</a></p>
+<p>ميني بازار · مینی‌بازار سوق التطبيقات المصغّرة للمستخدمين العرب والإيرانيين: تطبيقات تيليغرام المصغّرة والبوتات بالعربية والفارسية، والتطبيقات المصنوعة في إيران والتطبيقات العالمية التي تدعم العربية أو الفارسية، كلّها في سوق واحد ثنائي اللغة. لكل تطبيق مصغّر صفحة مخصّصة بوصف بالعربية والمزايا والتقييمات وآراء المستخدمين وشارة التوثيق، لتختار بوعي أكبر قبل الفتح أو الدفع.</p>
+<p>يوجد حاليًا ${arNumber(arApps.length)} تطبيقًا مصغّرًا وبوتًا بالعربية في ${arNumber(categoriesForLocale('ar').length)} تصنيفًا في ميني بازار. تجتاز جميع التطبيقات مراجعة أمنية قبل النشر كي لا تصل بوتات الاحتيال وبرمجيات السرقة إلى السوق. إن كنت تبحث عن أفضل تطبيقات تيليغرام المصغّرة بالعربية، ابدأ من التصنيفات أو شاهد القائمة الكاملة.</p>
 <h2>لماذا ميني بازار؟</h2>
 <p>تيليغرام مليء بالتطبيقات المصغّرة والبوتات، لكن العثور على النماذج العربية السليمة بين كمٍّ هائل من البوتات المزيّفة ليس سهلًا. يجمع ميني بازار التطبيقات الناطقة بالعربية في مكان واحد، ويبني لكل منها صفحة بالعربية بلقطات شاشة وآراء حقيقية من المستخدمين، وله أداة فحص احتيال لفحص اسم المستخدم المشبوه قبل الدفع. يمكن للمطوّرين أيضًا إضافة تطبيقاتهم المصغّرة أو بوتاتهم مجانًا وترقية مواضعهم بالنجوم أو TON.</p>
 <p>${esc(gt('ar', 'home.seoP4'))}</p>
@@ -1963,20 +1991,6 @@ ${faqAr.map((item) => `<h3>${esc(item.q)}</h3>\n<p>${esc(item.a)}</p>`).join('\n
 <li><a href="/ar/guides/best-mini-apps">أفضل تطبيقات تيليغرام المصغّرة 2026</a></li>
 <li><a href="/ar/guides/best-telegram-games">أفضل ألعاب تيليغرام المصغّرة 2026</a></li>
 <li><a href="/ar/guides">جميع الأدلة</a></li>
-</ul>
-<h2>وصول سريع</h2>
-<ul>
-<li><a href="/ar/browse">جميع التطبيقات المصغّرة</a></li>
-<li><a href="/ar/charts">جداول أفضل تطبيقات تيليغرام المصغّرة</a></li>
-<li><a href="/ar/scam-check">فحص احتيال البوتات والتطبيقات المصغّرة</a></li>
-<li><a href="/ar/trust">الثقة والأمان في ميني بازار؛ إحصاءات الفحص</a></li>
-<li><a href="/ar/developers">مطوّرو ميني بازار</a></li>
-<li><a href="/ar/submit">إضافة تطبيق مصغّر مجانًا إلى ميني بازار</a></li>
-<li><a href="/ar/promote">ترقية التطبيق بالنجوم وTON</a></li>
-<li><a href="/ar/about">ما هو ميني بازار؟</a></li>
-<li><a href="/ar/audit">تدقيق التطبيق المصغّر — الأمان والجودة (€49)</a></li>
-<li><a href="/ar/pricing">الأسعار — حقيبة البدء والتدقيق والترقية</a></li>
-<li><a href="/ar/rules">القواعد والخصوصية</a></li>
 </ul>`;
 
 writeShell(
@@ -2271,12 +2285,12 @@ const STATIC_PAGES_AR = [
     path: '/ar/audit',
     priority: '0.7',
     title: 'تدقيق التطبيقات المصغّرة في تيليغرام — الأمان والجودة | ميني بازار',
-    description: 'تدقيق مستقل لأمان وجودة تطبيقك المصغّر على تيليغرام من فريق ميني بازار: التوكن والبوت وinitData ودفعات Stars وTON ومخاطر الاحتيال والخصوصية وإشارات الثقة. تقرير خلال ٣ أيام عمل، €49.',
+    description: 'تدقيق مستقل لأمان وجودة تطبيقك المصغّر على تيليغرام من فريق ميني بازار: التوكن والبوت وinitData ودفعات Stars وTON ومخاطر الاحتيال والخصوصية وإشارات الثقة. تقرير خلال ٣ أيام عمل، €49 أو 2,500 نجمة أو 15 TON.',
     h1: 'تدقيق التطبيقات المصغّرة في تيليغرام',
     paragraphs: [
-      'تدقيق مستقل لأمان وجودة تطبيقك المصغّر على تيليغرام من فريق ميني بازار. تقرير مكتوب مصنّف حسب الخطورة مع إصلاحات عملية خلال ٣ أيام عمل؛ والتدقيق النظيف يمنح تطبيقك علامة «مدقّق» على صفحته في ميني بازار. سعر التدقيق €49 دفعة واحدة؛ ويُسلَّم التقرير بالعربية أو الفارسية أو الإنجليزية.',
+      'تدقيق مستقل لأمان وجودة تطبيقك المصغّر على تيليغرام من فريق ميني بازار. تقرير مكتوب مصنّف حسب الخطورة مع إصلاحات عملية خلال ٣ أيام عمل؛ والتدقيق النظيف يمنح تطبيقك علامة «مدقّق» على صفحته في ميني بازار. سعر التدقيق €49 (أو 2,500 نجمة تيليغرام أو 15 TON) دفعة واحدة؛ ويُسلَّم التقرير بالعربية أو الفارسية أو الإنجليزية.',
       'يفحص التدقيق ستة مجالات: إدارة البوت والتوكن (حفظ التوكن والويب هوك أو الاستطلاع ونطاق صلاحيات المشرفين)، والتحقق من initData من جهة الخادم ومقاومة إعادة التشغيل، وتدفقات الدفع عبر Stars وTON (الفواتير وما قبل الدفع وتسجيل الدفع الناجح والتحقق على الشبكة)، ومخاطر أنماط الاحتيال (طلب عبارة الاسترداد والسرقة وانتحال الهوية)، والخصوصية والصلاحيات، وإشارات الثقة كالرابط الرسمي ووضوح الشروط.',
-      'العملية بسيطة: تدفع بالبطاقة وتُدخل رابط التطبيق ولغة التقرير؛ يفحص فريق ميني بازار التطبيق؛ ويصل التقرير إلى بريدك خلال ٣ أيام عمل. إعادة فحص واحدة للإصلاحات خلال ٣٠ يومًا مجانية، وإن تعذّر التدقيق يُستردّ المبلغ كاملًا.',
+      'العملية بسيطة: تُدخل اسم مستخدم التطبيق أو رابطه ولغة التقرير في نموذج الطلب، وتدفع بنجوم تيليغرام أو TON أو البطاقة؛ يفحص فريق ميني بازار التطبيق؛ ويصل التقرير إلى بريدك خلال ٣ أيام عمل. إعادة فحص واحدة للإصلاحات خلال ٣٠ يومًا مجانية، وإن تعذّر التدقيق يُستردّ المبلغ كاملًا.',
     ],
     bodyExtra: `
 <h2>الأسئلة الشائعة حول تدقيق التطبيق المصغّر</h2>
@@ -2290,7 +2304,7 @@ const STATIC_PAGES_AR = [
 <p>نعم، إن تعذّر التدقيق لأي سبب يُستردّ المبلغ كاملًا دون قيد أو شرط.</p>
 <h3>كيف تصدر علامة «مدقّق»؟</h3>
 <p>عندما لا يبقى أي اكتشاف حرج أو عالي الخطورة مفتوحًا. وإن تغيّر سلوك التطبيق لاحقًا أو سُجّل تقرير احتيال موثوق، تُزال العلامة.</p>
-<p><a href="https://buy.stripe.com/14AdR86kQdHmgJh5ol3cc01">ابدأ تدقيق التطبيق المصغّر — ادفع €49</a></p>`,
+<p><a href="/ar/audit/">اطلب تدقيق التطبيق المصغّر — الدفع بالنجوم أو TON أو البطاقة</a> · <a href="https://buy.stripe.com/14AdR86kQdHmgJh5ol3cc01">ادفع €49 بالبطاقة</a></p>`,
     extraLd: [
       {
         '@context': 'https://schema.org',
@@ -2300,13 +2314,27 @@ const STATIC_PAGES_AR = [
         provider: { '@type': 'Organization', name: 'ميني بازار', url: SITE },
         areaServed: 'Worldwide',
         availableLanguage: ['ar', 'fa', 'en'],
-        offers: {
-          '@type': 'Offer',
-          price: '49',
-          priceCurrency: 'EUR',
-          url: 'https://buy.stripe.com/14AdR86kQdHmgJh5ol3cc01',
-          availability: 'https://schema.org/InStock',
-        },
+        offers: [
+          {
+            '@type': 'Offer',
+            price: '49',
+            priceCurrency: 'EUR',
+            url: 'https://buy.stripe.com/14AdR86kQdHmgJh5ol3cc01',
+            availability: 'https://schema.org/InStock',
+          },
+          {
+            '@type': 'Offer',
+            description: 'Pay with 2,500 Telegram Stars',
+            url: canonUrl('/ar/audit'),
+            availability: 'https://schema.org/InStock',
+          },
+          {
+            '@type': 'Offer',
+            description: 'Pay with 15 TON',
+            url: canonUrl('/ar/audit'),
+            availability: 'https://schema.org/InStock',
+          },
+        ],
       },
       {
         '@context': 'https://schema.org',
@@ -2331,7 +2359,7 @@ const STATIC_PAGES_AR = [
     paragraphs: [
       'كل ما يبيعه ميني بازار بأسعار واضحة في هذه الصفحة: حقيبة بدء تطبيقات تيليغرام المصغّرة، التدقيق المستقل للتطبيق المصغّر، وباقات ترقية مواضع التطبيقات. إدراج التطبيق القياسي في ميني بازار مجاني دائمًا.',
       'حقيبة بدء تطبيقات تيليغرام المصغّرة — Pro بسعر €12 دفعة واحدة، وقابلة للتنزيل كملف ZIP فور الدفع. هي الحقيبة نفسها التي بُنيت بها ثلاثة تطبيقات مصغّرة حقيقية منشورة: ميني بازار ولعبة «كلمة» وأدوات إدارة المجموعات. تشمل هيكل React وTypeScript وخادم Express جاهزًا للتشغيل، مصادقة initData الآمنة، مدفوعات Telegram Stars وTON، تعدد لغات RTL، ماسح ضد الاحتيال، اختبارات وحدات ودليل نشر.',
-      'تدقيق التطبيق المصغّر على تيليغرام بسعر €49، ويُسلَّم التقرير المكتوب المصنّف خلال ٣ أيام عمل بالعربية أو الفارسية أو الإنجليزية. باقات ترقية المواضع تُدفع بالبطاقة (يورو) أو نجوم تيليغرام أو TON: الاشتراك الشهري للمميّز €4، شارة التوثيق €7، موضع واجهة الصفحة الرئيسية €15، موضع أعلى الفئة €9؛ والشراء لمرة واحدة €5 و€9 و€19 و€11 على الترتيب؛ والمراجعة السريعة للإضافة €2.',
+      'تدقيق التطبيق المصغّر على تيليغرام بسعر €49 (أو 2,500 نجمة أو 15 TON)، ويُسلَّم التقرير المكتوب المصنّف خلال ٣ أيام عمل بالعربية أو الفارسية أو الإنجليزية. باقات ترقية المواضع تُدفع بالبطاقة (يورو) أو نجوم تيليغرام أو TON: الاشتراك الشهري للمميّز €4، شارة التوثيق €7، موضع واجهة الصفحة الرئيسية €15، موضع أعلى الفئة €9؛ والشراء لمرة واحدة €5 و€9 و€19 و€11 على الترتيب؛ والمراجعة السريعة للإضافة €2.',
       'الأسعار باليورو، وقد يضيف مزوّد الدفع ضريبة القيمة المضافة حسب بلد المشتري. كل المنتجات رقمية. شروط الاسترداد موضحة في قسم «سياسة الاسترداد» في صفحة القواعد.',
     ],
     bodyExtra: `
@@ -2339,7 +2367,7 @@ const STATIC_PAGES_AR = [
 <ul>
 <li><a href="https://buy.stripe.com/cNi3cu6kQ5aQ8cL6sp3cc00">حقيبة بدء تطبيقات تيليغرام المصغّرة — Pro — الشراء بالبطاقة €12</a></li>
 <li><a href="https://luckyflop.gumroad.com/l/qoxnb">حقيبة بدء تطبيقات تيليغرام المصغّرة — Pro — الشراء على Gumroad</a></li>
-<li><a href="https://buy.stripe.com/14AdR86kQdHmgJh5ol3cc01">تدقيق التطبيق المصغّر على تيليغرام — دفع €49</a></li>
+<li><a href="/ar/audit/">تدقيق التطبيق المصغّر على تيليغرام — الطلب بالنجوم أو TON أو البطاقة (€49)</a></li>
 <li><a href="/ar/promote">ترقية موضع التطبيق — الباقات والدفع</a></li>
 <li><a href="/ar/rules#refunds">سياسة الاسترداد في ميني بازار</a></li>
 </ul>`,
@@ -2352,6 +2380,8 @@ const STATIC_PAGES_AR = [
         itemListElement: [
           { '@type': 'Offer', name: 'حقيبة بدء تطبيقات تيليغرام المصغّرة — Pro', price: '12', priceCurrency: 'EUR', url: 'https://buy.stripe.com/cNi3cu6kQ5aQ8cL6sp3cc00', availability: 'https://schema.org/InStock' },
           { '@type': 'Offer', name: 'تدقيق التطبيق المصغّر على تيليغرام', price: '49', priceCurrency: 'EUR', url: 'https://buy.stripe.com/14AdR86kQdHmgJh5ol3cc01', availability: 'https://schema.org/InStock' },
+          { '@type': 'Offer', name: 'تدقيق التطبيق المصغّر على تيليغرام', description: 'Pay with 2,500 Telegram Stars', url: canonUrl('/ar/audit'), availability: 'https://schema.org/InStock' },
+          { '@type': 'Offer', name: 'تدقيق التطبيق المصغّر على تيليغرام', description: 'Pay with 15 TON', url: canonUrl('/ar/audit'), availability: 'https://schema.org/InStock' },
           { '@type': 'Offer', name: 'باقة ترقية موضع التطبيق', price: '2', priceCurrency: 'EUR', url: 'https://minibazaar.app/ar/promote', availability: 'https://schema.org/InStock' },
         ],
       },
@@ -2392,7 +2422,7 @@ ${categories.map((cat) => `<li><a href="/ar/category/${cat.slug}">تطبيقات
           '@context': 'https://schema.org',
           '@type': 'WebPage',
           name: page.h1,
-          url: `${SITE}${page.path}`,
+          url: canonUrl(page.path),
           inLanguage: 'ar',
           isPartOf: { '@type': 'WebSite', name: 'ميني بازار', url: `${SITE}/ar/` },
         },
@@ -2456,8 +2486,8 @@ const enTopApps = [...enApps].sort((a, b) => (b.upvotes || 0) - (a.upvotes || 0)
 
 const enHomeBody = `
 <h1>Telegram Mini Apps, screened for safety — MiniBazaar</h1>
-<p>MiniBazaar is a marketplace for Telegram Mini Apps and bots: popular global Mini Apps, Persian and Arabic Mini Apps, and apps made in Iran, all in one multilingual catalog. Every Mini App has its own page with a description, features, screenshots, user ratings and reviews, and a security green-check status, so you can choose with confidence before opening or paying.</p>
-<p>There are currently ${arNumber(enApps.length)} English-supporting Mini Apps and bots in ${arNumber(categoriesForLocale('en').length)} categories on MiniBazaar. Every app passes a security review before publication, so scam bots and drainers never reach the marketplace. If you are looking for the best Telegram Mini Apps with English support, start with the categories or see the full list.</p>
+<h2>Telegram bot &amp; Mini App scam check</h2>
+<p>Enter any bot or Mini App username or t.me link in the <a href="/en/scam-check">MiniBazaar scam-check tool</a> to see its risk score, security green-check status and impersonation signals — check it before you pay or connect a wallet.</p>
 ${categoryChips('en')}
 <h2>Telegram Mini App categories</h2>
 <ul>
@@ -2468,6 +2498,8 @@ ${categoriesForLocale('en').map((cat) => `<li><a href="/en/category/${cat.slug}"
 ${enTopApps.map((app) => appListItem(app, 'en')).join('\n')}
 </ul>
 <p><a href="/en/browse">See all Telegram Mini Apps</a></p>
+<p>MiniBazaar is a marketplace for Telegram Mini Apps and bots: popular global Mini Apps, Persian and Arabic Mini Apps, and apps made in Iran, all in one multilingual catalog. Every Mini App has its own page with a description, features, screenshots, user ratings and reviews, and a security green-check status, so you can choose with confidence before opening or paying.</p>
+<p>There are currently ${arNumber(enApps.length)} English-supporting Mini Apps and bots in ${arNumber(categoriesForLocale('en').length)} categories on MiniBazaar. Every app passes a security review before publication, so scam bots and drainers never reach the marketplace. If you are looking for the best Telegram Mini Apps with English support, start with the categories or see the full list.</p>
 <h2>Why MiniBazaar?</h2>
 <p>Telegram is full of Mini Apps and bots, but finding the good ones among a sea of fake bots is not easy. MiniBazaar screens every app before publication, builds a page with screenshots, real user reviews and a step-by-step safety result for each, and offers a free scam-check tool so you can verify a suspicious username before paying. Developers can list their Mini App or bot for free and promote its placement with Stars or TON.</p>
 <p>${esc(gt('en', 'home.seoP4'))}</p>
@@ -2483,20 +2515,6 @@ ${faqEn.map((item) => `<h3>${esc(item.q)}</h3>\n<p>${esc(item.a)}</p>`).join('\n
 <li><a href="/en/guides/best-mini-apps">Best Telegram Mini Apps in 2026</a></li>
 <li><a href="/en/guides/best-telegram-games">Best Telegram Mini App Games in 2026</a></li>
 <li><a href="/en/guides">All guides</a></li>
-</ul>
-<h2>Quick access</h2>
-<ul>
-<li><a href="/en/browse">All Mini Apps</a></li>
-<li><a href="/en/charts">Top Telegram Mini Apps charts</a></li>
-<li><a href="/en/scam-check">Bot &amp; Mini App scam check</a></li>
-<li><a href="/en/trust">Trust &amp; safety on MiniBazaar — screening stats</a></li>
-<li><a href="/en/developers">MiniBazaar developers</a></li>
-<li><a href="/en/submit">List your Mini App for free</a></li>
-<li><a href="/en/promote">Promote with Stars &amp; TON</a></li>
-<li><a href="/en/about">What is MiniBazaar?</a></li>
-<li><a href="/en/audit">Mini App audit — security &amp; quality (€49)</a></li>
-<li><a href="/en/pricing">Pricing — starter kit, audit &amp; promotion</a></li>
-<li><a href="/en/rules">Rules &amp; privacy</a></li>
 </ul>`;
 
 writeShell(
@@ -2788,12 +2806,12 @@ const STATIC_PAGES_EN = [
     path: '/en/audit',
     priority: '0.7',
     title: 'Telegram Mini App Audit — Security & Quality | MiniBazaar',
-    description: 'An independent security and quality audit of your Telegram Mini App by the MiniBazaar team: token & bot, initData, Stars & TON payments, scam risks, privacy and trust signals. Report within 3 business days, €49.',
+    description: 'An independent security and quality audit of your Telegram Mini App by the MiniBazaar team: token & bot, initData, Stars & TON payments, scam risks, privacy and trust signals. Report within 3 business days, €49 or 2,500 Stars or 15 TON.',
     h1: 'Telegram Mini App Audit',
     paragraphs: [
-      'An independent security and quality audit of your Telegram Mini App by the MiniBazaar team. A written report with severity ratings and concrete fixes is delivered within 3 business days; a clean audit earns the “Audited” badge on your MiniBazaar app page. The audit costs €49 as a one-off payment; the report is delivered in Persian, Arabic or English.',
+      'An independent security and quality audit of your Telegram Mini App by the MiniBazaar team. A written report with severity ratings and concrete fixes is delivered within 3 business days; a clean audit earns the “Audited” badge on your MiniBazaar app page. The audit costs €49 (or 2,500 Telegram Stars or 15 TON) as a one-off payment; the report is delivered in Persian, Arabic or English.',
       'The audit covers six areas: bot and token management (token storage, webhook or polling, admin-access scope), server-side initData validation and replay resistance, Stars and TON payment flows (invoices, pre-checkout, successful-payment handling and on-chain verification), scam-pattern risks (recovery-phrase requests, drainers and impersonation), privacy and permissions, and trust signals such as the official link and transparent terms.',
-      'The process is simple: pay by card and enter your app link and report language; the MiniBazaar team reviews the app; the report reaches your email within 3 business days. One re-check of fixes within 30 days is free, and if the audit is impossible, you receive a full refund.',
+      'The process is simple: enter your app username or link and report language in the order form, then pay with Telegram Stars, TON, or card; the MiniBazaar team reviews the app; the report reaches your email within 3 business days. One re-check of fixes within 30 days is free, and if the audit is impossible, you receive a full refund.',
     ],
     bodyExtra: `
 <h2>Mini App audit FAQ</h2>
@@ -2807,7 +2825,7 @@ const STATIC_PAGES_EN = [
 <p>Yes, if the audit is impossible for any reason, the full amount is refunded unconditionally.</p>
 <h3>How is the “Audited” badge issued?</h3>
 <p>When no critical or high-severity findings remain open. If the app’s behavior changes later or a credible scam report is filed, the badge is removed.</p>
-<p><a href="https://buy.stripe.com/14AdR86kQdHmgJh5ol3cc01">Start your Mini App audit — pay €49</a></p>`,
+<p><a href="/en/audit/">Order your Mini App audit — pay with Stars, TON or card</a> · <a href="https://buy.stripe.com/14AdR86kQdHmgJh5ol3cc01">Pay €49 by card</a></p>`,
     extraLd: [
       {
         '@context': 'https://schema.org',
@@ -2817,13 +2835,27 @@ const STATIC_PAGES_EN = [
         provider: { '@type': 'Organization', name: 'MiniBazaar', url: SITE },
         areaServed: 'Worldwide',
         availableLanguage: ['en', 'fa', 'ar'],
-        offers: {
-          '@type': 'Offer',
-          price: '49',
-          priceCurrency: 'EUR',
-          url: 'https://buy.stripe.com/14AdR86kQdHmgJh5ol3cc01',
-          availability: 'https://schema.org/InStock',
-        },
+        offers: [
+          {
+            '@type': 'Offer',
+            price: '49',
+            priceCurrency: 'EUR',
+            url: 'https://buy.stripe.com/14AdR86kQdHmgJh5ol3cc01',
+            availability: 'https://schema.org/InStock',
+          },
+          {
+            '@type': 'Offer',
+            description: 'Pay with 2,500 Telegram Stars',
+            url: canonUrl('/en/audit'),
+            availability: 'https://schema.org/InStock',
+          },
+          {
+            '@type': 'Offer',
+            description: 'Pay with 15 TON',
+            url: canonUrl('/en/audit'),
+            availability: 'https://schema.org/InStock',
+          },
+        ],
       },
       {
         '@context': 'https://schema.org',
@@ -2848,7 +2880,7 @@ const STATIC_PAGES_EN = [
     paragraphs: [
       'Everything MiniBazaar sells, with transparent prices on one page: the Telegram Mini App Starter Kit, the independent Mini App audit, and app promotion packages. Standard app listing on MiniBazaar is always free.',
       'The Telegram Mini App Starter Kit — Pro costs €12 as a one-time payment and downloads immediately after payment as a ZIP file. It is the kit behind three shipped Mini Apps with real Stars & TON payments: MiniBazaar, the Kalameh word game, and Admin Tools. It includes a runnable React + TypeScript client and Express server, secure initData HMAC auth, Telegram Stars and TON payments, RTL i18n, an anti-scam scanner, unit tests and a deployment playbook.',
-      'The Telegram Mini App Audit costs €49, with a severity-rated written report delivered within 3 business days in Persian, Arabic or English. Promotion packages are paid by card (EUR), Telegram Stars or TON: monthly Featured €4, Verified badge €7, Homepage hero slot €15 and Category-top slot €9; one-off €5, €9, €19 and €11 respectively; and fast-track listing review €2.',
+      'The Telegram Mini App Audit costs €49 (or 2,500 Telegram Stars or 15 TON), with a severity-rated written report delivered within 3 business days in Persian, Arabic or English. Promotion packages are paid by card (EUR), Telegram Stars or TON: monthly Featured €4, Verified badge €7, Homepage hero slot €15 and Category-top slot €9; one-off €5, €9, €19 and €11 respectively; and fast-track listing review €2.',
       'Prices are in euros (EUR); VAT may be added by the payment provider depending on the buyer’s country. All products are digital. Refund terms are in the Refund policy section of the Rules page.',
     ],
     bodyExtra: `
@@ -2856,7 +2888,7 @@ const STATIC_PAGES_EN = [
 <ul>
 <li><a href="https://buy.stripe.com/cNi3cu6kQ5aQ8cL6sp3cc00">Telegram Mini App Starter Kit — Pro — buy by card €12</a></li>
 <li><a href="https://luckyflop.gumroad.com/l/qoxnb">Telegram Mini App Starter Kit — Pro — buy on Gumroad</a></li>
-<li><a href="https://buy.stripe.com/14AdR86kQdHmgJh5ol3cc01">Telegram Mini App Audit — pay €49</a></li>
+<li><a href="/en/audit/">Telegram Mini App Audit — order with Stars, TON or card (€49)</a></li>
 <li><a href="/en/promote">Promote your app — packages and payment</a></li>
 <li><a href="/en/rules#refunds">MiniBazaar refund policy</a></li>
 </ul>`,
@@ -2869,6 +2901,8 @@ const STATIC_PAGES_EN = [
         itemListElement: [
           { '@type': 'Offer', name: 'Telegram Mini App Starter Kit — Pro', price: '12', priceCurrency: 'EUR', url: 'https://buy.stripe.com/cNi3cu6kQ5aQ8cL6sp3cc00', availability: 'https://schema.org/InStock' },
           { '@type': 'Offer', name: 'Telegram Mini App Audit', price: '49', priceCurrency: 'EUR', url: 'https://buy.stripe.com/14AdR86kQdHmgJh5ol3cc01', availability: 'https://schema.org/InStock' },
+          { '@type': 'Offer', name: 'Telegram Mini App Audit', description: 'Pay with 2,500 Telegram Stars', url: canonUrl('/en/audit'), availability: 'https://schema.org/InStock' },
+          { '@type': 'Offer', name: 'Telegram Mini App Audit', description: 'Pay with 15 TON', url: canonUrl('/en/audit'), availability: 'https://schema.org/InStock' },
           { '@type': 'Offer', name: 'App promotion package', price: '2', priceCurrency: 'EUR', url: 'https://minibazaar.app/en/promote', availability: 'https://schema.org/InStock' },
         ],
       },
@@ -2910,7 +2944,7 @@ ${categories.map((cat) => `<li><a href="/en/category/${cat.slug}">${esc(gt('en',
           '@context': 'https://schema.org',
           '@type': 'WebPage',
           name: page.h1,
-          url: `${SITE}${page.path}`,
+          url: canonUrl(page.path),
           inLanguage: 'en',
           isPartOf: { '@type': 'WebSite', name: 'MiniBazaar', url: `${SITE}/en/` },
         },
@@ -3005,7 +3039,7 @@ ${relatedBody}
           '@type': 'CollectionPage',
           name: gt(locale, 'hub.persian.title'),
           description: gt(locale, 'hub.persian.metaDesc'),
-          url: `${SITE}${path}`,
+          url: canonUrl(path),
           inLanguage: locale,
           isPartOf: { '@type': 'WebSite', name: brand, url: SITE },
         },
@@ -3642,7 +3676,7 @@ ${faqBody(locale, trustFaq, c.faqHeading)}
           '@context': 'https://schema.org',
           '@type': 'WebPage',
           name: c.trustH1,
-          url: `${SITE}${trustPath}`,
+          url: canonUrl(trustPath),
           inLanguage: locale,
           isPartOf: { '@type': 'WebSite', name: brand, url: `${SITE}${homePath}` },
           about: { '@type': 'Organization', name: brand, url: SITE },
@@ -3676,14 +3710,14 @@ ${developers.map((dev) => `<li><a href="${prefix}/developer/${dev.slug}"><strong
           '@context': 'https://schema.org',
           '@type': 'ItemList',
           name: c.developersH1,
-          url: `${SITE}${developersPath}`,
+          url: canonUrl(developersPath),
           inLanguage: locale,
           numberOfItems: developers.length,
           itemListElement: developers.map((dev, i) => ({
             '@type': 'ListItem',
             position: i + 1,
             name: locale === 'en' ? dev.nameEn || dev.name : dev.name,
-            url: `${SITE}${prefix}/developer/${dev.slug}`,
+            url: canonUrl(`${prefix}/developer/${dev.slug}`),
           })),
         },
         breadcrumbs([{ name: brand, path: homePath }, { name: c.developers, path: developersPath }]),
@@ -3744,7 +3778,7 @@ ${devCategories.length ? `<h2>${esc(c.category)}</h2>\n<ul>\n${devCategories.map
             '@context': 'https://schema.org',
             '@type': dev.type === 'person' ? 'Person' : 'Organization',
             name: devName,
-            url: `${SITE}${path}`,
+            url: canonUrl(path),
             ...(dev.bio ? { description: dev.bio } : {}),
             ...(sameAs.length ? { sameAs } : {}),
           },
@@ -3802,9 +3836,9 @@ function sitemapUrl({ path, lastmod, changefreq, priority, images = [] }) {
     .map((src) => `\n    <image:image><image:loc>${SITE}${esc(src)}</image:loc></image:image>`)
     .join('');
   const faPath = path === '/ar/' || path === '/en/' ? '/' : path.startsWith('/ar/') || path.startsWith('/en/') ? path.slice(3) : path;
-  const faUrl = `${SITE}${faPath === '/' ? '/' : faPath}`;
-  const arUrl = `${SITE}${faPath === '/' ? '/ar/' : `/ar${faPath}`}`;
-  const enUrl = `${SITE}${faPath === '/' ? '/en/' : `/en${faPath}`}`;
+  const faUrl = canonUrl(faPath);
+  const arUrl = canonUrl(faPath === '/' ? '/ar' : `/ar${faPath}`);
+  const enUrl = canonUrl(faPath === '/' ? '/en' : `/en${faPath}`);
   /* App/check entries: alternates only for locales the app supports
    * (mirrors the head hreflang + noindex rule for fallback copies). */
   const appSlugMatch = faPath.match(/^\/(?:app|check)\/(.+)$/);
@@ -3822,7 +3856,7 @@ function sitemapUrl({ path, lastmod, changefreq, priority, images = [] }) {
   const alternates =
     altLocales.map((loc) => `\n    <xhtml:link rel="alternate" hreflang="${loc}" href="${altUrls[loc]}"/>`).join('') +
     `\n    <xhtml:link rel="alternate" hreflang="x-default" href="${altUrls[altLocales.includes('fa') ? 'fa' : altLocales[0]]}"/>`;
-  return `  <url>\n    <loc>${SITE}${path}</loc>${alternates}\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>${changefreq}</changefreq>\n    <priority>${priority}</priority>${imageTags}\n  </url>`;
+  return `  <url>\n    <loc>${canonUrl(path)}</loc>${alternates}\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>${changefreq}</changefreq>\n    <priority>${priority}</priority>${imageTags}\n  </url>`;
 }
 
 const sitemapEntries = [

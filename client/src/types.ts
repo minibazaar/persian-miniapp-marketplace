@@ -406,6 +406,59 @@ export interface ScamReportSubmission {
   reviewedAt: string | null;
 }
 
+/* ---------------- security-audit orders (B+G server) ---------------- */
+
+export type AuditCurrency = 'stars' | 'ton' | 'eur';
+export type AuditOrderStatus = 'pending' | 'paid' | 'failed';
+
+/** Response of GET /api/audit/pricing. Amounts: EUR in cents. */
+export interface AuditPricing {
+  ok: boolean;
+  eurAmount: number;
+  starsAmount: number;
+  tonAmount: number;
+  basis: string;
+  paymentModes: {
+    starsDemo: boolean;
+    tonDemo: boolean;
+    stripeEnabled: boolean;
+  };
+}
+
+/** Buyer view of an audit order (POST /api/audit/orders, GET /:id). */
+export interface AuditOrder {
+  id: number;
+  currency: AuditCurrency;
+  amount: number;
+  target: string;
+  status: AuditOrderStatus;
+  createdAt: string;
+  paidAt: string | null;
+  paymentId: number;
+  paymentStatus: PaymentStatus;
+  /** Buyer's proof of purchase — required to read order status. */
+  memo: string;
+  demo: boolean;
+}
+
+/** Response of POST /api/audit/orders (201). */
+export interface AuditOrderResult {
+  ok: boolean;
+  demo: boolean;
+  order: AuditOrder;
+  /** Stars: Telegram invoice link (absent in demo mode). */
+  invoiceLink?: string;
+  invoiceRef?: string;
+  /** TON: destination + exact amount/memo. */
+  walletAddress?: string;
+  amountTon?: number;
+  amountNano?: string;
+  memo?: string;
+  /** EUR: Stripe Checkout URL. */
+  checkoutUrl?: string;
+  messageFa?: string;
+}
+
 export type PackageId = 'free' | 'featured' | 'verified' | 'hero' | 'category-top' | 'fast-track';
 export type PaymentMethod = 'stars' | 'ton' | 'stripe';
 export type PaymentStatus = 'pending' | 'paid' | 'failed';

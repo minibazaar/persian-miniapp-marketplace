@@ -34,6 +34,7 @@ const FIRST_PAINT_FILES = [
   ['components/WishlistButton.tsx', Infinity],
   ['components/SocialLinks.tsx', Infinity],
   ['pages/Home.tsx', Infinity],
+  ['components/HeroScamCheck.tsx', Infinity],
   ['pages/AppDetail.tsx', 620],
   ['pages/Charts.tsx', Infinity],
   ['pages/Browse.tsx', Infinity],

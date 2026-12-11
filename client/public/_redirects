@@ -1,2 +1,10 @@
 /api/* https://minibazaar-server.onrender.com/api/:splat 200
+# Duplicate-URL variants (F1): stray /0/ segments (seen in Search
+# Console as /0/app/<slug>) and /fa/ prefixes (fa is unprefixed)
+# permanently redirect to the canonical path instead of serving the
+# SPA shell with a homepage canonical.
+/0 / 301
+/0/* /:splat 301
+/fa / 301
+/fa/* /:splat 301
 /* /index.html 200

@@ -1,4 +1,8 @@
 import type {
+  AuditCurrency,
+  AuditOrder,
+  AuditOrderResult,
+  AuditPricing,
   AuthConfig,
   AuthUser,
   MyActivity,
@@ -444,6 +448,43 @@ export async function demoConfirmPayment(id: number): Promise<PaymentConfirmResu
 
 export async function verifyTonPayment(id: number): Promise<PaymentConfirmResult> {
   return request<PaymentConfirmResult>(`/api/payments/${id}/verify-ton`, { method: 'POST' });
+}
+
+// --- Security-audit orders --------------------------------------------------
+// Server endpoints landed in e85c7a1; until the Render deploy they 404.
+// Callers treat ApiError 404/503 as "ordering not live yet" and fall back
+// to the EUR Stripe Payment Link — never to a dead button.
+
+export async function fetchAuditPricing(): Promise<AuditPricing> {
+  return request<AuditPricing>('/api/audit/pricing');
+}
+
+export async function createAuditOrder(payload: {
+  currency: AuditCurrency;
+  target: string;
+  contact?: string;
+  note?: string;
+}): Promise<AuditOrderResult> {
+  return request<AuditOrderResult>('/api/audit/orders', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+/** Order status; the memo from order creation is the buyer's proof. */
+export async function fetchAuditOrder(id: number, memo: string): Promise<AuditOrder> {
+  const data = await request<{ ok: boolean; order: AuditOrder }>(
+    `/api/audit/orders/${id}?memo=${encodeURIComponent(memo)}`,
+  );
+  return data.order;
+}
+
+export async function verifyAuditTon(id: number, memo: string): Promise<AuditOrder> {
+  const data = await request<{ ok: boolean; order: AuditOrder }>(`/api/audit/orders/${id}/verify-ton`, {
+    method: 'POST',
+    body: JSON.stringify({ memo }),
+  });
+  return data.order;
 }
 
 export async function fetchReviews(slug: string): Promise<ReviewsResult> {

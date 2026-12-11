@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AuditOrderForm } from '../components/AuditOrderForm';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/fa';
 import { fetchPackages } from '../lib/api';
@@ -8,7 +9,6 @@ import type { PromotionPackage } from '../types';
 
 const KIT_STRIPE_LINK = 'https://buy.stripe.com/cNi3cu6kQ5aQ8cL6sp3cc00';
 const KIT_GUMROAD_LINK = 'https://luckyflop.gumroad.com/l/qoxnb';
-const AUDIT_PAYMENT_LINK = 'https://buy.stripe.com/14AdR86kQdHmgJh5ol3cc01';
 
 const COURSE_LINKS: Record<string, { full: string; free: string }> = {
   fa: { full: 'https://luckyflop.gumroad.com/l/drofn', free: 'https://luckyflop.gumroad.com/l/gxpebt' },
@@ -139,10 +139,8 @@ export function PricingPage() {
             <li key={key}>{t(key)}</li>
           ))}
         </ul>
+        <AuditOrderForm />
         <div className="audit-cta-row pricing-cta-row">
-          <a className="button button-primary" href={AUDIT_PAYMENT_LINK}>
-            {t('pricing.auditCta')}
-          </a>
           <Link className="button button-secondary" to={lp('/audit')}>
             {t('pricing.auditDetails')}
           </Link>
