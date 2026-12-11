@@ -93,7 +93,7 @@ const TABLE_ROWS: { label: MessageKey; cells: [string, string, string]; soon?: b
   { label: 'developers.rowHero', cells: ['—', '1000⭐ / 6 TON', '1000⭐ / 6 TON'] },
   { label: 'developers.rowCategoryTop', cells: ['—', '600⭐ / 3.5 TON', '600⭐ / 3.5 TON'] },
   { label: 'developers.rowFastTrack', cells: ['—', '100⭐ / 0.6 TON', '100⭐ / 0.6 TON'] },
-  { label: 'developers.rowAnalytics', cells: ['—', 'soon', 'soon'], soon: true },
+  { label: 'developers.rowAnalytics', cells: ['✓', '✓', '✓'] },
   { label: 'developers.rowAudit', cells: ['—', '—', '€49 / 2500⭐ / 15 TON'] },
   { label: 'developers.rowBadge', cells: ['—', '—', '✓'] },
 ];
