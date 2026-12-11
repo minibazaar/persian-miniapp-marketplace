@@ -2,11 +2,21 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { AppIcon } from '../components/AppCard';
 import { ErrorState, LoadingState } from '../components/States';
-import { ApiError, fetchCategories, fetchDevAnalytics, fetchDevApps, patchDevApp } from '../lib/api';
+import {
+  ApiError,
+  createDevProCheckout,
+  downloadDevAnalyticsCsv,
+  fetchCategories,
+  fetchDevAnalytics,
+  fetchDevApps,
+  fetchDevProStatus,
+  patchDevApp,
+  verifyDevProTon,
+} from '../lib/api';
 import { useI18n } from '../i18n';
 import { formatDateLocale, formatDecimal, formatNumber } from '../lib/format';
 import { isTelegramMiniApp } from '../lib/telegram';
-import type { CategorySummary, DevApp, DevAppAnalytics } from '../types';
+import type { CategorySummary, DevApp, DevAppAnalytics, DevProCheckoutResult, DevProPricing, DevProStatus } from '../types';
 
 interface EditFormState {
   descriptionFa: string;
@@ -55,19 +65,188 @@ function DevAppStats({ stats }: { stats: DevAppAnalytics }) {
     </div>
   );
   const hasData = stats.views30d > 0 || stats.clicks30d > 0;
+  const hasPro = stats.views90d !== undefined;
   return (
     <div className="dev-stats" aria-label={t('myapps.statsTitle')}>
       <p className="dev-stats-title">{t('myapps.statsTitle')}</p>
-      {hasData ? (
+      {hasData || hasPro ? (
         <>
           {row(t('myapps.stats7d'), stats.views7d, stats.clicks7d, stats.conversion7d)}
           {row(t('myapps.stats30d'), stats.views30d, stats.clicks30d, stats.conversion30d)}
+          {hasPro &&
+            row(
+              t('myApps.proCol90'),
+              stats.views90d ?? 0,
+              stats.clicks90d ?? 0,
+              stats.conversion90d ?? null,
+            )}
+          {hasPro && stats.viewShare90d !== null && stats.viewShare90d !== undefined && (
+            <div className="dev-stats-share">
+              <span>{t('myApps.proShare')}</span>
+              <span className="dev-stats-share-track" aria-hidden="true">
+                <span
+                  className="dev-stats-share-fill"
+                  style={{ width: `${Math.min(100, Math.max(0, stats.viewShare90d))}%` }}
+                />
+              </span>
+              <span>{formatDecimal(locale, stats.viewShare90d)}%</span>
+            </div>
+          )}
         </>
       ) : (
         <p className="dev-stats-empty">{t('myapps.statsEmpty')}</p>
       )}
       <p className="dev-stats-note">{t('myapps.statsNote')}</p>
     </div>
+  );
+}
+
+/**
+ * Developer Pro panel: entitlement status, 30-day Stars/TON
+ * passes (honestly non-renewing), Stripe monthly subscription
+ * when configured, and the Pro CSV export.
+ */
+function DevProPanel({ onProChanged }: { onProChanged: () => void }) {
+  const { locale, t } = useI18n();
+  const [pro, setPro] = useState<DevProStatus | null>(null);
+  const [pricing, setPricing] = useState<DevProPricing | null>(null);
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const [tonCheckout, setTonCheckout] = useState<DevProCheckoutResult | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchDevProStatus()
+      .then((data) => {
+        if (cancelled) return;
+        setPro(data.pro);
+        setPricing(data.pricing);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function buy(method: 'stripe' | 'stars' | 'ton') {
+    setBusy(method);
+    setError('');
+    try {
+      const result = await createDevProCheckout(method);
+      if (result.checkoutUrl) {
+        window.location.href = result.checkoutUrl;
+        return;
+      }
+      if (result.invoiceLink) {
+        window.open(result.invoiceLink, '_blank', 'noopener,noreferrer');
+      }
+      if (method === 'ton') setTonCheckout(result);
+      setPro(result.pro);
+    } catch (err) {
+      setError(
+        err instanceof ApiError && err.code === 'checkout_unavailable'
+          ? t('myApps.proStripeUnavailable')
+          : t('myapps.errSave'),
+      );
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function verifyTon() {
+    if (!tonCheckout) return;
+    setBusy('verify');
+    try {
+      const result = await verifyDevProTon(tonCheckout.paymentId, tonCheckout.memo);
+      setPro(result.pro);
+      if (result.pro.active) {
+        setTonCheckout(null);
+        onProChanged();
+      }
+    } catch {
+      setError(t('myapps.errSave'));
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function refreshAfterStars() {
+    try {
+      const data = await fetchDevProStatus();
+      setPro(data.pro);
+      if (data.pro.active) onProChanged();
+    } catch {
+      /* keep current state */
+    }
+  }
+
+  if (!pro || !pricing) return null;
+
+  return (
+    <section className="dev-pro-panel" aria-labelledby="dev-pro-title">
+      <h2 id="dev-pro-title">{t('myApps.proTitle')}</h2>
+      {pro.active ? (
+        <>
+          <p className="notice success" role="status">
+            {t('myApps.proActive', {
+              date: pro.currentPeriodEnd ? formatDateLocale(locale, pro.currentPeriodEnd) : '',
+            })}
+          </p>
+          <p>{pro.autoRenew ? t('myApps.proAutoRenew') : t('myApps.proPassNote')}</p>
+          <div className="dev-pro-actions">
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => void downloadDevAnalyticsCsv().catch(() => setError(t('myapps.errSave')))}
+            >
+              {t('myApps.proCsv')}
+            </button>
+          </div>
+        </>
+      ) : (
+        <p>{t('myApps.proUpsell')}</p>
+      )}
+      <div className="dev-pro-actions">
+        <button type="button" className="button button-primary" disabled={busy !== ''} onClick={() => void buy('stars')}>
+          {t('myApps.proBuyStars', { amount: formatNumber(locale, pricing.starsPassAmount) })}
+        </button>
+        <button type="button" className="button button-secondary" disabled={busy !== ''} onClick={() => void buy('ton')}>
+          {t('myApps.proBuyTon', { amount: formatNumber(locale, pricing.tonPassAmount) })}
+        </button>
+        {pricing.stripeEnabled ? (
+          <button type="button" className="button button-secondary" disabled={busy !== ''} onClick={() => void buy('stripe')}>
+            {t('myApps.proBuyStripe')}
+          </button>
+        ) : (
+          <span className="form-note">{t('myApps.proStripeUnavailable')}</span>
+        )}
+        <button type="button" className="button button-ghost" onClick={() => void refreshAfterStars()}>
+          {t('myApps.proVerifyTon')}
+        </button>
+      </div>
+      <p className="form-note">{t('myApps.proPassNote')}</p>
+      {tonCheckout?.walletAddress && (
+        <div className="dev-pro-ton">
+          <p>
+            {t('audit.tonInstructions', { amount: formatNumber(locale, tonCheckout.amountTon ?? pricing.tonPassAmount) })}
+          </p>
+          <p>
+            {t('audit.tonAddress')}: <code dir="ltr">{tonCheckout.walletAddress}</code>
+          </p>
+          <p>
+            {t('audit.tonMemo')}: <code dir="ltr">{tonCheckout.memo}</code>
+          </p>
+          <button type="button" className="button button-primary" disabled={busy !== ''} onClick={() => void verifyTon()}>
+            {t('myApps.proVerifyTon')}
+          </button>
+        </div>
+      )}
+      {error && (
+        <p className="notice error" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -302,13 +481,13 @@ export function MyAppsPage() {
       fetchDevApps(),
       fetchCategories().catch(() => [] as CategorySummary[]),
       // Stats are additive: if analytics fails, editing still works.
-      fetchDevAnalytics().catch(() => [] as DevAppAnalytics[]),
+      fetchDevAnalytics().catch(() => ({ apps: [] as DevAppAnalytics[], pro: null })),
     ])
       .then(([devApps, cats, stats]) => {
         if (cancelled) return;
         setApps(devApps);
         setCategories(cats);
-        setAnalytics(new Map(stats.map((row) => [row.slug, row])));
+        setAnalytics(new Map(stats.apps.map((row) => [row.slug, row])));
       })
       .catch((err: unknown) => {
         if (!cancelled) {
@@ -377,7 +556,9 @@ export function MyAppsPage() {
           <Link className="button button-primary" to={lp('/submit')}>{t('footer.submitNew')}</Link>
         </section>
       ) : (
-        <div className="dev-apps-list">
+        <>
+          <DevProPanel onProChanged={() => setReloadKey((key) => key + 1)} />
+          <div className="dev-apps-list">
           {apps.map((app) => (
             <DevAppEditor
               key={app.id}
@@ -389,7 +570,8 @@ export function MyAppsPage() {
               }
             />
           ))}
-        </div>
+          </div>
+        </>
       )}
     </main>
   );

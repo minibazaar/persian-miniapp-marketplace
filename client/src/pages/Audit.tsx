@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { AuditOrderForm } from '../components/AuditOrderForm';
-import { capturePayPalOrder } from '../lib/api';
+import { AuditOrderForm, scopeLabel } from '../components/AuditOrderForm';
+import { capturePayPalOrder, fetchAuditPricing } from '../lib/api';
+import { formatEurLocale, formatNumber } from '../lib/format';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/fa';
+import type { AuditPricing } from '../types';
 
 const CHECKS: { titleKey: MessageKey; textKey: MessageKey }[] = [
   { titleKey: 'audit.check1Title', textKey: 'audit.check1Text' },
@@ -29,7 +31,19 @@ const FAQS: { qKey: MessageKey; aKey: MessageKey }[] = [
 ];
 
 export function AuditPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const [pricing, setPricing] = useState<AuditPricing | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    fetchAuditPricing()
+      .then((data) => {
+        if (!cancelled) setPricing(data);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   return (
     <main className="container page-main audit-page">
       <div className="page-heading narrow">
@@ -37,6 +51,41 @@ export function AuditPage() {
         <h1>{t('audit.title')}</h1>
         <p>{t('audit.subtitle')}</p>
       </div>
+
+      {pricing?.tiers && (
+        <section className="audit-section" aria-labelledby="audit-tiers-title">
+          <h2 id="audit-tiers-title">{t('audit.scopeTitle')}</h2>
+          <div className="audit-tier-cards">
+            {(['standard', 'advanced'] as const).map((tier) => {
+              const tierPricing = pricing.tiers?.[tier];
+              if (!tierPricing) return null;
+              return (
+                <article className="audit-tier-card" key={tier}>
+                  <h3>{t(tier === 'advanced' ? 'audit.tierAdvanced' : 'audit.tierStandard')}</h3>
+                  <p className="audit-tier-price">
+                    <strong dir="ltr">{formatEurLocale(locale, tierPricing.eurAmount, '€49')}</strong>
+                    <span dir="ltr">
+                      {' '}
+                      · {formatNumber(locale, tierPricing.starsAmount)} ⭐ ·{' '}
+                      {formatNumber(locale, tierPricing.tonAmount)} TON
+                    </span>
+                  </p>
+                  <p>{t(tier === 'advanced' ? 'audit.tierAdvancedText' : 'audit.tierStandardText')}</p>
+                  <ul>
+                    {tierPricing.scope.map((scopeKey) => (
+                      <li key={scopeKey}>{scopeLabel(t, scopeKey)}</li>
+                    ))}
+                  </ul>
+                </article>
+              );
+            })}
+          </div>
+          <p>{t('audit.certificateScopeNote')}</p>
+          {pricing.paymentModes.stripeAdvancedEnabled !== true && (
+            <p>{t('audit.cardUnavailableAdvanced')}</p>
+          )}
+        </section>
+      )}
 
       <section className="audit-hero-card">
         <div className="audit-price">

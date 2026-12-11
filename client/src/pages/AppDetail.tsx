@@ -19,17 +19,7 @@ import { asksWalletConnect, resolveDataSafety, resolveDeveloper, resolvePricing,
 import { buildTelegramDeepLink, classifyIntroVideoUrl, websiteHost } from '../lib/app-profile';
 import { getTelegramDisplayName, isTelegramMiniApp } from '../lib/telegram';
 import type { AppDetail as AppDetailType, AppReview, DeveloperAppSummary, MarketplaceApp } from '../types';
-
-const HELPFUL_KEY = 'mb_helpful_voted';
-
-function readHelpfulVoted(): number[] {
-  try {
-    const parsed: unknown = JSON.parse(window.localStorage.getItem(HELPFUL_KEY) ?? '[]');
-    return Array.isArray(parsed) ? parsed.filter((id): id is number => typeof id === 'number') : [];
-  } catch {
-    return [];
-  }
-}
+import { useAuth } from '../lib/auth';
 
 function ReviewStars({ value }: { value: number }) {
   const { locale, t } = useI18n();
@@ -97,8 +87,9 @@ export function AppDetailPage() {
   const [reviewNotice, setReviewNotice] = useState('');
   const [lightbox, setLightbox] = useState<number | null>(null);
   const [shared, setShared] = useState(false);
-  const [helpfulVoted, setHelpfulVoted] = useState<number[]>(() => readHelpfulVoted());
-  const [helpfulCounts, setHelpfulCounts] = useState<Record<number, number>>({});
+  const [helpfulState, setHelpfulState] = useState<Record<number, { count: number; voted: boolean }>>({});
+  const [helpfulSignInFor, setHelpfulSignInFor] = useState<number | null>(null);
+  const { user: authUser } = useAuth();
   const [developerApps, setDeveloperApps] = useState<DeveloperAppSummary[]>([]);
   // Pass 2: the developer profile also carries the real follower count.
   const [developerFollowerCount, setDeveloperFollowerCount] = useState<number | undefined>(undefined);
@@ -428,23 +419,35 @@ export function AppDetailPage() {
   }
 
   async function handleHelpful(review: AppReview) {
-    if (helpfulVoted.includes(review.id)) return;
-    const nextVoted = [...helpfulVoted, review.id];
-    setHelpfulVoted(nextVoted);
-    try {
-      window.localStorage.setItem(HELPFUL_KEY, JSON.stringify(nextVoted));
-    } catch {
-      /* storage unavailable */
+    // Helpful votes are signed-in-only, one per user, toggleable.
+    if (!authUser) {
+      setHelpfulSignInFor(review.id);
+      return;
     }
-    setHelpfulCounts((current) => ({
+    const currentCount = review.helpful ?? review.helpfulCount ?? 0;
+    const currentVoted = review.votedByMe ?? false;
+    const optimistic = helpfulState[review.id] ?? { count: currentCount, voted: currentVoted };
+    setHelpfulState((current) => ({
       ...current,
-      [review.id]: (current[review.id] ?? review.helpful ?? review.helpfulCount ?? 0) + 1,
+      [review.id]: {
+        count: Math.max(0, optimistic.count + (optimistic.voted ? -1 : 1)),
+        voted: !optimistic.voted,
+      },
     }));
     try {
-      const count = await postReviewHelpful(review.id);
-      setHelpfulCounts((current) => ({ ...current, [review.id]: count }));
+      const result = await postReviewHelpful(review.id);
+      setHelpfulState((current) => ({
+        ...current,
+        [review.id]: { count: result.helpful, voted: result.voted },
+      }));
     } catch {
-      /* optimistic count stands; the vote is recorded locally */
+      // Revert the optimistic toggle; a 401 means the session
+      // expired — prompt sign-in instead.
+      setHelpfulState((current) => ({
+        ...current,
+        [review.id]: { count: currentCount, voted: currentVoted },
+      }));
+      setHelpfulSignInFor(review.id);
     }
   }
 
@@ -765,8 +768,9 @@ export function AppDetailPage() {
             {reviews.length > 0 && (
               <ul className="review-list">
                 {reviews.map((review) => {
-                  const helpfulCount = helpfulCounts[review.id] ?? review.helpful ?? review.helpfulCount ?? 0;
-                  const hasVoted = helpfulVoted.includes(review.id);
+                  const state = helpfulState[review.id];
+                  const helpfulCount = state?.count ?? review.helpful ?? review.helpfulCount ?? 0;
+                  const hasVoted = state?.voted ?? review.votedByMe ?? false;
                   return (
                     <li key={review.id} className="review-item">
                       <div className="review-head">
@@ -778,13 +782,17 @@ export function AppDetailPage() {
                       <button
                         type="button"
                         className={hasVoted ? 'helpful-button voted' : 'helpful-button'}
-                        disabled={hasVoted}
                         aria-pressed={hasVoted}
                         onClick={() => void handleHelpful(review)}
                       >
                         {hasVoted ? t('detail.helpfulVoted') : t('detail.helpful')}
-                        {helpfulCount > 0 && ` (${formatNumber(locale, helpfulCount)})`}
+                        {` (${formatNumber(locale, helpfulCount)})`}
                       </button>
+                      {helpfulSignInFor === review.id && !authUser && (
+                        <p className="helpful-signin">
+                          <Link to={lp('/signin')}>{t('detail.helpfulSignIn')}</Link>
+                        </p>
+                      )}
                     </li>
                   );
                 })}

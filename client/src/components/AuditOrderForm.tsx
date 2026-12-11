@@ -5,7 +5,7 @@ import { PayPalCheckout } from './PayPalCheckout';
 import { ApiError, createAuditOrder, fetchAuditOrder, fetchAuditPricing, verifyAuditTon } from '../lib/api';
 import { formatEurLocale, formatNumber } from '../lib/format';
 import { isTelegramMiniApp } from '../lib/telegram';
-import type { AuditCurrency, AuditOrder, AuditOrderResult, AuditPricing } from '../types';
+import type { AuditCurrency, AuditOrder, AuditOrderResult, AuditPricing, AuditTier } from '../types';
 
 /** EUR fallback while the order API is not deployed / Stripe Checkout
  * is not configured server-side: the existing Stripe Payment Link. */
@@ -20,8 +20,49 @@ const FALLBACK_PRICING: AuditPricing = {
   starsAmount: 2500,
   tonAmount: 15,
   basis: '',
+  tiers: {
+    standard: {
+      id: 'audit',
+      eurAmount: 4900,
+      starsAmount: 2500,
+      tonAmount: 15,
+      basis: '',
+      scope: [
+        'bot_identity_and_token_hygiene',
+        'initdata_validation',
+        'payment_flow_review',
+        'scam_pattern_scan',
+        'privacy_and_permissions',
+        'written_report_with_fixes',
+      ],
+    },
+    advanced: {
+      id: 'audit-advanced',
+      eurAmount: 12900,
+      starsAmount: 6800,
+      tonAmount: 41,
+      basis: '',
+      scope: [
+        'bot_identity_and_token_hygiene',
+        'initdata_validation',
+        'payment_flow_review',
+        'scam_pattern_scan',
+        'privacy_and_permissions',
+        'written_report_with_fixes',
+        'deeper_server_side_review',
+        'api_security_review',
+        'payment_flow_testing',
+        'remediation_guidance',
+      ],
+    },
+  },
   paymentModes: { starsDemo: false, tonDemo: false, stripeEnabled: false, paypalEnabled: false },
 };
+
+export function scopeLabel(t: (key: MessageKey) => string, scopeKey: string): string {
+  const label = t(`audit.scope.${scopeKey}` as MessageKey);
+  return label.startsWith('audit.scope.') ? scopeKey : label;
+}
 
 const ORDER_STORAGE_KEY = 'mb_audit_order';
 
@@ -76,6 +117,7 @@ export function AuditOrderForm() {
   const [pricing, setPricing] = useState<AuditPricing>(FALLBACK_PRICING);
   const [available, setAvailable] = useState<boolean | null>(null);
   const [currency, setCurrency] = useState<AuditCurrency>('stars');
+  const [tier, setTier] = useState<AuditTier>('standard');
   const [target, setTarget] = useState('');
   const [contact, setContact] = useState('');
   const [note, setNote] = useState('');
@@ -110,16 +152,24 @@ export function AuditOrderForm() {
   }, []);
 
   const eur = (cents: number) => formatEurLocale(locale, cents, '€49');
+  const tierPricing = pricing.tiers?.[tier] ?? {
+    eurAmount: pricing.eurAmount,
+    starsAmount: pricing.starsAmount,
+    tonAmount: pricing.tonAmount,
+    scope: [] as string[],
+  };
+  const advancedCardUnavailable =
+    tier === 'advanced' && pricing.paymentModes.stripeAdvancedEnabled !== true;
   // PayPal is a web checkout surface: inside Telegram, Stars stays primary.
   const paypalAvailable = pricing.paymentModes.paypalEnabled === true && !isTelegramMiniApp();
   const currencyOptions: AuditCurrency[] = paypalAvailable
     ? ['stars', 'ton', 'eur', 'paypal']
     : ['stars', 'ton', 'eur'];
   const priceLabel: Record<AuditCurrency, string> = {
-    eur: eur(pricing.eurAmount),
-    paypal: eur(pricing.eurAmount),
-    stars: `${formatNumber(locale, pricing.starsAmount)} ⭐`,
-    ton: `${formatNumber(locale, pricing.tonAmount)} TON`,
+    eur: eur(tierPricing.eurAmount),
+    paypal: eur(tierPricing.eurAmount),
+    stars: `${formatNumber(locale, tierPricing.starsAmount)} ⭐`,
+    ton: `${formatNumber(locale, tierPricing.tonAmount)} TON`,
   };
   const currencyLabel: Record<AuditCurrency, MessageKey> = {
     stars: 'audit.payStars',
@@ -141,6 +191,7 @@ export function AuditOrderForm() {
     try {
       const created = await createAuditOrder({
         currency,
+        tier,
         target: target.trim(),
         contact: contact.trim() || undefined,
         note: note.trim() || undefined,
@@ -167,6 +218,8 @@ export function AuditOrderForm() {
         setError(t('audit.errTarget'));
       } else if (err instanceof ApiError && err.code === 'stripe_not_configured') {
         setEurFallback(true);
+      } else if (err instanceof ApiError && err.code === 'checkout_unavailable') {
+        setError(t('audit.cardUnavailableAdvanced'));
       } else if (err instanceof ApiError && err.code === 'paypal_not_configured') {
         setError(t('audit.paypalUnavailable'));
       } else {
@@ -215,6 +268,47 @@ export function AuditOrderForm() {
       <h3>{t('audit.orderTitle')}</h3>
       <p>{t('audit.orderText')}</p>
 
+      <div className="audit-tier-options" role="radiogroup" aria-label={t('audit.scopeTitle')}>
+        {(['standard', 'advanced'] as AuditTier[]).map((option) => {
+          const optionPricing = pricing.tiers?.[option];
+          return (
+            <label
+              key={option}
+              className={tier === option ? 'audit-tier-option selected' : 'audit-tier-option'}
+            >
+              <input
+                type="radio"
+                name="audit-tier"
+                value={option}
+                checked={tier === option}
+                onChange={() => setTier(option)}
+                disabled={available === false}
+              />
+              <span className="audit-tier-head">
+                <strong>{t(option === 'advanced' ? 'audit.tierAdvanced' : 'audit.tierStandard')}</strong>
+                <strong dir="ltr">{eur(optionPricing?.eurAmount ?? pricing.eurAmount)}</strong>
+              </span>
+              <span>{t(option === 'advanced' ? 'audit.tierAdvancedText' : 'audit.tierStandardText')}</span>
+              <span className="audit-tier-prices" dir="ltr">
+                {formatNumber(locale, optionPricing?.starsAmount ?? pricing.starsAmount)} ⭐ ·{' '}
+                {formatNumber(locale, optionPricing?.tonAmount ?? pricing.tonAmount)} TON
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      {tierPricing.scope.length > 0 && (
+        <div className="audit-scope-box">
+          <strong>{t('audit.scopeTitle')}</strong>
+          <ul>
+            {tierPricing.scope.map((scopeKey) => (
+              <li key={scopeKey}>{scopeLabel(t, scopeKey)}</li>
+            ))}
+          </ul>
+          <p>{t('audit.certificateScopeNote')}</p>
+        </div>
+      )}
+
       <div className="audit-price-options" role="radiogroup" aria-label={t('audit.orderTitle')}>
         {currencyOptions.map((option) => (
           <label key={option} className={currency === option ? 'audit-price-option selected' : 'audit-price-option'}>
@@ -224,13 +318,14 @@ export function AuditOrderForm() {
               value={option}
               checked={currency === option}
               onChange={() => setCurrency(option)}
-              disabled={available === false}
+              disabled={available === false || (option === 'eur' && advancedCardUnavailable)}
             />
             <span>{t(currencyLabel[option])}</span>
             <strong dir="ltr">{priceLabel[option]}</strong>
           </label>
         ))}
       </div>
+      {advancedCardUnavailable && <p className="audit-price-note">{t('audit.cardUnavailableAdvanced')}</p>}
       <p className="audit-price-note">{t('audit.priceOptionsNote')}</p>
 
       {available === false ? (
@@ -284,6 +379,13 @@ export function AuditOrderForm() {
           <p>
             <strong>{t('audit.orderCreated', { id: formatNumber(locale, result.order.id) })}</strong>
           </p>
+          {result.order.tier && (
+            <p>
+              {t('audit.orderTier', {
+                tier: t(result.order.tier === 'advanced' ? 'audit.tierAdvanced' : 'audit.tierStandard'),
+              })}
+            </p>
+          )}
           {result.order.currency === 'stars' &&
             (result.invoiceLink ? (
               <a className="button button-primary" href={result.invoiceLink} target="_blank" rel="noopener noreferrer">
@@ -382,6 +484,11 @@ export function AuditOrderForm() {
           <p className={`audit-status-result status-${statusOrder.status}`} role="status">
             {t(STATUS_KEYS[statusOrder.status])} · {t('audit.orderCreated', { id: formatNumber(locale, statusOrder.id) })}{' '}
             <span dir="ltr">{statusOrder.target}</span>
+            {statusOrder.tier
+              ? ` · ${t('audit.orderTier', {
+                  tier: t(statusOrder.tier === 'advanced' ? 'audit.tierAdvanced' : 'audit.tierStandard'),
+                })}`
+              : ''}
           </p>
         )}
       </form>

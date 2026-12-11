@@ -3,9 +3,9 @@ import { Link } from 'react-router-dom';
 import { AuditOrderForm } from '../components/AuditOrderForm';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/fa';
-import { fetchPackages } from '../lib/api';
-import { formatEurLocale } from '../lib/format';
-import type { PromotionPackage } from '../types';
+import { fetchAuditPricing, fetchPackages } from '../lib/api';
+import { formatEurLocale, formatNumber } from '../lib/format';
+import type { AuditPricing, PromotionPackage } from '../types';
 
 const KIT_STRIPE_LINK = 'https://buy.stripe.com/cNi3cu6kQ5aQ8cL6sp3cc00';
 const KIT_GUMROAD_LINK = 'https://luckyflop.gumroad.com/l/qoxnb';
@@ -39,6 +39,19 @@ const PACKAGE_LABEL_KEYS: Record<string, MessageKey> = {
 export function PricingPage() {
   const { locale, t, lp } = useI18n();
   const [packages, setPackages] = useState<PromotionPackage[]>(FALLBACK_PACKAGES);
+  const [auditPricing, setAuditPricing] = useState<AuditPricing | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchAuditPricing()
+      .then((data) => {
+        if (!cancelled) setAuditPricing(data);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -137,10 +150,56 @@ export function PricingPage() {
             <li key={key}>{t(key)}</li>
           ))}
         </ul>
+        {auditPricing?.tiers && (
+          <div className="audit-tier-cards">
+            {(['standard', 'advanced'] as const).map((tier) => {
+              const tierPricing = auditPricing.tiers?.[tier];
+              if (!tierPricing) return null;
+              return (
+                <article className="audit-tier-card" key={tier}>
+                  <h3>{t(tier === 'advanced' ? 'audit.tierAdvanced' : 'audit.tierStandard')}</h3>
+                  <p className="audit-tier-price">
+                    <strong dir="ltr">{eur(tierPricing.eurAmount)}</strong>
+                    <span dir="ltr">
+                      {' '}
+                      · {formatNumber(locale, tierPricing.starsAmount)} ⭐ ·{' '}
+                      {formatNumber(locale, tierPricing.tonAmount)} TON
+                    </span>
+                  </p>
+                  <p>{t(tier === 'advanced' ? 'audit.tierAdvancedText' : 'audit.tierStandardText')}</p>
+                </article>
+              );
+            })}
+          </div>
+        )}
         <AuditOrderForm />
         <div className="audit-cta-row pricing-cta-row">
           <Link className="button button-secondary" to={lp('/audit')}>
             {t('pricing.auditDetails')}
+          </Link>
+        </div>
+      </section>
+
+      <section className="audit-hero-card" aria-labelledby="pricing-devpro-title">
+        <h2 id="pricing-devpro-title">{t('pricing.devProTitle')}</h2>
+        <div className="audit-price">
+          <strong dir="ltr">€9</strong>
+          <span>{t('pricing.devProMonthly')}</span>
+        </div>
+        <p>{t('pricing.devProText')}</p>
+        <ul className="audit-facts">
+          <li>
+            <span dir="ltr">€9</span> — {t('pricing.devProMonthly')}
+          </li>
+          <li>
+            <span dir="ltr">475 ⭐ · 3 TON</span> — {t('pricing.devProPass')}
+          </li>
+        </ul>
+        <p>{t('pricing.devProPassNote')}</p>
+        <p>{t('pricing.devProStripeUnavailable')}</p>
+        <div className="audit-cta-row pricing-cta-row">
+          <Link className="button button-primary" to={lp('/my-apps')}>
+            {t('pricing.devProCta')}
           </Link>
         </div>
       </section>

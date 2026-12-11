@@ -3,6 +3,7 @@ import type {
   AuditOrder,
   AuditOrderResult,
   AuditPricing,
+  AuditTier,
   AuthConfig,
   AuthUser,
   MyActivity,
@@ -14,6 +15,9 @@ import type {
   DevAppAnalytics,
   DevEditPayload,
   DevEditResult,
+  DevProCheckoutResult,
+  DevProPricing,
+  DevProStatus,
   FastTrackPricing,
   MarketplaceApp,
   MarketplaceStats,
@@ -334,29 +338,14 @@ export async function fetchDeveloper(slug: string): Promise<DeveloperProfile> {
   };
 }
 
-/** Stable per-device token so one visitor votes "helpful" once per review. */
-export function getClientToken(): string {
-  const KEY = 'mb_client_token';
-  try {
-    const existing = window.localStorage.getItem(KEY);
-    if (existing) return existing;
-    const token =
-      typeof crypto !== 'undefined' && 'randomUUID' in crypto
-        ? crypto.randomUUID()
-        : `mb-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
-    window.localStorage.setItem(KEY, token);
-    return token;
-  } catch {
-    return 'mb-anonymous';
-  }
-}
-
-export async function postReviewHelpful(reviewId: number): Promise<number> {
-  const data = await request<{ helpful?: number; helpfulCount?: number; alreadyVoted?: boolean }>(
-    `/api/reviews/${reviewId}/helpful`,
-    { method: 'POST', body: JSON.stringify({ token: getClientToken() }) },
-  );
-  return data.helpful ?? data.helpfulCount ?? 0;
+/** Toggle a signed-in user's "helpful" vote (401 when signed out). */
+export async function postReviewHelpful(
+  reviewId: number,
+): Promise<{ helpful: number; voted: boolean }> {
+  return request<{ helpful: number; voted: boolean }>(`/api/reviews/${reviewId}/helpful`, {
+    method: 'POST',
+    body: '{}',
+  });
 }
 
 export async function fetchScamWarnings(): Promise<ScamWarning[]> {
@@ -533,6 +522,7 @@ export async function fetchAuditPricing(): Promise<AuditPricing> {
 
 export async function createAuditOrder(payload: {
   currency: AuditCurrency;
+  tier?: AuditTier;
   target: string;
   contact?: string;
   note?: string;
@@ -575,10 +565,60 @@ export async function fetchDevApps(): Promise<DevApp[]> {
   return data.apps;
 }
 
-/** Views/clicks (7d + 30d) for the signed-in developer's claimed apps. */
-export async function fetchDevAnalytics(): Promise<DevAppAnalytics[]> {
-  const data = await request<{ apps: DevAppAnalytics[] }>('/api/dev/analytics');
-  return data.apps;
+/** Views/clicks for the signed-in developer's claimed apps.
+ * Pro accounts also get 90-day fields; `pro` carries entitlement. */
+export async function fetchDevAnalytics(): Promise<{
+  apps: DevAppAnalytics[];
+  pro: DevProStatus | null;
+}> {
+  const data = await request<{ apps: DevAppAnalytics[]; pro?: DevProStatus }>('/api/dev/analytics');
+  return { apps: data.apps, pro: data.pro ?? null };
+}
+
+export async function fetchDevProStatus(): Promise<{
+  pro: DevProStatus;
+  pricing: DevProPricing;
+}> {
+  return request<{ pro: DevProStatus; pricing: DevProPricing }>('/api/dev/pro/status');
+}
+
+export async function createDevProCheckout(
+  method: 'stripe' | 'stars' | 'ton',
+): Promise<DevProCheckoutResult> {
+  return request<DevProCheckoutResult>('/api/dev/pro/checkout', {
+    method: 'POST',
+    body: JSON.stringify({ method }),
+  });
+}
+
+export async function verifyDevProTon(
+  paymentId: number,
+  memo: string,
+): Promise<{ status: string; pro: DevProStatus }> {
+  return request<{ status: string; pro: DevProStatus }>('/api/dev/pro/verify-ton', {
+    method: 'POST',
+    body: JSON.stringify({ paymentId, memo }),
+  });
+}
+
+/** Downloads the Pro analytics CSV (403 pro_required when free). */
+export async function downloadDevAnalyticsCsv(): Promise<void> {
+  const headers: Record<string, string> = {};
+  const token = getSessionToken();
+  if (token) headers.authorization = `Bearer ${token}`;
+  const initData = getTelegramInitData();
+  if (initData) headers['x-telegram-init-data'] = initData;
+  const response = await fetch(`${API_BASE}/api/dev/analytics.csv`, { headers });
+  if (!response.ok) {
+    throw new ApiError('CSV download failed', response.status);
+  }
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = 'minibazaar-analytics.csv';
+  anchor.click();
+  URL.revokeObjectURL(url);
 }
 
 export async function patchDevApp(slug: string, payload: DevEditPayload): Promise<DevEditResult> {
