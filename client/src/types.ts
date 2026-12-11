@@ -100,6 +100,8 @@ export interface MarketplaceApp {
    * (absent on older API/prerender snapshots).
    */
   editorChoice?: boolean;
+  /** "Useful Mini Apps" editorial collection pick. */
+  usefulPick?: boolean;
   /** Network advertised by the listing text ('ton' | 'crypto' | 'none'). */
   network?: 'ton' | 'crypto' | 'none';
   /** Recorded views/clicks in the last 7/30 days (real events only). */
@@ -343,7 +345,8 @@ export interface SlotsInfo {
   };
 }
 
-export type ScamRiskLevel = 'safe' | 'low' | 'medium' | 'high' | 'confirmed-scam';
+/** Three-state outcome: there is no 'safe' verdict — absence of reports is 'no-known-reports'. */
+export type ScamRiskLevel = 'no-known-reports' | 'risk-indicators' | 'confirmed-scam';
 
 export interface ScamRiskFactor {
   key: string;
@@ -366,7 +369,7 @@ export interface ScamCheckResult {
 }
 
 /** Verdict of the v2 scam-check API (POST /api/scam-check). */
-export type CheckVerdict = 'safe' | 'caution' | 'danger' | 'unknown';
+export type CheckVerdict = 'no-known-reports' | 'risk-indicators' | 'confirmed-scam';
 
 export type CheckInputType =
   | 'telegram'
@@ -423,6 +426,7 @@ export interface ScamStats {
   checksRun: number;
   scamsFlagged: number;
   reportsReceived: number;
+  reportsConfirmed?: number;
   recentlyFlagged: RecentlyFlagged[];
 }
 
@@ -436,6 +440,8 @@ export interface TrustStats {
   reportsReceived?: number;
   apps?: number;
   appsListed?: number;
+  identityVerifiedCount?: number;
+  reportsConfirmed?: number;
   intakeCountersSince?: string;
 }
 
@@ -453,6 +459,8 @@ export interface DeveloperAppSummary {
   createdAt: string;
   /** Editor's Choice pick; absent on older payloads. */
   editorChoice?: boolean;
+  /** "Useful Mini Apps" editorial collection pick. */
+  usefulPick?: boolean;
   /** Network advertised by the listing text. */
   network?: 'ton' | 'crypto' | 'none';
   views7d?: number;

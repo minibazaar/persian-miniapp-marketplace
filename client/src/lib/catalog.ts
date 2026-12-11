@@ -290,6 +290,20 @@ export function editorChoiceApps(apps: MarketplaceApp[], locale: Locale): Market
     .sort(byTrustScore(locale));
 }
 
+/** "Useful Mini Apps" editorial collection: everyday-utility picks
+ * (admin-editable usefulPick flag). Editorial only — payment never
+ * buys a place here, same rule as Editor's Choice. */
+export function usefulApps(apps: MarketplaceApp[], locale: Locale): MarketplaceApp[] {
+  return apps
+    .filter(
+      (app) =>
+        app.usefulPick === true &&
+        !isPaidPlacement(app) &&
+        securityStatus(app) !== 'reported',
+    )
+    .sort(byTrustScore(locale));
+}
+
 /** Trust ranking: every organic app in trust order. */
 export function trustRankingApps(apps: MarketplaceApp[], locale: Locale): MarketplaceApp[] {
   return apps.filter((app) => !isPaidPlacement(app)).sort(byTrustScore(locale));

@@ -24,6 +24,10 @@ interface TrustCounters {
   checksRun: number | null;
   greenCheckCount: number | null;
   countersSince: string | null;
+  // Defined trust metrics (item: precise labels, one live source).
+  appsListed: number | null;
+  identityVerifiedCount: number | null;
+  reportsConfirmed: number | null;
 }
 
 export function TrustPage() {
@@ -40,6 +44,13 @@ export function TrustPage() {
         embedded.apps?.filter((app) => app.security?.greenCheck).length ??
         null,
       countersSince: embedded.trustStats?.intakeCountersSince ?? null,
+      appsListed: embedded.trustStats?.appsListed ?? embedded.apps?.length ?? null,
+      identityVerifiedCount:
+        embedded.trustStats?.identityVerifiedCount ??
+        embedded.apps?.filter((app) => app.verified).length ??
+        null,
+      reportsConfirmed:
+        embedded.trustStats?.reportsConfirmed ?? embedded.scamStats?.reportsConfirmed ?? null,
     };
   });
   const [loading, setLoading] = useState(() => counters === null);
@@ -53,6 +64,9 @@ export function TrustPage() {
         checksRun: null,
         greenCheckCount: null,
         countersSince: null,
+        appsListed: null,
+        identityVerifiedCount: null,
+        reportsConfirmed: null,
       };
       try {
         const trust = await fetchTrustStats();
@@ -61,6 +75,9 @@ export function TrustPage() {
         next.checksRun = trust.checksRun ?? null;
         next.greenCheckCount = trust.greenCheckCount ?? null;
         next.countersSince = trust.intakeCountersSince ?? null;
+        next.appsListed = trust.appsListed ?? null;
+        next.identityVerifiedCount = trust.identityVerifiedCount ?? null;
+        next.reportsConfirmed = trust.reportsConfirmed ?? null;
       } catch {
         /* fall back to scam-stats + catalog below */
       }
@@ -122,7 +139,7 @@ export function TrustPage() {
         <section className="trust-counters" aria-label={t('trust.countersAria')}>
           {cards.map((card) => (
             <div className="trust-counter" key={card.label}>
-              <strong>{card.value === null ? '—' : formatNumber(locale, card.value)}</strong>
+              <strong>{card.value === null || !Number.isFinite(card.value) ? '—' : formatNumber(locale, card.value)}</strong>
               <span>{card.label}</span>
             </div>
           ))}
@@ -132,6 +149,35 @@ export function TrustPage() {
         <p className="trust-counters-since">
           {t('trust.countersSince', { date: formatDateLocale(locale, counters.countersSince) })}
         </p>
+      )}
+
+      {counters && (
+        <section className="section-block trust-metrics" aria-labelledby="trust-metrics-title">
+          <div className="section-heading">
+            <div>
+              <span className="section-kicker">{t('trust.kicker')}</span>
+              <h2 id="trust-metrics-title">{t('trust.metricsTitle')}</h2>
+            </div>
+          </div>
+          <dl className="trust-metric-list">
+            {(
+              [
+                ['listed', counters.appsListed],
+                ['identity', counters.identityVerifiedCount],
+                ['reviewed', counters.greenCheckCount],
+                ['confirmedReports', counters.reportsConfirmed],
+              ] as const
+            ).map(([key, value]) => (
+              <div className="trust-metric" key={key}>
+                <dt>
+                  <strong>{value === null || !Number.isFinite(value) ? '—' : formatNumber(locale, value)}</strong>{' '}
+                  {t(`trust.metric.${key}` as MessageKey)}
+                </dt>
+                <dd>{t(`trust.metric.${key}Def` as MessageKey)}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
       )}
 
       <section className="section-block" aria-labelledby="trust-steps-title">
@@ -171,6 +217,21 @@ export function TrustPage() {
         <h3>{t('trust.statusTitle')}</h3>
         <p>{t('trust.statusText')}</p>
         <p>{t('trust.scanHistoryText')}</p>
+      </section>
+
+      <section className="section-block trust-promise" id="promise" aria-labelledby="trust-promise-title">
+        <div className="section-heading">
+          <div>
+            <span className="section-kicker">{t('trust.promiseKicker')}</span>
+            <h2 id="trust-promise-title">{t('trust.promiseTitle')}</h2>
+          </div>
+        </div>
+        <p>{t('trust.promiseText')}</p>
+        <ol className="trust-promise-list">
+          {([1, 2, 3, 4, 5, 6, 7, 8] as const).map((n) => (
+            <li key={n}>{t(`trust.promise${n}` as MessageKey)}</li>
+          ))}
+        </ol>
       </section>
 
       <section className="section-block trust-check" aria-labelledby="trust-check-title">

@@ -44,7 +44,7 @@ function subMemoKey(appSlug: string, packageId: string): string {
 }
 
 function parsePackage(value: string | null): PackageId {
-  return value === 'free' || value === 'verified' || value === 'hero' || value === 'category-top'
+  return value === 'free' || value === 'hero' || value === 'category-top' || value === 'fast-track'
     ? value
     : 'featured';
 }

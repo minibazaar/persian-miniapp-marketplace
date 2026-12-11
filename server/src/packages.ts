@@ -24,17 +24,6 @@ export const PROMOTION_PACKAGES: PromotionPackage[] = [
     featuresFa: ['جایگاه ویژه در صفحه اصلی', 'اولویت نمایش در دسته‌بندی', 'نشان «ویژه» روی کارت اپ', 'فعال به مدت ۷ روز'],
   },
   {
-    id: 'verified',
-    nameFa: 'تأییدشده',
-    descriptionFa: 'نشان تأیید مینی‌بازار پس از بررسی لینک، هویت و امنیت اپ.',
-    starsAmount: 500,
-    tonAmount: 3,
-    eurAmount: 900,
-    monthlyEurAmount: 700,
-    durationDays: null,
-    featuresFa: ['نشان تأییدشده روی کارت و صفحه اپ', 'اعتماد بیشتر در ابزار بررسی کلاهبرداری', 'اولویت در بررسی و به‌روزرسانی صفحه'],
-  },
-  {
     id: 'hero',
     nameFa: 'اسلات صفحه اصلی',
     descriptionFa: 'نمایش در ویترین اصلی صفحه خانه مینی‌بازار به مدت ۷ روز؛ فقط ۳ جایگاه هم‌زمان.',
@@ -58,25 +47,50 @@ export const PROMOTION_PACKAGES: PromotionPackage[] = [
   },
 ];
 
+/**
+ * The former purchasable "verified badge" package, retired 11 Dec
+ * 2026: verification cannot be bought (MiniBazaar Promise). It is no
+ * longer in PROMOTION_PACKAGES and isPackageId rejects it, so no new
+ * payment can buy it. Kept resolvable via packageById only so
+ * historical payment rows still display a name; a legacy payment that
+ * settles grants Priority Review (apps.priority_review), never a
+ * badge. The `verified` flag on apps is now earned-only (editorial
+ * identity review / seed curation).
+ */
+export const LEGACY_VERIFIED_PACKAGE: PromotionPackage = {
+  id: 'verified',
+  nameFa: 'نشان تأییدشده (متوقف‌شده)',
+  descriptionFa: 'این پکیج متوقف شده است؛ نشان تأیید قابل خرید نیست و فقط با بررسی به دست می‌آید.',
+  starsAmount: 500,
+  tonAmount: 3,
+  eurAmount: 900,
+  monthlyEurAmount: 700,
+  durationDays: null,
+  featuresFa: [],
+};
+
 /** Premium slot inventory limits (concurrently active placements). */
 export const HERO_SLOT_LIMIT = 3;
 export const CATEGORY_TOP_SLOT_LIMIT = 2;
 
 /**
- * Fast-track review: paid priority in the admin queue. Sold per
- * submission (not per listed app), so it is kept out of
- * PROMOTION_PACKAGES; payment endpoints accept it with a submissionId.
+ * Priority Review (formerly "fast-track"): paid priority in the
+ * admin review queue. It buys queue position only — it never
+ * guarantees approval, a listing, or any badge; the full security
+ * review still decides. Sold per submission (not per listed app),
+ * so it is kept out of PROMOTION_PACKAGES; payment endpoints accept
+ * it with a submissionId.
  */
 export const FAST_TRACK_PACKAGE: PromotionPackage = {
   id: 'fast-track',
-  nameFa: 'بررسی سریع',
-  descriptionFa: 'درخواست ثبت اپ شما جلوتر از صف عادی بررسی می‌شود؛ تأیید نهایی همچنان پس از بررسی امنیتی انجام می‌شود.',
+  nameFa: 'بررسی اولویت‌دار',
+  descriptionFa: 'درخواست ثبت اپ شما جلوتر از صف عادی بررسی می‌شود. این خرید فقط اولویت صف است و تأیید، انتشار یا هیچ نشانی را تضمین نمی‌کند؛ تصمیم نهایی پس از بررسی امنیتی کامل گرفته می‌شود.',
   starsAmount: 100,
   tonAmount: 0.6,
   eurAmount: 200,
   monthlyEurAmount: 0,
   durationDays: null,
-  featuresFa: ['اولویت در صف بررسی', 'بدون تأیید خودکار؛ بررسی امنیتی همچنان انجام می‌شود'],
+  featuresFa: ['اولویت در صف بررسی', 'بدون تضمین تأیید یا نشان؛ بررسی امنیتی کامل همچنان انجام می‌شود'],
 };
 
 /**
@@ -89,8 +103,9 @@ export const FAST_TRACK_PACKAGE: PromotionPackage = {
  * Pricing basis (11 Dec 2026, flagged for owner review): the EUR
  * price is the established €49. Stars/TON equivalents follow the
  * house ratios already used by the promotion packages above
- * (hero €19 = 1000 Stars = 6 TON; verified €9 = 500 Stars = 3 TON;
- * featured €5 = 250 Stars = 1.5 TON), i.e. €1 ≈ 52.6 Stars and
+ * (hero €19 = 1000 Stars = 6 TON; featured €5 = 250 Stars = 1.5 TON;
+ * the retired verified package was €9 = 500 Stars = 3 TON), i.e.
+ * €1 ≈ 52.6 Stars and
  * €1 ≈ 0.316 TON (≈ €3.17 per TON). €49 × 52.6 ≈ 2,579 Stars →
  * rounded to 2,500 Stars; €49 × 0.316 ≈ 15.5 TON → rounded to
  * 15 TON. Revisit if the TON market price moves far from €3.17.
@@ -116,14 +131,19 @@ export const AUDIT_PRICE_BASIS =
 export function packageById(id: string): PromotionPackage | undefined {
   if (id === FAST_TRACK_PACKAGE.id) return FAST_TRACK_PACKAGE;
   if (id === AUDIT_PACKAGE.id) return AUDIT_PACKAGE;
+  if (id === LEGACY_VERIFIED_PACKAGE.id) return LEGACY_VERIFIED_PACKAGE;
   return PROMOTION_PACKAGES.find((item) => item.id === id);
 }
 
+/**
+ * Purchasable package ids. 'verified' is deliberately absent: the
+ * verified badge was retired as a product (verification is earned,
+ * never bought), so new payments for it are rejected.
+ */
 export function isPackageId(value: unknown): value is PackageId {
   return (
     value === 'free' ||
     value === 'featured' ||
-    value === 'verified' ||
     value === 'hero' ||
     value === 'category-top' ||
     value === 'fast-track'
@@ -139,6 +159,9 @@ export const SUBSCRIPTION_PERIOD_DAYS = 30;
 
 /** True when the package can be bought as a monthly subscription. */
 export function isSubscriptionPackage(id: PackageId): boolean {
+  // Purchasable only: the retired verified package must not start
+  // new subscriptions even though its legacy definition prices one.
+  if (!isPackageId(id)) return false;
   const pkg = packageById(id);
   return !!pkg && pkg.monthlyEurAmount > 0;
 }

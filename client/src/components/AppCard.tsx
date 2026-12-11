@@ -271,7 +271,7 @@ export function AppCard({ app, featured = false }: { app: MarketplaceApp; featur
 
       <div className="app-card-footer">
         <ReviewSummary app={app} compact />
-        <span className="users-count">👥 {formatCompactUsersLocale(locale, app.monthlyUsers)}</span>
+        <span className="users-count" title={t('detail.externalUsers')}>👥 {formatCompactUsersLocale(locale, app.monthlyUsers)}</span>
         <span className="app-updated" title={t('common.lastUpdated')}>↻ {formatDateLocale(locale, app.updatedAt)}</span>
       </div>
     </Link>

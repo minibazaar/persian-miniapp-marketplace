@@ -227,13 +227,20 @@ test('resolveRedirects follows chains and blocks private hops', async () => {
   assert.equal(looped.error, 'too_many_redirects');
 });
 
-test('verdictForScore mapping', async () => {
-  assert.equal(verdictForScore(90, { positiveEvidence: false, hardDanger: false, inputType: 'telegram' }), 'danger');
-  assert.equal(verdictForScore(50, { positiveEvidence: false, hardDanger: false, inputType: 'telegram' }), 'caution');
-  assert.equal(verdictForScore(10, { positiveEvidence: true, hardDanger: false, inputType: 'telegram' }), 'safe');
-  assert.equal(verdictForScore(10, { positiveEvidence: false, hardDanger: false, inputType: 'wallet-evm' }), 'unknown');
-  assert.equal(verdictForScore(50, { positiveEvidence: false, hardDanger: false, inputType: 'unknown' }), 'unknown');
-  assert.equal(verdictForScore(10, { positiveEvidence: true, hardDanger: true, inputType: 'url' }), 'danger');
+test('verdictForScore mapping (three states, never "safe")', async () => {
+  // Confirmed evidence is the only route to 'confirmed-scam'.
+  assert.equal(verdictForScore(100, { confirmed: true, hardDanger: false, inputType: 'telegram' }), 'confirmed-scam');
+  assert.equal(verdictForScore(0, { confirmed: true, hardDanger: false, inputType: 'wallet-evm' }), 'confirmed-scam');
+  // Any indicator points (or a hard-danger factor) → risk-indicators,
+  // however high the score: heuristics alone never "confirm" a scam.
+  assert.equal(verdictForScore(90, { confirmed: false, hardDanger: false, inputType: 'telegram' }), 'risk-indicators');
+  assert.equal(verdictForScore(1, { confirmed: false, hardDanger: false, inputType: 'telegram' }), 'risk-indicators');
+  assert.equal(verdictForScore(0, { confirmed: false, hardDanger: true, inputType: 'url' }), 'risk-indicators');
+  // Zero indicators → 'no-known-reports' (explicitly not "safe"),
+  // for every input type.
+  assert.equal(verdictForScore(0, { confirmed: false, hardDanger: false, inputType: 'telegram' }), 'no-known-reports');
+  assert.equal(verdictForScore(0, { confirmed: false, hardDanger: false, inputType: 'wallet-evm' }), 'no-known-reports');
+  assert.equal(verdictForScore(0, { confirmed: false, hardDanger: false, inputType: 'unknown' }), 'no-known-reports');
 });
 
 test('runScamCheck: catalog app returns v2 + legacy shape with app slug', async () => {
@@ -246,7 +253,7 @@ test('runScamCheck: catalog app returns v2 + legacy shape with app slug', async 
     assert.equal(result.slug, 'kalameh');
     assert.equal(result.catalogMatch?.slug, 'kalameh');
     assert.equal(result.catalogMatch?.greenCheck, true);
-    assert.equal(result.verdict, 'safe');
+    assert.equal(result.verdict, 'no-known-reports');
     assert.equal(result.impersonation, null);
     assert.ok(result.checkedAt.endsWith('Z'));
     // Legacy fields preserved additively.
@@ -275,7 +282,7 @@ test('runScamCheck: typosquat, brand combos, digit stuffing, exact brand', async
   const store = await createStore(':memory:');
   try {
     const squat = await store.runScamCheck('grouptoolkitb0t');
-    assert.equal(squat.verdict, 'danger');
+    assert.equal(squat.verdict, 'risk-indicators');
     assert.equal(squat.impersonation?.similarTo, 'grouptoolkitbot');
     assert.equal(squat.impersonation?.kind, 'catalog');
     assert.equal(squat.impersonation?.similarity, 1);
@@ -283,7 +290,7 @@ test('runScamCheck: typosquat, brand combos, digit stuffing, exact brand', async
     assert.ok(squat.factors.some((f) => f.id === 'impersonates_app' && f.severity === 'danger'));
 
     const combo = await store.runScamCheck('binance_support_official');
-    assert.equal(combo.verdict, 'danger');
+    assert.equal(combo.verdict, 'risk-indicators');
     const comboFactor = combo.factors.find((f) => f.id === 'brand_suffix_combo');
     assert.equal(comboFactor?.severity, 'danger');
     assert.equal(comboFactor?.data?.brand, 'binance');
@@ -299,7 +306,8 @@ test('runScamCheck: typosquat, brand combos, digit stuffing, exact brand', async
     assert.ok(underscores.factors.some((f) => f.id === 'underscore_stuffing'));
 
     const brand = await store.runScamCheck('binance');
-    assert.equal(brand.verdict, 'safe');
+    assert.equal(brand.verdict, 'no-known-reports');
+    assert.equal(brand.score, 0);
     assert.ok(brand.factors.some((f) => f.id === 'exact_brand_match'));
     assert.equal(brand.impersonation, null);
 
@@ -307,7 +315,7 @@ test('runScamCheck: typosquat, brand combos, digit stuffing, exact brand', async
     assert.ok(homoglyph.factors.some((f) => f.id === 'homoglyph_username' && f.severity === 'danger'));
     // A clone never inherits the genuine account's catalog trust.
     assert.equal(homoglyph.catalogMatch, null);
-    assert.equal(homoglyph.verdict, 'danger');
+    assert.equal(homoglyph.verdict, 'risk-indicators');
     assert.equal(homoglyph.impersonation?.similarTo, 'wallet');
     assert.equal(homoglyph.status, 'warning');
     assert.equal(homoglyph.app, undefined);
@@ -321,12 +329,12 @@ test('runScamCheck: confirmed report dominates and cache never serves stale', as
   try {
     const demo = await store.runScamCheck('example_scam_bot');
     assert.equal(demo.score, 100);
-    assert.equal(demo.verdict, 'danger');
+    assert.equal(demo.verdict, 'confirmed-scam');
     assert.ok(demo.factors.some((f) => f.id === 'confirmed_report'));
 
     const t0 = Date.parse('2026-12-10T00:00:00.000Z');
     const before = await store.runScamCheck('cachetest_bot', { now: t0 });
-    assert.equal(before.verdict, 'caution');
+    assert.equal(before.verdict, 'no-known-reports');
     const submission = await store.createScamReportSubmission({
       username: 'cachetest_bot',
       category: 'drainer',
@@ -336,7 +344,7 @@ test('runScamCheck: confirmed report dominates and cache never serves stale', as
     });
     await store.approveScamReportSubmission(submission.id);
     const after = await store.runScamCheck('cachetest_bot', { now: t0 + 60_000 });
-    assert.equal(after.verdict, 'danger');
+    assert.equal(after.verdict, 'confirmed-scam');
     assert.equal(after.score, 100);
   } finally {
     await store.close();
@@ -375,7 +383,7 @@ test('runScamCheck: URL handling with injected resolver', async () => {
     assert.equal(redirected.normalized, 'wallet_gift_bot');
     assert.ok(redirected.factors.some((f) => f.id === 'url_shortener'));
     assert.ok(redirected.factors.some((f) => f.id === 'url_redirects_to_telegram'));
-    assert.equal(redirected.verdict, 'danger');
+    assert.equal(redirected.verdict, 'risk-indicators');
 
     const blocked = async (url: string): Promise<UrlResolution> => ({
       ok: false,
@@ -389,7 +397,7 @@ test('runScamCheck: URL handling with injected resolver', async () => {
       resolveUrl: blocked,
     });
     assert.equal(privateResult.inputType, 'url');
-    assert.equal(privateResult.verdict, 'danger');
+    assert.equal(privateResult.verdict, 'risk-indicators');
     assert.ok(privateResult.factors.some((f) => f.id === 'url_private_ip_blocked'));
 
     const identity = async (url: string): Promise<UrlResolution> => ({
@@ -399,13 +407,14 @@ test('runScamCheck: URL handling with injected resolver', async () => {
       status: 200,
     });
     const official = await store.runScamCheck('https://telegram.org/', { resolveUrl: identity });
-    assert.equal(official.verdict, 'safe');
+    assert.equal(official.verdict, 'no-known-reports');
+    assert.equal(official.score, 0);
     assert.ok(official.factors.some((f) => f.id === 'url_known_official'));
 
     const impersonating = await store.runScamCheck('https://telegram-verify.example.com/login', {
       resolveUrl: identity,
     });
-    assert.equal(impersonating.verdict, 'danger');
+    assert.equal(impersonating.verdict, 'risk-indicators');
     assert.ok(impersonating.factors.some((f) => f.id === 'url_impersonates_brand'));
 
     const homoglyph = await store.runScamCheck('https://tеlegram.org/', { resolveUrl: identity });
@@ -425,12 +434,13 @@ test('runScamCheck: wallet verdicts and blocklist', async () => {
   try {
     const evm = await store.runScamCheck(EVM_ADDRESS);
     assert.equal(evm.inputType, 'wallet-evm');
-    assert.equal(evm.verdict, 'unknown');
+    assert.equal(evm.verdict, 'no-known-reports');
+    assert.equal(evm.score, 0);
     assert.ok(evm.factors.some((f) => f.id === 'wallet_format_valid'));
     assert.equal(evm.slug, EVM_ADDRESS.toLowerCase());
 
     const invalid = await store.runScamCheck('0x1234');
-    assert.equal(invalid.verdict, 'caution');
+    assert.equal(invalid.verdict, 'risk-indicators');
     assert.ok(invalid.factors.some((f) => f.id === 'wallet_format_invalid'));
 
     const zero = await store.runScamCheck('0x0000000000000000000000000000000000000000');
@@ -438,11 +448,11 @@ test('runScamCheck: wallet verdicts and blocklist', async () => {
 
     const ton = await store.runScamCheck(makeTonFriendlyAddress());
     assert.equal(ton.inputType, 'wallet-ton');
-    assert.equal(ton.verdict, 'unknown');
+    assert.equal(ton.verdict, 'no-known-reports');
 
     const solana = await store.runScamCheck(SOLANA_ADDRESS);
     assert.equal(solana.inputType, 'wallet-solana');
-    assert.equal(solana.verdict, 'unknown');
+    assert.equal(solana.verdict, 'no-known-reports');
 
     const blockedAddress = '0x1111111111111111111111111111111111111111';
     const submission = await store.createScamReportSubmission({
@@ -454,7 +464,7 @@ test('runScamCheck: wallet verdicts and blocklist', async () => {
     });
     await store.approveScamReportSubmission(submission.id);
     const blocked = await store.runScamCheck(blockedAddress);
-    assert.equal(blocked.verdict, 'danger');
+    assert.equal(blocked.verdict, 'confirmed-scam');
     assert.equal(blocked.score, 100);
     assert.ok(blocked.factors.some((f) => f.id === 'wallet_blocklisted'));
   } finally {
@@ -467,13 +477,13 @@ test('runScamCheck: unknown and seed-phrase inputs', async () => {
   try {
     const unknown = await store.runScamCheck('!!!');
     assert.equal(unknown.inputType, 'unknown');
-    assert.equal(unknown.verdict, 'unknown');
+    assert.equal(unknown.verdict, 'no-known-reports');
     assert.ok(unknown.factors.some((f) => f.id === 'unrecognized_input'));
 
     const seed = await store.runScamCheck(
       'alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima',
     );
-    assert.equal(seed.verdict, 'danger');
+    assert.equal(seed.verdict, 'risk-indicators');
     assert.equal(seed.normalized, 'redacted-seed-phrase');
     assert.ok(seed.factors.some((f) => f.id === 'possible_seed_phrase'));
     // The raw phrase never lands in the check log.
@@ -506,7 +516,7 @@ test('scamStats aggregates checks, flags, reports and screening counters', async
     assert.equal(stats.scamsFlagged, 1); // only the typosquat; demo excluded
     assert.equal(stats.recentlyFlagged.length, 1);
     assert.equal(stats.recentlyFlagged[0].slug, 'grouptoolkitb0t');
-    assert.equal(stats.recentlyFlagged[0].verdict, 'danger');
+    assert.equal(stats.recentlyFlagged[0].verdict, 'risk-indicators');
     assert.equal(stats.reportsReceived, 1);
     assert.equal(stats.reportsConfirmed, 1); // demo seeds excluded
     assert.equal(stats.appsListed, 23);
@@ -514,6 +524,7 @@ test('scamStats aggregates checks, flags, reports and screening counters', async
     assert.equal(stats.scamsRejected, 3); // 1 blocklisted + 2 intake rejects
     assert.ok(stats.intakeCountersSince.length > 0);
     assert.equal(typeof stats.greenCheckCount, 'number');
+    assert.equal(typeof stats.identityVerifiedCount, 'number');
   } finally {
     await store.close();
   }
@@ -735,13 +746,13 @@ test('HTTP: scam-check v2 endpoints, stats, helpful votes, developers', async ()
 
     const legacy = await post('/api/scam-check', { username: 'grouptoolkitb0t' });
     assert.equal(legacy.status, 200);
-    assert.equal(legacy.json.verdict, 'danger');
-    assert.equal(legacy.json.status, 'unknown'); // legacy status for unlisted names
+    assert.equal(legacy.json.verdict, 'risk-indicators');
+    assert.equal(legacy.json.status, 'warning'); // legacy status mirrors indicator warnings
     assert.ok(Array.isArray(legacy.json.factors));
 
     const wallet = await post('/api/scam-check', { input: EVM_ADDRESS });
     assert.equal(wallet.json.inputType, 'wallet-evm');
-    assert.equal(wallet.json.verdict, 'unknown');
+    assert.equal(wallet.json.verdict, 'no-known-reports');
 
     const empty = await post('/api/scam-check', {});
     assert.equal(empty.status, 400);

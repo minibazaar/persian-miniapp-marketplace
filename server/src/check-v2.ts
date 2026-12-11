@@ -47,8 +47,8 @@ export const CHECK_V2_FACTOR_IDS = [
   // Legacy-converted telegram factors (ids preserved from v1).
   'confirmed_report',
   'in_catalog',
-  'verified_badge',
-  'no_verified_badge',
+  'green_check',
+  'no_green_check',
   'many_reviews',
   'no_reviews',
   'high_rating',
@@ -56,7 +56,7 @@ export const CHECK_V2_FACTOR_IDS = [
   'established_listing',
   'new_listing',
   'large_user_base',
-  'unknown_baseline',
+  'not_in_catalog',
   'impersonates_brand',
   'impersonates_app',
   'risky_tokens',
@@ -800,9 +800,9 @@ export interface AssessContext {
 export interface InternalFactor extends ScamCheckFactorV2 {
   /** 'legacy' factors are already counted in the legacy base score. */
   source: 'legacy' | 'v2';
-  /** Forces verdict 'danger' regardless of score. */
+  /** Forces 'risk-indicators' regardless of score (never 'confirmed-scam' without confirmed reports). */
   hardDanger?: boolean;
-  /** Positive evidence that a low score means 'safe', not 'unknown'. */
+  /** Positive signal shown to the user; never subtracts from risk indicators. */
   positiveEvidence?: boolean;
 }
 
@@ -833,8 +833,8 @@ function factor(
 const LEGACY_FACTOR_DETAILS: Record<string, (data: Record<string, string | number>) => string> = {
   confirmed_report: (d) => `${d.count ?? 1} confirmed scam report(s) on file (category: ${d.category ?? 'other'}).`,
   in_catalog: () => 'Listed in the MiniBazaar catalog after security review.',
-  verified_badge: () => 'Holds the MiniBazaar verified badge.',
-  no_verified_badge: () => 'Listed without the MiniBazaar verified badge.',
+  green_check: () => 'Passes every MiniBazaar security check (green check).',
+  no_green_check: () => 'Listed without passing every MiniBazaar security check.',
   many_reviews: (d) => `${d.count ?? 0} approved user reviews.`,
   no_reviews: () => 'No approved user reviews yet.',
   high_rating: (d) => `High average review rating (${d.rating ?? ''}).`,
@@ -842,7 +842,7 @@ const LEGACY_FACTOR_DETAILS: Record<string, (data: Record<string, string | numbe
   established_listing: (d) => `Listed for ${d.days ?? 0} days.`,
   new_listing: (d) => `Listed only ${d.days ?? 0} days ago.`,
   large_user_base: (d) => `Large reported user base (${d.users ?? 0} monthly users).`,
-  unknown_baseline: () => 'Not listed in MiniBazaar and no confirmed reports; identity is unverified.',
+  not_in_catalog: () => 'Not listed in MiniBazaar and no confirmed reports on file. Absence from the catalog is not evidence of risk — or of safety.',
   impersonates_brand: (d) => `Closely imitates the known brand @${d.target ?? ''}.`,
   impersonates_app: (d) => `Closely imitates the catalog app @${d.target ?? ''}.`,
   risky_tokens: (d) => `Username contains scam-associated tokens: ${d.tokens ?? ''}.`,
@@ -854,8 +854,8 @@ const LEGACY_FACTOR_DETAILS: Record<string, (data: Record<string, string | numbe
 function legacySeverity(legacy: ScamRiskFactor): ScamFactorSeverity {
   if (legacy.key === 'confirmed_report') return 'danger';
   if (legacy.key.startsWith('impersonates_')) return 'danger';
-  if (legacy.key === 'in_catalog') return 'info'; // baseline, not a warning
-  if (legacy.key === 'unknown_baseline') return 'warn';
+  if (legacy.key === 'in_catalog') return 'info';
+  if (legacy.key === 'not_in_catalog') return 'info'; // absence of a listing is not a warning
   if (legacy.points >= 10) return 'warn';
   return 'info';
 }
@@ -929,11 +929,12 @@ export class HeuristicProvider implements RiskProvider {
     const folded = foldConfusable(username);
     const inCatalog = ctx.catalogMatch !== null;
 
-    // No legacy base (homoglyph inputs never inherit catalog trust):
-    // start from the unknown baseline like any unlisted name.
+    // No legacy base (homoglyph inputs never inherit catalog trust).
+    // Not being listed adds no points; the homoglyph factor below
+    // carries the actual evidence.
     if (ctx.legacyScore === null && ctx.reportCount === 0) {
       factors.push(
-        factor('unknown_baseline', 'warn', 55, 'Not listed in MiniBazaar and no confirmed reports; identity is unverified.'),
+        factor('not_in_catalog', 'info', 0, 'Not listed in MiniBazaar and no confirmed reports on file.'),
       );
     }
 
@@ -951,9 +952,8 @@ export class HeuristicProvider implements RiskProvider {
     }
 
     if (ctx.exactBrand) {
-      const base = ctx.legacyScore ?? 55;
       factors.push(
-        factor('exact_brand_match', 'info', 12 - base, `@${username} is the genuine handle of a known brand.`, {
+        factor('exact_brand_match', 'info', 0, `@${username} is the genuine handle of a known brand.`, {
           positiveEvidence: true,
         }),
       );
@@ -1050,13 +1050,13 @@ export class HeuristicProvider implements RiskProvider {
 
     if (official) {
       factors.push(
-        factor('url_known_official', 'info', 5, `${host} is an official Telegram/MiniBazaar host.`, {
+        factor('url_known_official', 'info', 0, `${host} is an official Telegram/MiniBazaar host.`, {
           positiveEvidence: true,
         }),
       );
     } else {
       factors.push(
-        factor('url_unknown_baseline', 'warn', 40, 'Link host is not a known official Telegram or MiniBazaar host.'),
+        factor('url_unknown_baseline', 'info', 0, 'Link host is not a known official Telegram or MiniBazaar host. That alone is not evidence of a scam; the checks below look for actual deception signals.'),
       );
     }
 
@@ -1130,7 +1130,7 @@ export class HeuristicProvider implements RiskProvider {
         );
       } else if (!resolution.ok) {
         factors.push(
-          factor('url_unreachable', 'info', 5, 'The link could not be reached to verify its destination.'),
+          factor('url_unreachable', 'info', 0, 'The link could not be reached to verify its destination.'),
         );
       }
       const redirects = Math.max(0, resolution.chain.length - 1);
@@ -1167,7 +1167,7 @@ export class HeuristicProvider implements RiskProvider {
     }
 
     factors.push(
-      factor('wallet_no_history', 'info', 30, 'No on-chain history or reputation data is available for this address; format checks only.'),
+      factor('wallet_no_history', 'info', 0, 'No on-chain history or reputation data is available for this address; format checks only.'),
     );
     if (wallet.valid) {
       factors.push(factor('wallet_format_valid', 'info', 0, `Address is a correctly formatted ${chain} address.`));
@@ -1201,7 +1201,7 @@ export class HeuristicProvider implements RiskProvider {
       factor(
         'unrecognized_input',
         'info',
-        50,
+        0,
         'Input is not a recognizable Telegram username/link, URL or wallet address.',
       ),
     ];
@@ -1257,14 +1257,22 @@ export interface ScamCheckAssessment {
   resolvedUrl?: string;
 }
 
+/**
+ * Three-state verdict (11 Dec 2026 trust pass):
+ * - 'confirmed-scam' only with confirmed evidence (approved reports
+ *   or a blocklisted wallet) — never from heuristics alone.
+ * - 'risk-indicators' when any evidence factor scored points (or a
+ *   hard-danger factor fired).
+ * - 'no-known-reports' otherwise. This is explicitly NOT a safety
+ *   claim; the UI copy says so.
+ */
 export function verdictForScore(
   score: number,
-  options: { positiveEvidence: boolean; hardDanger: boolean; inputType: ScamCheckInputType },
+  options: { confirmed: boolean; hardDanger: boolean; inputType: ScamCheckInputType },
 ): ScamVerdict {
-  if (options.hardDanger || score >= 70) return 'danger';
-  if (options.inputType === 'unknown') return 'unknown';
-  if (score >= 35) return 'caution';
-  return options.positiveEvidence ? 'safe' : 'unknown';
+  if (options.confirmed) return 'confirmed-scam';
+  if (options.hardDanger || score > 0) return 'risk-indicators';
+  return 'no-known-reports';
 }
 
 function clampScore(score: number): number {
@@ -1388,25 +1396,23 @@ export async function assessScamCheck(
   }
 
   // Telegram scores build on the legacy base; everything else sums.
+  // Only risk-indicator points count toward the score: positive
+  // factors (catalog match, green check, known-official domain) are
+  // displayed but never subtract from real indicators.
   let score: number;
   if (parsed.inputType === 'telegram' && legacy) {
     const delta = internalFactors
       .filter((f) => f.source === 'v2')
-      .reduce((sum, f) => sum + f.points, 0);
+      .reduce((sum, f) => sum + Math.max(0, f.points), 0);
     score = clampScore(legacy.score + delta);
-    if (catalogMatch) score = Math.max(2, score);
   } else {
-    score = clampScore(internalFactors.reduce((sum, f) => sum + f.points, 0));
+    score = clampScore(internalFactors.reduce((sum, f) => sum + Math.max(0, f.points), 0));
   }
   if (reportCount > 0 || walletBlocklisted) score = 100;
 
   const hardDanger = internalFactors.some((f) => f.hardDanger);
-  const positiveEvidence =
-    catalogMatch !== null ||
-    exactBrand ||
-    internalFactors.some((f) => f.positiveEvidence);
   const verdict = verdictForScore(score, {
-    positiveEvidence,
+    confirmed: reportCount > 0 || walletBlocklisted,
     hardDanger,
     inputType: parsed.inputType,
   });

@@ -32,6 +32,8 @@ export type SeedApp = Omit<
   | 'securityCheckedAt'
   | 'securityScanCount'
   | 'editorChoice'
+  | 'usefulPick'
+  | 'priorityReview'
   | 'network'
   | 'views7d'
   | 'clicks7d'
@@ -57,6 +59,8 @@ export type SeedApp = Omit<
       | 'categoryTopUntil'
       | 'verifiedUntil'
       | 'editorChoice'
+      | 'usefulPick'
+      | 'priorityReview'
       | 'screenshots'
       | 'updatedAt'
       | 'descriptionEn'
@@ -690,6 +694,8 @@ export const SEED_APPS: Array<
     updatedAt: app.updatedAt ?? app.createdAt,
     ...seedProfile(app),
     editorChoice: app.editorChoice ?? false,
+    usefulPick: app.usefulPick ?? false,
+    priorityReview: app.priorityReview ?? false,
     network: deriveAppNetwork(app),
     views7d: 0,
     clicks7d: 0,
@@ -718,6 +724,8 @@ export const SEED_APPS: Array<
     updatedAt: app.updatedAt ?? app.createdAt,
     ...seedProfile(app),
     editorChoice: app.editorChoice ?? false,
+    usefulPick: app.usefulPick ?? false,
+    priorityReview: app.priorityReview ?? false,
     network: deriveAppNetwork(app),
     views7d: 0,
     clicks7d: 0,

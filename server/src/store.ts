@@ -307,8 +307,9 @@ function rowToApp(row: SqlRow, security: SecurityContext): AppRow {
     reviewCount,
     reviewAverage,
     upvotes: number(row.upvotes),
-    // A subscription-bought badge lapses at verified_until; a null
-    // verified_until with verified=1 is a permanent one-off badge.
+    // The verified flag is earned-only (editorial identity review).
+    // verified_until only remains for badges granted by the retired
+    // subscription package; those lapse at verified_until.
     verified:
       bool(row.verified) &&
       (!text(row.verified_until) || Date.parse(text(row.verified_until)) > Date.now()),
@@ -316,6 +317,8 @@ function rowToApp(row: SqlRow, security: SecurityContext): AppRow {
     isMiniApp: bool(row.is_miniapp),
     featured: bool(row.featured),
     editorChoice: bool(row.editor_choice),
+    usefulPick: bool(row.useful_pick),
+    priorityReview: bool(row.priority_review),
     network: deriveAppNetwork({
       nameFa: text(row.name_fa),
       nameEn: text(row.name_en),
@@ -453,6 +456,36 @@ function rowToReview(row: SqlRow): ReviewRow {
     helpful: number(row.helpful_count),
     createdAt: text(row.created_at),
   };
+}
+
+
+/**
+ * Maps a stored pre-trust-pass verdict/level onto the three states.
+ * Legacy 'danger' becomes 'risk-indicators' unless the stored result
+ * carries confirmed reports; 'safe'/'unknown' become
+ * 'no-known-reports'. Applied whenever a stored result_json is read
+ * back so old check pages never show retired verdicts.
+ */
+function normalizeStoredVerdict(response: ScamCheckResponse): ScamCheckResponse {
+  const raw = response.verdict as string;
+  if (raw !== 'no-known-reports' && raw !== 'risk-indicators' && raw !== 'confirmed-scam') {
+    response.verdict =
+      raw === 'danger' && (response.reportCount ?? 0) > 0
+        ? 'confirmed-scam'
+        : raw === 'danger' || raw === 'caution'
+          ? 'risk-indicators'
+          : 'no-known-reports';
+  }
+  const level = response.level as string;
+  if (level !== 'no-known-reports' && level !== 'risk-indicators' && level !== 'confirmed-scam') {
+    response.level =
+      level === 'confirmed-scam' || (response.reportCount ?? 0) > 0
+        ? 'confirmed-scam'
+        : level === 'high' || level === 'medium' || level === 'low'
+          ? 'risk-indicators'
+          : 'no-known-reports';
+  }
+  return response;
 }
 
 function rowToPayment(row: SqlRow): PaymentRow {
@@ -768,10 +801,10 @@ export class MiniBazaarStore {
           slug, name_fa, name_en, username, link, category, short_fa, short_en,
           description_fa, description_en, features_fa, name_ar, short_ar,
           description_ar, features_ar, icon_emoji, icon_color,
-          monthly_users, rating, upvotes, verified, is_miniapp, featured, editor_choice, featured_until,
+          monthly_users, rating, upvotes, verified, is_miniapp, featured, editor_choice, useful_pick, priority_review, featured_until,
           supports_persian, origin, languages, developer, screenshots, created_at, updated_at,
           release_date, last_updated_at, developer_name, official_website, intro_video_url, app_short_name
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
             [
               app.slug,
@@ -798,6 +831,8 @@ export class MiniBazaarStore {
               app.isMiniApp ? 1 : 0,
               app.featured ? 1 : 0,
               app.editorChoice ? 1 : 0,
+              app.usefulPick ? 1 : 0,
+              app.priorityReview ? 1 : 0,
               app.featuredUntil,
               app.supportsPersian ? 1 : 0,
               app.origin,
@@ -866,22 +901,53 @@ export class MiniBazaarStore {
     const seeded = await this.db.get(
       "SELECT value FROM store_meta WHERE key = 'editor_choice_seeded_v1'",
     );
-    if (seeded) return;
-    const editorChoiceSlugs = [
-      'admin-tools',
-      'kalameh',
-      'tonkeeper-bot',
-      'limzorobot',
-      'quizzy-chatbot',
-    ];
-    for (const slug of editorChoiceSlugs) {
+    if (!seeded) {
+      const editorChoiceSlugs = [
+        'admin-tools',
+        'kalameh',
+        'tonkeeper-bot',
+        'limzorobot',
+        'quizzy-chatbot',
+      ];
+      for (const slug of editorChoiceSlugs) {
+        await this.db.run(
+          'UPDATE apps SET editor_choice = 1 WHERE slug = ? AND editor_choice = 0',
+          [slug],
+        );
+      }
       await this.db.run(
-        'UPDATE apps SET editor_choice = 1 WHERE slug = ? AND editor_choice = 0',
+        "INSERT OR IGNORE INTO store_meta (key, value) VALUES ('editor_choice_seeded_v1', ?)",
+        [new Date().toISOString()],
+      );
+    }
+
+    // "Useful Mini Apps" editorial collection (everyday utilities),
+    // seeded once; afterwards the admin curates it via the curation
+    // PATCH (usefulPick), exactly like Editor's Choice.
+    const usefulSeeded = await this.db.get(
+      "SELECT value FROM store_meta WHERE key = 'useful_pick_seeded_v1'",
+    );
+    if (usefulSeeded) return;
+    const usefulPickSlugs = [
+      'admin-tools',
+      'qr-code',
+      'reminder',
+      'file-tools',
+      'study-yar',
+      'persian-flash',
+      'emad-khan',
+      'currency-gold-price',
+      'iran-weather',
+      'khabar-fori',
+    ];
+    for (const slug of usefulPickSlugs) {
+      await this.db.run(
+        'UPDATE apps SET useful_pick = 1 WHERE slug = ? AND useful_pick = 0',
         [slug],
       );
     }
     await this.db.run(
-      "INSERT OR IGNORE INTO store_meta (key, value) VALUES ('editor_choice_seeded_v1', ?)",
+      "INSERT OR IGNORE INTO store_meta (key, value) VALUES ('useful_pick_seeded_v1', ?)",
       [new Date().toISOString()],
     );
   }
@@ -1739,16 +1805,11 @@ export class MiniBazaarStore {
       const until = expiryFor((await this.getApp(appSlug))?.featuredUntil ?? null);
       await this.db.run('UPDATE apps SET featured = 1, featured_until = ? WHERE slug = ?', [until, appSlug]);
     } else if (payment.packageId === 'verified') {
-      if (subscription) {
-        const app = await this.getApp(appSlug);
-        // Never downgrade a permanent one-off badge to a lapsing one.
-        if (!(app?.verified && app.verifiedUntil === null)) {
-          const until = extendExpiryIso(app?.verifiedUntil ?? null, days);
-          await this.db.run('UPDATE apps SET verified = 1, verified_until = ? WHERE slug = ?', [until, appSlug]);
-        }
-      } else {
-        await this.db.run('UPDATE apps SET verified = 1, verified_until = NULL WHERE slug = ?', [appSlug]);
-      }
+      // Retired package (11 Dec 2026): verification is earned, never
+      // bought. A legacy payment that still settles buys Priority
+      // Review queue position only — it must never set the verified
+      // flag or any badge.
+      await this.db.run('UPDATE apps SET priority_review = 1 WHERE slug = ?', [appSlug]);
     } else if (payment.packageId === 'hero') {
       const until = expiryFor((await this.getApp(appSlug))?.heroUntil ?? null);
       await this.db.run('UPDATE apps SET hero_until = ? WHERE slug = ?', [until, appSlug]);
@@ -2003,7 +2064,8 @@ export class MiniBazaarStore {
     if (sub.packageId === 'featured') return app.featuredUntil;
     if (sub.packageId === 'hero') return app.heroUntil;
     if (sub.packageId === 'category-top') return app.categoryTopUntil;
-    if (sub.packageId === 'verified') return app.verifiedUntil;
+    // Retired verified package: no badge expiry is tracked anymore.
+    if (sub.packageId === 'verified') return null;
     return null;
   }
 
@@ -2015,9 +2077,9 @@ export class MiniBazaarStore {
     } else if (sub.packageId === 'category-top') {
       await this.db.run('UPDATE apps SET category_top_until = ? WHERE slug = ?', [untilIso, sub.appSlug]);
     } else if (sub.packageId === 'verified') {
-      const app = await this.getApp(sub.appSlug);
-      if (app?.verified && app.verifiedUntil === null) return; // permanent badge
-      await this.db.run('UPDATE apps SET verified = 1, verified_until = ? WHERE slug = ?', [untilIso, sub.appSlug]);
+      // Retired package: a legacy renewal keeps Priority Review
+      // queue position; it never grants or extends a badge.
+      await this.db.run('UPDATE apps SET priority_review = 1 WHERE slug = ?', [sub.appSlug]);
     }
   }
 
@@ -2106,7 +2168,7 @@ export class MiniBazaarStore {
       reports,
       app: app
         ? {
-            verified: app.verified,
+            greenCheck: app.security.greenCheck,
             rating: app.rating,
             reviewCount: app.reviewCount,
             reviewAverage: app.reviewAverage,
@@ -2133,34 +2195,49 @@ export class MiniBazaarStore {
         : undefined,
     };
 
-    if (reports.length > 0) {
+    // Three-state semantics: confirmed reports warn; any evidence
+    // indicator warns; otherwise the honest answer is "no known
+    // reports" — never a safety claim. The legacy `status` field
+    // keeps its old shape for pre-v2 clients ('verified' only when
+    // the app holds the green check and has no indicators).
+    if (risk.level === 'confirmed-scam') {
       return {
         ...base,
         status: 'warning',
-        messageFa: `برای @${username} گزارش هشدار ثبت شده است: ${reports[0].reason} پیش از پرداخت یا وارد کردن اطلاعات حساس، با احتیاط کامل بررسی کنید.`,
+        messageFa: `برای @${username} گزارش کلاهبرداری تأییدشده ثبت شده است: ${reports[0].reason} از این حساب استفاده نکنید.`,
       };
     }
 
-    if (app?.verified) {
+    if (risk.level === 'risk-indicators') {
+      return {
+        ...base,
+        status: 'warning',
+        messageFa: app
+          ? `@${username} با نام «${app.nameFa}» در مینی‌بازار فهرست شده، اما نشانه‌هایی از ریسک برای آن پیدا شد. جزئیات را در گزارش کامل ببینید و پیش از پرداخت یا اتصال کیف پول با احتیاط کامل بررسی کنید.`
+          : `برای @${username} گزارش کلاهبرداری تأییدشده‌ای نیست، اما نشانه‌هایی از ریسک پیدا شد. جزئیات را در گزارش کامل ببینید و پیش از پرداخت، اطلاعات حساس یا اتصال کیف پول حتماً بیشتر بررسی کنید.`,
+      };
+    }
+
+    if (app?.security.greenCheck) {
       return {
         ...base,
         status: 'verified',
-        messageFa: `@${username} در مینی‌بازار به‌عنوان «${app.nameFa}» تأیید شده است. با این حال، همیشه لینک رسمی را از صفحه اپ در مینی‌بازار باز کنید.`,
+        messageFa: `@${username} با نام «${app.nameFa}» در مینی‌بازار هر شش مرحله بررسی امنیتی را گذرانده و گزارش کلاهبرداری تأییدشده‌ای ندارد. این تضمین امنیت نیست؛ همیشه لینک رسمی را از صفحه اپ در مینی‌بازار باز کنید.`,
       };
     }
 
     if (app) {
       return {
         ...base,
-        status: 'warning',
-        messageFa: `@${username} با نام «${app.nameFa}» در مینی‌بازار فهرست شده، اما هنوز نشان تأیید ندارد. پیش از پرداخت یا اعتماد کامل، هویت توسعه‌دهنده و لینک رسمی را بررسی کنید.`,
+        status: 'unknown',
+        messageFa: `@${username} با نام «${app.nameFa}» در مینی‌بازار فهرست شده و گزارش کلاهبرداری تأییدشده‌ای ندارد، اما هنوز همه مراحل بررسی امنیتی را نگذرانده است. نبود گزارش به معنی امن بودن نیست؛ پیش از پرداخت یا اعتماد کامل، هویت توسعه‌دهنده و لینک رسمی را بررسی کنید.`,
       };
     }
 
     return {
       ...base,
       status: 'unknown',
-      messageFa: `برای @${username} در مینی‌بازار سابقه تأیید یا گزارش کلاهبرداری پیدا نشد. ناشناخته بودن به معنی امن بودن نیست؛ پیش از پرداخت، اطلاعات حساس یا اتصال کیف پول، حتماً بیشتر بررسی کنید.`,
+      messageFa: `برای @${username} در مینی‌بازار گزارش کلاهبرداری تأییدشده‌ای پیدا نشد و نشانه ریسکی هم دیده نشد. نبود گزارش به معنی امن بودن نیست؛ پیش از پرداخت، اطلاعات حساس یا اتصال کیف پول، حتماً بیشتر بررسی کنید.`,
     };
   }
 
@@ -2538,6 +2615,7 @@ export class MiniBazaarStore {
       developer?: string;
       featured?: boolean;
       editorChoice?: boolean;
+      usefulPick?: boolean;
     },
   ): Promise<AppRow | null> {
     const current = await this.getApp(slug);
@@ -2548,7 +2626,7 @@ export class MiniBazaarStore {
         SET name_ar = ?, short_ar = ?, description_ar = ?, features_ar = ?,
             name_en = ?, short_en = ?, description_en = ?, features_fa = ?,
             languages = ?, supports_persian = ?, icon_emoji = ?,
-            icon_color = ?, developer = ?, featured = ?, editor_choice = ?,
+            icon_color = ?, developer = ?, featured = ?, editor_choice = ?, useful_pick = ?,
             updated_at = ?, last_updated_at = ?
         WHERE slug = ?
       `, [fields.nameAr ?? current.nameAr,
@@ -2566,6 +2644,7 @@ export class MiniBazaarStore {
         fields.developer ?? current.developer,
         (fields.featured ?? current.featured) ? 1 : 0,
         (fields.editorChoice ?? current.editorChoice) ? 1 : 0,
+        (fields.usefulPick ?? current.usefulPick) ? 1 : 0,
         new Date().toISOString(),
         new Date().toISOString(),
         slug,]);
@@ -2673,8 +2752,15 @@ export class MiniBazaarStore {
         related.push({
           slug: rowSlug,
           label: text(row.normalized),
+          // Map pre-trust-pass stored verdicts onto the three states.
+          // Legacy 'danger' rows are shown as risk-indicators: the
+          // stored row alone does not prove confirmed reports.
           verdict:
-            verdict === 'safe' || verdict === 'caution' || verdict === 'danger' ? verdict : 'unknown',
+            verdict === 'confirmed-scam'
+              ? 'confirmed-scam'
+              : verdict === 'risk-indicators' || verdict === 'danger' || verdict === 'caution'
+                ? 'risk-indicators'
+                : 'no-known-reports',
         });
         if (related.length >= 5) break;
       }
@@ -2779,7 +2865,7 @@ export class MiniBazaarStore {
       if (cachedRow) {
         const cachedAt = Date.parse(text(cachedRow.created_at));
         if (Number.isFinite(cachedAt) && now - cachedAt < 60 * 60 * 1000) {
-          const response = JSON.parse(text(cachedRow.result_json)) as ScamCheckResponse;
+          const response = normalizeStoredVerdict(JSON.parse(text(cachedRow.result_json)) as ScamCheckResponse);
           response.checkedAt = checkedAt;
           response.relatedChecks = await this.relatedChecksFor(
             response.slug,
@@ -2875,25 +2961,21 @@ export class MiniBazaarStore {
     }
 
     const walletBlocklisted = assessment.factors.some((f) => f.id === 'wallet_blocklisted');
-    const level: ScamCheckResponse['level'] =
-      assessment.verdict === 'safe'
-        ? 'safe'
-        : assessment.verdict === 'danger'
-          ? walletBlocklisted
-            ? 'confirmed-scam'
-            : 'high'
-          : 'medium';
+    const level: ScamCheckResponse['level'] = assessment.verdict;
     const messageFa =
-      assessment.verdict === 'danger'
-        ? 'این ورودی نشانه‌های جدی کلاهبرداری دارد. از پرداخت، اتصال کیف پول یا وارد کردن اطلاعات حساس خودداری کنید.'
-        : assessment.verdict === 'safe'
-          ? 'این ورودی با یک منبع رسمی شناخته‌شده مطابقت دارد. با این حال همیشه نشانی را خودتان بررسی کنید.'
-          : assessment.verdict === 'caution'
-            ? 'این ورودی تأیید نشده است و نشانه‌هایی از ریسک دارد. پیش از پرداخت یا اتصال کیف پول با احتیاط کامل بررسی کنید.'
-            : 'درباره این ورودی اطلاعات کافی برای قضاوت وجود ندارد. ناشناخته بودن به معنی امن بودن نیست.';
+      assessment.verdict === 'confirmed-scam'
+        ? 'برای این ورودی گزارش کلاهبرداری تأییدشده وجود دارد. از پرداخت، اتصال کیف پول یا وارد کردن اطلاعات حساس خودداری کنید.'
+        : assessment.verdict === 'risk-indicators'
+          ? 'برای این ورودی نشانه‌هایی از ریسک پیدا شد. جزئیات را در گزارش کامل ببینید و پیش از پرداخت یا اتصال کیف پول با احتیاط کامل بررسی کنید.'
+          : 'برای این ورودی گزارش کلاهبرداری تأییدشده‌ای پیدا نشد و نشانه ریسکی هم دیده نشد. نبود گزارش به معنی امن بودن نیست؛ همیشه نشانی را خودتان بررسی کنید.';
     return {
       ...base,
-      status: assessment.verdict === 'safe' ? 'verified' : assessment.verdict === 'danger' ? 'warning' : 'unknown',
+      status:
+        assessment.verdict === 'no-known-reports' && assessment.catalogMatch?.greenCheck
+          ? 'verified'
+          : assessment.verdict === 'no-known-reports'
+            ? 'unknown'
+            : 'warning',
       messageFa,
       username: assessment.normalized,
       level,
@@ -2915,7 +2997,7 @@ export class MiniBazaarStore {
       if (appRow) row = await lookup(text(appRow.slug));
     }
     if (!row) return null;
-    const response = JSON.parse(text(row.result_json)) as ScamCheckResponse;
+    const response = normalizeStoredVerdict(JSON.parse(text(row.result_json)) as ScamCheckResponse);
     response.relatedChecks = await this.relatedChecksFor(
       response.slug,
       text(row.session_hash),
@@ -2944,7 +3026,7 @@ export class MiniBazaarStore {
       (await this.db.get('SELECT COUNT(*) AS count FROM scam_checks') as SqlRow).count,
     );
     const flaggedRows = await this.db.query(
-        "SELECT slug, normalized, verdict, created_at FROM scam_checks WHERE verdict = 'danger' AND input_type != 'unknown' ORDER BY created_at DESC, id DESC LIMIT 200",
+        "SELECT slug, normalized, verdict, created_at FROM scam_checks WHERE (verdict IN ('confirmed-scam', 'danger') OR (verdict = 'risk-indicators' AND score >= 30)) AND input_type != 'unknown' ORDER BY created_at DESC, id DESC LIMIT 200",
       ) as SqlRow[];
     const seenSlugs = new Set<string>();
     const recentlyFlagged: ScamStats['recentlyFlagged'] = [];
@@ -2957,7 +3039,7 @@ export class MiniBazaarStore {
       recentlyFlagged.push({
         slug,
         label: normalized,
-        verdict: 'danger',
+        verdict: text(row.verdict) === 'confirmed-scam' ? 'confirmed-scam' : 'risk-indicators',
         checkedAt: text(row.created_at),
       });
       if (recentlyFlagged.length >= 20) break;
@@ -2991,7 +3073,7 @@ export class MiniBazaarStore {
     const scamsFlagged = number(
       (
         await this.db.get(
-            "SELECT COUNT(DISTINCT slug) AS count FROM scam_checks WHERE verdict = 'danger' AND input_type != 'unknown' AND lower(normalized) NOT IN ('example_scam_bot', 'fake_prize_claim')",
+            "SELECT COUNT(DISTINCT slug) AS count FROM scam_checks WHERE (verdict IN ('confirmed-scam', 'danger') OR (verdict = 'risk-indicators' AND score >= 30)) AND input_type != 'unknown' AND lower(normalized) NOT IN ('example_scam_bot', 'fake_prize_claim')",
           ) as SqlRow
       ).count,
     );
@@ -3006,6 +3088,7 @@ export class MiniBazaarStore {
       scamsRejected: submissionsRejected + blocklistedCount + intakeScamRejected,
       appsListed: apps.length,
       greenCheckCount: apps.filter((app) => app.security.greenCheck).length,
+      identityVerifiedCount: apps.filter((app) => app.verified).length,
       intakeCountersSince: sinceRow ? text(sinceRow.value) : new Date().toISOString(),
     };
   }

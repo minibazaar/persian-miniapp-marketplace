@@ -224,14 +224,14 @@ test('pg: scam-check v2 log, cache, counters, report lifecycle', async () => {
   try {
     await store.setBotVerified('kalameh_game_bot', true);
     const result = await store.runScamCheck('https://t.me/kalameh_game_bot');
-    assert.equal(result.verdict, 'safe');
+    assert.equal(result.verdict, 'no-known-reports');
     assert.equal(result.slug, 'kalameh');
 
     const bySlug = await store.getScamCheckBySlug('kalameh');
     assert.equal(bySlug?.slug, 'kalameh');
 
     const squat = await store.runScamCheck('grouptoolkitb0t');
-    assert.equal(squat.verdict, 'danger');
+    assert.equal(squat.verdict, 'risk-indicators');
 
     await store.bumpIntakeCounter('intake_scam_rejected');
     await store.bumpIntakeCounter('intake_scam_rejected');

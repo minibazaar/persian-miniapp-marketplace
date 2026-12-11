@@ -9,6 +9,9 @@ export function RulesPage() {
         <span className="section-kicker">{t('rules.kicker')}</span>
         <h1>{t('footer.rules')}</h1>
         <p>{t('rules.intro')}</p>
+        <p>
+          <Link to={`${lp('/trust')}#promise`}>{t('footer.promise')}</Link>
+        </p>
       </div>
 
       <div className="rules-sections">

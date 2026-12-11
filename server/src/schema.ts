@@ -28,6 +28,8 @@ export const SQLITE_SCHEMA = `
     is_miniapp INTEGER NOT NULL DEFAULT 1,
     featured INTEGER NOT NULL DEFAULT 0,
     editor_choice INTEGER NOT NULL DEFAULT 0,
+    useful_pick INTEGER NOT NULL DEFAULT 0,
+    priority_review INTEGER NOT NULL DEFAULT 0,
     featured_until TEXT,
     hero_until TEXT,
     category_top_until TEXT,
@@ -325,6 +327,8 @@ export const PG_SCHEMA = `
     is_miniapp INTEGER NOT NULL DEFAULT 1,
     featured INTEGER NOT NULL DEFAULT 0,
     editor_choice INTEGER NOT NULL DEFAULT 0,
+    useful_pick INTEGER NOT NULL DEFAULT 0,
+    priority_review INTEGER NOT NULL DEFAULT 0,
     featured_until TEXT,
     hero_until TEXT,
     category_top_until TEXT,
@@ -649,6 +653,8 @@ export const MIGRATED_COLUMNS: Array<{ table: string; column: string; definition
   { table: 'apps', column: 'intro_video_url', definition: 'TEXT' },
   { table: 'apps', column: 'app_short_name', definition: 'TEXT' },
   { table: 'apps', column: 'editor_choice', definition: 'INTEGER NOT NULL DEFAULT 0' },
+  { table: 'apps', column: 'useful_pick', definition: 'INTEGER NOT NULL DEFAULT 0' },
+  { table: 'apps', column: 'priority_review', definition: 'INTEGER NOT NULL DEFAULT 0' },
   { table: 'users', column: 'reporter_points', definition: 'INTEGER NOT NULL DEFAULT 0' },
 ];
 

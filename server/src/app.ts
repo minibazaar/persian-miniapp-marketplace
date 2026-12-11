@@ -2913,9 +2913,7 @@ export function createApp(
                 ? app?.heroUntil
                 : payment.packageId === 'category-top'
                   ? app?.categoryTopUntil
-                  : payment.packageId === 'verified'
-                    ? app?.verifiedUntil
-                    : null;
+                  : null;
           await store.createSubscriptionRecord({
             paymentId: payment.id,
             appSlug: payment.appSlug,
@@ -3988,6 +3986,7 @@ export function createApp(
         developer: textField(body.developer, 120),
         featured: typeof body.featured === 'boolean' ? body.featured : undefined,
         editorChoice: typeof body.editorChoice === 'boolean' ? body.editorChoice : undefined,
+        usefulPick: typeof body.usefulPick === 'boolean' ? body.usefulPick : undefined,
       };
 
       // An editorial un-feature must not cancel a paid featured window.

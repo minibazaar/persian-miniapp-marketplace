@@ -326,7 +326,7 @@ export class WebacyProvider implements RiskProvider {
       webacyFactor(
         'webacy_address_low_risk',
         'info',
-        -10,
+        0,
         `Webacy rates this address low risk (${Math.round(risk.score)}/100).`,
         { data, positiveEvidence: true },
       ),
@@ -364,7 +364,7 @@ export class WebacyProvider implements RiskProvider {
       webacyFactor(
         'webacy_contract_low_risk',
         'info',
-        -5,
+        0,
         `Webacy rates this contract low risk (${Math.round(risk.score)}/100).`,
         { data },
       ),
@@ -432,7 +432,7 @@ export class WebacyProvider implements RiskProvider {
           webacyFactor(
             'webacy_url_known_site',
             'info',
-            -15,
+            0,
             'Webacy recognizes this link as a known project site.',
             { positiveEvidence: true },
           ),

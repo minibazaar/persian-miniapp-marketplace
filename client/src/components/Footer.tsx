@@ -145,6 +145,7 @@ export function Footer() {
           <h3>{t('trust.linkText')}</h3>
           <Link to={lp('/scam-check')}>{t('nav.scamCheck')}</Link>
           <Link to={lp('/trust')}>{t('trust.title')}</Link>
+          <Link to={`${lp('/trust')}#promise`}>{t('footer.promise')}</Link>
           <Link to={lp('/charts')}>{t('nav.charts')}</Link>
           <Link to={lp('/trending')}>{t('nav.trending')}</Link>
           <Link to={lp('/rankings')}>{t('nav.rankings')}</Link>

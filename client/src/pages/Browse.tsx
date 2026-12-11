@@ -94,6 +94,7 @@ export function BrowsePage() {
   const query = searchParams.get('q') ?? '';
   const sort = parseSort(searchParams.get('sort'));
   const greenCheckOnly = searchParams.get('green') === '1';
+  const collectionUseful = searchParams.get('collection') === 'useful';
   const langFilter = parseLang(searchParams.get('lang'));
   const priceFilter = parsePrice(searchParams.get('price'));
   const walletFilter = parseWallet(searchParams.get('wallet'));
@@ -189,6 +190,13 @@ export function BrowsePage() {
     });
   }
 
+  function handleCollectionToggle() {
+    updateParams((next) => {
+      if (collectionUseful) next.delete('collection');
+      else next.set('collection', 'useful');
+    });
+  }
+
   function clearFilters() {
     updateParams((next) => {
       next.delete('lang');
@@ -199,6 +207,7 @@ export function BrowsePage() {
       next.delete('rating');
       next.delete('updated');
       next.delete('activity');
+      next.delete('collection');
     });
   }
 
@@ -210,7 +219,8 @@ export function BrowsePage() {
     (networkFilter !== 'all' ? 1 : 0) +
     (minRatingFilter ? 1 : 0) +
     (updatedFilter ? 1 : 0) +
-    (activityFilter !== 'all' ? 1 : 0);
+    (activityFilter !== 'all' ? 1 : 0) +
+    (collectionUseful ? 1 : 0);
 
   // Catalog-wide category counts drive small-category handling:
   // a category below the visibility threshold is hidden from
@@ -268,6 +278,7 @@ export function BrowsePage() {
           (!activeCategoryNames || activeCategoryNames.has(app.category)) &&
           matchesQuery(app, searchInput) &&
           (!greenCheckOnly || app.security?.greenCheck) &&
+          (!collectionUseful || app.usefulPick === true) &&
           (priceFilter === 'all' || (priceFilter === 'purchases' ? hasPurchases(app) : !hasPurchases(app))) &&
           (walletFilter === 'all' || walletState(app) === walletFilter) &&
           (networkFilter === 'all' || (app.network ?? 'none') === networkFilter) &&
@@ -283,6 +294,7 @@ export function BrowsePage() {
       activeCategoryNames,
       searchInput,
       greenCheckOnly,
+      collectionUseful,
       priceFilter,
       walletFilter,
       networkFilter,
@@ -600,6 +612,15 @@ export function BrowsePage() {
           <span className="toggle-track" aria-hidden="true"><span /></span>
           {t('browse.greenCheckOnly')}
         </button>
+        <button
+          type="button"
+          className={collectionUseful ? 'persian-toggle dark active' : 'persian-toggle dark'}
+          onClick={handleCollectionToggle}
+          aria-pressed={collectionUseful}
+        >
+          <span className="toggle-track" aria-hidden="true"><span /></span>
+          {t('browse.collectionUseful')}
+        </button>
         {activeFilterCount > 0 && (
           <span className="browse-filters-active">
             {t('filter.activeCount', { count: formatNumber(locale, activeFilterCount) })}{' '}
@@ -610,6 +631,7 @@ export function BrowsePage() {
         )}
       </div>
       <p className="browse-filter-notes">
+        {collectionUseful ? `${t('browse.collectionUsefulNote')} ` : ''}
         {t('filter.priceNote')} {t('filter.walletNote')} {t('filter.networkNote')}{' '}
         {t('filter.minRatingNote')} {t('filter.activityNote')}
       </p>

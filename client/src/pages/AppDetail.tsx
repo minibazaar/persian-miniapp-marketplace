@@ -513,7 +513,7 @@ export function AppDetailPage() {
           <p className="detail-short">{localizedShort(app, locale)}</p>
           <div className="detail-metrics">
             <ReviewSummary app={app} />
-            <span>👥 {formatMonthlyUsersLocale(locale, app.monthlyUsers, { million: t('common.monthlyUsersMillion'), thousand: t('common.monthlyUsersThousand'), plain: t('common.monthlyUsers') })}</span>
+            <span title={t('detail.externalUsers')}>👥 {formatMonthlyUsersLocale(locale, app.monthlyUsers, { million: t('common.monthlyUsersMillion'), thousand: t('common.monthlyUsersThousand'), plain: t('common.monthlyUsers') })}</span>
             <span>{t('detail.votes', { count: formatNumber(locale, app.upvotes) })}</span>
             {/* Real MiniBazaar-measured view/click counts. Hidden while
                 zero (or absent from a prerender snapshot): a new listing
@@ -526,6 +526,7 @@ export function AppDetailPage() {
               <span>{t('detail.clicksCount', { count: formatNumber(locale, app.clickCount ?? 0) })}</span>
             )}
           </div>
+          <p className="detail-external-note">{t('detail.externalNote')}</p>
           <div className="detail-hero-actions">
             <WishlistButton slug={app.slug} className="detail-wishlist" />
             <button type="button" className="button button-ghost" onClick={() => void handleShare()}>
@@ -716,6 +717,27 @@ export function AppDetailPage() {
                   })}
                 </p>
               )}
+              <div className="security-scope">
+                <h4>{t('security.scopeTitle')}</h4>
+                <p>{t('security.scopeChecked')}</p>
+                <p>{t('security.scopeNotCheckedTitle')}</p>
+                <ul>
+                  <li>{t('security.scopeNotChecked1')}</li>
+                  <li>{t('security.scopeNotChecked2')}</li>
+                  <li>{t('security.scopeNotChecked3')}</li>
+                </ul>
+                {(app.securityScanCount ?? app.security?.scanCount ?? 0) > 0 && (
+                  <p className="security-scope-valid">
+                    {t('security.scopeValidUntil', {
+                      date: formatDateLocale(
+                        locale,
+                        new Date(Date.parse(verificationDate(app).date) + 30 * 24 * 60 * 60 * 1000).toISOString(),
+                      ),
+                    })}
+                  </p>
+                )}
+                <p>{t('security.scopeChangeNote')}</p>
+              </div>
             </section>
           )}
 

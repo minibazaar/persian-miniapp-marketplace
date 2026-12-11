@@ -25,10 +25,9 @@ const CATEGORY_LABEL_KEYS: Record<string, MessageKey> = {
 };
 
 const VERDICT_KEYS: Record<CheckVerdict, MessageKey> = {
-  safe: 'check.verdict.safe',
-  caution: 'check.verdict.caution',
-  danger: 'check.verdict.danger',
-  unknown: 'check.verdict.unknown',
+  'no-known-reports': 'check.verdict.no-known-reports',
+  'risk-indicators': 'check.verdict.risk-indicators',
+  'confirmed-scam': 'check.verdict.confirmed-scam',
 };
 
 /** Report API keys on a Telegram username; derive one from any input. */
@@ -230,7 +229,7 @@ export function ScamCheckPage() {
                     <Link className="flagged-row" to={lp(`/check/${encodeURIComponent(item.slug)}`)}>
                       <span className="flagged-label" dir="ltr">{item.label}</span>
                       <span className={`flagged-verdict verdict-${item.verdict}`}>
-                        {t(VERDICT_KEYS[item.verdict] ?? 'check.verdict.unknown')}
+                        {t(VERDICT_KEYS[item.verdict] ?? 'check.verdict.no-known-reports')}
                       </span>
                       <small>{formatDateLocale(locale, item.checkedAt)}</small>
                     </Link>

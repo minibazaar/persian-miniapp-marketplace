@@ -13,6 +13,7 @@ import {
   mostUsedApps,
   topRatedApps,
   trendingApps,
+  usefulApps,
   verifiedApps,
 } from '../lib/catalog';
 import { appSupportsLang } from '../lib/lang';
@@ -87,6 +88,8 @@ export function HomeSections({ apps, categories, scamStats, recentApps, wishlist
   // Editor's Choice is the admin-set editorChoice flag (reported
   // and currently-paid apps excluded) — not a derived ranking.
   const editorsPicks = useMemo(() => editorChoiceApps(apps, locale).slice(0, 6), [apps, locale]);
+  // "Useful Mini Apps" editorial collection (admin usefulPick flag).
+  const usefulPicks = useMemo(() => usefulApps(apps, locale).slice(0, 6), [apps, locale]);
   const newVerified = useMemo(
     () =>
       [...greenChecked]
@@ -227,6 +230,24 @@ export function HomeSections({ apps, categories, scamStats, recentApps, wishlist
                 <p>{t('home.editorsText')}</p>
                 <div className="app-rail">
                   {editorsPicks.map((app) => (
+                    <AppCard key={app.id} app={app} />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {usefulPicks.length > 0 && (
+              <section className="section-block" aria-labelledby="useful-title">
+                <div className="section-heading">
+                  <div>
+                    <span className="section-kicker">{t('home.usefulKicker')}</span>
+                    <h2 id="useful-title">{t('home.usefulTitle')}</h2>
+                  </div>
+                  <Link to={`${lp('/search')}?collection=useful`}>{t('home.usefulCta')}</Link>
+                </div>
+                <p>{t('home.usefulText')}</p>
+                <div className="app-rail">
+                  {usefulPicks.map((app) => (
                     <AppCard key={app.id} app={app} />
                   ))}
                 </div>

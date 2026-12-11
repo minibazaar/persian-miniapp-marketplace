@@ -127,8 +127,9 @@ export interface AppRow {
   upvotes: number;
   verified: boolean;
   /**
-   * Expiry of a subscription-bought verified badge. Null with
-   * verified=true means a permanent (one-off) verified badge.
+   * Legacy expiry of the retired subscription-bought verified badge
+   * (package retired 11 Dec 2026; the flag is earned-only now).
+   * Null with verified=true means a permanent earned badge.
    */
   verifiedUntil: string | null;
   isMiniApp: boolean;
@@ -138,6 +139,17 @@ export interface AppRow {
    * Never bought and never affects the security green check.
    */
   editorChoice: boolean;
+  /**
+   * "Useful Mini Apps" editorial collection pick (everyday utilities),
+   * set by the admin. Unpaid; never affects ranking or trust.
+   */
+  usefulPick: boolean;
+  /**
+   * Priority Review queue flag: a legacy verified-package payment or
+   * a Priority Review purchase put this listing ahead in the admin
+   * re-review queue. Queue position only — never a badge.
+   */
+  priorityReview: boolean;
   /** Network advertised by the listing text (see network.ts). */
   network: AppNetwork;
   /** Recorded app-page views in the last 7 days (real events only). */
@@ -459,7 +471,13 @@ export interface SubmissionRow extends SubmissionInput {
   createdAt: string;
 }
 
-export type ScamRiskLevel = 'safe' | 'low' | 'medium' | 'high' | 'confirmed-scam';
+/**
+ * Three-state scam-check outcome (11 Dec 2026 trust pass). There is
+ * deliberately no "safe" state: absence of reports is reported as
+ * 'no-known-reports', never as a safety guarantee. Risk comes only
+ * from evidence factors; not being listed is not itself a risk.
+ */
+export type ScamRiskLevel = 'no-known-reports' | 'risk-indicators' | 'confirmed-scam';
 
 /** One explainable component of a scam-risk score. `key` is localized
  * by the client (`scam.factor.<key>`); `data` carries interpolations. */
@@ -499,7 +517,8 @@ export type ScamCheckInputType =
   | 'wallet-solana'
   | 'unknown';
 
-export type ScamVerdict = 'safe' | 'caution' | 'danger' | 'unknown';
+/** Same three states as ScamRiskLevel (see its doc comment). */
+export type ScamVerdict = 'no-known-reports' | 'risk-indicators' | 'confirmed-scam';
 
 export type ScamFactorSeverity = 'info' | 'warn' | 'danger';
 
@@ -579,13 +598,13 @@ export type ScamCheckResponse = ScamCheckV2Result & {
 /** GET /api/scam-stats and GET /api/trust-stats payload. */
 export interface ScamStats {
   checksRun: number;
-  /** Distinct checked inputs flagged with verdict 'danger'. */
+  /** Distinct checked inputs flagged (confirmed-scam, or risk-indicators scoring ≥30; legacy 'danger' rows included). */
   scamsFlagged: number;
   /** Public scam reports received (all review states). */
   reportsReceived: number;
   /** Confirmed (admin-approved) scam reports, excluding seeded demos. */
   reportsConfirmed: number;
-  /** High-confidence automated flags (verdict danger), newest first. */
+  /** High-confidence automated flags (confirmed-scam or high-scoring risk-indicators), newest first. */
   recentlyFlagged: Array<{
     slug: string;
     label: string;
@@ -598,6 +617,8 @@ export interface ScamStats {
   scamsRejected: number;
   appsListed: number;
   greenCheckCount: number;
+  /** Listed apps whose developer identity MiniBazaar has verified (earned, never bought). */
+  identityVerifiedCount: number;
   /**
    * ISO date from which intake-reject counters run. Intake rejects
    * before this date were refused without a stored record, so

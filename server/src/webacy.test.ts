@@ -234,7 +234,7 @@ test('provider: low-risk Solana address is positive evidence', async () => {
   const factors = await provider.assess(makeCtx(SOLANA_ADDRESS));
   assert.equal(factors.length, 1);
   assert.equal(factors[0].id, 'webacy_address_low_risk');
-  assert.equal(factors[0].points, -10);
+  assert.equal(factors[0].points, 0); // positive signal: shown, never subtracts
   assert.equal(factors[0].positiveEvidence, true);
   assert.ok(calls[0].url.includes('chain=sol'));
 });
@@ -243,7 +243,7 @@ test('provider: URL verdicts map to phishing/lookalike/known/no-verdict factors'
   const cases = [
     ['high', 'webacy_url_phishing', 45, true],
     ['medium', 'webacy_url_lookalike', 25, undefined],
-    ['low', 'webacy_url_known_site', -15, undefined],
+    ['low', 'webacy_url_known_site', 0, undefined],
     ['unknown', 'webacy_url_no_verdict', 0, undefined],
   ] as const;
   for (const [riskLevel, id, points, hardDanger] of cases) {
@@ -280,12 +280,13 @@ test('provider: any Webacy failure contributes no factors', async () => {
   assert.deepEqual(await provider.assess(makeCtx('https://suspicious.example')), []);
 });
 
-test('engine merge: Webacy factors move the score; absence keeps the baseline', async () => {
+test('engine merge: Webacy factors move the score; absence keeps the zero baseline', async () => {
   const deps = { catalog: [], resolveUrl: async (url: string) => ({ ok: true, finalUrl: url, chain: [url], status: 200 }) };
 
   const baseline = await assessScamCheck(EVM_ADDRESS, { ...deps, providers: [new HeuristicProvider()] });
-  assert.equal(baseline.score, 30); // wallet_no_history only
-  assert.equal(baseline.verdict, 'unknown');
+  // No history is not evidence of risk: indicator-only score is 0.
+  assert.equal(baseline.score, 0);
+  assert.equal(baseline.verdict, 'no-known-reports');
 
   const { fetchFn } = mockFetch([
     {
@@ -297,8 +298,8 @@ test('engine merge: Webacy factors move the score; absence keeps the baseline', 
     ...deps,
     providers: [new HeuristicProvider(), new WebacyProvider(new WebacyClient({ apiKey: 'k', fetchFn }))],
   });
-  assert.equal(enriched.score, 70); // 30 + 40
-  assert.equal(enriched.verdict, 'danger');
+  assert.equal(enriched.score, 40); // Webacy high-risk points only
+  assert.equal(enriched.verdict, 'risk-indicators');
   assert.ok(enriched.factors.some((f) => f.id === 'webacy_address_high_risk'));
 
   // Provider registered but keyless client: identical to baseline.
@@ -313,7 +314,7 @@ test('engine merge: Webacy factors move the score; absence keeps the baseline', 
   );
 });
 
-test('engine merge: Webacy low risk turns an unknown wallet verdict safe', async () => {
+test('engine merge: Webacy low risk is a positive signal, verdict stays no-known-reports', async () => {
   const { fetchFn } = mockFetch([
     { match: '/addresses/', respond: () => jsonResponse(200, { overallRisk: 3, count: 0, medium: 0, high: 0, issues: [] }) },
   ]);
@@ -321,6 +322,7 @@ test('engine merge: Webacy low risk turns an unknown wallet verdict safe', async
     catalog: [],
     providers: [new HeuristicProvider(), new WebacyProvider(new WebacyClient({ apiKey: 'k', fetchFn }))],
   });
-  assert.equal(result.score, 20); // 30 - 10
-  assert.equal(result.verdict, 'safe');
+  assert.equal(result.score, 0); // low-risk factor is 0 points, never negative
+  assert.equal(result.verdict, 'no-known-reports');
+  assert.ok(result.factors.some((f) => f.id === 'webacy_address_low_risk'));
 });

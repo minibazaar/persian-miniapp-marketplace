@@ -9,11 +9,13 @@ import { ApiError, fetchCheckBySlug, postScamCheck } from '../lib/api';
 import { formatDateLocale, formatNumber } from '../lib/format';
 import type { CheckFactorSeverity, CheckVerdict, ScamCheckV2 } from '../types';
 
+// Three-state verdicts: 'no-known-reports' is deliberately neutral
+// (slate, "i") — it is not a safety claim, so it never gets a green
+// checkmark. Only confirmed reports are red.
 const VERDICT_META: Record<CheckVerdict, { color: string; icon: string; labelKey: MessageKey; descKey: MessageKey }> = {
-  safe: { color: '#16a34a', icon: '✓', labelKey: 'check.verdict.safe', descKey: 'check.verdictDesc.safe' },
-  caution: { color: '#d97706', icon: '!', labelKey: 'check.verdict.caution', descKey: 'check.verdictDesc.caution' },
-  danger: { color: '#dc2626', icon: '✕', labelKey: 'check.verdict.danger', descKey: 'check.verdictDesc.danger' },
-  unknown: { color: '#64748b', icon: '?', labelKey: 'check.verdict.unknown', descKey: 'check.verdictDesc.unknown' },
+  'no-known-reports': { color: '#64748b', icon: 'i', labelKey: 'check.verdict.no-known-reports', descKey: 'check.verdictDesc.no-known-reports' },
+  'risk-indicators': { color: '#d97706', icon: '!', labelKey: 'check.verdict.risk-indicators', descKey: 'check.verdictDesc.risk-indicators' },
+  'confirmed-scam': { color: '#dc2626', icon: '✕', labelKey: 'check.verdict.confirmed-scam', descKey: 'check.verdictDesc.confirmed-scam' },
 };
 
 const SEVERITY_ICON: Record<CheckFactorSeverity, string> = { info: 'ℹ', warn: '!', danger: '✕' };
@@ -154,7 +156,7 @@ export function CheckResultPage() {
     );
   }
 
-  const verdict = VERDICT_META[result.verdict] ?? VERDICT_META.unknown;
+  const verdict = VERDICT_META[result.verdict] ?? VERDICT_META['no-known-reports'];
   const checkedTime = new Intl.DateTimeFormat(locale === 'fa' ? 'fa-IR' : locale === 'ar' ? 'ar-EG-u-ca-gregory-nu-latn' : 'en-US', {
     hour: '2-digit',
     minute: '2-digit',

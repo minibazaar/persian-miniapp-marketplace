@@ -206,7 +206,7 @@ function fakeResult(overrides: Partial<ScamCheckResponse> = {}): ScamCheckRespon
     normalized: 'fake_prize_claim',
     slug: 'fake-prize-claim',
     score: 92,
-    verdict: 'danger',
+    verdict: 'confirmed-scam',
     factors: [
       {
         id: 'confirmed_report',
@@ -241,18 +241,18 @@ function fakeResult(overrides: Partial<ScamCheckResponse> = {}): ScamCheckRespon
 test('formatVerdictReply: localized verdict, factors, and report link', () => {
   const fa = formatVerdictReply(fakeResult(), 'fa', 'https://minibazaar.app');
   assert.match(fa, /🔴 @fake_prize_claim/);
-  assert.match(fa, /خطرناک/);
+  assert.match(fa, /کلاهبرداری تأییدشده/);
   assert.match(fa, /92\/100/);
   assert.match(fa, /3 گزارش کلاهبرداری تأییدشده/);
   assert.match(fa, /https:\/\/minibazaar\.app\/check\/fake-prize-claim/);
 
   const en = formatVerdictReply(fakeResult(), 'en', 'https://minibazaar.app');
-  assert.match(en, /Dangerous/);
+  assert.match(en, /Confirmed scam reports/);
   assert.match(en, /3 confirmed scam report\(s\) on file\./);
   assert.match(en, /https:\/\/minibazaar\.app\/en\/check\/fake-prize-claim/);
 
   const ar = formatVerdictReply(fakeResult(), 'ar', 'https://minibazaar.app');
-  assert.match(ar, /خطير/);
+  assert.match(ar, /احتيال مؤكد/);
   assert.match(ar, /https:\/\/minibazaar\.app\/ar\/check\/fake-prize-claim/);
 
   assert.equal(

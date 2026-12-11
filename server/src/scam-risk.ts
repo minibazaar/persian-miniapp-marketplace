@@ -244,7 +244,8 @@ export interface ScamRiskFacts {
   reports: Array<{ reason: string; category: string; createdAt: string }>;
   /** Catalog listing facts when the username is listed, else null. */
   app: {
-    verified: boolean;
+    /** Security green check (all six steps pass at last check). */
+    greenCheck: boolean;
     rating: number;
     reviewCount: number;
     reviewAverage: number | null;
@@ -268,12 +269,17 @@ function clampScore(score: number): number {
   return Math.max(0, Math.min(100, Math.round(score)));
 }
 
+/**
+ * Maps an indicator-only score to the three-state level. A score of
+ * 100 is reserved for confirmed reports (set by scoreScamRisk, never
+ * reached by indicators alone in practice); any positive indicator
+ * total is 'risk-indicators'; zero means no evidence either way —
+ * 'no-known-reports', which is explicitly not a safety claim.
+ */
 export function levelForScore(score: number): ScamRiskLevel {
   if (score >= 100) return 'confirmed-scam';
-  if (score >= 65) return 'high';
-  if (score >= 40) return 'medium';
-  if (score >= 20) return 'low';
-  return 'safe';
+  if (score > 0) return 'risk-indicators';
+  return 'no-known-reports';
 }
 
 function ageDays(createdAt: string, now: number): number {
@@ -285,6 +291,15 @@ function ageDays(createdAt: string, now: number): number {
 /**
  * Scores a username from gathered facts. Every point is explained by a
  * factor so the UI can show the full breakdown — no black box.
+ *
+ * Trust-pass semantics (11 Dec 2026):
+ * - Risk points come only from evidence factors (reports,
+ *   impersonation, username heuristics, poor real reviews, brand-new
+ *   listing). Simply not being listed on MiniBazaar adds NO points.
+ * - Positive signals (catalog listing, green check, good reviews,
+ *   established listing, large user base) are shown as 0-point
+ *   factors: they inform, but never subtract from — and so can never
+ *   zero out — real risk indicators.
  */
 export function scoreScamRisk(facts: ScamRiskFacts): ScamRiskResult {
   const now = facts.now ?? Date.now();
@@ -307,33 +322,29 @@ export function scoreScamRisk(facts: ScamRiskFacts): ScamRiskResult {
     return { score: 100, level: 'confirmed-scam', factors, impersonation: null };
   }
 
-  let score: number;
+  let score = 0;
 
   if (facts.app) {
-    // 2) Listed in the catalog: passed MiniBazaar's security review.
-    score = 20;
-    factors.push({ key: 'in_catalog', points: 20 });
+    // 2) Listed in the catalog: informational only, no baseline.
+    factors.push({ key: 'in_catalog', points: 0 });
     const app = facts.app;
 
-    if (app.verified) {
-      score -= 12;
-      factors.push({ key: 'verified_badge', points: -12 });
+    if (app.greenCheck) {
+      factors.push({ key: 'green_check', points: 0 });
     } else {
-      factors.push({ key: 'no_verified_badge', points: 0 });
+      factors.push({ key: 'no_green_check', points: 0 });
     }
 
     if (app.reviewCount >= 10) {
-      score -= 4;
-      factors.push({ key: 'many_reviews', points: -4, data: { count: app.reviewCount } });
+      factors.push({ key: 'many_reviews', points: 0, data: { count: app.reviewCount } });
     } else if (app.reviewCount === 0) {
-      score += 4;
-      factors.push({ key: 'no_reviews', points: 4 });
+      // No reviews yet is absence of evidence, not evidence of risk.
+      factors.push({ key: 'no_reviews', points: 0 });
     }
 
     const avg = app.reviewAverage;
     if (avg !== null && avg >= 4.5 && app.reviewCount >= 3) {
-      score -= 6;
-      factors.push({ key: 'high_rating', points: -6, data: { rating: avg } });
+      factors.push({ key: 'high_rating', points: 0, data: { rating: avg } });
     } else if (avg !== null && avg < 3) {
       score += 10;
       factors.push({ key: 'low_rating', points: 10, data: { rating: avg } });
@@ -343,25 +354,21 @@ export function scoreScamRisk(facts: ScamRiskFacts): ScamRiskResult {
     }
 
     const days = ageDays(app.createdAt, now);
-    if (days >= 180) {
-      score -= 5;
-      factors.push({ key: 'established_listing', points: -5, data: { days } });
-    } else if (days >= 90) {
-      score -= 3;
-      factors.push({ key: 'established_listing', points: -3, data: { days } });
+    if (days >= 90) {
+      factors.push({ key: 'established_listing', points: 0, data: { days } });
     } else if (days < 14) {
-      score += 6;
-      factors.push({ key: 'new_listing', points: 6, data: { days } });
+      // A recent listing is context, not a risk indicator by itself.
+      factors.push({ key: 'new_listing', points: 0, data: { days } });
     }
 
     if (app.monthlyUsers >= 10_000) {
-      score -= 3;
-      factors.push({ key: 'large_user_base', points: -3, data: { users: app.monthlyUsers } });
+      factors.push({ key: 'large_user_base', points: 0, data: { users: app.monthlyUsers } });
     }
   } else {
-    // 3) Unknown to MiniBazaar: neither verified nor reported.
-    score = 55;
-    factors.push({ key: 'unknown_baseline', points: 55 });
+    // 3) Unknown to MiniBazaar: neither listed nor reported. Absence
+    // from the catalog is not evidence of risk, so it adds no points;
+    // the factor only explains the limits of what we know.
+    factors.push({ key: 'not_in_catalog', points: 0 });
   }
 
   // 4) Impersonation of a catalog app or known brand.
@@ -401,8 +408,6 @@ export function scoreScamRisk(facts: ScamRiskFacts): ScamRiskResult {
     factors.push({ key: 'long_username', points: 2, data: { length: username.length } });
   }
 
-  // A catalog listing can never score below 2 — no tool can promise 0.
-  if (facts.app) score = Math.max(2, score);
   const finalScore = clampScore(score);
   return { score: finalScore, level: levelForScore(finalScore), factors, impersonation };
 }

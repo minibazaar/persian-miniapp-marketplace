@@ -7,10 +7,9 @@ import { formatNumber } from '../lib/format';
 import type { CheckVerdict, ScamCheckV2 } from '../types';
 
 const VERDICT_COLOR: Record<CheckVerdict, string> = {
-  safe: '#16a34a',
-  caution: '#d97706',
-  danger: '#dc2626',
-  unknown: '#64748b',
+  'no-known-reports': '#64748b',
+  'risk-indicators': '#d97706',
+  'confirmed-scam': '#dc2626',
 };
 
 /**
@@ -52,7 +51,7 @@ export function HeroScamCheck() {
     }
   }
 
-  const verdictColor = result ? VERDICT_COLOR[result.verdict] ?? VERDICT_COLOR.unknown : '';
+  const verdictColor = result ? VERDICT_COLOR[result.verdict] ?? VERDICT_COLOR['no-known-reports'] : '';
   const topFactors = result
     ? [...result.factors]
         .sort((a, b) => ({ danger: 0, warn: 1, info: 2 })[a.severity] - ({ danger: 0, warn: 1, info: 2 })[b.severity])

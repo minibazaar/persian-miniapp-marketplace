@@ -383,7 +383,7 @@ test('stripe subscription lifecycle: activation, renewal, failure, deletion', as
   }
 });
 
-test('stripe subscription verified badge lapses at period end', async () => {
+test('retired verified package: not sold; legacy settlement grants Priority Review, never a badge', async () => {
   const store = await createStore(':memory:');
   const config = testConfig({
     stripeSecretKey: 'sk_test_fake',
@@ -397,8 +397,22 @@ test('stripe subscription verified badge lapses at period end', async () => {
       body: payload,
     });
   try {
+    // The verified badge is no longer a purchasable package.
+    const packagesRes = await fetch(`${server.baseUrl}/api/packages`);
+    const packages = (await packagesRes.json()) as { packages: Array<{ id: string }> };
+    assert.equal(packages.packages.some((pkg) => pkg.id === 'verified'), false);
+    const buyRes = await fetch(`${server.baseUrl}/api/payments/stripe-checkout`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ appSlug: 'kalameh', packageId: 'verified' }),
+    });
+    assert.equal(buyRes.status, 400);
+
+    // A legacy verified subscription payment that still settles buys
+    // Priority Review queue position only — the badge flag stays off.
     const app = (await store.listApps({})).find((row) => !row.verified) ?? (await store.listApps({}))[0];
     assert.ok(app);
+    assert.equal(app.priorityReview, false);
     const payment = await store.createPayment({
       appSlug: app.slug,
       packageId: 'verified',
@@ -420,20 +434,25 @@ test('stripe subscription verified badge lapses at period end', async () => {
       customer: 'cus_test_verified',
     });
     assert.equal((await postEvent(checkoutPayload)).status, 200);
-    const verifiedApp = await store.getApp(app.slug);
-    assert.equal(verifiedApp?.verified, true);
-    assert.ok(verifiedApp?.verifiedUntil, 'subscription badge has an expiry');
+    const after = await store.getApp(app.slug);
+    assert.equal(after?.verified, false, 'payment must never grant the verified badge');
+    assert.equal(after?.verifiedUntil, null);
+    assert.equal(after?.priorityReview, true, 'legacy settlement grants Priority Review');
 
-    // Subscription ends with a period end in the past: badge lapses.
-    const pastSec = Math.floor(Date.now() / 1000) - 3600;
-    const deletedPayload = stripeEventPayload('evt_subv_deleted', 'customer.subscription.deleted', {
-      id: 'sub_test_verified',
-      object: 'subscription',
-      status: 'canceled',
-      current_period_end: pastSec,
+    // A renewal keeps Priority Review and still never touches the badge.
+    const renewalPayload = stripeEventPayload('evt_subv_renewal', 'invoice.paid', {
+      id: 'in_test_subv_renewal',
+      object: 'invoice',
+      subscription: 'sub_test_verified',
+      currency: 'eur',
+      amount_paid: 700,
+      billing_reason: 'subscription_cycle',
+      lines: { data: [{ period: { end: Math.floor(Date.now() / 1000) + 30 * 24 * 3600 } }] },
     });
-    assert.equal((await postEvent(deletedPayload)).status, 200);
-    assert.equal((await store.getApp(app.slug))?.verified, false);
+    assert.equal((await postEvent(renewalPayload)).status, 200);
+    const renewed = await store.getApp(app.slug);
+    assert.equal(renewed?.verified, false);
+    assert.equal(renewed?.priorityReview, true);
   } finally {
     await server.close();
     await store.close();

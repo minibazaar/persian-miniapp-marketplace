@@ -24,15 +24,13 @@ const AUDIT_FEATURES: MessageKey[] = ['pricing.auditF1', 'pricing.auditF2', 'pri
  * /api/packages response lands (and if it is unreachable). */
 const FALLBACK_PACKAGES: PromotionPackage[] = [
   { id: 'featured', nameFa: 'ویژه', descriptionFa: '', starsAmount: 250, tonAmount: 1.5, eurAmount: 500, monthlyEurAmount: 400, durationDays: 7, featuresFa: [] },
-  { id: 'verified', nameFa: 'تأییدشده', descriptionFa: '', starsAmount: 500, tonAmount: 3, eurAmount: 900, monthlyEurAmount: 700, durationDays: null, featuresFa: [] },
   { id: 'hero', nameFa: 'اسلات صفحه اصلی', descriptionFa: '', starsAmount: 1000, tonAmount: 6, eurAmount: 1900, monthlyEurAmount: 1500, durationDays: 7, featuresFa: [] },
   { id: 'category-top', nameFa: 'اسلات بالای دسته‌بندی', descriptionFa: '', starsAmount: 600, tonAmount: 3.5, eurAmount: 1100, monthlyEurAmount: 900, durationDays: 7, featuresFa: [] },
-  { id: 'fast-track', nameFa: 'بررسی سریع', descriptionFa: '', starsAmount: 100, tonAmount: 0.6, eurAmount: 200, monthlyEurAmount: 0, durationDays: null, featuresFa: [] },
+  { id: 'fast-track', nameFa: 'بررسی اولویت‌دار', descriptionFa: '', starsAmount: 100, tonAmount: 0.6, eurAmount: 200, monthlyEurAmount: 0, durationDays: null, featuresFa: [] },
 ];
 
 const PACKAGE_LABEL_KEYS: Record<string, MessageKey> = {
   featured: 'pricing.promoFeatured',
-  verified: 'pricing.promoVerified',
   hero: 'pricing.promoHero',
   'category-top': 'pricing.promoCategoryTop',
   'fast-track': 'pricing.promoFastTrack',
@@ -52,7 +50,7 @@ export function PricingPage() {
         const fastTrackLive: PromotionPackage | undefined = data.fastTrack
           ? {
               id: 'fast-track',
-              nameFa: fastTrack?.nameFa ?? 'بررسی سریع',
+              nameFa: fastTrack?.nameFa ?? 'بررسی اولویت‌دار',
               descriptionFa: '',
               starsAmount: data.fastTrack.starsAmount,
               tonAmount: data.fastTrack.tonAmount,
@@ -175,6 +173,7 @@ export function PricingPage() {
             </tbody>
           </table>
         </div>
+        <p className="pricing-priority-note">{t('pricing.priorityReviewNote')}</p>
         <div className="audit-cta-row pricing-cta-row">
           <Link className="button button-primary" to={lp('/promote')}>
             {t('pricing.promoCta')}
