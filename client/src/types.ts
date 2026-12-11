@@ -100,6 +100,21 @@ export interface MarketplaceApp {
   screenshots: string[];
   createdAt: string;
   updatedAt: string;
+  // --- Profile enrichment (Workstream 7; absent on old snapshots) ---
+  /** App launch date (YYYY-MM-DD); null/absent when unset. */
+  releaseDate?: string | null;
+  /** Last listing-content update (ISO); falls back to updatedAt. */
+  lastUpdatedAt?: string;
+  /** Developer display name override; null/absent falls back to `developer`. */
+  developerName?: string | null;
+  /** Official website URL; null/absent when unset. */
+  officialWebsite?: string | null;
+  /** Intro video URL (YouTube/Vimeo/mp4 or link); null/absent when unset. */
+  introVideoUrl?: string | null;
+  /** Telegram Mini App short name for deep links; null/absent for bots. */
+  appShortName?: string | null;
+  /** Server-built "Open in Telegram" deep link (see lib/app-profile). */
+  deepLink?: string;
   security: SecurityBadge;
   // --- Trust/discovery fields (server workstream; all optional) ---
   tags?: string[];
@@ -210,6 +225,12 @@ export interface PendingEdit {
   descriptionEn?: string;
   category?: string;
   screenshots?: string[];
+  /** Profile fields: undefined = untouched, null = clear the field. */
+  releaseDate?: string | null;
+  developerName?: string | null;
+  officialWebsite?: string | null;
+  introVideoUrl?: string | null;
+  appShortName?: string | null;
   reviewReasons: string[];
   submittedAt: string;
 }
@@ -225,6 +246,12 @@ export interface DevEditPayload {
   descriptionEn?: string;
   category?: string;
   screenshots?: string[];
+  /** Profile fields: omit when unchanged; null/'' clears (server-normalized). */
+  releaseDate?: string | null;
+  developerName?: string | null;
+  officialWebsite?: string | null;
+  introVideoUrl?: string | null;
+  appShortName?: string | null;
 }
 
 export interface DevEditResult {

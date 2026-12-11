@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/fa';
-import { fetchAdminKpis, fetchPendingScamReports, reviewScamReport } from '../lib/api';
+import { fetchAdminKpis, fetchPendingEdits, fetchPendingScamReports, reviewPendingEdit, reviewScamReport } from '../lib/api';
 import { formatDateLocale, formatDecimal, formatNumber } from '../lib/format';
-import type { AdminKpis, ScamReportSubmission } from '../types';
+import type { AdminKpis, DevApp, PendingEdit, ScamReportSubmission } from '../types';
 
 const CATEGORY_LABEL_KEYS: Record<string, MessageKey> = {
   drainer: 'scam.cat.drainer',
@@ -57,15 +57,140 @@ function KpiBlock({ kpis }: { kpis: AdminKpis }) {
   );
 }
 
+/** One changed field in a pending-edit diff (current → proposed). */
+interface EditDiffRow {
+  labelKey: MessageKey;
+  current: string;
+  next: string;
+}
+
+function editDiffRows(app: DevApp, t: (key: MessageKey) => string): EditDiffRow[] {
+  const pending: PendingEdit | null = app.pendingEdit;
+  if (!pending) return [];
+  const rows: EditDiffRow[] = [];
+  const text = (value: string | null | undefined) => (value ? value : t('admin.noValue'));
+  const push = (labelKey: MessageKey, current: string, next: string) => {
+    if (current !== next) rows.push({ labelKey, current, next });
+  };
+  if (pending.descriptionFa !== undefined) {
+    push('myapps.descFa', text(app.descriptionFa), text(pending.descriptionFa));
+  }
+  if (pending.descriptionEn !== undefined) {
+    push('myapps.descEn', text(app.descriptionEn), text(pending.descriptionEn));
+  }
+  if (pending.category !== undefined) {
+    push('detail.infoCategory', text(app.category), text(pending.category));
+  }
+  if (pending.screenshots !== undefined) {
+    push('myapps.screenshotsLegend', text(app.screenshots.join('\n')), text(pending.screenshots.join('\n')));
+  }
+  if (pending.releaseDate !== undefined) {
+    push('myapps.releaseDate', text(app.releaseDate), text(pending.releaseDate));
+  }
+  if (pending.developerName !== undefined) {
+    push('myapps.developerName', text(app.developerName ?? app.developer), text(pending.developerName));
+  }
+  if (pending.officialWebsite !== undefined) {
+    push('myapps.officialWebsite', text(app.officialWebsite), text(pending.officialWebsite));
+  }
+  if (pending.introVideoUrl !== undefined) {
+    push('myapps.introVideoUrl', text(app.introVideoUrl), text(pending.introVideoUrl));
+  }
+  if (pending.appShortName !== undefined) {
+    push('myapps.appShortName', text(app.appShortName), text(pending.appShortName));
+  }
+  return rows;
+}
+
+/**
+ * Pending developer edits with a field-by-field diff. Approving
+ * publishes the edit (the server re-runs its hard checks first);
+ * rejecting discards it and the live listing stays untouched.
+ */
+function PendingEditsBlock({
+  edits,
+  busySlug,
+  onReview,
+}: {
+  edits: DevApp[];
+  busySlug: string | null;
+  onReview: (slug: string, action: 'approve' | 'reject') => void;
+}) {
+  const { t, locale } = useI18n();
+  return (
+    <>
+      <h2>{t('admin.editsTitle')}</h2>
+      {edits.length === 0 && <p>{t('admin.editsEmpty')}</p>}
+      <ul className="admin-report-list admin-edit-list">
+        {edits.map((app) => (
+          <li key={app.slug}>
+            <div className="scam-warning-head">
+              <span>{app.nameFa}</span>
+              <span dir="ltr">@{app.username}</span>
+            </div>
+            <small>
+              {t('admin.editSubmitted', {
+                date: formatDateLocale(locale, app.pendingEdit?.submittedAt ?? ''),
+              })}
+            </small>
+            {(app.pendingEdit?.reviewReasons.length ?? 0) > 0 && (
+              <p className="admin-edit-reasons">
+                {t('admin.editReasons')}:{' '}
+                <span dir="ltr">{app.pendingEdit?.reviewReasons.join(', ')}</span>
+              </p>
+            )}
+            <dl className="admin-edit-diff">
+              {editDiffRows(app, t).map((row) => (
+                <div key={row.labelKey}>
+                  <dt>{t(row.labelKey)}</dt>
+                  <dd>
+                    <span className="admin-diff-current">
+                      {t('admin.currentValue')}: {row.current}
+                    </span>
+                    <span className="admin-diff-next">
+                      {t('admin.newValue')}: {row.next}
+                    </span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <div className="scam-actions">
+              <button
+                type="button"
+                className="button button-primary"
+                disabled={busySlug === app.slug}
+                onClick={() => onReview(app.slug, 'approve')}
+              >
+                {t('admin.approve')}
+              </button>
+              <button
+                type="button"
+                className="button button-ghost"
+                disabled={busySlug === app.slug}
+                onClick={() => onReview(app.slug, 'reject')}
+              >
+                {t('admin.reject')}
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 export function AdminPage() {
   const { t, locale } = useI18n();
   const [token, setToken] = useState('');
   const [kpis, setKpis] = useState<AdminKpis | null>(null);
   const [kpiError, setKpiError] = useState('');
   const [reports, setReports] = useState<ScamReportSubmission[] | null>(null);
+  const [edits, setEdits] = useState<DevApp[] | null>(null);
+  const [editsError, setEditsError] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [busySlug, setBusySlug] = useState<string | null>(null);
   const [doneId, setDoneId] = useState<number | null>(null);
 
   async function load(event?: FormEvent) {
@@ -85,8 +210,29 @@ export function AdminPage() {
     } catch {
       setKpis(null);
       setKpiError(t('admin.kpiErr'));
+    }
+    // Pending developer edits load independently too.
+    try {
+      setEdits(await fetchPendingEdits(token.trim()));
+      setEditsError('');
+    } catch {
+      setEdits(null);
+      setEditsError(t('admin.editsErr'));
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function reviewEdit(slug: string, action: 'approve' | 'reject') {
+    setBusySlug(slug);
+    setEditsError('');
+    try {
+      await reviewPendingEdit(token.trim(), slug, action);
+      setEdits((current) => (current ? current.filter((item) => item.slug !== slug) : current));
+    } catch {
+      setEditsError(t('admin.editsErr'));
+    } finally {
+      setBusySlug(null);
     }
   }
 
@@ -197,6 +343,19 @@ export function AdminPage() {
               ))}
             </ul>
           </>
+        )}
+
+        {editsError && (
+          <div className="notice error" role="alert">
+            {editsError}
+          </div>
+        )}
+        {edits !== null && (
+          <PendingEditsBlock
+            edits={edits}
+            busySlug={busySlug}
+            onReview={(slug, action) => void reviewEdit(slug, action)}
+          />
         )}
       </section>
     </main>

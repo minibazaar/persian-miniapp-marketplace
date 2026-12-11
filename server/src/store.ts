@@ -17,6 +17,7 @@ import {
   type UrlResolution,
 } from './check-v2.js';
 import { computeDataSafety, developerSlugFor, GENERIC_DEVELOPER_NAMES } from './data-safety.js';
+import { appShortNameFromLink, buildTelegramDeepLink } from './app-profile.js';
 import { computeSecurityBadge } from './green-check.js';
 import {
   deriveSecurityStatus,
@@ -116,6 +117,23 @@ function parsePendingEdit(value: unknown): PendingEdit | null {
       ...(typeof parsed.category === 'string' ? { category: parsed.category } : {}),
       ...(Array.isArray(parsed.screenshots)
         ? { screenshots: parsed.screenshots.filter((item): item is string => typeof item === 'string') }
+        : {}),
+      // Profile fields: a present key means "set or clear" — null
+      // (clear) must survive the round-trip, unlike absent keys.
+      ...('releaseDate' in parsed
+        ? { releaseDate: typeof parsed.releaseDate === 'string' ? parsed.releaseDate : null }
+        : {}),
+      ...('developerName' in parsed
+        ? { developerName: typeof parsed.developerName === 'string' ? parsed.developerName : null }
+        : {}),
+      ...('officialWebsite' in parsed
+        ? { officialWebsite: typeof parsed.officialWebsite === 'string' ? parsed.officialWebsite : null }
+        : {}),
+      ...('introVideoUrl' in parsed
+        ? { introVideoUrl: typeof parsed.introVideoUrl === 'string' ? parsed.introVideoUrl : null }
+        : {}),
+      ...('appShortName' in parsed
+        ? { appShortName: typeof parsed.appShortName === 'string' ? parsed.appShortName : null }
         : {}),
       reviewReasons: Array.isArray(parsed.reviewReasons)
         ? parsed.reviewReasons.filter((item): item is string => typeof item === 'string')
@@ -238,6 +256,19 @@ function rowToApp(row: SqlRow, security: SecurityContext): AppRow {
     screenshots,
     createdAt,
     updatedAt: text(row.updated_at) || createdAt,
+    releaseDate: text(row.release_date) || null,
+    // Rows predating last_updated_at count as last updated at their
+    // recorded content edit (updated_at), else at listing time.
+    lastUpdatedAt: text(row.last_updated_at) || text(row.updated_at) || createdAt,
+    developerName: text(row.developer_name) || null,
+    officialWebsite: text(row.official_website) || null,
+    introVideoUrl: text(row.intro_video_url) || null,
+    appShortName: text(row.app_short_name) || null,
+    deepLink: buildTelegramDeepLink({
+      username,
+      appShortName: text(row.app_short_name) || null,
+      link: text(row.link),
+    }),
     security: badge,
     dataSafety: computeDataSafety(
       {
@@ -557,9 +588,51 @@ export class MiniBazaarStore {
     }
     // Rows that predate updated_at count as last edited at creation time.
     await this.db.exec("UPDATE apps SET updated_at = created_at WHERE updated_at = ''");
+    // Profile enrichment backfill: last_updated_at starts at the
+    // last recorded content edit (updated_at, else creation time).
+    await this.db.exec(
+      "UPDATE apps SET last_updated_at = CASE WHEN updated_at <> '' THEN updated_at ELSE created_at END WHERE last_updated_at = ''",
+    );
+    await this.backfillAppProfile();
     // Indexes on columns that may have just been added by the migration
     // above (or created by the schema on a fresh DB) — safe to run last.
     await this.db.exec(POST_MIGRATION_INDEXES);
+  }
+
+  /**
+   * One-time profile backfill from data the catalog already holds:
+   * developer_name takes the curated `developer` value (generic
+   * placeholders stay null so the fallback resolution shows), and
+   * app_short_name is read from t.me/<bot>/<short> catalog links.
+   * Guarded by a store_meta flag so a developer later clearing a
+   * field is never silently undone on the next boot. Release
+   * dates, websites and videos are never invented — they stay null
+   * until a developer supplies them.
+   */
+  private async backfillAppProfile(): Promise<void> {
+    const done = await this.db.get("SELECT value FROM store_meta WHERE key = 'profile_backfill_v1'");
+    if (done) return;
+    const rows = (await this.db.query(
+      'SELECT id, username, link, developer, developer_name, app_short_name FROM apps',
+    )) as SqlRow[];
+    for (const row of rows) {
+      const developer = text(row.developer).trim();
+      const developerName =
+        text(row.developer_name) ||
+        (developer && !GENERIC_DEVELOPER_NAMES.has(developer.toLowerCase()) ? developer : null);
+      const appShortName =
+        text(row.app_short_name) || appShortNameFromLink(text(row.link), text(row.username));
+      if (developerName !== (text(row.developer_name) || null) || appShortName !== (text(row.app_short_name) || null)) {
+        await this.db.run('UPDATE apps SET developer_name = ?, app_short_name = ? WHERE id = ?', [
+          developerName,
+          appShortName,
+          number(row.id),
+        ]);
+      }
+    }
+    await this.db.run("INSERT OR IGNORE INTO store_meta (key, value) VALUES ('profile_backfill_v1', ?)", [
+      new Date().toISOString(),
+    ]);
   }
 
   /**
@@ -596,8 +669,9 @@ export class MiniBazaarStore {
           description_fa, description_en, features_fa, name_ar, short_ar,
           description_ar, features_ar, icon_emoji, icon_color,
           monthly_users, rating, upvotes, verified, is_miniapp, featured, featured_until,
-          supports_persian, origin, languages, developer, screenshots, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          supports_persian, origin, languages, developer, screenshots, created_at, updated_at,
+          release_date, last_updated_at, developer_name, official_website, intro_video_url, app_short_name
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
             [
               app.slug,
@@ -630,6 +704,12 @@ export class MiniBazaarStore {
               JSON.stringify(app.screenshots),
               app.createdAt,
               app.updatedAt,
+              app.releaseDate,
+              app.lastUpdatedAt,
+              app.developerName,
+              app.officialWebsite,
+              app.introVideoUrl,
+              app.appShortName,
             ],
           );
         }
@@ -1230,8 +1310,9 @@ export class MiniBazaarStore {
             features_ar, icon_emoji, icon_color,
             monthly_users, rating, upvotes, verified, is_miniapp, featured,
             featured_until, supports_persian, origin, languages, developer,
-            screenshots, owner_tg_id, bot_verified, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            screenshots, owner_tg_id, bot_verified, created_at, updated_at,
+            last_updated_at, app_short_name
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `, [slug,
           submission.name,
           submission.nameEn || submission.name,
@@ -1262,7 +1343,11 @@ export class MiniBazaarStore {
           submission.submitterTgId,
           submission.botVerified ? 1 : 0,
           now,
-          now,]);
+          now,
+          now,
+          // A t.me/<bot>/<short> submission link already names the
+          // Mini App short name; anything else stays null.
+          appShortNameFromLink(submission.link, submission.username),]);
       await this.db.run("UPDATE submissions SET status = 'approved' WHERE id = ?", [id]);
     });
 
@@ -2006,22 +2091,33 @@ export class MiniBazaarStore {
   }
 
   /**
-   * Applies a content edit to a live listing and stamps updated_at.
-   * Only the editable fields are touched; username/link never change.
+   * Applies a content edit to a live listing and stamps updated_at
+   * and last_updated_at. Only the editable fields are touched;
+   * username/link never change. Profile fields use
+   * undefined = untouched, null = clear.
    */
   async applyAppEdit(slug: string, edit: Omit<PendingEdit, 'reviewReasons' | 'submittedAt'>): Promise<AppOwnerView | null> {
     const current = await this.getAppOwnerView(slug);
     if (!current) return null;
+    const now = new Date().toISOString();
     await this.db.run(`
         UPDATE apps
         SET description_fa = ?, description_en = ?, category = ?, screenshots = ?,
-            pending_edit = NULL, edit_needs_review = 0, updated_at = ?
+            release_date = ?, developer_name = ?, official_website = ?,
+            intro_video_url = ?, app_short_name = ?,
+            pending_edit = NULL, edit_needs_review = 0, updated_at = ?, last_updated_at = ?
         WHERE slug = ?
       `, [edit.descriptionFa ?? current.descriptionFa,
         edit.descriptionEn ?? current.descriptionEn,
         edit.category ?? current.category,
         JSON.stringify(edit.screenshots ?? current.screenshots),
-        new Date().toISOString(),
+        edit.releaseDate !== undefined ? edit.releaseDate : current.releaseDate,
+        edit.developerName !== undefined ? edit.developerName : current.developerName,
+        edit.officialWebsite !== undefined ? edit.officialWebsite : current.officialWebsite,
+        edit.introVideoUrl !== undefined ? edit.introVideoUrl : current.introVideoUrl,
+        edit.appShortName !== undefined ? edit.appShortName : current.appShortName,
+        now,
+        now,
         slug,]);
     return await this.getAppOwnerView(slug);
   }
@@ -2057,7 +2153,7 @@ export class MiniBazaarStore {
         SET name_ar = ?, short_ar = ?, description_ar = ?, features_ar = ?,
             name_en = ?, description_en = ?, features_fa = ?,
             languages = ?, supports_persian = ?, icon_emoji = ?,
-            icon_color = ?, developer = ?, featured = ?, updated_at = ?
+            icon_color = ?, developer = ?, featured = ?, updated_at = ?, last_updated_at = ?
         WHERE slug = ?
       `, [fields.nameAr ?? current.nameAr,
         fields.shortAr ?? current.shortAr,
@@ -2072,6 +2168,7 @@ export class MiniBazaarStore {
         fields.iconColor ?? current.iconColor,
         fields.developer ?? current.developer,
         (fields.featured ?? current.featured) ? 1 : 0,
+        new Date().toISOString(),
         new Date().toISOString(),
         slug,]);
     return await this.getApp(slug);

@@ -13,6 +13,7 @@ import { appSupportsLang, localizedDescription, localizedFeatures, localizedName
 import { byTrustScore, securityStatus, trustTier, verificationDate } from '../lib/catalog';
 import { recordRecent } from '../lib/library';
 import { asksWalletConnect, resolveDataSafety, resolveDeveloper, resolvePricing, securitySteps } from '../lib/safety';
+import { buildTelegramDeepLink, classifyIntroVideoUrl, websiteHost } from '../lib/app-profile';
 import { getTelegramDisplayName, isTelegramMiniApp } from '../lib/telegram';
 import type { AppDetail as AppDetailType, AppReview, DeveloperAppSummary, MarketplaceApp } from '../types';
 
@@ -301,8 +302,8 @@ export function AppDetailPage() {
           ]
         : { '@type': 'Offer', price: '0', priceCurrency: 'USD', availability: 'https://schema.org/InStock' },
       isAccessibleForFree: true,
-      installUrl: app.link,
-      potentialAction: { '@type': 'InstallAction', target: app.link },
+      installUrl: buildTelegramDeepLink(app),
+      potentialAction: { '@type': 'InstallAction', target: buildTelegramDeepLink(app) },
       author: {
         '@type': 'Organization',
         name: developer.name,
@@ -314,8 +315,12 @@ export function AppDetailPage() {
       schema.image = screenshotUrls;
       schema.screenshot = screenshotUrls;
     }
-    if (app.createdAt) schema.datePublished = String(app.createdAt).slice(0, 10);
-    if (app.updatedAt) schema.dateModified = String(app.updatedAt).slice(0, 10);
+    // datePublished is the developer-declared launch date when one
+    // exists, else the MiniBazaar listing date.
+    if (app.releaseDate) schema.datePublished = app.releaseDate;
+    else if (app.createdAt) schema.datePublished = String(app.createdAt).slice(0, 10);
+    const modified = app.lastUpdatedAt ?? app.updatedAt;
+    if (modified) schema.dateModified = String(modified).slice(0, 10);
     if (reviewAverage !== null && reviews.length > 0) {
       schema.aggregateRating = {
         '@type': 'AggregateRating',
@@ -454,6 +459,8 @@ export function AppDetailPage() {
   const developer = resolveDeveloper(app);
   const walletWarning = asksWalletConnect(app);
   const appName = localizedName(app, locale);
+  const openHref = buildTelegramDeepLink(app);
+  const introVideo = app.introVideoUrl ? classifyIntroVideoUrl(app.introVideoUrl) : null;
 
   return (
     <main className="container page-main detail-page">
@@ -556,6 +563,39 @@ export function AppDetailPage() {
               />
             </button>
           ))}
+        </section>
+      )}
+
+      {app.introVideoUrl && introVideo && (
+        <section className="intro-video-section" aria-labelledby="intro-video-title">
+          <h2 id="intro-video-title">{t('detail.introVideo')}</h2>
+          {introVideo.embedUrl ? (
+            <div className="intro-video-frame">
+              <iframe
+                src={introVideo.embedUrl}
+                title={t('detail.introVideoTitle', { name: appName })}
+                loading="lazy"
+                allow="accelerometer; encrypted-media; picture-in-picture"
+                allowFullScreen
+                referrerPolicy="strict-origin-when-cross-origin"
+              />
+            </div>
+          ) : introVideo.kind === 'mp4' ? (
+            <div className="intro-video-frame">
+              <video src={app.introVideoUrl} controls preload="none" playsInline />
+            </div>
+          ) : (
+            <p>
+              <a
+                className="button button-outline"
+                href={app.introVideoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t('detail.watchIntroVideo')} <span aria-hidden="true">↗</span>
+              </a>
+            </p>
+          )}
         </section>
       )}
 
@@ -767,7 +807,7 @@ export function AppDetailPage() {
           <BeforeYouOpen app={app} />
           <a
             className="button button-primary button-block"
-            href={app.link}
+            href={openHref}
             target="_blank"
             rel="noreferrer"
             onClick={() => recordAppClick(app.slug)}
@@ -820,8 +860,27 @@ export function AppDetailPage() {
                 })()}
               </dd>
             </div>
+            {app.releaseDate && (
+              <div><dt>{t('detail.releaseDate')}</dt><dd>{formatDateLocale(locale, app.releaseDate)}</dd></div>
+            )}
             <div><dt>{t('detail.infoListedSince')}</dt><dd>{formatDateLocale(locale, app.createdAt)}</dd></div>
-            <div><dt>{t('common.lastUpdated')}</dt><dd>{formatDateLocale(locale, app.updatedAt)}</dd></div>
+            <div><dt>{t('common.lastUpdated')}</dt><dd>{formatDateLocale(locale, app.lastUpdatedAt ?? app.updatedAt)}</dd></div>
+            {app.officialWebsite && (
+              <div>
+                <dt>{t('detail.officialWebsite')}</dt>
+                <dd>
+                  <a
+                    className="official-website-link"
+                    href={app.officialWebsite}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    dir="ltr"
+                  >
+                    {websiteHost(app.officialWebsite)} <span aria-hidden="true">↗</span>
+                  </a>
+                </dd>
+              </div>
+            )}
             <div><dt>{t('detail.infoVerification')}</dt><dd>{app.verified ? t('common.verified') : t('detail.pendingVerification')}</dd></div>
           </dl>
         </aside>
@@ -888,7 +947,7 @@ export function AppDetailPage() {
         </span>
         <a
           className="button button-primary"
-          href={app.link}
+          href={openHref}
           target="_blank"
           rel="noreferrer"
           onClick={() => recordAppClick(app.slug)}

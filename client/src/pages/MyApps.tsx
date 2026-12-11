@@ -13,6 +13,11 @@ interface EditFormState {
   descriptionEn: string;
   category: string;
   screenshots: string[];
+  releaseDate: string;
+  developerName: string;
+  officialWebsite: string;
+  introVideoUrl: string;
+  appShortName: string;
 }
 
 function formFromApp(app: DevApp): EditFormState {
@@ -23,6 +28,11 @@ function formFromApp(app: DevApp): EditFormState {
     descriptionEn: app.descriptionEn,
     category: app.category,
     screenshots: screenshots.slice(0, 5),
+    releaseDate: app.releaseDate ?? '',
+    developerName: app.developerName ?? '',
+    officialWebsite: app.officialWebsite ?? '',
+    introVideoUrl: app.introVideoUrl ?? '',
+    appShortName: app.appShortName ?? '',
   };
 }
 
@@ -92,11 +102,26 @@ function DevAppEditor({
     }
     setSaving(true);
     try {
+      // Profile fields ride along only when changed: an untouched
+      // profile keeps the fast publish path, while a profile change
+      // goes through admin approval on the server.
+      const profile: Record<string, string> = {};
+      const profileFields = [
+        ['releaseDate', form.releaseDate.trim(), app.releaseDate ?? ''],
+        ['developerName', form.developerName.trim(), app.developerName ?? ''],
+        ['officialWebsite', form.officialWebsite.trim(), app.officialWebsite ?? ''],
+        ['introVideoUrl', form.introVideoUrl.trim(), app.introVideoUrl ?? ''],
+        ['appShortName', form.appShortName.trim(), app.appShortName ?? ''],
+      ] as const;
+      for (const [key, value, current] of profileFields) {
+        if (value !== current) profile[key] = value;
+      }
       const result = await patchDevApp(app.slug, {
         descriptionFa: form.descriptionFa.trim(),
         descriptionEn: form.descriptionEn.trim(),
         category: form.category,
         screenshots: form.screenshots.map((url) => url.trim()).filter(Boolean),
+        ...profile,
       });
       onSaved(result.app);
       setNotice(serverMessage(result.messageFa));
@@ -186,6 +211,67 @@ function DevAppEditor({
               placeholder={`https://example.com/screenshot-${index + 1}.png`}
             />
           ))}
+        </fieldset>
+
+        <fieldset className="profile-fields">
+          <legend>{t('myapps.profileLegend')}</legend>
+          <p className="form-note">{t('myapps.profileNote')}</p>
+
+          <label>
+            {t('myapps.developerName')}
+            <input
+              value={form.developerName}
+              onChange={(e) => setForm((current) => ({ ...current, developerName: e.target.value }))}
+              maxLength={120}
+              placeholder={t('myapps.developerNamePh')}
+            />
+          </label>
+
+          <label>
+            {t('myapps.releaseDate')}
+            <input
+              type="date"
+              dir="ltr"
+              value={form.releaseDate}
+              onChange={(e) => setForm((current) => ({ ...current, releaseDate: e.target.value }))}
+            />
+          </label>
+
+          <label>
+            {t('myapps.officialWebsite')}
+            <input
+              type="url"
+              dir="ltr"
+              value={form.officialWebsite}
+              onChange={(e) => setForm((current) => ({ ...current, officialWebsite: e.target.value }))}
+              maxLength={500}
+              placeholder="https://example.com"
+            />
+          </label>
+
+          <label>
+            {t('myapps.introVideoUrl')}
+            <input
+              type="url"
+              dir="ltr"
+              value={form.introVideoUrl}
+              onChange={(e) => setForm((current) => ({ ...current, introVideoUrl: e.target.value }))}
+              maxLength={500}
+              placeholder="https://www.youtube.com/watch?v=…"
+            />
+          </label>
+
+          <label>
+            {t('myapps.appShortName')}
+            <input
+              dir="ltr"
+              value={form.appShortName}
+              onChange={(e) => setForm((current) => ({ ...current, appShortName: e.target.value }))}
+              maxLength={64}
+              placeholder="myapp"
+            />
+            <small className="form-note">{t('myapps.appShortNameHint')}</small>
+          </label>
         </fieldset>
 
         <button className="button button-primary" type="submit" disabled={saving}>

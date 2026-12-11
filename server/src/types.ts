@@ -138,6 +138,30 @@ export interface AppRow {
   createdAt: string;
   /** Last content edit (admin/dev). Package purchases do not move this. */
   updatedAt: string;
+  /** App launch date (YYYY-MM-DD) as declared by the developer; null when unset. */
+  releaseDate: string | null;
+  /**
+   * Last listing-content update (ISO): set on create and on every
+   * approved/applied content edit. Backfilled from updatedAt for
+   * rows that predate the field.
+   */
+  lastUpdatedAt: string;
+  /**
+   * Developer display name override; null falls back to the catalog
+   * `developer` resolution (slug/pages keep using `developer`).
+   */
+  developerName: string | null;
+  /** Official website URL (http/https); null when unset. */
+  officialWebsite: string | null;
+  /** Intro video URL (YouTube/Vimeo/mp4 or plain link); null when unset. */
+  introVideoUrl: string | null;
+  /** Telegram Mini App short name for deep links; null for bot-only links. */
+  appShortName: string | null;
+  /**
+   * "Open in Telegram" deep link: t.me/<bot>/<short>?startapp=minibazaar
+   * with a short name, else t.me/<bot>?start=minibazaar.
+   */
+  deepLink: string;
   /** Green-check security badge (all steps must pass). */
   security: SecurityBadge;
   /** Data-safety facts derived from the security scan + listing. */
@@ -242,6 +266,12 @@ export interface PendingEdit {
   descriptionEn?: string;
   category?: string;
   screenshots?: string[];
+  /** Profile fields: undefined = untouched, null = clear the field. */
+  releaseDate?: string | null;
+  developerName?: string | null;
+  officialWebsite?: string | null;
+  introVideoUrl?: string | null;
+  appShortName?: string | null;
   /** Soft security flag codes that sent this edit to admin review. */
   reviewReasons: string[];
   submittedAt: string;

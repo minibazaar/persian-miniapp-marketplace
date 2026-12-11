@@ -62,6 +62,15 @@ export const SERVER_MESSAGE_KEYS: Array<[string, MessageKey]> = [
   ['توضیح فارسی اپ نمی‌تواند خالی باشد.', 'server.err.invalid_edit'],
   ['دسته‌بندی انتخاب‌شده معتبر نیست.', 'server.err.invalid_category'],
   ['هیچ تغییری برای ذخیره ارسال نشده است.', 'server.err.empty_edit'],
+  ['تاریخ انتشار اپ معتبر نیست.', 'server.err.invalid_release_date'],
+  ['تاریخ انتشار باید به شکل YYYY-MM-DD باشد.', 'server.err.invalid_release_date'],
+  ['تاریخ انتشار نمی‌تواند در آینده باشد.', 'server.err.invalid_release_date'],
+  ['نام توسعه‌دهنده معتبر نیست.', 'server.err.invalid_developer_name'],
+  ['نام توسعه‌دهنده حداکثر 120 نویسه می‌تواند باشد.', 'server.err.invalid_developer_name'],
+  ['وب‌سایت رسمی باید یک نشانی http یا https معتبر باشد.', 'server.err.invalid_official_website'],
+  ['لینک ویدیوی معرفی باید یک نشانی http یا https معتبر باشد (یوتیوب، ویمیو یا فایل mp4).', 'server.err.invalid_intro_video_url'],
+  ['نام کوتاه مینی‌اپ معتبر نیست.', 'server.err.invalid_app_short_name'],
+  ['نام کوتاه مینی‌اپ فقط می‌تواند شامل حرف انگلیسی، عدد و زیرخط باشد.', 'server.err.invalid_app_short_name'],
 ];
 
 export const PACKAGE_FEATURE_KEYS: Record<string, MessageKey[]> = {

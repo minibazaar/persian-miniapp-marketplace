@@ -78,7 +78,9 @@ export function developerSlugify(name: string): string {
 }
 
 export function resolveDeveloper(app: MarketplaceApp): ResolvedDeveloper {
-  const name = app.developerInfo?.name ?? app.developer;
+  // developerName is the developer-chosen display name; the slug
+  // still resolves from the catalog developer identity.
+  const name = app.developerName ?? app.developerInfo?.name ?? app.developer;
   return {
     name,
     slug: app.developerInfo?.slug ?? app.developerSlug ?? developerSlugify(name),

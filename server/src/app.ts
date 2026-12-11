@@ -59,6 +59,7 @@ import {
   type ProviderIdentity,
 } from './auth.js';
 import { normalizeUsername, type MiniBazaarStore } from './store.js';
+import { touchesProfileFields, validateProfileEdit } from './app-profile.js';
 import { parseTelegramUsername, SCAM_REPORT_CATEGORIES } from './scam-risk.js';
 import type {
   AppOrigin,
@@ -2803,12 +2804,25 @@ export function createApp(
         }
         edit.screenshots = screenshotsResult.screenshots;
       }
+      // Profile enrichment fields (release date, developer name,
+      // website, intro video, Mini App short name). Present keys
+      // set or clear (''/null clears); absent keys stay untouched.
+      const profileResult = validateProfileEdit(body);
+      if (!profileResult.ok) {
+        res.status(400).json({ error: profileResult.error, messageFa: profileResult.messageFa });
+        return;
+      }
+      Object.assign(edit, profileResult.value);
       if (Object.keys(edit).length === 0) {
         res.status(400).json({ error: 'empty_edit', messageFa: 'هیچ تغییری برای ذخیره ارسال نشده است.' });
         return;
       }
 
-      const scan = scanSubmissionText(edit.descriptionFa ?? '', edit.descriptionEn ?? '');
+      const scan = scanSubmissionText(
+        edit.descriptionFa ?? '',
+        edit.descriptionEn ?? '',
+        edit.developerName ?? '',
+      );
       if (scan.hard.length > 0) {
         res.status(400).json({
           error: 'edit_rejected_security',
@@ -2817,11 +2831,13 @@ export function createApp(
         return;
       }
 
-      if (edit.screenshots) {
-        const urlSafety = await checkUrlsSafety(
-          config,
-          edit.screenshots.filter((url) => url.startsWith('https://')),
-        );
+      const urlsToCheck = [
+        ...(edit.screenshots ?? []),
+        ...(edit.officialWebsite ? [edit.officialWebsite] : []),
+        ...(edit.introVideoUrl ? [edit.introVideoUrl] : []),
+      ].filter((url) => url.startsWith('https://'));
+      if (urlsToCheck.length > 0) {
+        const urlSafety = await checkUrlsSafety(config, urlsToCheck);
         if (urlSafety === 'blocked') {
           res.status(400).json({
             error: 'edit_rejected_url_safety',
@@ -2831,10 +2847,17 @@ export function createApp(
         }
       }
 
-      if (scan.soft.length > 0) {
+      // Profile fields carry external URLs and identity claims, so
+      // an edit touching them always waits for admin approval —
+      // the same pending-edit moderation as soft-flagged edits.
+      const reviewReasons = [
+        ...scan.soft,
+        ...(touchesProfileFields(edit) ? ['profile_fields'] : []),
+      ];
+      if (reviewReasons.length > 0) {
         const pending = await store.setPendingEdit(slug, {
           ...edit,
-          reviewReasons: scan.soft,
+          reviewReasons,
           submittedAt: new Date().toISOString(),
         });
         res.json({
@@ -3182,13 +3205,21 @@ export function createApp(
 
       // Re-run the hard checks on the pending content before it goes live.
       const pending = current.pendingEdit;
-      const scan = scanSubmissionText(pending.descriptionFa ?? '', pending.descriptionEn ?? '');
+      const scan = scanSubmissionText(
+        pending.descriptionFa ?? '',
+        pending.descriptionEn ?? '',
+        pending.developerName ?? '',
+      );
       const blockReasons: string[] = [...scan.hard];
       if (pending.category && !CATEGORIES.some((item) => item.name === pending.category)) {
         blockReasons.push('invalid_category');
       }
       if (pending.screenshots && !validateScreenshots(pending.screenshots).ok) {
         blockReasons.push('invalid_screenshots');
+      }
+      const profileCheck = validateProfileEdit(pending as unknown as Record<string, unknown>);
+      if (!profileCheck.ok) {
+        blockReasons.push(profileCheck.error);
       }
       if (blockReasons.length > 0) {
         res.status(422).json({

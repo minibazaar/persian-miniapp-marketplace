@@ -39,7 +39,13 @@ export const SQLITE_SCHEMA = `
     pending_edit TEXT,
     edit_needs_review INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL DEFAULT ''
+    updated_at TEXT NOT NULL DEFAULT '',
+    release_date TEXT,
+    last_updated_at TEXT NOT NULL DEFAULT '',
+    developer_name TEXT,
+    official_website TEXT,
+    intro_video_url TEXT,
+    app_short_name TEXT
   );
 
   CREATE TABLE IF NOT EXISTS submissions (
@@ -305,7 +311,13 @@ export const PG_SCHEMA = `
     pending_edit TEXT,
     edit_needs_review INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL DEFAULT ''
+    updated_at TEXT NOT NULL DEFAULT '',
+    release_date TEXT,
+    last_updated_at TEXT NOT NULL DEFAULT '',
+    developer_name TEXT,
+    official_website TEXT,
+    intro_video_url TEXT,
+    app_short_name TEXT
   );
 
   CREATE TABLE IF NOT EXISTS submissions (
@@ -579,6 +591,12 @@ export const MIGRATED_COLUMNS: Array<{ table: string; column: string; definition
   { table: 'submissions', column: 'name_ar', definition: "TEXT NOT NULL DEFAULT ''" },
   { table: 'submissions', column: 'description_ar', definition: "TEXT NOT NULL DEFAULT ''" },
   { table: 'submissions', column: 'name_en', definition: "TEXT NOT NULL DEFAULT ''" },
+  { table: 'apps', column: 'release_date', definition: 'TEXT' },
+  { table: 'apps', column: 'last_updated_at', definition: "TEXT NOT NULL DEFAULT ''" },
+  { table: 'apps', column: 'developer_name', definition: 'TEXT' },
+  { table: 'apps', column: 'official_website', definition: 'TEXT' },
+  { table: 'apps', column: 'intro_video_url', definition: 'TEXT' },
+  { table: 'apps', column: 'app_short_name', definition: 'TEXT' },
 ];
 
 export const POST_MIGRATION_INDEXES = `

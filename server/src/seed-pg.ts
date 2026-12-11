@@ -1,4 +1,5 @@
 import type { Db } from './db.js';
+import { appShortNameFromLink } from './app-profile.js';
 
 /**
  * Seeds PostgreSQL from a live-API snapshot (server/data/live-snapshot.json,
@@ -41,6 +42,13 @@ export interface SnapshotApp {
   screenshots: string[];
   createdAt: string;
   updatedAt: string;
+  /** Profile enrichment (absent in snapshots taken before it landed). */
+  releaseDate?: string | null;
+  lastUpdatedAt?: string;
+  developerName?: string | null;
+  officialWebsite?: string | null;
+  introVideoUrl?: string | null;
+  appShortName?: string | null;
   security?: { steps?: Array<{ key: string; passed: boolean }> };
 }
 
@@ -84,7 +92,8 @@ const APP_COLUMNS = [
   'monthly_users', 'rating', 'upvotes', 'verified', 'verified_until', 'bot_verified',
   'is_miniapp', 'featured', 'featured_until', 'hero_until', 'category_top_until',
   'supports_persian', 'origin', 'languages', 'developer', 'screenshots',
-  'created_at', 'updated_at',
+  'created_at', 'updated_at', 'release_date', 'last_updated_at',
+  'developer_name', 'official_website', 'intro_video_url', 'app_short_name',
 ] as const;
 
 function appValues(app: SnapshotApp): Array<string | number | null> {
@@ -119,6 +128,12 @@ function appValues(app: SnapshotApp): Array<string | number | null> {
     JSON.stringify(app.screenshots ?? []),
     app.createdAt,
     app.updatedAt,
+    app.releaseDate ?? null,
+    app.lastUpdatedAt ?? app.updatedAt,
+    app.developerName ?? null,
+    app.officialWebsite ?? null,
+    app.introVideoUrl ?? null,
+    app.appShortName ?? appShortNameFromLink(app.link, app.username),
   ];
 }
 

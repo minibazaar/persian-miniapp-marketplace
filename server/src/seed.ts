@@ -1,4 +1,6 @@
 import type { AppRow } from './types.js';
+import { appShortNameFromLink, buildTelegramDeepLink } from './app-profile.js';
+import { GENERIC_DEVELOPER_NAMES } from './data-safety.js';
 
 export type SeedApp = Omit<
   AppRow,
@@ -27,6 +29,13 @@ export type SeedApp = Omit<
   | 'openReportCount'
   | 'securityCheckedAt'
   | 'securityScanCount'
+  | 'releaseDate'
+  | 'lastUpdatedAt'
+  | 'developerName'
+  | 'officialWebsite'
+  | 'introVideoUrl'
+  | 'appShortName'
+  | 'deepLink'
 > &
   Partial<
     Pick<
@@ -44,6 +53,12 @@ export type SeedApp = Omit<
       | 'shortAr'
       | 'descriptionAr'
       | 'featuresAr'
+      | 'releaseDate'
+      | 'lastUpdatedAt'
+      | 'developerName'
+      | 'officialWebsite'
+      | 'introVideoUrl'
+      | 'appShortName'
     >
   >;
 
@@ -601,6 +616,33 @@ const GLOBAL_PERSIAN_SEED_APPS: SeedApp[] = [
   },
 ];
 
+/**
+ * Profile-enrichment defaults for seed rows, derived only from
+ * data the catalog already holds: the developer display name is
+ * the curated `developer` value (generic placeholders stay null),
+ * the Mini App short name comes from t.me/<bot>/<short> links,
+ * and lastUpdatedAt mirrors the listing update time. Release
+ * dates, websites and intro videos are never invented.
+ */
+function seedProfile(app: SeedApp): Pick<
+  AppRow,
+  'releaseDate' | 'lastUpdatedAt' | 'developerName' | 'officialWebsite' | 'introVideoUrl' | 'appShortName' | 'deepLink'
+> {
+  const developer = app.developer.trim();
+  const appShortName = app.appShortName ?? appShortNameFromLink(app.link, app.username);
+  return {
+    releaseDate: app.releaseDate ?? null,
+    lastUpdatedAt: app.lastUpdatedAt ?? app.updatedAt ?? app.createdAt,
+    developerName:
+      app.developerName ??
+      (developer && !GENERIC_DEVELOPER_NAMES.has(developer.toLowerCase()) ? developer : null),
+    officialWebsite: app.officialWebsite ?? null,
+    introVideoUrl: app.introVideoUrl ?? null,
+    appShortName,
+    deepLink: buildTelegramDeepLink({ username: app.username, appShortName, link: app.link }),
+  };
+}
+
 export const SEED_APPS: Array<
   Omit<
     AppRow,
@@ -631,6 +673,7 @@ export const SEED_APPS: Array<
     featuresAr: app.featuresAr ?? [],
     screenshots: app.screenshots ?? [],
     updatedAt: app.updatedAt ?? app.createdAt,
+    ...seedProfile(app),
     reviewCount: 0,
     reviewAverage: null,
   })),
@@ -649,6 +692,7 @@ export const SEED_APPS: Array<
     featuresAr: app.featuresAr ?? [],
     screenshots: app.screenshots ?? [],
     updatedAt: app.updatedAt ?? app.createdAt,
+    ...seedProfile(app),
     reviewCount: 0,
     reviewAverage: null,
   })),
