@@ -386,6 +386,26 @@ export async function reviewScamReport(
   return data.report;
 }
 
+/** Developer edits waiting for admin approval (soft-edit moderation). */
+export async function fetchPendingEdits(token: string): Promise<DevApp[]> {
+  const data = await request<{ apps: DevApp[] }>('/api/admin/apps/pending-edits', {
+    headers: { 'x-admin-token': token },
+  });
+  return data.apps;
+}
+
+export async function reviewPendingEdit(
+  token: string,
+  slug: string,
+  action: 'approve' | 'reject',
+): Promise<DevApp> {
+  const data = await request<{ ok: boolean; app: DevApp }>(
+    `/api/admin/apps/${encodeURIComponent(slug)}/${action}-edit`,
+    { method: 'POST', headers: { 'x-admin-token': token } },
+  );
+  return data.app;
+}
+
 export async function fetchPackages(): Promise<{
   packages: PromotionPackage[];
   fastTrack: FastTrackPricing;
@@ -646,5 +666,80 @@ export async function mergeServerWishlist(slugs: string[]): Promise<string[]> {
     method: 'POST',
     body: JSON.stringify({ slugs }),
   });
+  return data.slugs;
+}
+
+// --- Compare + recommendations (workstreams 2+4) ---------------------------
+
+/** Similar apps ranked server-side (gate → category → languages → trust). */
+export async function fetchSimilar(slug: string, locale: string): Promise<MarketplaceApp[]> {
+  const data = await request<{ apps: MarketplaceApp[] }>(
+    `/api/apps/${encodeURIComponent(slug)}/similar?locale=${encodeURIComponent(locale)}`,
+  );
+  return data.apps;
+}
+
+export interface CompareResult {
+  apps: AppDetail[];
+  missing: string[];
+}
+
+/** Comparison payload for up to 3 apps, with real view/click counts. */
+export async function fetchCompare(slugs: string[]): Promise<CompareResult> {
+  return request<CompareResult>(`/api/compare?apps=${slugs.map(encodeURIComponent).join(',')}`);
+}
+
+export interface RecommendationsResult {
+  apps: MarketplaceApp[];
+  /** True only when real history drove the ranking (label honestly). */
+  personalized: boolean;
+}
+
+/**
+ * "For you" row. Signed-in callers use account history server-side;
+ * guests pass their localStorage favorites/recent slugs.
+ */
+export async function fetchRecommendations(
+  locale: string,
+  history: { favorites: string[]; recent: string[] },
+): Promise<RecommendationsResult> {
+  const params = new URLSearchParams({ locale });
+  if (history.favorites.length) params.set('fav', history.favorites.slice(0, 24).join(','));
+  if (history.recent.length) params.set('recent', history.recent.slice(0, 12).join(','));
+  return request<RecommendationsResult>(`/api/recommendations?${params.toString()}`);
+}
+
+// --- Recently viewed (account sync; guests stay in localStorage) -----------
+
+export async function fetchServerRecent(): Promise<string[]> {
+  const data = await request<{ slugs: string[] }>('/api/auth/recent');
+  return data.slugs;
+}
+
+export async function recordServerRecent(slug: string): Promise<string[]> {
+  const data = await request<{ slugs: string[] }>('/api/auth/recent', {
+    method: 'POST',
+    body: JSON.stringify({ slug }),
+  });
+  return data.slugs;
+}
+
+export async function mergeServerRecent(slugs: string[]): Promise<string[]> {
+  const data = await request<{ slugs: string[] }>('/api/auth/recent/merge', {
+    method: 'POST',
+    body: JSON.stringify({ slugs }),
+  });
+  return data.slugs;
+}
+
+export async function removeServerRecent(slug: string): Promise<string[]> {
+  const data = await request<{ slugs: string[] }>(`/api/auth/recent/${encodeURIComponent(slug)}`, {
+    method: 'DELETE',
+  });
+  return data.slugs;
+}
+
+export async function clearServerRecent(): Promise<string[]> {
+  const data = await request<{ slugs: string[] }>('/api/auth/recent', { method: 'DELETE' });
   return data.slugs;
 }

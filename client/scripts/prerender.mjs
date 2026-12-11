@@ -262,7 +262,7 @@ function embeddedDataFor(faPath) {
   if (faPath === '/') {
     return { apps: slimApps, categories: embeddedCategories, stats: embeddedStats, scamStats: embeddedScamStats };
   }
-  if (faPath === '/browse' || faPath === '/search' || faPath === '/charts' || faPath.startsWith('/category/')) {
+  if (faPath === '/browse' || faPath === '/search' || faPath === '/charts' || faPath === '/compare' || faPath.startsWith('/category/')) {
     return { apps: slimApps, categories: embeddedCategories };
   }
   if (faPath === '/trust') {
@@ -354,7 +354,7 @@ function buildShell({ path, title, description, body, jsonLd = [], robots = 'ind
       ? 'home'
       : faPath.startsWith('/app/')
         ? 'app'
-        : ['/browse', '/search', '/charts', '/trust', '/developers', '/wishlist', '/scam-check'].includes(faPath) ||
+        : ['/browse', '/search', '/charts', '/compare', '/trust', '/developers', '/wishlist', '/scam-check'].includes(faPath) ||
             faPath.startsWith('/category/') ||
             faPath.startsWith('/check/') ||
             faPath.startsWith('/developer/')
@@ -1282,6 +1282,17 @@ ${faqBody('fa', appFaqs('fa', app), 'پرسش‌های پرتکرار')}
 
 const STATIC_PAGES = [
   {
+    path: '/compare',
+    title: 'مقایسه مینی‌اپ‌های تلگرام | مینی‌بازار',
+    description: 'تا سه مینی‌اپ یا ربات تلگرام را در مینی‌بازار کنار هم مقایسه کنید: دسته‌بندی، زبان‌ها، تیک سبز امنیتی و تاریخ بررسی، امتیاز کاربران، اتصال کیف پول و خریدهای درون‌اپی.',
+    h1: 'مقایسه مینی‌اپ‌های تلگرام در مینی‌بازار',
+    paragraphs: [
+      'در صفحه مقایسه مینی‌بازار می‌توانید تا سه مینی‌اپ یا ربات تلگرام را کنار هم بگذارید و دسته‌بندی، زبان‌های پشتیبانی‌شده، وضعیت امنیتی و تاریخ آخرین بررسی، امتیاز و تعداد نظر کاربران، نیاز به اتصال کیف پول و خریدهای درون‌اپی را مقایسه کنید.',
+      'انتخاب شما در نشانی صفحه ذخیره می‌شود؛ کافی است لینک را به اشتراک بگذارید تا همان مقایسه باز شود. از صفحه هر اپ هم با دکمه «مقایسه» می‌توانید آن اپ را به جدول اضافه کنید.',
+      'بازدید و کلیک «باز کردن در تلگرام» از اندازه‌گیری خود مینی‌بازار است و فقط وقتی نمایش داده می‌شود که داده واقعی ثبت شده باشد. وضعیت امنیتی از بررسی مینی‌بازار می‌آید و تضمین امنیت نیست؛ پیش از پرداخت یا اتصال کیف پول، نتیجه بررسی هر اپ را ببینید.',
+    ],
+  },
+  {
     path: '/submit',
     title: 'ثبت رایگان مینی‌اپ و ربات تلگرام | مینی‌بازار',
     description: 'مینی‌اپ یا ربات فارسی تلگرام ساخته‌اید؟ در مینی‌بازار رایگان ثبتش کنید تا کاربران فارسی‌زبان پیدایش کنند. بدون نیاز به اشتراک‌گذاری توکن ربات.',
@@ -2200,6 +2211,17 @@ ${faqBody('ar', appFaqs('ar', app), 'أسئلة شائعة')}
 
 const STATIC_PAGES_AR = [
   {
+    path: '/ar/compare',
+    title: 'مقارنة تطبيقات تيليغرام المصغّرة | ميني بازار',
+    description: 'قارن حتى ثلاثة تطبيقات مصغّرة أو بوتات تيليغرام جنبًا إلى جنب في ميني بازار: الفئة واللغات وعلامة الأمان الخضراء وتاريخ الفحص وتقييم المستخدمين وربط المحفظة والمشتريات داخل التطبيق.',
+    h1: 'مقارنة تطبيقات تيليغرام المصغّرة في ميني بازار',
+    paragraphs: [
+      'في صفحة المقارنة في ميني بازار يمكنك وضع حتى ثلاثة تطبيقات مصغّرة أو بوتات تيليغرام جنبًا إلى جنب ومقارنة الفئة واللغات المدعومة وحالة الأمان وتاريخ آخر فحص وتقييم المستخدمين وعدد آرائهم والحاجة إلى ربط محفظة والمشتريات داخل التطبيق.',
+      'يُحفظ اختيارك في عنوان الصفحة؛ شارك الرابط ليُفتح نفس جدول المقارنة. يمكنك أيضًا إضافة أي تطبيق إلى الجدول من صفحته بزر «قارن».',
+      'المشاهدات ونقرات «فتح في تيليغرام» من قياسات ميني بازار نفسه ولا تظهر إلا عند تسجيل بيانات حقيقية. حالة الأمان من فحص ميني بازار وليست ضمانًا للسلامة؛ راجع نتيجة فحص كل تطبيق قبل الدفع أو ربط المحفظة.',
+    ],
+  },
+  {
     path: '/ar/submit',
     title: 'إضافة تطبيق مصغّر وبوت تيليغرام مجانًا | ميني بازار',
     description: 'هل بنيت تطبيقًا مصغّرًا أو بوت تيليغرام بالفارسية؟ أضِفه مجانًا إلى ميني بازار ليجده المستخدمون الناطقون بالفارسية. دون الحاجة إلى مشاركة رمز البوت.',
@@ -2720,6 +2742,17 @@ ${faqBody('en', appFaqs('en', app), 'Frequently asked questions')}
 }
 
 const STATIC_PAGES_EN = [
+  {
+    path: '/en/compare',
+    title: 'Compare Telegram Mini Apps | MiniBazaar',
+    description: 'Compare up to three Telegram Mini Apps or bots side by side on MiniBazaar: category, languages, security green check and last-checked date, user ratings, wallet connection and in-app purchases.',
+    h1: 'Compare Telegram Mini Apps on MiniBazaar',
+    paragraphs: [
+      'On the MiniBazaar compare page you can put up to three Telegram Mini Apps or bots side by side and compare their category, supported languages, security status and last-checked date, user rating and review count, wallet-connection needs, and in-app purchases.',
+      'Your selection is stored in the page URL; share the link and the same comparison opens. You can also add any app to the table from its own page with the Compare button.',
+      'Views and “Open in Telegram” clicks are measured by MiniBazaar itself and appear only once real data exists. Security status comes from MiniBazaar screening and is not a guarantee of safety; check each app’s screening result before paying or connecting a wallet.',
+    ],
+  },
   {
     path: '/en/submit',
     title: 'List Your Telegram Mini App & Bot for Free | MiniBazaar',

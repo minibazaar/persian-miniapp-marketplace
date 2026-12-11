@@ -87,6 +87,7 @@ export function Footer() {
         <div>
           <h3>{t('footer.quickAccess')}</h3>
           <Link to={lp('/search')}>{t('footer.discoverAll')}</Link>
+          <Link to={lp('/compare')}>{t('nav.compare')}</Link>
           <Link to={lp('/submit')}>{t('footer.submitNew')}</Link>
           <Link to={lp('/my-apps')}>{t('nav.myApps')}</Link>
           <Link to={lp('/promote')}>{t('footer.promote')}</Link>

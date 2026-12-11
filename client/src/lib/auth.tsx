@@ -15,11 +15,13 @@ import {
   loginWithTelegramInitData,
   logout as apiLogout,
   logoutAll as apiLogoutAll,
+  mergeServerRecent,
   mergeServerWishlist,
+  recordServerRecent,
   removeServerWishlist,
   updateProfile as apiUpdateProfile,
 } from './api';
-import { getWishlist, replaceWishlist, setWishlistSync } from './library';
+import { getRecent, getWishlist, replaceRecent, replaceWishlist, setRecentSync, setWishlistSync } from './library';
 import { getTelegramInitData } from './telegram';
 import type { AuthConfig, AuthUser } from '../types';
 
@@ -53,6 +55,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       replaceWishlist(slugs);
     } catch {
       mergedForRef.current = null;
+    }
+    // Recently-viewed merges the same way: the guest list (newest
+    // first) leads, account-only entries follow, capped at 12.
+    try {
+      const recent = await mergeServerRecent(getRecent());
+      replaceRecent(recent);
+    } catch {
+      /* local list stays authoritative until the next merge */
     }
   }, []);
 
@@ -113,6 +123,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user) {
       setWishlistSync(null);
+      setRecentSync(null);
       return;
     }
     setWishlistSync((slug, added) => {
@@ -121,7 +132,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         /* local list stays authoritative until the next merge */
       });
     });
-    return () => setWishlistSync(null);
+    setRecentSync((slug) => {
+      void recordServerRecent(slug).catch(() => {
+        /* local list stays authoritative until the next merge */
+      });
+    });
+    return () => {
+      setWishlistSync(null);
+      setRecentSync(null);
+    };
   }, [user]);
 
   const signOut = useCallback(async () => {

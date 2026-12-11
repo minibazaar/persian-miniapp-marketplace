@@ -6,7 +6,7 @@ import { ScamMiniWidget } from '../components/ScamMiniWidget';
 import { ErrorState, LoadingState } from '../components/States';
 import { WishlistButton } from '../components/WishlistButton';
 import { useI18n } from '../i18n';
-import { fetchApp, fetchDeveloper, fetchReviews, postReview, postReviewHelpful, recordAppClick, upvoteApp } from '../lib/api';
+import { fetchApp, fetchDeveloper, fetchReviews, fetchSimilar, postReview, postReviewHelpful, recordAppClick, upvoteApp } from '../lib/api';
 import { getPrerenderData } from '../lib/prerender';
 import { formatDateLocale, formatMonthlyUsersLocale, formatNumber, formatRatingLocale, languageLabelLocale } from '../lib/format';
 import { appSupportsLang, localizedDescription, localizedFeatures, localizedName, localizedShort } from '../lib/lang';
@@ -14,7 +14,7 @@ import { byTrustScore, securityStatus, trustTier, verificationDate } from '../li
 import { recordRecent } from '../lib/library';
 import { asksWalletConnect, resolveDataSafety, resolveDeveloper, resolvePricing, securitySteps } from '../lib/safety';
 import { getTelegramDisplayName, isTelegramMiniApp } from '../lib/telegram';
-import type { AppDetail as AppDetailType, AppReview, DeveloperAppSummary } from '../types';
+import type { AppDetail as AppDetailType, AppReview, DeveloperAppSummary, MarketplaceApp } from '../types';
 
 const HELPFUL_KEY = 'mb_helpful_voted';
 
@@ -163,20 +163,41 @@ export function AppDetailPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, [lightbox]);
 
-  // Similar apps: same category from the API. Recommendations are
-  // a trust surface, so the security gate leads (green tier above
-  // non-green), then shared tags, then the trust score.
+  // Similar apps (workstream 4): ranked server-side (security
+  // gate → same category → shared languages → trust score, paid
+  // placements excluded, cap 6). The detail payload's embedded
+  // list is the instant fallback; the dedicated endpoint re-ranks
+  // per UI language. Client-side language filtering still applies
+  // so discovery surfaces only show apps in the active locale.
+  const [serverSimilar, setServerSimilar] = useState<MarketplaceApp[] | null>(null);
+  useEffect(() => {
+    if (!app) return;
+    let cancelled = false;
+    fetchSimilar(app.slug, locale)
+      .then((apps) => {
+        if (!cancelled) setServerSimilar(apps);
+      })
+      .catch(() => {
+        if (!cancelled) setServerSimilar(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [app?.slug, locale]);
+
   const similarApps = useMemo(() => {
     if (!app) return [];
+    const pool = serverSimilar ?? app.similar;
     const ownTags = new Set(app.tags ?? []);
-    return [...app.similar]
+    return [...pool]
       .filter((similar) => similar.slug !== app.slug && appSupportsLang(similar, locale))
       .sort((a, b) => {
         const sharedA = (a.tags ?? []).filter((tag) => ownTags.has(tag)).length;
         const sharedB = (b.tags ?? []).filter((tag) => ownTags.has(tag)).length;
         return trustTier(a) - trustTier(b) || sharedB - sharedA || byTrustScore(locale)(a, b);
-      });
-  }, [app, locale]);
+      })
+      .slice(0, 6);
+  }, [app, locale, serverSimilar]);
 
   // "More by developer": the developer's other published apps.
   useEffect(() => {
@@ -497,6 +518,9 @@ export function AppDetailPage() {
             <Link className="button button-ghost" to={lp(`/check/${encodeURIComponent(app.slug)}`)}>
               {t('detail.viewCheck')}
             </Link>
+            <Link className="button button-ghost" to={lp(`/compare?apps=${encodeURIComponent(app.slug)}`)}>
+              {t('detail.compare')}
+            </Link>
             <Link className="button button-danger-ghost" to={lp(`/scam-check?report=${encodeURIComponent(app.username)}`)}>
               {t('detail.reportApp')}
             </Link>
@@ -810,6 +834,15 @@ export function AppDetailPage() {
               <span className="section-kicker">{t('detail.similarKicker')}</span>
               <h2>{t('detail.similarTitle')}</h2>
             </div>
+            <Link
+              to={lp(
+                `/compare?apps=${[app.slug, ...similarApps.slice(0, 2).map((similar) => similar.slug)]
+                  .map(encodeURIComponent)
+                  .join(',')}`,
+              )}
+            >
+              {t('detail.compareWithSimilar')}
+            </Link>
           </div>
           <div className="app-rail">
             {similarApps.map((similar) => <AppCard key={similar.id} app={similar} />)}

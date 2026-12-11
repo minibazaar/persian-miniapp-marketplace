@@ -937,6 +937,69 @@ export function createApp(
     }),
   );
 
+  // Account-synced recently-viewed apps (cap 12, newest first).
+  // Guests keep the same list in localStorage; on sign-in the
+  // client merges it via /merge. Recording validates the slug so
+  // the account list can only hold real catalog apps.
+  app.get(
+    '/api/auth/recent',
+    asyncHandler(async (req, res) => {
+      const user = await requireSessionUser(req, res);
+      if (!user) return;
+      res.json({ slugs: await auth.recentSlugs(user.id) });
+    }),
+  );
+
+  app.post(
+    '/api/auth/recent',
+    asyncHandler(async (req, res) => {
+      const user = await requireSessionUser(req, res);
+      if (!user) return;
+      const slug = cleanText((req.body as Record<string, unknown>)?.slug, 160);
+      if (!slug || (await store.appIdBySlug(slug)) === null) {
+        res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
+        return;
+      }
+      res.json({ slugs: await auth.recordRecent(user.id, slug) });
+    }),
+  );
+
+  app.post(
+    '/api/auth/recent/merge',
+    asyncHandler(async (req, res) => {
+      const user = await requireSessionUser(req, res);
+      if (!user) return;
+      const raw = Array.isArray((req.body as Record<string, unknown>)?.slugs)
+        ? ((req.body as Record<string, unknown>).slugs as unknown[]).filter(
+            (item): item is string => typeof item === 'string',
+          )
+        : [];
+      const known: string[] = [];
+      for (const slug of raw.slice(0, 24)) {
+        if ((await store.appIdBySlug(slug)) !== null && !known.includes(slug)) known.push(slug);
+      }
+      res.json({ slugs: await auth.mergeRecent(user.id, known) });
+    }),
+  );
+
+  app.delete(
+    '/api/auth/recent/:slug',
+    asyncHandler(async (req, res) => {
+      const user = await requireSessionUser(req, res);
+      if (!user) return;
+      res.json({ slugs: await auth.removeRecent(user.id, routeParam(req.params.slug)) });
+    }),
+  );
+
+  app.delete(
+    '/api/auth/recent',
+    asyncHandler(async (req, res) => {
+      const user = await requireSessionUser(req, res);
+      if (!user) return;
+      res.json({ slugs: await auth.clearRecent(user.id) });
+    }),
+  );
+
   app.get(
     '/api/apps',
     asyncHandler(async (req, res) => {
@@ -980,6 +1043,72 @@ export function createApp(
         return;
       }
       res.json({ app: appDetail });
+    }),
+  );
+
+  function parseLocale(value: unknown): 'fa' | 'ar' | 'en' {
+    return value === 'ar' || value === 'en' ? value : 'fa';
+  }
+
+  function parseSlugList(value: unknown, max: number): string[] {
+    if (typeof value !== 'string') return [];
+    const slugs: string[] = [];
+    for (const part of value.split(',')) {
+      const slug = part.trim().slice(0, 160);
+      if (slug && !slugs.includes(slug)) slugs.push(slug);
+      if (slugs.length >= max) break;
+    }
+    return slugs;
+  }
+
+  // Similar apps for one listing (recommend.ts ranking, per-locale).
+  app.get(
+    '/api/apps/:slug/similar',
+    asyncHandler(async (req, res) => {
+      const apps = await store.similarAppsBySlug(
+        routeParam(req.params.slug),
+        parseLocale(req.query.locale),
+      );
+      if (!apps) {
+        res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
+        return;
+      }
+      res.json({ apps });
+    }),
+  );
+
+  // Side-by-side comparison data for up to 3 apps (?apps=a,b,c).
+  app.get(
+    '/api/compare',
+    asyncHandler(async (req, res) => {
+      const slugs = parseSlugList(req.query.apps, 3);
+      if (slugs.length === 0) {
+        res.status(400).json({ error: 'no_apps', messageFa: 'دست‌کم یک اپ برای مقایسه انتخاب کنید.' });
+        return;
+      }
+      res.json(await store.compareApps(slugs));
+    }),
+  );
+
+  // "For you" recommendations. Signed-in callers get their account
+  // wishlist + recent history; guests may pass ?fav=a,b&recent=c,d
+  // from localStorage. With no usable history the response is the
+  // trust-weighted popular order with personalized=false.
+  app.get(
+    '/api/recommendations',
+    asyncHandler(async (req, res) => {
+      const user = await sessionUser(req);
+      const favoriteSlugs = user
+        ? await auth.wishlistSlugs(user.id)
+        : parseSlugList(req.query.fav, 24);
+      const recentSlugs = user
+        ? await auth.recentSlugs(user.id)
+        : parseSlugList(req.query.recent, 12);
+      const result = await store.forYouApps(
+        { favoriteSlugs, recentSlugs },
+        parseLocale(req.query.locale),
+      );
+      res.json(result);
     }),
   );
 

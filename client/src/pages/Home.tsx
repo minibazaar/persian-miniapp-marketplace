@@ -1,15 +1,16 @@
 import { Suspense, lazy, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { AppCard } from '../components/AppCard';
 import { HeroScamCheck } from '../components/HeroScamCheck';
 import { LazyMount } from '../components/LazyMount';
 import { Logo } from '../components/Logo';
 import { ErrorState, LoadingState } from '../components/States';
 import { useI18n } from '../i18n';
-import { fetchApps, fetchCategories, fetchScamStats, fetchStats } from '../lib/api';
+import { clearServerRecent, fetchApps, fetchCategories, fetchScamStats, fetchStats } from '../lib/api';
 import { isPaidPlacement } from '../lib/catalog';
 import { formatCompactUsersLocale, formatMonthlyUsersLocale, formatNumber } from '../lib/format';
 import { filterAppsByLang, localizedName, localizedShort } from '../lib/lang';
-import { useRecent, useWishlist } from '../lib/library';
+import { clearRecent, useRecent, useWishlist } from '../lib/library';
 import { getPrerenderData } from '../lib/prerender';
 import type { CategorySummary, MarketplaceApp, MarketplaceStats, ScamStats } from '../types';
 
@@ -318,6 +319,32 @@ export function HomePage() {
 
         {!loading && !error && (
           <>
+            {recentApps.length > 0 && (
+              <section className="section-block recent-strip" aria-labelledby="recent-title">
+                <div className="section-heading">
+                  <div>
+                    <span className="section-kicker">{t('home.recentKicker')}</span>
+                    <h2 id="recent-title">{t('home.recentTitle')}</h2>
+                  </div>
+                  <button
+                    type="button"
+                    className="recent-clear"
+                    onClick={() => {
+                      clearRecent();
+                      void clearServerRecent().catch(() => undefined);
+                    }}
+                  >
+                    {t('home.recentClear')}
+                  </button>
+                </div>
+                <div className="app-rail">
+                  {recentApps.map((app) => (
+                    <AppCard key={app.id} app={app} />
+                  ))}
+                </div>
+              </section>
+            )}
+
             <section className="section-block" aria-labelledby="categories-title">
               <div className="section-heading">
                 <div>

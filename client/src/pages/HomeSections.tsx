@@ -1,10 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AppCard } from '../components/AppCard';
 import { AppRow } from '../components/AppRow';
 import { ScamMiniWidget } from '../components/ScamMiniWidget';
 import { useI18n } from '../i18n';
+import { fetchRecommendations } from '../lib/api';
 import { byTrustScore, isPaidPlacement } from '../lib/catalog';
+import { appSupportsLang } from '../lib/lang';
+import { rankForYouLocal } from '../lib/recommend';
 import { formatNumber } from '../lib/format';
 import seoFaq from '../lib/seo-faq.json';
 import type { CategorySummary, MarketplaceApp, ScamStats } from '../types';
@@ -81,6 +84,44 @@ export function HomeSections({ apps, categories, scamStats, recentApps, wishlist
     [greenChecked],
   );
   const topCategories = useMemo(() => [...categories].sort((a, b) => b.count - a.count).slice(0, 3), [categories]);
+
+  // "For you" (workstream 4): ranked server-side from the user's
+  // favorites + recently-viewed history (account history when
+  // signed in, localStorage slugs for guests), with an identical
+  // local ranking as fallback while the API wakes. Rendered only
+  // when truly personalized — otherwise the existing popular
+  // charts below keep their honest labeling.
+  const [forYou, setForYou] = useState<MarketplaceApp[]>([]);
+  const historyKey = `${wishlistApps.map((app) => app.slug).join(',')}|${recentApps.map((app) => app.slug).join(',')}`;
+  useEffect(() => {
+    if (wishlistApps.length === 0 && recentApps.length === 0) {
+      setForYou([]);
+      return;
+    }
+    let cancelled = false;
+    const history = {
+      favorites: wishlistApps.map((app) => app.slug),
+      recent: recentApps.map((app) => app.slug),
+    };
+    fetchRecommendations(locale, history)
+      .then((result) => {
+        if (cancelled) return;
+        setForYou(
+          result.personalized
+            ? result.apps.filter((app) => appSupportsLang(app, locale)).slice(0, 8)
+            : [],
+        );
+      })
+      .catch(() => {
+        if (cancelled) return;
+        const local = rankForYouLocal(apps, history, locale);
+        setForYou(local.personalized ? local.apps : []);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [historyKey, locale]);
   const latest = useMemo(
     () => [...apps].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id).slice(0, 6),
     [apps],
@@ -88,6 +129,23 @@ export function HomeSections({ apps, categories, scamStats, recentApps, wishlist
 
   return (
     <div className="home-sections">
+            {forYou.length > 0 && (
+              <section className="section-block" aria-labelledby="for-you-title">
+                <div className="section-heading">
+                  <div>
+                    <span className="section-kicker">{t('home.forYouKicker')}</span>
+                    <h2 id="for-you-title">{t('home.forYouTitle')}</h2>
+                  </div>
+                </div>
+                <p>{t('home.forYouText')}</p>
+                <div className="app-rail">
+                  {forYou.map((app) => (
+                    <AppCard key={app.id} app={app} />
+                  ))}
+                </div>
+              </section>
+            )}
+
             <section className="section-block" aria-labelledby="charts-title">
               <div className="section-heading">
                 <div>
@@ -255,22 +313,6 @@ export function HomeSections({ apps, categories, scamStats, recentApps, wishlist
                 </p>
               </div>
             </section>
-
-            {recentApps.length > 0 && (
-              <section className="section-block" aria-labelledby="recent-title">
-                <div className="section-heading">
-                  <div>
-                    <span className="section-kicker">{t('home.recentKicker')}</span>
-                    <h2 id="recent-title">{t('home.recentTitle')}</h2>
-                  </div>
-                </div>
-                <div className="app-rail">
-                  {recentApps.map((app) => (
-                    <AppCard key={app.id} app={app} />
-                  ))}
-                </div>
-              </section>
-            )}
 
             {wishlistApps.length > 0 && (
               <section className="section-block" aria-labelledby="wishlist-rail-title">

@@ -51,6 +51,8 @@ export interface ProviderIdentity {
 }
 
 const SESSION_DAYS = 30;
+/** Recently-viewed cap per account (mirrors the client's RECENT_MAX). */
+export const RECENT_MAX = 12;
 const MAGIC_LINK_MINUTES = 15;
 
 function nowIso(): string {
@@ -497,6 +499,21 @@ export class AuthStore {
         );
       }
       await tx.run('DELETE FROM user_wishlist WHERE user_id = ?', [otherId]);
+      const recent = await tx.query(
+        'SELECT app_slug, viewed_at FROM user_recent_views WHERE user_id = ? ORDER BY viewed_at DESC',
+        [otherId],
+      );
+      for (const item of recent) {
+        await tx.run('DELETE FROM user_recent_views WHERE user_id = ? AND app_slug = ?', [
+          userId,
+          text(item.app_slug),
+        ]);
+        await tx.run(
+          'INSERT INTO user_recent_views (user_id, app_slug, viewed_at) VALUES (?, ?, ?)',
+          [userId, text(item.app_slug), text(item.viewed_at)],
+        );
+      }
+      await tx.run('DELETE FROM user_recent_views WHERE user_id = ?', [otherId]);
       await tx.run('DELETE FROM sessions WHERE user_id = ?', [otherId]);
       // Free the unique provider ids before attaching them to `me`.
       await tx.run(
@@ -714,6 +731,86 @@ export class AuthStore {
       );
     }
     return this.wishlistSlugs(userId);
+  }
+
+  // --- Recently viewed (account-synced; guests use localStorage) ----------
+
+  async recentSlugs(userId: number): Promise<string[]> {
+    const rows = await this.db.query(
+      'SELECT app_slug FROM user_recent_views WHERE user_id = ? ORDER BY viewed_at DESC',
+      [userId],
+    );
+    return rows.map((row) => text(row.app_slug)).filter(Boolean).slice(0, RECENT_MAX);
+  }
+
+  /** Records a view: newest first, de-duplicated, capped at RECENT_MAX. */
+  async recordRecent(userId: number, slug: string): Promise<string[]> {
+    const clean = slug.slice(0, 160);
+    await this.db.run('DELETE FROM user_recent_views WHERE user_id = ? AND app_slug = ?', [
+      userId,
+      clean,
+    ]);
+    await this.db.run(
+      'INSERT INTO user_recent_views (user_id, app_slug, viewed_at) VALUES (?, ?, ?)',
+      [userId, clean, nowIso()],
+    );
+    await this.pruneRecent(userId);
+    return this.recentSlugs(userId);
+  }
+
+  /**
+   * Merges a guest (localStorage) list into the account list. The
+   * client list is newest-first; its entries are stamped just
+   * before now in order, so they lead, and server-only entries
+   * follow in their stored order. Result is capped at RECENT_MAX.
+   */
+  async mergeRecent(userId: number, slugs: string[]): Promise<string[]> {
+    const now = Date.now();
+    const seen = new Set<string>();
+    let offset = 0;
+    for (const raw of slugs.slice(0, RECENT_MAX)) {
+      if (typeof raw !== 'string' || !raw) continue;
+      const slug = raw.slice(0, 160);
+      if (seen.has(slug)) continue;
+      seen.add(slug);
+      await this.db.run('DELETE FROM user_recent_views WHERE user_id = ? AND app_slug = ?', [
+        userId,
+        slug,
+      ]);
+      await this.db.run(
+        'INSERT INTO user_recent_views (user_id, app_slug, viewed_at) VALUES (?, ?, ?)',
+        [userId, slug, new Date(now - offset).toISOString()],
+      );
+      offset += 1;
+    }
+    await this.pruneRecent(userId);
+    return this.recentSlugs(userId);
+  }
+
+  async removeRecent(userId: number, slug: string): Promise<string[]> {
+    await this.db.run('DELETE FROM user_recent_views WHERE user_id = ? AND app_slug = ?', [
+      userId,
+      slug,
+    ]);
+    return this.recentSlugs(userId);
+  }
+
+  async clearRecent(userId: number): Promise<string[]> {
+    await this.db.run('DELETE FROM user_recent_views WHERE user_id = ?', [userId]);
+    return [];
+  }
+
+  private async pruneRecent(userId: number): Promise<void> {
+    const rows = await this.db.query(
+      'SELECT app_slug FROM user_recent_views WHERE user_id = ? ORDER BY viewed_at DESC',
+      [userId],
+    );
+    for (const row of rows.slice(RECENT_MAX)) {
+      await this.db.run('DELETE FROM user_recent_views WHERE user_id = ? AND app_slug = ?', [
+        userId,
+        text(row.app_slug),
+      ]);
+    }
   }
 
   /** Submissions/reviews/owned apps tied to this account (by Telegram id or email contact). */

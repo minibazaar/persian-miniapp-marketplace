@@ -220,7 +220,19 @@ export const SQLITE_SCHEMA = `
     app_slug TEXT NOT NULL,
     created_at TEXT NOT NULL,
     PRIMARY KEY (user_id, app_slug)
-  );  -- Privacy-light event tracking (see store.ts recordAppView/
+  );
+
+  -- Account-synced recently-viewed apps (workstream 3): newest
+  -- first, capped at 12 per user by the auth store. Guests keep
+  -- their list in localStorage only.
+  CREATE TABLE IF NOT EXISTS user_recent_views (
+    user_id INTEGER NOT NULL,
+    app_slug TEXT NOT NULL,
+    viewed_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, app_slug)
+  );
+
+  -- Privacy-light event tracking (see store.ts recordAppView/
   -- recordAppClick): visitor_hash is an HMAC of IP+User-Agent keyed
   -- by a server secret — raw IPs are never stored. user_id is set
   -- only when the request carried a valid session token.
@@ -242,6 +254,7 @@ export const SQLITE_SCHEMA = `
 
   CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
   CREATE INDEX IF NOT EXISTS idx_user_wishlist_user ON user_wishlist(user_id, created_at);
+  CREATE INDEX IF NOT EXISTS idx_user_recent_user ON user_recent_views(user_id, viewed_at);
 
   CREATE INDEX IF NOT EXISTS idx_apps_category ON apps(category);
   CREATE INDEX IF NOT EXISTS idx_apps_username ON apps(username);
@@ -475,6 +488,17 @@ export const PG_SCHEMA = `
     created_at TEXT NOT NULL,
     PRIMARY KEY (user_id, app_slug)
   );
+
+  -- Account-synced recently-viewed apps (workstream 3): newest
+  -- first, capped at 12 per user by the auth store. Guests keep
+  -- their list in localStorage only.
+  CREATE TABLE IF NOT EXISTS user_recent_views (
+    user_id INTEGER NOT NULL,
+    app_slug TEXT NOT NULL,
+    viewed_at TEXT NOT NULL,
+    PRIMARY KEY (user_id, app_slug)
+  );
+
   -- Privacy-light event tracking (see store.ts recordAppView/
   -- recordAppClick): visitor_hash is an HMAC of IP+User-Agent keyed
   -- by a server secret — raw IPs are never stored. user_id is set
@@ -497,6 +521,7 @@ export const PG_SCHEMA = `
 
   CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
   CREATE INDEX IF NOT EXISTS idx_user_wishlist_user ON user_wishlist(user_id, created_at);
+  CREATE INDEX IF NOT EXISTS idx_user_recent_user ON user_recent_views(user_id, viewed_at);
 
   CREATE INDEX IF NOT EXISTS idx_apps_category ON apps(category);
   CREATE INDEX IF NOT EXISTS idx_apps_username ON apps(username);

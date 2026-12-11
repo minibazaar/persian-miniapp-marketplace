@@ -84,12 +84,38 @@ export function setWishlistSync(sync: WishlistSync | null): void {
   wishlistSync = sync;
 }
 
+type RecentSync = (slug: string) => void;
+let recentSync: RecentSync | null = null;
+
+/** Auth layer registers a server sync hook while signed in. */
+export function setRecentSync(sync: RecentSync | null): void {
+  recentSync = sync;
+}
+
 /** Record an app view: newest first, de-duplicated, capped at RECENT_MAX. */
 export function recordRecent(slug: string): void {
   const next = [slug, ...getRecent().filter((s) => s !== slug)].slice(0, RECENT_MAX);
   recentCache = next;
   writeList(RECENT_KEY, next);
   emit();
+  recentSync?.(slug);
+}
+
+/** Replace the local recent list (used after server sync/merge). */
+export function replaceRecent(slugs: string[]): void {
+  recentCache = [...slugs].slice(0, RECENT_MAX);
+  writeList(RECENT_KEY, recentCache);
+  emit();
+}
+
+/** Remove one app from the recent list (local; caller syncs server). */
+export function removeRecent(slug: string): void {
+  replaceRecent(getRecent().filter((s) => s !== slug));
+}
+
+/** Clear the recent list (local; caller syncs server). */
+export function clearRecent(): void {
+  replaceRecent([]);
 }
 
 /** Wishlist slugs, re-rendering subscribers on every toggle. */

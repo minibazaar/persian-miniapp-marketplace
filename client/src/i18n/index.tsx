@@ -66,7 +66,7 @@ function loadFaRest(onReady: () => void): void {
 }
 
 /** Routes whose strings live in fa-rest (submit/pricing/guides…). */
-const FA_REST_ROUTE = /^\/(ar\/|en\/)?(submit|my-apps|rules|promote|pricing|admin|about|audit|guides|persian-mini-apps)(\/|$)/;
+const FA_REST_ROUTE = /^\/(ar\/|en\/)?(submit|my-apps|rules|promote|pricing|admin|about|audit|guides|persian-mini-apps|compare|account|settings)(\/|$)/;
 
 const dictLoaders: Record<Exclude<Locale, 'fa'>, () => Promise<Record<MessageKey, string>>> = {
   ar: () => import('./ar').then((m) => m.ar),

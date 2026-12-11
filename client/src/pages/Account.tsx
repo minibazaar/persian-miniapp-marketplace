@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { AppCard } from '../components/AppCard';
 import { ProviderButtons } from '../components/ProviderButtons';
 import { useI18n, type Locale } from '../i18n';
 import { Avatar, useAuth, useNoIndex } from '../lib/auth';
-import { fetchMyActivity } from '../lib/api';
-import type { MyActivity } from '../types';
+import { clearServerRecent, fetchApps, fetchMyActivity } from '../lib/api';
+import { clearRecent, useRecent } from '../lib/library';
+import type { MarketplaceApp, MyActivity } from '../types';
 
 function textOf(row: Record<string, unknown>, key: string): string {
   const value = row[key];
@@ -17,6 +19,9 @@ export function AccountPage() {
   const { user, loading, signOut, saveProfile } = useAuth();
   const navigate = useNavigate();
   const [activity, setActivity] = useState<MyActivity | null>(null);
+  const recentSlugs = useRecent();
+  const [catalog, setCatalog] = useState<MarketplaceApp[]>([]);
+  const [recentNotice, setRecentNotice] = useState('');
   const [showLink, setShowLink] = useState(false);
   useNoIndex();
 
@@ -39,7 +44,30 @@ export function AccountPage() {
     };
   }, [user]);
 
+  useEffect(() => {
+    let cancelled = false;
+    fetchApps({ sort: 'top' })
+      .then((apps) => {
+        if (!cancelled) setCatalog(apps);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   if (!user) return null;
+
+  const recentApps = recentSlugs
+    .map((slug) => catalog.find((app) => app.slug === slug))
+    .filter((app): app is MarketplaceApp => app !== undefined);
+
+  const handleClearRecent = () => {
+    clearRecent();
+    void clearServerRecent()
+      .then(() => setRecentNotice(t('account.recentCleared')))
+      .catch(() => setRecentNotice(t('account.recentCleared')));
+  };
 
   const displayName = user.displayName || user.username || user.email || t('nav.account');
   const methods: Array<{ key: string; label: string; linked: boolean }> = [
@@ -116,6 +144,24 @@ export function AccountPage() {
           <Link className="button button-secondary" to={lp('/settings')}>{t('nav.settings')}</Link>
         </div>
       </section>
+
+      {recentApps.length > 0 ? (
+        <section className="account-section">
+          <h2>{t('account.recentTitle')}</h2>
+          <p>{t('account.recentText')}</p>
+          <div className="app-rail">
+            {recentApps.map((app) => (
+              <AppCard key={app.id} app={app} />
+            ))}
+          </div>
+          <button type="button" className="button button-secondary" onClick={handleClearRecent}>
+            {t('account.recentClear')}
+          </button>
+        </section>
+      ) : null}
+      {recentNotice ? (
+        <p className="notice success" role="status">✓ {recentNotice}</p>
+      ) : null}
 
       {activity ? (
         <section className="account-section">

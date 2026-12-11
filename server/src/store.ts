@@ -19,10 +19,16 @@ import {
 import { computeDataSafety, developerSlugFor, GENERIC_DEVELOPER_NAMES } from './data-safety.js';
 import { computeSecurityBadge } from './green-check.js';
 import {
-  compareByTrust,
   deriveSecurityStatus,
+  type TrustLocale,
   type TrustScoreInput,
 } from './trust.js';
+import {
+  rankForYou,
+  rankSimilar,
+  type ForYouHistory,
+  type RecommendableApp,
+} from './recommend.js';
 import { DEMO_SCAM_USERNAMES, scoreScamRisk } from './scam-risk.js';
 import type {
   AdminKpis,
@@ -286,6 +292,25 @@ function trustInputFromApp(app: AppRow): TrustScoreInput & { slug: string } {
     },
     updatedAt: app.updatedAt,
     securityCheckedAt: app.securityCheckedAt,
+  };
+}
+
+/** True while an app occupies a paid placement window (mirrors the client rule). */
+function isPaidPlacement(app: AppRow, now: number = Date.now()): boolean {
+  const active = (until: string | null) => !!until && Date.parse(until) > now;
+  return active(app.heroUntil) || active(app.categoryTopUntil) || (app.featured && active(app.featuredUntil));
+}
+
+/** Recommendation view of an app payload (see recommend.ts). */
+function recommendable(app: AppRow): RecommendableApp & { app: AppRow } {
+  return {
+    app,
+    slug: app.slug,
+    category: app.category,
+    languages: app.languages,
+    greenCheck: app.security.greenCheck,
+    paidPlacement: isPaidPlacement(app),
+    trust: trustInputFromApp(app),
   };
 }
 
@@ -814,16 +839,60 @@ export class MiniBazaarStore {
     const row = await this.appRowBySlug(slug);
     if (!row) return null;
     const app = rowToApp(row, await this.securityContext());
-    // Recommendations are a trust surface: order by the gated trust
-    // ranking (green tier first, then extended score), never by
-    // paid slots. fa is the catalog's baseline locale server-side;
-    // the client re-ranks per UI language with the same weights.
-    const similar = (await this.listApps({ category: app.category, sort: 'top' }))
-      .filter((candidate) => candidate.slug !== app.slug)
-      .sort((a, b) => compareByTrust(trustInputFromApp(a), trustInputFromApp(b), 'fa'))
-      .slice(0, 4);
+    // Similar apps (recommend.ts): security gate first, then same
+    // category, shared languages, trust order; paid placements are
+    // excluded so they never surface as organic recommendations.
+    // fa is the baseline locale here; GET /similar re-ranks per
+    // UI language.
+    const similar = await this.similarApps(app, 'fa');
     const counts = await this.appEventCounts(app.id);
     return { ...app, similar, viewCount: counts.views, clickCount: counts.clicks };
+  }
+
+  /** Similar apps for a payload already in hand (cap 6, paid excluded). */
+  async similarApps(source: AppRow, locale: TrustLocale): Promise<AppRow[]> {
+    const catalog = (await this.listApps({ sort: 'top' })).map(recommendable);
+    return rankSimilar(recommendable(source), catalog, locale).map((entry) => entry.app);
+  }
+
+  /** Similar apps by slug for the dedicated endpoint; null when unknown. */
+  async similarAppsBySlug(slug: string, locale: TrustLocale): Promise<AppRow[] | null> {
+    const row = await this.appRowBySlug(slug);
+    if (!row) return null;
+    return this.similarApps(rowToApp(row, await this.securityContext()), locale);
+  }
+
+  /**
+   * "For you" recommendations (recommend.ts). `personalized` is
+   * false when no history slug resolves — the client then keeps
+   * its popular labeling instead of claiming personalization.
+   */
+  async forYouApps(
+    history: ForYouHistory,
+    locale: TrustLocale,
+  ): Promise<{ apps: AppRow[]; personalized: boolean }> {
+    const catalog = (await this.listApps({ sort: 'top' })).map(recommendable);
+    const result = rankForYou(catalog, history, locale);
+    return { apps: result.apps.map((entry) => entry.app), personalized: result.personalized };
+  }
+
+  /**
+   * Compare payload: up to 3 apps in the requested order, each with
+   * real view/click counts. Unknown slugs are reported in
+   * `missing` instead of failing the whole comparison.
+   */
+  async compareApps(slugs: string[]): Promise<{ apps: AppDetail[]; missing: string[] }> {
+    const apps: AppDetail[] = [];
+    const missing: string[] = [];
+    for (const slug of slugs.slice(0, 3)) {
+      const detail = await this.getApp(slug);
+      if (!detail) {
+        missing.push(slug);
+        continue;
+      }
+      apps.push({ ...detail, similar: [] });
+    }
+    return { apps, missing };
   }
 
   // -------------------------------------------------------------------
