@@ -3491,6 +3491,19 @@ export function createApp(
     next();
   };
 
+  // Sentry verification: sends one test event through the live DSN so
+  // the project leaves "waiting for first error". Admin-guarded.
+  app.post(
+    '/api/admin/sentry-test',
+    adminGuard,
+    asyncHandler(async (_req, res) => {
+      captureError(new Error('MiniBazaar Sentry verification test event'), {
+        source: 'admin-sentry-test',
+      });
+      res.json({ ok: true, sent: Boolean(config.sentryDsn) });
+    }),
+  );
+
   app.get(
     '/api/admin/submissions',
     adminGuard,
