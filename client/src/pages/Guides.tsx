@@ -5,10 +5,12 @@ import { ErrorState, LoadingState } from '../components/States';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/fa';
 import { fetchApps, fetchCategories } from '../lib/api';
-import { appSupportsLang, filterAppsByLang } from '../lib/lang';
+import { byTrustScore } from '../lib/catalog';
+import { formatNumber } from '../lib/format';
+import { appSupportsLang, filterAppsByLang, localizedShort } from '../lib/lang';
 import type { CategorySummary, MarketplaceApp } from '../types';
 
-type GuideSlug = 'whatis' | 'build' | 'stars' | 'safe' | 'best' | 'games' | 'adminbots' | 'utility';
+type GuideSlug = 'whatis' | 'build' | 'stars' | 'safe' | 'best' | 'games' | 'adminbots' | 'utility' | 'finance' | 'ai';
 
 interface GuideSection {
   h: string;
@@ -173,7 +175,37 @@ const UTILITY_DEF: GuideDef = {
   ],
 };
 
-const ALL_GUIDES: GuideDef[] = [...GUIDE_DEFS, BEST_DEF, GAMES_DEF, ADMINBOTS_DEF, UTILITY_DEF];
+const FINANCE_DEF: GuideDef = {
+  slug: 'finance',
+  path: '/guides/best-telegram-finance-apps',
+  sections: [],
+  faqCount: 5,
+  ctaTo: '/category/finance',
+  ctaKey: 'guides.finance.ctaButton',
+  nextLinks: [
+    { to: '/guides/best-ai-telegram-mini-apps', labelKey: 'guides.ai.short' },
+    { to: '/guides/stars-payments', labelKey: 'guides.stars.short' },
+    { to: '/guides/stay-safe', labelKey: 'guides.safe.short' },
+    { to: '/scam-check', labelKey: 'nav.scamCheck' },
+  ],
+};
+
+const AI_DEF: GuideDef = {
+  slug: 'ai',
+  path: '/guides/best-ai-telegram-mini-apps',
+  sections: [],
+  faqCount: 5,
+  ctaTo: '/category/ai',
+  ctaKey: 'guides.ai.ctaButton',
+  nextLinks: [
+    { to: '/guides/best-telegram-finance-apps', labelKey: 'guides.finance.short' },
+    { to: '/guides/best-telegram-utility-bots', labelKey: 'guides.utility.short' },
+    { to: '/guides/best-mini-apps', labelKey: 'guides.best.short' },
+    { to: '/scam-check', labelKey: 'nav.scamCheck' },
+  ],
+};
+
+const ALL_GUIDES: GuideDef[] = [...GUIDE_DEFS, BEST_DEF, GAMES_DEF, ADMINBOTS_DEF, UTILITY_DEF, FINANCE_DEF, AI_DEF];
 
 function gk(slug: GuideSlug, suffix: string): MessageKey {
   return `guides.${slug}.${suffix}` as MessageKey;
@@ -686,6 +718,246 @@ export function AdminBotsGuidePage() {
 
 export function UtilityGuidePage() {
   return <CategoryGuidePage def={UTILITY_DEF} categorySlugs={['tools', 'assistants']} />;
+}
+
+/* Finance + AI guides (pass 2): live catalog picks in trust order
+ * (green-check tier first, then the catalog trust score), each app
+ * with a one-liner excerpted from its own listing. The AI guide
+ * qualifies apps by an explicit, stated rule and never pads the
+ * list; its count line reports the real qualifying total. */
+
+function useCatalog() {
+  const { errorMessage } = useI18n();
+  const [apps, setApps] = useState<MarketplaceApp[]>([]);
+  const [categories, setCategories] = useState<CategorySummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError('');
+    Promise.all([fetchApps({ sort: 'top' }), fetchCategories(false)])
+      .then(([appRows, categoryRows]) => {
+        if (cancelled) return;
+        setApps(appRows);
+        setCategories(categoryRows);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(errorMessage(err, 'home.loadError'));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reloadKey]);
+
+  return { apps, categories, loading, error, retry: () => setReloadKey((key) => key + 1) };
+}
+
+/** One-liner from the app's own listing: first description sentence
+ * in the UI language, falling back to the localized short text. */
+function guideOneLiner(app: MarketplaceApp, locale: 'fa' | 'ar' | 'en'): string {
+  const description =
+    locale === 'en'
+      ? app.descriptionEn
+      : locale === 'ar'
+        ? app.descriptionAr || app.descriptionFa
+        : app.descriptionFa;
+  const text = (description || '').trim();
+  if (text) {
+    const first = text.split(/(?<=[.!?؟۔])\s/)[0].trim();
+    return first.length > 200 ? `${first.slice(0, 197)}…` : first;
+  }
+  return localizedShort(app, locale);
+}
+
+function GuideAppList({ def, listed }: { def: GuideDef; listed: MarketplaceApp[] }) {
+  const { t, lp, locale } = useI18n();
+  return (
+    <section className="section-block" aria-labelledby={`${def.slug}-list-title`}>
+      <div className="section-heading">
+        <div>
+          <span className="section-kicker">{t(gk(def.slug, 'kicker'))}</span>
+          <h2 id={`${def.slug}-list-title`}>{t(gk(def.slug, 'listTitle'))}</h2>
+        </div>
+      </div>
+      <p>{t(gk(def.slug, 'countLine'), { count: formatNumber(locale, listed.length) })}</p>
+      {def.slug === 'ai' && <p>{t('guides.ai.langNote')}</p>}
+      {listed.length === 0 ? (
+        <p>{t(gk(def.slug, 'emptyText'))}</p>
+      ) : (
+        <div className="app-grid">
+          {listed.slice(0, 12).map((app) => (
+            <div className="guide-rank-wrap" key={app.id}>
+              {isPaid(app) && <span className="paid-chip">{t('guides.common.paidLabel')}</span>}
+              <AppCard app={app} featured={isPaid(app)} />
+              <p className="guide-app-oneliner">{guideOneLiner(app, locale)}</p>
+            </div>
+          ))}
+        </div>
+      )}
+      <p>
+        <Link to={lp(def.ctaTo)}>{t(gk(def.slug, 'ctaButton'))}</Link>
+      </p>
+    </section>
+  );
+}
+
+function TrustGuideShell({
+  def,
+  listed,
+  loading,
+  error,
+  retry,
+  extra,
+}: {
+  def: GuideDef;
+  listed: MarketplaceApp[];
+  loading: boolean;
+  error: string;
+  retry: () => void;
+  extra: React.ReactNode;
+}) {
+  const { t } = useI18n();
+  usePageMeta(gk(def.slug, 'metaTitle'), gk(def.slug, 'metaDesc'));
+  return (
+    <main className="container page-main guide-page">
+      <GuideBreadcrumb currentKey={gk(def.slug, 'short')} />
+      <div className="page-heading narrow">
+        <span className="section-kicker">{t(gk(def.slug, 'kicker'))}</span>
+        <h1>{t(gk(def.slug, 'title'))}</h1>
+        <p>{t(gk(def.slug, 'subtitle'))}</p>
+      </div>
+
+      <article className="guide-article">
+        <p>{t(gk(def.slug, 'intro1'))}</p>
+        <p>{t(gk(def.slug, 'intro2'))}</p>
+        <section className="guide-section" aria-labelledby={`${def.slug}-method-title`}>
+          <h2 id={`${def.slug}-method-title`}>{t(gk(def.slug, 'methodTitle'))}</h2>
+          <p>{t(gk(def.slug, 'methodP'))}</p>
+        </section>
+      </article>
+
+      {loading && <LoadingState message={t('home.loading')} />}
+      {!loading && error && <ErrorState message={error} onRetry={retry} />}
+      {!loading && !error && <GuideAppList def={def} listed={listed} />}
+
+      <article className="guide-article">
+        {extra}
+        <section className="guide-section" aria-labelledby={`${def.slug}-picks-title`}>
+          <h2 id={`${def.slug}-picks-title`}>{t(gk(def.slug, 'picksTitle'))}</h2>
+          <p>{t(gk(def.slug, 'picksP1'))}</p>
+          <p>{t(gk(def.slug, 'picksP2'))}</p>
+        </section>
+        <section className="guide-section" aria-labelledby={`${def.slug}-choose-title`}>
+          <h2 id={`${def.slug}-choose-title`}>{t(gk(def.slug, 'chooseTitle'))}</h2>
+          <p>{t(gk(def.slug, 'chooseP'))}</p>
+        </section>
+      </article>
+
+      <GuideFaq slug={def.slug} count={def.faqCount} />
+      <RelatedGuides current={def.slug} />
+      <GuideCta def={def} />
+    </main>
+  );
+}
+
+export function FinanceGuidePage() {
+  const { t, locale } = useI18n();
+  const { apps, categories, loading, error, retry } = useCatalog();
+
+  const listed = useMemo(() => {
+    const names = categories
+      .filter((category) => category.slug === 'finance' || category.slug === 'web3-defi')
+      .map((category) => category.name);
+    return filterAppsByLang(apps, locale)
+      .filter((app) => names.includes(app.category))
+      .sort(byTrustScore(locale));
+  }, [apps, categories, locale]);
+
+  return (
+    <TrustGuideShell
+      def={FINANCE_DEF}
+      listed={listed}
+      loading={loading}
+      error={error}
+      retry={retry}
+      extra={
+        <section className="guide-section" aria-labelledby="finance-safety-title">
+          <h2 id="finance-safety-title">{t('guides.finance.safetyTitle')}</h2>
+          <p>{t('guides.finance.safetyP')}</p>
+          <ol className="guide-list">
+            <li>{t('guides.finance.safetyL1')}</li>
+            <li>{t('guides.finance.safetyL2')}</li>
+            <li>{t('guides.finance.safetyL3')}</li>
+          </ol>
+        </section>
+      }
+    />
+  );
+}
+
+/* An app qualifies for the AI guide only when its own listing
+ * genuinely indicates AI (or it sits in the AI category). The
+ * pattern is deliberately explicit — “smart” branding alone,
+ * without an AI indication in the listing text, does not qualify. */
+const AI_TEXT_PATTERN =
+  /\bAI\b|artificial intelligence|هوش مصنوعی|الذكاء الاصطناعي|\bGPT\b|chatgpt|machine learning|یادگیری ماشین/i;
+
+function indicatesAi(app: MarketplaceApp): boolean {
+  const text = [
+    app.nameFa,
+    app.nameEn,
+    app.nameAr,
+    app.shortFa,
+    app.shortAr,
+    app.descriptionFa,
+    app.descriptionEn,
+    app.descriptionAr,
+    (app.tags ?? []).join(' '),
+    (app.featuresFa ?? []).join(' '),
+    (app.featuresAr ?? []).join(' '),
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return AI_TEXT_PATTERN.test(text);
+}
+
+export function AiGuidePage() {
+  const { t, locale } = useI18n();
+  const { apps, categories, loading, error, retry } = useCatalog();
+
+  // Whole-catalog qualification (no language filter): the guide
+  // reports the real catalog-wide count and each app page states
+  // the languages that app supports.
+  const listed = useMemo(() => {
+    const aiName = categories.find((category) => category.slug === 'ai')?.name;
+    return apps
+      .filter((app) => (aiName !== undefined && app.category === aiName) || indicatesAi(app))
+      .sort(byTrustScore(locale));
+  }, [apps, categories, locale]);
+
+  return (
+    <TrustGuideShell
+      def={AI_DEF}
+      listed={listed}
+      loading={loading}
+      error={error}
+      retry={retry}
+      extra={
+        <section className="guide-section" aria-labelledby="ai-criteria-title">
+          <h2 id="ai-criteria-title">{t('guides.ai.criteriaTitle')}</h2>
+          <p>{t('guides.ai.criteriaP')}</p>
+          <p>{t('guides.ai.growingP')}</p>
+        </section>
+      }
+    />
+  );
 }
 
 /* Persian-language hub: every catalog app with Persian support,

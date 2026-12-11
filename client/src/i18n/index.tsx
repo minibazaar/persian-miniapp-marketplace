@@ -213,6 +213,8 @@ const CATEGORY_SLUG_BY_FA: Record<string, string> = {
   'موسیقی': 'music',
   'اخبار': 'news',
   'مالی': 'finance',
+  'هوش مصنوعی': 'ai',
+  'وب۳ و دیفای': 'web3-defi',
 };
 
 export function I18nProvider({ children }: { children: ReactNode }) {

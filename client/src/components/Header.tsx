@@ -4,10 +4,15 @@ import { Logo } from './Logo';
 import { useI18n, type Locale } from '../i18n';
 import type { MessageKey } from '../i18n/fa';
 
-const links: Array<{ to: string; labelKey: MessageKey; icon: string }> = [
+// Trending/Rankings are desktop-nav only: the mobile bottom bar
+// already carries 9 items and would clip labels at 11. Both pages
+// stay reachable on mobile via the footer and home sections.
+const links: Array<{ to: string; labelKey: MessageKey; icon: string; mobile?: boolean }> = [
   { to: '/', labelKey: 'nav.home', icon: '⌂' },
   { to: '/search', labelKey: 'nav.discover', icon: '⌕' },
   { to: '/charts', labelKey: 'nav.charts', icon: '🏆' },
+  { to: '/trending', labelKey: 'nav.trending', icon: '🔥', mobile: false },
+  { to: '/rankings', labelKey: 'nav.rankings', icon: '📊', mobile: false },
   { to: '/wishlist', labelKey: 'nav.wishlist', icon: '♥' },
   { to: '/submit', labelKey: 'nav.submit', icon: '＋' },
   { to: '/my-apps', labelKey: 'nav.myApps', icon: '✎' },
@@ -78,7 +83,7 @@ export function Header() {
       </header>
 
       <nav className="mobile-nav" aria-label={t('nav.mobile')}>
-        {links.map((link) => (
+        {links.filter((link) => link.mobile !== false).map((link) => (
           <NavLink
             key={link.to}
             to={lp(link.to)}

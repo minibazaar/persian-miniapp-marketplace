@@ -225,3 +225,72 @@ export function mergedInto(slug: string): string[] {
     .filter(([, target]) => target === slug)
     .map(([source]) => source);
 }
+
+/* ---------------- discovery rankings (pass 2) ----------------
+ * All lists are organic: paid placements never appear. Every
+ * metric is a real recorded count (0 when the server has no
+ * events); apps without the underlying data are excluded rather
+ * than ranked on invented numbers.
+ */
+
+/** Real 7-day activity: recorded views + recorded clicks. */
+export function activity7d(app: MarketplaceApp): number {
+  return (app.views7d ?? 0) + (app.clicks7d ?? 0);
+}
+
+/** Trending: 7-day activity desc, trust breaks ties. */
+export function trendingApps(apps: MarketplaceApp[], locale: Locale): MarketplaceApp[] {
+  const byTrust = byTrustScore(locale);
+  return apps
+    .filter((app) => !isPaidPlacement(app) && activity7d(app) > 0)
+    .sort((a, b) => activity7d(b) - activity7d(a) || byTrust(a, b));
+}
+
+/** Most used: all-time recorded clicks desc, trust breaks ties. */
+export function mostUsedApps(apps: MarketplaceApp[], locale: Locale): MarketplaceApp[] {
+  const byTrust = byTrustScore(locale);
+  return apps
+    .filter((app) => !isPaidPlacement(app) && (app.clickCount ?? 0) > 0)
+    .sort((a, b) => (b.clickCount ?? 0) - (a.clickCount ?? 0) || byTrust(a, b));
+}
+
+/** Top rated: real review average desc, then review count, then trust. */
+export function topRatedApps(apps: MarketplaceApp[], locale: Locale): MarketplaceApp[] {
+  const byTrust = byTrustScore(locale);
+  return apps
+    .filter((app) => !isPaidPlacement(app) && app.reviewCount >= 1 && app.reviewAverage !== null)
+    .sort(
+      (a, b) =>
+        (b.reviewAverage ?? 0) - (a.reviewAverage ?? 0) ||
+        b.reviewCount - a.reviewCount ||
+        byTrust(a, b),
+    );
+}
+
+/** Verified strip: security status 'verified', trust order. */
+export function verifiedApps(apps: MarketplaceApp[], locale: Locale): MarketplaceApp[] {
+  return apps
+    .filter((app) => !isPaidPlacement(app) && securityStatus(app) === 'verified')
+    .sort(byTrustScore(locale));
+}
+
+/**
+ * Editor's Choice: the admin-set `editorChoice` flag only.
+ * Reported apps and currently-paid placements are excluded so a
+ * paid slot can never look like an editorial pick.
+ */
+export function editorChoiceApps(apps: MarketplaceApp[], locale: Locale): MarketplaceApp[] {
+  return apps
+    .filter(
+      (app) =>
+        app.editorChoice === true &&
+        !isPaidPlacement(app) &&
+        securityStatus(app) !== 'reported',
+    )
+    .sort(byTrustScore(locale));
+}
+
+/** Trust ranking: every organic app in trust order. */
+export function trustRankingApps(apps: MarketplaceApp[], locale: Locale): MarketplaceApp[] {
+  return apps.filter((app) => !isPaidPlacement(app)).sort(byTrustScore(locale));
+}

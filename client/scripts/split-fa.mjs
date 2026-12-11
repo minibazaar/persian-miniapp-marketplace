@@ -33,6 +33,12 @@ const CORE_PREFIXES = [
   'state.', 'lang.', 'social.', 'security.', 'wishlist.', 'charts.',
   'developer.', 'developers.', 'detail.', 'scam.', 'browse.',
   'trust.', 'check.', 'filter.', 'catalog.', 'sponsored.',
+  // Pass 2: trust panel / report form / follow buttons render on
+  // core routes (app, developer, home) from fa-core alone.
+  'trustPanel.', 'report.', 'follow.',
+  // Category landing intros render on /category/* (a core route
+  // whose strings must not flash raw keys before fa-rest loads).
+  'categoryIntro.',
 ];
 
 // Eager modules: literal t('...') keys found here join the core set.

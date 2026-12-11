@@ -20,6 +20,8 @@ const BestMiniAppsPage = lazy(() => import('./pages/Guides').then((m) => ({ defa
 const GamesGuidePage = lazy(() => import('./pages/Guides').then((m) => ({ default: m.GamesGuidePage })));
 const AdminBotsGuidePage = lazy(() => import('./pages/Guides').then((m) => ({ default: m.AdminBotsGuidePage })));
 const UtilityGuidePage = lazy(() => import('./pages/Guides').then((m) => ({ default: m.UtilityGuidePage })));
+const FinanceGuidePage = lazy(() => import('./pages/Guides').then((m) => ({ default: m.FinanceGuidePage })));
+const AiGuidePage = lazy(() => import('./pages/Guides').then((m) => ({ default: m.AiGuidePage })));
 const PersianHubPage = lazy(() => import('./pages/Guides').then((m) => ({ default: m.PersianHubPage })));
 const MyAppsPage = lazy(() => import('./pages/MyApps').then((m) => ({ default: m.MyAppsPage })));
 const PricingPage = lazy(() => import('./pages/Pricing').then((m) => ({ default: m.PricingPage })));
@@ -30,6 +32,8 @@ const ScamCheckPage = lazy(() => import('./pages/ScamCheck').then((m) => ({ defa
 const SubmitPage = lazy(() => import('./pages/Submit').then((m) => ({ default: m.SubmitPage })));
 const ChartsPage = lazy(() => import('./pages/Charts').then((m) => ({ default: m.ChartsPage })));
 const ComparePage = lazy(() => import('./pages/Compare').then((m) => ({ default: m.ComparePage })));
+const TrendingPage = lazy(() => import('./pages/Trending').then((m) => ({ default: m.TrendingPage })));
+const RankingsPage = lazy(() => import('./pages/Rankings').then((m) => ({ default: m.RankingsPage })));
 const CheckResultPage = lazy(() => import('./pages/CheckResult').then((m) => ({ default: m.CheckResultPage })));
 const DeveloperPage = lazy(() => import('./pages/Developer').then((m) => ({ default: m.DeveloperPage })));
 const DevelopersPage = lazy(() => import('./pages/Developers').then((m) => ({ default: m.DevelopersPage })));
@@ -101,6 +105,8 @@ function AppRoutes() {
       <Route path="scam-check" element={<ScamCheckPage />} />
       <Route path="charts" element={<Suspense fallback={<LazyFallback />}><ChartsPage /></Suspense>} />
       <Route path="compare" element={<DictGate><ComparePage /></DictGate>} />
+      <Route path="trending" element={<DictGate><TrendingPage /></DictGate>} />
+      <Route path="rankings" element={<DictGate><RankingsPage /></DictGate>} />
       <Route path="check/:slug" element={<Suspense fallback={<LazyFallback />}><CheckResultPage /></Suspense>} />
       <Route path="wishlist" element={<Suspense fallback={<LazyFallback />}><WishlistPage /></Suspense>} />
       <Route path="signin" element={<DictGate><SignInPage /></DictGate>} />
@@ -121,6 +127,8 @@ function AppRoutes() {
       <Route path="guides/best-telegram-games" element={<DictGate><GamesGuidePage /></DictGate>} />
       <Route path="guides/telegram-group-admin-bots" element={<DictGate><AdminBotsGuidePage /></DictGate>} />
       <Route path="guides/best-telegram-utility-bots" element={<DictGate><UtilityGuidePage /></DictGate>} />
+      <Route path="guides/best-telegram-finance-apps" element={<DictGate><FinanceGuidePage /></DictGate>} />
+      <Route path="guides/best-ai-telegram-mini-apps" element={<DictGate><AiGuidePage /></DictGate>} />
       <Route path="guides/what-is-telegram-mini-app" element={<DictGate><GuideArticlePage slug="whatis" /></DictGate>} />
       <Route path="persian-mini-apps" element={<DictGate><PersianHubPage /></DictGate>} />
       <Route path="*" element={<Navigate to=".." replace />} />

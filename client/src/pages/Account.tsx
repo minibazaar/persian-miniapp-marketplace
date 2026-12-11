@@ -4,9 +4,12 @@ import { AppCard } from '../components/AppCard';
 import { ProviderButtons } from '../components/ProviderButtons';
 import { useI18n, type Locale } from '../i18n';
 import { Avatar, useAuth, useNoIndex } from '../lib/auth';
-import { clearServerRecent, fetchApps, fetchMyActivity } from '../lib/api';
+import { clearServerRecent, fetchApps, fetchMyActivity, fetchMyReports } from '../lib/api';
+import { formatDateLocale, formatNumber } from '../lib/format';
+import { toggleFollowDeveloper, useFollowedDevelopers } from '../lib/follows';
 import { clearRecent, useRecent } from '../lib/library';
-import type { MarketplaceApp, MyActivity } from '../types';
+import { resolveDeveloper } from '../lib/safety';
+import type { MarketplaceApp, MyActivity, MyReportsResult } from '../types';
 
 function textOf(row: Record<string, unknown>, key: string): string {
   const value = row[key];
@@ -19,6 +22,10 @@ export function AccountPage() {
   const { user, loading, signOut, saveProfile } = useAuth();
   const navigate = useNavigate();
   const [activity, setActivity] = useState<MyActivity | null>(null);
+  const [myReports, setMyReports] = useState<MyReportsResult | null>(null);
+  const [reportsError, setReportsError] = useState(false);
+  const [unfollowingSlug, setUnfollowingSlug] = useState<string | null>(null);
+  const followedDevelopers = useFollowedDevelopers();
   const recentSlugs = useRecent();
   const [catalog, setCatalog] = useState<MarketplaceApp[]>([]);
   const [recentNotice, setRecentNotice] = useState('');
@@ -38,6 +45,25 @@ export function AccountPage() {
       })
       .catch(() => {
         if (!cancelled) setActivity(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
+
+  // Pass 2: reporter points + report history (signed-in only).
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    fetchMyReports()
+      .then((data) => {
+        if (!cancelled) {
+          setMyReports(data);
+          setReportsError(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setReportsError(true);
       });
     return () => {
       cancelled = true;
@@ -143,6 +169,76 @@ export function AccountPage() {
           <Link className="button button-secondary" to={lp('/my-apps')}>{t('nav.myApps')}</Link>
           <Link className="button button-secondary" to={lp('/settings')}>{t('nav.settings')}</Link>
         </div>
+      </section>
+
+      <section className="account-section">
+        <h2>{t('account.reportsTitle')}</h2>
+        {reportsError ? (
+          <p className="account-empty">{t('account.reportsError')}</p>
+        ) : myReports ? (
+          <>
+            <p className="reporter-points">
+              <strong>{t('account.reportsPoints', { count: formatNumber(locale, myReports.points) })}</strong>
+            </p>
+            <p>{t('account.reportsExplain')}</p>
+            <h3>{t('account.reportsHistory')}</h3>
+            {myReports.reports.length === 0 ? (
+              <p className="account-empty">{t('account.reportsEmpty')}</p>
+            ) : (
+              <ul className="activity-list report-history-list">
+                {myReports.reports.map((report) => (
+                  <li key={report.id}>
+                    <span className="report-history-main">
+                      <Link to={lp(`/app/${report.appSlug}`)}>
+                        {locale === 'en' ? report.appNameEn || report.appNameFa : report.appNameFa}
+                      </Link>
+                      <small>
+                        {t(`report.cat.${report.reasonCategory}`)} · {formatDateLocale(locale, report.createdAt)}
+                      </small>
+                    </span>
+                    <span className={`report-status-chip ${report.status}`}>
+                      {t(`account.reportsStatus.${report.status}`)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        ) : (
+          <p className="account-empty">{t('account.reportsExplain')}</p>
+        )}
+      </section>
+
+      <section className="account-section">
+        <h2>{t('follow.followingTitle')}</h2>
+        {followedDevelopers.length === 0 ? (
+          <p className="account-empty">{t('follow.emptyList')}</p>
+        ) : (
+          <ul className="activity-list followed-developers-list">
+            {followedDevelopers.map((slug) => {
+              const known = catalog.find((app) => resolveDeveloper(app).slug === slug);
+              const name = known ? resolveDeveloper(known).name : slug;
+              return (
+                <li key={slug}>
+                  <Link to={lp(`/developer/${encodeURIComponent(slug)}`)}>{name}</Link>
+                  <button
+                    type="button"
+                    className="button button-ghost"
+                    disabled={unfollowingSlug === slug}
+                    onClick={() => {
+                      setUnfollowingSlug(slug);
+                      void toggleFollowDeveloper(slug)
+                        .catch(() => undefined)
+                        .finally(() => setUnfollowingSlug(null));
+                    }}
+                  >
+                    {t('follow.unfollow')}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
 
       {recentApps.length > 0 ? (

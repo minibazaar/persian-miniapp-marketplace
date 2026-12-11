@@ -2,10 +2,19 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AppCard } from '../components/AppCard';
 import { AppRow } from '../components/AppRow';
+import { FollowStrip } from '../components/FollowStrip';
 import { ScamMiniWidget } from '../components/ScamMiniWidget';
 import { useI18n } from '../i18n';
 import { fetchRecommendations } from '../lib/api';
-import { byTrustScore, isPaidPlacement } from '../lib/catalog';
+import {
+  byTrustScore,
+  editorChoiceApps,
+  isPaidPlacement,
+  mostUsedApps,
+  topRatedApps,
+  trendingApps,
+  verifiedApps,
+} from '../lib/catalog';
 import { appSupportsLang } from '../lib/lang';
 import { rankForYouLocal } from '../lib/recommend';
 import { formatNumber } from '../lib/format';
@@ -68,14 +77,16 @@ export function HomeSections({ apps, categories, scamStats, recentApps, wishlist
         return organicByTrust(apps, locale).slice(0, 5);
     }
   }, [apps, chartTab, greenChecked]);
-  const editorsPicks = useMemo(
-    () => organicByTrust(greenChecked, locale).slice(0, 6),
-    [greenChecked, locale],
-  );
-  const safePicks = useMemo(
-    () => organicByTrust(greenChecked, locale).sort((a, b) => b.monthlyUsers - a.monthlyUsers || byTrustScore(locale)(a, b)).slice(0, 6),
-    [greenChecked, locale],
-  );
+  // Discovery strips (pass 2): every list is data-driven and
+  // organic — paid placements never appear. Sections hide
+  // themselves when their real data is empty.
+  const trending = useMemo(() => trendingApps(apps, locale).slice(0, 6), [apps, locale]);
+  const mostUsed = useMemo(() => mostUsedApps(apps, locale).slice(0, 6), [apps, locale]);
+  const topRated = useMemo(() => topRatedApps(apps, locale).slice(0, 6), [apps, locale]);
+  const verifiedStrip = useMemo(() => verifiedApps(apps, locale).slice(0, 6), [apps, locale]);
+  // Editor's Choice is the admin-set editorChoice flag (reported
+  // and currently-paid apps excluded) — not a derived ranking.
+  const editorsPicks = useMemo(() => editorChoiceApps(apps, locale).slice(0, 6), [apps, locale]);
   const newVerified = useMemo(
     () =>
       [...greenChecked]
@@ -146,6 +157,9 @@ export function HomeSections({ apps, categories, scamStats, recentApps, wishlist
               </section>
             )}
 
+            {/* pass2: follows strip */}
+            <FollowStrip apps={apps} />
+
             <section className="section-block" aria-labelledby="charts-title">
               <div className="section-heading">
                 <div>
@@ -175,18 +189,103 @@ export function HomeSections({ apps, categories, scamStats, recentApps, wishlist
               </div>
             </section>
 
-            {safePicks.length > 0 && (
-              <section className="section-block" aria-labelledby="safe-picks-title">
+            {trending.length > 0 && (
+              <section className="section-block" aria-labelledby="trending-title">
                 <div className="section-heading">
                   <div>
-                    <span className="section-kicker">{t('home.safePicksKicker')}</span>
-                    <h2 id="safe-picks-title">{t('home.safePicksTitle')}</h2>
+                    <span className="section-kicker">{t('home.trendingKicker')}</span>
+                    <h2 id="trending-title">{t('home.trendingTitle')}</h2>
                   </div>
-                  <Link to={lp('/search?green=1')}>{t('common.viewAll')}</Link>
+                  <Link to={lp('/trending')}>{t('home.trendingCta')}</Link>
                 </div>
-                <p>{t('home.safePicksText')}</p>
+                <p>{t('home.trendingText')}</p>
+                <div className="app-row-list">
+                  {trending.map((app, index) => (
+                    <AppRow
+                      key={app.id}
+                      app={app}
+                      rank={index + 1}
+                      metric={t('trending.metric7d', {
+                        views: formatNumber(locale, app.views7d ?? 0),
+                        clicks: formatNumber(locale, app.clicks7d ?? 0),
+                      })}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {editorsPicks.length > 0 && (
+              <section className="section-block" aria-labelledby="editors-title">
+                <div className="section-heading">
+                  <div>
+                    <span className="section-kicker">{t('home.editorsKicker')}</span>
+                    <h2 id="editors-title">{t('home.editorsTitle')}</h2>
+                  </div>
+                  <Link to={`${lp('/rankings')}#editors`}>{t('home.editorsCta')}</Link>
+                </div>
+                <p>{t('home.editorsText')}</p>
                 <div className="app-rail">
-                  {safePicks.map((app) => (
+                  {editorsPicks.map((app) => (
+                    <AppCard key={app.id} app={app} />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {mostUsed.length > 0 && (
+              <section className="section-block" aria-labelledby="most-used-title">
+                <div className="section-heading">
+                  <div>
+                    <span className="section-kicker">{t('home.mostUsedKicker')}</span>
+                    <h2 id="most-used-title">{t('home.mostUsedTitle')}</h2>
+                  </div>
+                  <Link to={`${lp('/rankings')}#most-used`}>{t('home.mostUsedCta')}</Link>
+                </div>
+                <p>{t('home.mostUsedText')}</p>
+                <div className="app-row-list">
+                  {mostUsed.map((app, index) => (
+                    <AppRow
+                      key={app.id}
+                      app={app}
+                      rank={index + 1}
+                      metric={t('rankings.metricClicks', { count: formatNumber(locale, app.clickCount ?? 0) })}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {topRated.length > 0 && (
+              <section className="section-block" aria-labelledby="top-rated-title">
+                <div className="section-heading">
+                  <div>
+                    <span className="section-kicker">{t('home.topRatedKicker')}</span>
+                    <h2 id="top-rated-title">{t('home.topRatedTitle')}</h2>
+                  </div>
+                  <Link to={`${lp('/rankings')}#top-rated`}>{t('home.topRatedCta')}</Link>
+                </div>
+                <p>{t('home.topRatedText')}</p>
+                <div className="app-rail">
+                  {topRated.map((app) => (
+                    <AppCard key={app.id} app={app} />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {verifiedStrip.length > 0 && (
+              <section className="section-block" aria-labelledby="verified-apps-title">
+                <div className="section-heading">
+                  <div>
+                    <span className="section-kicker">{t('home.verifiedAppsKicker')}</span>
+                    <h2 id="verified-apps-title">{t('home.verifiedAppsTitle')}</h2>
+                  </div>
+                  <Link to={`${lp('/rankings')}#trust`}>{t('home.verifiedAppsCta')}</Link>
+                </div>
+                <p>{t('home.verifiedAppsText')}</p>
+                <div className="app-rail">
+                  {verifiedStrip.map((app) => (
                     <AppCard key={app.id} app={app} />
                   ))}
                 </div>
@@ -234,23 +333,6 @@ export function HomeSections({ apps, categories, scamStats, recentApps, wishlist
                 </div>
                 <div className="featured-grid">
                   {featured.map((app) => <AppCard key={app.id} app={app} featured />)}
-                </div>
-              </section>
-            )}
-
-            {editorsPicks.length > 0 && (
-              <section className="section-block" aria-labelledby="editors-title">
-                <div className="section-heading">
-                  <div>
-                    <span className="section-kicker">{t('home.editorsKicker')}</span>
-                    <h2 id="editors-title">{t('home.editorsTitle')}</h2>
-                  </div>
-                </div>
-                <p>{t('home.editorsText')}</p>
-                <div className="app-rail">
-                  {editorsPicks.map((app) => (
-                    <AppCard key={app.id} app={app} />
-                  ))}
                 </div>
               </section>
             )}
@@ -404,6 +486,14 @@ export function HomeSections({ apps, categories, scamStats, recentApps, wishlist
                 </Link>
                 <Link className="guide-card" to={lp('/guides/best-telegram-games')}>
                   <strong>{t('guides.games.title')}</strong>
+                  <span>{t('guides.index.cardCta')}</span>
+                </Link>
+                <Link className="guide-card" to={lp('/guides/best-telegram-finance-apps')}>
+                  <strong>{t('guides.finance.title')}</strong>
+                  <span>{t('guides.index.cardCta')}</span>
+                </Link>
+                <Link className="guide-card" to={lp('/guides/best-ai-telegram-mini-apps')}>
+                  <strong>{t('guides.ai.title')}</strong>
                   <span>{t('guides.index.cardCta')}</span>
                 </Link>
               </div>

@@ -32,6 +32,13 @@ import type {
   TrustStats,
   ScamReportPayload,
   ScamReportSubmission,
+  AppReport,
+  AppReportCategory,
+  AppReportStatus,
+  FollowDeveloperResult,
+  MyReportsResult,
+  ReportAppPayload,
+  ReportAppResult,
   ScamWarning,
   SlotsInfo,
   SortMode,
@@ -320,6 +327,7 @@ export async function fetchDeveloper(slug: string): Promise<DeveloperProfile> {
     joinedAt: dev.joinedAt ?? null,
     telegram: dev.telegram ?? (data as { developerTelegram?: string }).developerTelegram,
     website: dev.website ?? (data as { developerWebsite?: string }).developerWebsite,
+    followerCount: dev.followerCount ?? data.followerCount,
   };
 }
 
@@ -742,4 +750,121 @@ export async function removeServerRecent(slug: string): Promise<string[]> {
 export async function clearServerRecent(): Promise<string[]> {
   const data = await request<{ slugs: string[] }>('/api/auth/recent', { method: 'DELETE' });
   return data.slugs;
+}
+
+// --- App reports + developer follows (pass 2) ------------------------------
+
+/**
+ * Report a catalog app. Works signed out (rate-limited server-side)
+ * and signed in; a 422 with code 'report_blocked_security' means the
+ * details text tripped the scam-phrase scan.
+ */
+export async function reportApp(slug: string, payload: ReportAppPayload): Promise<ReportAppResult> {
+  return request<ReportAppResult>(`/api/apps/${encodeURIComponent(slug)}/report`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+/** The signed-in user's reporter points + report history. */
+export async function fetchMyReports(): Promise<MyReportsResult> {
+  return request<MyReportsResult>('/api/account/reports');
+}
+
+/** Developer slugs the signed-in user follows. */
+export async function fetchMyFollows(): Promise<string[]> {
+  const data = await request<{ follows: string[] }>('/api/account/follows');
+  return data.follows;
+}
+
+export async function followDeveloper(slug: string): Promise<FollowDeveloperResult> {
+  return request<FollowDeveloperResult>(`/api/developers/${encodeURIComponent(slug)}/follow`, {
+    method: 'POST',
+  });
+}
+
+export async function unfollowDeveloper(slug: string): Promise<FollowDeveloperResult> {
+  return request<FollowDeveloperResult>(`/api/developers/${encodeURIComponent(slug)}/follow`, {
+    method: 'DELETE',
+  });
+}
+
+// --- Admin: app reports + Editor's Choice (pass 2) -------------------------
+
+const APP_REPORT_CATEGORIES: AppReportCategory[] = [
+  'scam',
+  'impersonation',
+  'malware',
+  'spam',
+  'misleading',
+  'other',
+];
+
+/**
+ * Normalizes one admin app-report row. The admin payload is read
+ * defensively (field-name fallbacks) so a server-side rename never
+ * blanks the queue; unknown categories fall back to 'other'.
+ */
+function normalizeAdminAppReport(raw: Record<string, unknown>): AppReport {
+  const text = (value: unknown): string => (typeof value === 'string' ? value : '');
+  const category = text(raw.reasonCategory ?? raw.category);
+  const status = text(raw.status);
+  const appSlug = text(raw.appSlug ?? raw.slug);
+  return {
+    id: typeof raw.id === 'number' ? raw.id : Number(raw.id ?? 0),
+    appSlug,
+    appNameFa: text(raw.appNameFa ?? raw.nameFa) || appSlug,
+    appNameEn: text(raw.appNameEn ?? raw.nameEn),
+    reasonCategory: (APP_REPORT_CATEGORIES as string[]).includes(category)
+      ? (category as AppReportCategory)
+      : 'other',
+    details: text(raw.details ?? raw.description),
+    status: status === 'confirmed' || status === 'dismissed' ? status : 'pending',
+    createdAt: text(raw.createdAt),
+    reviewedAt: typeof raw.reviewedAt === 'string' ? raw.reviewedAt : null,
+    reporterSignedIn: Boolean(
+      raw.reporterSignedIn ?? raw.signedIn ?? raw.reporterUserId ?? raw.userId ?? raw.reporterId ?? raw.accountId,
+    ),
+  };
+}
+
+export async function fetchAdminAppReports(
+  token: string,
+  status?: AppReportStatus,
+): Promise<AppReport[]> {
+  const query = status ? `?status=${encodeURIComponent(status)}` : '';
+  const data = await request<{ reports?: Array<Record<string, unknown>>; appReports?: Array<Record<string, unknown>> }>(
+    `/api/admin/app-reports${query}`,
+    { headers: { 'x-admin-token': token } },
+  );
+  return (data.reports ?? data.appReports ?? []).map(normalizeAdminAppReport);
+}
+
+export async function reviewAdminAppReport(
+  token: string,
+  id: number,
+  action: 'confirm' | 'dismiss',
+): Promise<AppReport> {
+  const data = await request<{ ok: boolean; report: Record<string, unknown> }>(
+    `/api/admin/app-reports/${id}/${action}`,
+    { method: 'POST', headers: { 'x-admin-token': token } },
+  );
+  return normalizeAdminAppReport(data.report ?? {});
+}
+
+/** Toggle an app's Editor's Choice flag; returns the updated app. */
+export async function setAdminEditorChoice(
+  token: string,
+  slug: string,
+  editorChoice: boolean,
+): Promise<MarketplaceApp> {
+  const data = await request<{ ok: boolean; app: MarketplaceApp }>(
+    `/api/admin/apps/${encodeURIComponent(slug)}`,
+    {
+      method: 'PATCH',
+      headers: { 'x-admin-token': token },
+      body: JSON.stringify({ editorChoice }),
+    },
+  );
+  return data.app;
 }

@@ -2,7 +2,10 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AppCard, AppIcon, DeveloperBadge, GreenCheckBadge, GreenCheckTrustLine, LanguageBadges, OriginBadge, ReviewSummary, SecurityStatusBadge, SlotBadge, Stars, VerifiedBadge } from '../components/AppCard';
 import { BeforeYouOpen, DataSafetySection } from '../components/DataSafety';
+import { FollowDeveloperButton } from '../components/FollowDeveloperButton';
+import { ReportAppForm } from '../components/ReportAppForm';
 import { ScamMiniWidget } from '../components/ScamMiniWidget';
+import { TrustSignalsPanel } from '../components/TrustSignals';
 import { ErrorState, LoadingState } from '../components/States';
 import { WishlistButton } from '../components/WishlistButton';
 import { useI18n } from '../i18n';
@@ -97,6 +100,8 @@ export function AppDetailPage() {
   const [helpfulVoted, setHelpfulVoted] = useState<number[]>(() => readHelpfulVoted());
   const [helpfulCounts, setHelpfulCounts] = useState<Record<number, number>>({});
   const [developerApps, setDeveloperApps] = useState<DeveloperAppSummary[]>([]);
+  // Pass 2: the developer profile also carries the real follower count.
+  const [developerFollowerCount, setDeveloperFollowerCount] = useState<number | undefined>(undefined);
 
   useEffect(() => {
     let cancelled = false;
@@ -207,7 +212,10 @@ export function AppDetailPage() {
     const developerSlug = resolveDeveloper(app).slug;
     fetchDeveloper(developerSlug)
       .then((profile) => {
-        if (!cancelled) setDeveloperApps(profile.apps.filter((other) => other.slug !== app.slug));
+        if (!cancelled) {
+          setDeveloperApps(profile.apps.filter((other) => other.slug !== app.slug));
+          setDeveloperFollowerCount(profile.followerCount);
+        }
       })
       .catch(() => {
         if (!cancelled) setDeveloperApps([]);
@@ -499,7 +507,8 @@ export function AppDetailPage() {
           <p className="detail-english" dir="ltr">{app.nameEn || app.nameFa} · @{app.username}</p>
           <p className="detail-developer-line">
             {t('detail.infoDeveloper')}:{' '}
-            <Link to={lp(`/developer/${encodeURIComponent(developer.slug)}`)}>{developer.name}</Link>
+            <Link to={lp(`/developer/${encodeURIComponent(developer.slug)}`)}>{developer.name}</Link>{' '}
+            <FollowDeveloperButton slug={developer.slug} followerCount={developerFollowerCount} />
           </p>
           <p className="detail-short">{localizedShort(app, locale)}</p>
           <div className="detail-metrics">
@@ -528,9 +537,7 @@ export function AppDetailPage() {
             <Link className="button button-ghost" to={lp(`/compare?apps=${encodeURIComponent(app.slug)}`)}>
               {t('detail.compare')}
             </Link>
-            <Link className="button button-danger-ghost" to={lp(`/scam-check?report=${encodeURIComponent(app.username)}`)}>
-              {t('detail.reportApp')}
-            </Link>
+            <ReportAppForm slug={app.slug} />
           </div>
         </div>
       </section>
@@ -711,6 +718,14 @@ export function AppDetailPage() {
               )}
             </section>
           )}
+
+          {/* Pass 2: per-factor trust breakdown, complementing the
+              green-check steps above (no composite score). */}
+          <TrustSignalsPanel
+            app={app}
+            reviewAverage={reviewAverage}
+            reviewCount={reviewsLoaded ? reviews.length : app.reviewCount}
+          />
 
                     <section className="reviews-section" aria-labelledby="reviews-title">
             <h2 id="reviews-title">{t('detail.reviews')}</h2>

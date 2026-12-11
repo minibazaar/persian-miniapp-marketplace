@@ -14,7 +14,7 @@ import { WishlistButton } from './WishlistButton';
  * Ranked rows carry a transparent "Why this rank" explanation built
  * from the same signals the ranking uses (rating, reviews, checks).
  */
-export function AppRow({ app, rank }: { app: MarketplaceApp; rank?: number }) {
+export function AppRow({ app, rank, metric }: { app: MarketplaceApp; rank?: number; metric?: string }) {
   const { locale, t, lp, categoryNameByFa } = useI18n();
   const [whyOpen, setWhyOpen] = useState(false);
   const name = localizedName(app, locale);
@@ -49,6 +49,7 @@ export function AppRow({ app, rank }: { app: MarketplaceApp; rank?: number }) {
             </span>
             <span className="app-row-meta">
               {categoryNameByFa(app.category)} · 👥 {formatCompactUsersLocale(locale, app.monthlyUsers)}
+              {metric ? <> · {metric}</> : null}
             </span>
             <span className="app-row-rating">
               <ReviewSummary app={app} />

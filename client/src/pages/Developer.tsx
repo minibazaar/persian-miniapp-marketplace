@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AppCard } from '../components/AppCard';
+import { FollowDeveloperButton } from '../components/FollowDeveloperButton';
 import { EmptyState, ErrorState, LoadingState } from '../components/States';
 import { useI18n } from '../i18n';
 import { fetchApps, fetchDeveloper } from '../lib/api';
@@ -110,6 +111,9 @@ export function DeveloperPage() {
             <span className="developer-badge community">{t('developer.community')}</span>
           )}{' '}
           · {t('developer.appsCount', { count: formatNumber(locale, profile.apps.length) })}
+        </p>
+        <p className="developer-follow-row">
+          <FollowDeveloperButton slug={profile.slug} followerCount={profile.followerCount} />
         </p>
         <p>{profile.verified ? t('developer.verifiedText') : t('developer.communityText')}</p>
         {(profile.telegram || profile.website) && (

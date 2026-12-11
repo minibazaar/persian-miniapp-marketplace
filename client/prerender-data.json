@@ -113,7 +113,8 @@
         "checkedAt": "2026-12-10T20:19:19.617Z"
       },
       "createdAt": "2026-12-05T10:00:00.000Z",
-      "updatedAt": "2026-12-10T15:15:00.639Z"
+      "updatedAt": "2026-12-10T15:15:00.639Z",
+      "editorChoice": true
     },
     {
       "slug": "kalameh",
@@ -225,7 +226,8 @@
         "checkedAt": "2026-12-10T20:19:24.927Z"
       },
       "createdAt": "2026-12-04T10:00:00.000Z",
-      "updatedAt": "2026-12-10T15:15:04.592Z"
+      "updatedAt": "2026-12-10T15:15:04.592Z",
+      "editorChoice": true
     },
     {
       "slug": "telegram-wallet",
@@ -249,7 +251,7 @@
         "انتقال و دریافت در محیط تلگرام",
         "دسترسی سریع بدون نصب برنامه جدا"
       ],
-      "category": "مالی",
+      "category": "وب۳ و دیفای",
       "iconEmoji": "👛",
       "iconColor": "#229ed9",
       "iconUrl": "",
@@ -334,7 +336,8 @@
         "checkedAt": "2026-12-10T20:19:30.258Z"
       },
       "createdAt": "2026-12-06T09:00:00.000Z",
-      "updatedAt": "2026-12-10T15:14:56.823Z"
+      "updatedAt": "2026-12-10T15:14:56.823Z",
+      "editorChoice": false
     },
     {
       "slug": "fale-hafez",
@@ -436,7 +439,8 @@
         "checkedAt": "2026-12-10T20:19:35.551Z"
       },
       "createdAt": "2026-10-12T09:00:00.000Z",
-      "updatedAt": "2026-10-12T09:00:00.000Z"
+      "updatedAt": "2026-10-12T09:00:00.000Z",
+      "editorChoice": false
     },
     {
       "slug": "melobit",
@@ -538,7 +542,8 @@
         "checkedAt": "2026-12-10T20:19:41.047Z"
       },
       "createdAt": "2026-10-22T09:00:00.000Z",
-      "updatedAt": "2026-10-22T09:00:00.000Z"
+      "updatedAt": "2026-10-22T09:00:00.000Z",
+      "editorChoice": false
     },
     {
       "slug": "blur-game",
@@ -642,7 +647,8 @@
         "checkedAt": "2026-12-10T20:19:46.320Z"
       },
       "createdAt": "2026-11-24T09:00:00.000Z",
-      "updatedAt": "2026-11-24T09:00:00.000Z"
+      "updatedAt": "2026-11-24T09:00:00.000Z",
+      "editorChoice": false
     },
     {
       "slug": "persian-flash",
@@ -746,7 +752,8 @@
         "checkedAt": "2026-12-10T20:19:51.536Z"
       },
       "createdAt": "2026-11-18T09:00:00.000Z",
-      "updatedAt": "2026-12-10T15:15:08.490Z"
+      "updatedAt": "2026-12-10T15:15:08.490Z",
+      "editorChoice": false
     },
     {
       "slug": "currency-gold-price",
@@ -848,7 +855,8 @@
         "checkedAt": "2026-12-10T20:19:56.831Z"
       },
       "createdAt": "2026-10-28T09:00:00.000Z",
-      "updatedAt": "2026-10-28T09:00:00.000Z"
+      "updatedAt": "2026-10-28T09:00:00.000Z",
+      "editorChoice": false
     },
     {
       "slug": "emad-khan",
@@ -950,7 +958,8 @@
         "checkedAt": "2026-12-10T20:20:02.024Z"
       },
       "createdAt": "2026-10-15T09:00:00.000Z",
-      "updatedAt": "2026-10-15T09:00:00.000Z"
+      "updatedAt": "2026-10-15T09:00:00.000Z",
+      "editorChoice": false
     },
     {
       "slug": "puzzle-baza",
@@ -1054,7 +1063,8 @@
         "checkedAt": "2026-12-10T20:20:07.423Z"
       },
       "createdAt": "2026-11-20T09:00:00.000Z",
-      "updatedAt": "2026-11-20T09:00:00.000Z"
+      "updatedAt": "2026-11-20T09:00:00.000Z",
+      "editorChoice": false
     },
     {
       "slug": "notcoin",
@@ -1158,7 +1168,8 @@
         "checkedAt": "2026-12-10T20:20:12.747Z"
       },
       "createdAt": "2026-12-06T10:00:00.000Z",
-      "updatedAt": "2026-12-10T15:14:41.818Z"
+      "updatedAt": "2026-12-10T15:14:41.818Z",
+      "editorChoice": false
     },
     {
       "slug": "nabard-darya",
@@ -1262,7 +1273,8 @@
         "checkedAt": "2026-12-10T20:20:18.022Z"
       },
       "createdAt": "2026-11-21T09:00:00.000Z",
-      "updatedAt": "2026-11-21T09:00:00.000Z"
+      "updatedAt": "2026-11-21T09:00:00.000Z",
+      "editorChoice": false
     },
     {
       "slug": "persian-quote",
@@ -1364,7 +1376,8 @@
         "checkedAt": "2026-12-10T20:20:23.516Z"
       },
       "createdAt": "2026-10-20T09:00:00.000Z",
-      "updatedAt": "2026-10-20T09:00:00.000Z"
+      "updatedAt": "2026-10-20T09:00:00.000Z",
+      "editorChoice": false
     },
     {
       "slug": "khabar-fori",
@@ -1466,7 +1479,8 @@
         "checkedAt": "2026-12-10T20:20:28.512Z"
       },
       "createdAt": "2026-10-25T09:00:00.000Z",
-      "updatedAt": "2026-10-25T09:00:00.000Z"
+      "updatedAt": "2026-10-25T09:00:00.000Z",
+      "editorChoice": false
     },
     {
       "slug": "catizen",
@@ -1570,7 +1584,8 @@
         "checkedAt": "2026-12-10T20:20:33.817Z"
       },
       "createdAt": "2026-12-06T13:00:00.000Z",
-      "updatedAt": "2026-12-10T15:14:53.102Z"
+      "updatedAt": "2026-12-10T15:14:53.102Z",
+      "editorChoice": false
     },
     {
       "slug": "study-yar",
@@ -1674,7 +1689,8 @@
         "checkedAt": "2026-12-10T20:20:39.244Z"
       },
       "createdAt": "2026-11-22T09:00:00.000Z",
-      "updatedAt": "2026-11-22T09:00:00.000Z"
+      "updatedAt": "2026-11-22T09:00:00.000Z",
+      "editorChoice": false
     },
     {
       "slug": "hamster-kombat",
@@ -1783,7 +1799,8 @@
         "checkedAt": "2026-12-10T20:20:44.602Z"
       },
       "createdAt": "2026-12-06T11:00:00.000Z",
-      "updatedAt": "2026-12-10T15:14:45.662Z"
+      "updatedAt": "2026-12-10T15:14:45.662Z",
+      "editorChoice": false
     },
     {
       "slug": "iran-weather",
@@ -1885,7 +1902,8 @@
         "checkedAt": "2026-12-10T20:20:49.802Z"
       },
       "createdAt": "2026-11-05T09:00:00.000Z",
-      "updatedAt": "2026-11-05T09:00:00.000Z"
+      "updatedAt": "2026-11-05T09:00:00.000Z",
+      "editorChoice": false
     },
     {
       "slug": "qr-code",
@@ -1989,7 +2007,8 @@
         "checkedAt": "2026-12-10T20:20:55.113Z"
       },
       "createdAt": "2026-11-23T09:00:00.000Z",
-      "updatedAt": "2026-12-10T15:15:12.212Z"
+      "updatedAt": "2026-12-10T15:15:12.212Z",
+      "editorChoice": false
     },
     {
       "slug": "blum",
@@ -2008,7 +2027,7 @@
         "ابزارهای کریپتو داخل تلگرام",
         "رابط موبایل‌محور و سریع"
       ],
-      "category": "مالی",
+      "category": "وب۳ و دیفای",
       "iconEmoji": "🌸",
       "iconColor": "#65a30d",
       "iconUrl": "",
@@ -2093,7 +2112,8 @@
         "checkedAt": "2026-12-10T20:21:00.533Z"
       },
       "createdAt": "2026-12-06T12:00:00.000Z",
-      "updatedAt": "2026-12-10T15:14:49.383Z"
+      "updatedAt": "2026-12-10T15:14:49.383Z",
+      "editorChoice": false
     },
     {
       "slug": "file-tools",
@@ -2195,7 +2215,8 @@
         "checkedAt": "2026-12-10T20:21:05.739Z"
       },
       "createdAt": "2026-11-02T09:00:00.000Z",
-      "updatedAt": "2026-12-10T15:15:15.978Z"
+      "updatedAt": "2026-12-10T15:15:15.978Z",
+      "editorChoice": false
     },
     {
       "slug": "reminder",
@@ -2299,7 +2320,8 @@
         "checkedAt": "2026-12-10T20:21:11.007Z"
       },
       "createdAt": "2026-11-25T09:00:00.000Z",
-      "updatedAt": "2026-11-25T09:00:00.000Z"
+      "updatedAt": "2026-11-25T09:00:00.000Z",
+      "editorChoice": false
     },
     {
       "slug": "joke-bot",
@@ -2401,7 +2423,8 @@
         "checkedAt": "2026-12-10T20:21:16.128Z"
       },
       "createdAt": "2026-10-18T09:00:00.000Z",
-      "updatedAt": "2026-10-18T09:00:00.000Z"
+      "updatedAt": "2026-10-18T09:00:00.000Z",
+      "editorChoice": false
     },
     {
       "slug": "memefi-coin-bot",
@@ -2498,7 +2521,8 @@
         "checkedAt": "2026-12-10T20:21:21.670Z"
       },
       "createdAt": "2026-12-10T15:13:37.894Z",
-      "updatedAt": "2026-12-10T15:13:43.566Z"
+      "updatedAt": "2026-12-10T15:13:43.566Z",
+      "editorChoice": false
     },
     {
       "slug": "limzorobot",
@@ -2605,7 +2629,8 @@
         "checkedAt": "2026-12-10T20:21:26.982Z"
       },
       "createdAt": "2026-12-10T14:43:29.803Z",
-      "updatedAt": "2026-12-10T15:15:42.788Z"
+      "updatedAt": "2026-12-10T15:15:42.788Z",
+      "editorChoice": true
     },
     {
       "slug": "global-prayer-bot",
@@ -2712,7 +2737,8 @@
         "checkedAt": "2026-12-10T20:21:32.338Z"
       },
       "createdAt": "2026-12-10T14:42:31.664Z",
-      "updatedAt": "2026-12-10T15:15:19.725Z"
+      "updatedAt": "2026-12-10T15:15:19.725Z",
+      "editorChoice": false
     },
     {
       "slug": "alfurqanrobot",
@@ -2819,7 +2845,8 @@
         "checkedAt": "2026-12-10T20:21:37.756Z"
       },
       "createdAt": "2026-12-10T14:42:41.475Z",
-      "updatedAt": "2026-12-10T15:15:23.644Z"
+      "updatedAt": "2026-12-10T15:15:23.644Z",
+      "editorChoice": false
     },
     {
       "slug": "binance-moonbix-bot",
@@ -2916,7 +2943,8 @@
         "checkedAt": "2026-12-10T20:21:43.262Z"
       },
       "createdAt": "2026-12-10T15:13:46.970Z",
-      "updatedAt": "2026-12-10T15:13:52.678Z"
+      "updatedAt": "2026-12-10T15:13:52.678Z",
+      "editorChoice": false
     },
     {
       "slug": "readquran-bot",
@@ -3023,7 +3051,8 @@
         "checkedAt": "2026-12-10T20:21:48.824Z"
       },
       "createdAt": "2026-12-10T14:43:00.620Z",
-      "updatedAt": "2026-12-10T15:15:31.234Z"
+      "updatedAt": "2026-12-10T15:15:31.234Z",
+      "editorChoice": false
     },
     {
       "slug": "learn-lang-bot",
@@ -3130,7 +3159,8 @@
         "checkedAt": "2026-12-10T20:21:54.202Z"
       },
       "createdAt": "2026-12-10T14:43:10.222Z",
-      "updatedAt": "2026-12-10T15:15:35.028Z"
+      "updatedAt": "2026-12-10T15:15:35.028Z",
+      "editorChoice": false
     },
     {
       "slug": "pixelversexyzbot",
@@ -3227,7 +3257,8 @@
         "checkedAt": "2026-12-10T20:21:59.607Z"
       },
       "createdAt": "2026-12-10T15:13:55.863Z",
-      "updatedAt": "2026-12-10T15:14:02.249Z"
+      "updatedAt": "2026-12-10T15:14:02.249Z",
+      "editorChoice": false
     },
     {
       "slug": "quizzy-chatbot",
@@ -3251,7 +3282,7 @@
         "ده زبان پشتیبانی‌شده",
         "اشتراک‌گذاری آزمون‌ها"
       ],
-      "category": "آموزش",
+      "category": "هوش مصنوعی",
       "iconEmoji": "🧠",
       "iconColor": "#9333ea",
       "iconUrl": "",
@@ -3334,7 +3365,8 @@
         "checkedAt": "2026-12-10T20:22:05.094Z"
       },
       "createdAt": "2026-12-10T14:44:08.934Z",
-      "updatedAt": "2026-12-10T15:15:57.975Z"
+      "updatedAt": "2026-12-10T15:15:57.975Z",
+      "editorChoice": true
     },
     {
       "slug": "quizbot",
@@ -3441,7 +3473,8 @@
         "checkedAt": "2026-12-10T20:22:10.457Z"
       },
       "createdAt": "2026-12-10T14:43:59.024Z",
-      "updatedAt": "2026-12-10T15:15:54.188Z"
+      "updatedAt": "2026-12-10T15:15:54.188Z",
+      "editorChoice": false
     },
     {
       "slug": "world-translate-bot",
@@ -3548,7 +3581,8 @@
         "checkedAt": "2026-12-10T20:22:15.923Z"
       },
       "createdAt": "2026-12-10T14:44:18.699Z",
-      "updatedAt": "2026-12-10T15:16:01.793Z"
+      "updatedAt": "2026-12-10T15:16:01.793Z",
+      "editorChoice": false
     },
     {
       "slug": "theyescoin-bot",
@@ -3645,7 +3679,8 @@
         "checkedAt": "2026-12-10T20:22:21.311Z"
       },
       "createdAt": "2026-12-10T15:13:19.534Z",
-      "updatedAt": "2026-12-10T15:13:25.097Z"
+      "updatedAt": "2026-12-10T15:13:25.097Z",
+      "editorChoice": false
     },
     {
       "slug": "tapswap-bot",
@@ -3742,7 +3777,8 @@
         "checkedAt": "2026-12-10T20:22:26.602Z"
       },
       "createdAt": "2026-12-10T15:13:03.449Z",
-      "updatedAt": "2026-12-10T15:13:10.095Z"
+      "updatedAt": "2026-12-10T15:13:10.095Z",
+      "editorChoice": false
     },
     {
       "slug": "empirebot",
@@ -3839,7 +3875,8 @@
         "checkedAt": "2026-12-10T20:22:31.933Z"
       },
       "createdAt": "2026-12-10T15:13:28.954Z",
-      "updatedAt": "2026-12-10T15:13:34.485Z"
+      "updatedAt": "2026-12-10T15:13:34.485Z",
+      "editorChoice": false
     },
     {
       "slug": "tonkeeper-bot",
@@ -3853,7 +3890,7 @@
       "descriptionFa": "Tonkeeper is the best-known TON wallet on Telegram: hold Toncoin and TON tokens, swap assets and interact with TON apps from a clean mobile interface, with a companion Telegram mini app for quick access. It is the wallet most TON users start with. Only ever use the official Tonkeeper links and keep your recovery words offline and private.",
       "descriptionEn": "Tonkeeper is the best-known TON wallet on Telegram: hold Toncoin and TON tokens, swap assets and interact with TON apps from a clean mobile interface, with a companion Telegram mini app for quick access. It is the wallet most TON users start with. Only ever use the official Tonkeeper links and keep your recovery words offline and private.",
       "featuresFa": [],
-      "category": "مالی",
+      "category": "وب۳ و دیفای",
       "iconEmoji": "👛",
       "iconColor": "#0098ea",
       "iconUrl": "",
@@ -3936,7 +3973,8 @@
         "checkedAt": "2026-12-10T20:22:37.243Z"
       },
       "createdAt": "2026-12-10T15:14:14.581Z",
-      "updatedAt": "2026-12-10T15:14:20.087Z"
+      "updatedAt": "2026-12-10T15:14:20.087Z",
+      "editorChoice": true
     },
     {
       "slug": "bismillahbot",
@@ -4043,7 +4081,8 @@
         "checkedAt": "2026-12-10T20:22:42.455Z"
       },
       "createdAt": "2026-12-10T14:42:51.044Z",
-      "updatedAt": "2026-12-10T15:15:27.379Z"
+      "updatedAt": "2026-12-10T15:15:27.379Z",
+      "editorChoice": false
     },
     {
       "slug": "notpixel",
@@ -4140,7 +4179,8 @@
         "checkedAt": "2026-12-10T20:22:47.845Z"
       },
       "createdAt": "2026-12-10T15:23:18.355Z",
-      "updatedAt": "2026-12-10T15:23:24.322Z"
+      "updatedAt": "2026-12-10T15:23:24.322Z",
+      "editorChoice": false
     },
     {
       "slug": "gamee",
@@ -4237,7 +4277,8 @@
         "checkedAt": "2026-12-10T20:22:53.139Z"
       },
       "createdAt": "2026-12-10T15:23:57.893Z",
-      "updatedAt": "2026-12-10T15:24:04.016Z"
+      "updatedAt": "2026-12-10T15:24:04.016Z",
+      "editorChoice": false
     },
     {
       "slug": "tribute",
@@ -4334,7 +4375,8 @@
         "checkedAt": "2026-12-10T20:22:58.411Z"
       },
       "createdAt": "2026-12-10T15:23:28.330Z",
-      "updatedAt": "2026-12-10T15:23:34.319Z"
+      "updatedAt": "2026-12-10T15:23:34.319Z",
+      "editorChoice": false
     },
     {
       "slug": "xrocket",
@@ -4431,7 +4473,8 @@
         "checkedAt": "2026-12-10T20:23:03.720Z"
       },
       "createdAt": "2026-12-10T15:23:38.330Z",
-      "updatedAt": "2026-12-10T15:23:44.218Z"
+      "updatedAt": "2026-12-10T15:23:44.218Z",
+      "editorChoice": false
     },
     {
       "slug": "coub-bot",
@@ -4528,7 +4571,8 @@
         "checkedAt": "2026-12-10T20:23:09.118Z"
       },
       "createdAt": "2026-12-10T15:24:35.684Z",
-      "updatedAt": "2026-12-10T15:24:41.725Z"
+      "updatedAt": "2026-12-10T15:24:41.725Z",
+      "editorChoice": false
     },
     {
       "slug": "cryptobot",
@@ -4542,7 +4586,7 @@
       "descriptionFa": "CryptoBot is one of the oldest and most trusted Telegram mini apps for cryptocurrency: buy, sell, store and send crypto to Telegram contacts, and pay merchants through Crypto Pay invoices. It works entirely inside Telegram chats, which made it a standard tool for Telegram payments. Never share your account access codes with anyone claiming to be support.",
       "descriptionEn": "CryptoBot is one of the oldest and most trusted Telegram mini apps for cryptocurrency: buy, sell, store and send crypto to Telegram contacts, and pay merchants through Crypto Pay invoices. It works entirely inside Telegram chats, which made it a standard tool for Telegram payments. Never share your account access codes with anyone claiming to be support.",
       "featuresFa": [],
-      "category": "مالی",
+      "category": "وب۳ و دیفای",
       "iconEmoji": "💳",
       "iconColor": "#0ea5e9",
       "iconUrl": "",
@@ -4625,7 +4669,8 @@
         "checkedAt": "2026-12-10T20:23:14.308Z"
       },
       "createdAt": "2026-12-10T15:14:05.807Z",
-      "updatedAt": "2026-12-10T15:14:11.254Z"
+      "updatedAt": "2026-12-10T15:14:11.254Z",
+      "editorChoice": false
     },
     {
       "slug": "portals",
@@ -4722,7 +4767,8 @@
         "checkedAt": "2026-12-10T20:23:19.596Z"
       },
       "createdAt": "2026-12-10T15:23:48.166Z",
-      "updatedAt": "2026-12-10T15:23:53.977Z"
+      "updatedAt": "2026-12-10T15:23:53.977Z",
+      "editorChoice": false
     },
     {
       "slug": "whisperbellbot",
@@ -4829,7 +4875,8 @@
         "checkedAt": "2026-12-10T20:23:25.529Z"
       },
       "createdAt": "2026-12-10T14:43:20.021Z",
-      "updatedAt": "2026-12-10T15:15:38.888Z"
+      "updatedAt": "2026-12-10T15:15:38.888Z",
+      "editorChoice": false
     },
     {
       "slug": "major",
@@ -4926,7 +4973,8 @@
         "checkedAt": "2026-12-10T20:23:30.742Z"
       },
       "createdAt": "2026-12-10T15:23:08.341Z",
-      "updatedAt": "2026-12-10T15:23:14.326Z"
+      "updatedAt": "2026-12-10T15:23:14.326Z",
+      "editorChoice": false
     },
     {
       "slug": "chatgamesforgroupsbot",
@@ -5033,7 +5081,8 @@
         "checkedAt": "2026-12-10T20:23:36.047Z"
       },
       "createdAt": "2026-12-10T14:43:39.451Z",
-      "updatedAt": "2026-12-10T15:15:46.536Z"
+      "updatedAt": "2026-12-10T15:15:46.536Z",
+      "editorChoice": false
     },
     {
       "slug": "minigamesinchatbot",
@@ -5140,7 +5189,8 @@
         "checkedAt": "2026-12-10T20:23:41.357Z"
       },
       "createdAt": "2026-12-10T14:43:49.058Z",
-      "updatedAt": "2026-12-10T15:15:50.347Z"
+      "updatedAt": "2026-12-10T15:15:50.347Z",
+      "editorChoice": false
     }
   ],
   "categories": [
@@ -5197,6 +5247,18 @@
       "slug": "finance",
       "icon": "💹",
       "descriptionFa": "قیمت ارز، طلا و داده‌های مالی لحظه‌ای"
+    },
+    {
+      "name": "هوش مصنوعی",
+      "slug": "ai",
+      "icon": "🧠",
+      "descriptionFa": "چت‌بات‌ها و ابزارهای مبتنی بر هوش مصنوعی داخل تلگرام"
+    },
+    {
+      "name": "وب۳ و دیفای",
+      "slug": "web3-defi",
+      "icon": "⛓️",
+      "descriptionFa": "کیف پول‌ها و ابزارهای وب۳ و دیفای روی شبکه‌های بلاک‌چین"
     }
   ],
   "developers": [

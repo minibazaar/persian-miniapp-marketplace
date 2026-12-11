@@ -11,7 +11,7 @@ import type { MarketplaceApp } from '../types';
 
 /** Catalog category slugs (i18n keys `cat.<slug>.name`); the embedded
  * prerender snapshot overrides this list when present. */
-const CATEGORY_SLUGS = ['games', 'tools', 'education', 'admin-tools', 'entertainment', 'assistants', 'music', 'news', 'finance'];
+const CATEGORY_SLUGS = ['games', 'tools', 'education', 'admin-tools', 'entertainment', 'assistants', 'music', 'news', 'finance', 'ai', 'web3-defi'];
 
 /** Account routes are private: no prerender shells, no sitemap
  * entries, disallowed in robots.txt. The SPA shell served for them
@@ -87,6 +87,8 @@ export function Footer() {
         <div>
           <h3>{t('footer.quickAccess')}</h3>
           <Link to={lp('/search')}>{t('footer.discoverAll')}</Link>
+          <Link to={lp('/trending')}>{t('nav.trending')}</Link>
+          <Link to={lp('/rankings')}>{t('nav.rankings')}</Link>
           <Link to={lp('/compare')}>{t('nav.compare')}</Link>
           <Link to={lp('/submit')}>{t('footer.submitNew')}</Link>
           <Link to={lp('/my-apps')}>{t('nav.myApps')}</Link>
@@ -103,6 +105,8 @@ export function Footer() {
           <Link to={lp('/guides/stay-safe')}>{t('guides.safe.short')}</Link>
           <Link to={lp('/guides/best-mini-apps')}>{t('guides.best.short')}</Link>
           <Link to={lp('/guides/best-telegram-games')}>{t('guides.games.short')}</Link>
+          <Link to={lp('/guides/best-telegram-finance-apps')}>{t('guides.finance.short')}</Link>
+          <Link to={lp('/guides/best-ai-telegram-mini-apps')}>{t('guides.ai.short')}</Link>
           <Link to={lp('/about')}>{t('footer.aboutLink')}</Link>
           <Link to={lp('/rules')}>{t('footer.rules')}</Link>
           <a href="https://ko-fi.com/madirax" target="_blank" rel="noopener noreferrer">{t('footer.kofi')}</a>
@@ -142,6 +146,8 @@ export function Footer() {
           <Link to={lp('/scam-check')}>{t('nav.scamCheck')}</Link>
           <Link to={lp('/trust')}>{t('trust.title')}</Link>
           <Link to={lp('/charts')}>{t('nav.charts')}</Link>
+          <Link to={lp('/trending')}>{t('nav.trending')}</Link>
+          <Link to={lp('/rankings')}>{t('nav.rankings')}</Link>
           <Link to={lp('/guides/stay-safe')}>{t('guides.safe.short')}</Link>
           <Link to={lp('/guides/best-mini-apps')}>{t('guides.best.short')}</Link>
         </div>

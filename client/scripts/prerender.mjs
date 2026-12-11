@@ -153,6 +153,8 @@ const AR_CATEGORY = {
   music: { name: 'الموسيقى', desc: 'العثور على الموسيقى والاستماع إليها في تيليغرام' },
   news: { name: 'الأخبار', desc: 'أخبار وإشعارات سريعة بالفارسية' },
   finance: { name: 'المالية', desc: 'أسعار العملات والذهب وبيانات مالية لحظية' },
+  ai: { name: 'الذكاء الاصطناعي', desc: 'روبوتات محادثة ومولّدات ومساعدون بالذكاء الاصطناعي' },
+  'web3-defi': { name: 'ويب3 والتمويل اللامركزي', desc: 'محافظ ومبادلات وأدوات على السلسلة' },
 };
 
 function arNumber(n) {
@@ -262,7 +264,7 @@ function embeddedDataFor(faPath) {
   if (faPath === '/') {
     return { apps: slimApps, categories: embeddedCategories, stats: embeddedStats, scamStats: embeddedScamStats };
   }
-  if (faPath === '/browse' || faPath === '/search' || faPath === '/charts' || faPath === '/compare' || faPath.startsWith('/category/')) {
+  if (faPath === '/browse' || faPath === '/search' || faPath === '/charts' || faPath === '/compare' || faPath === '/trending' || faPath === '/rankings' || faPath.startsWith('/category/')) {
     return { apps: slimApps, categories: embeddedCategories };
   }
   if (faPath === '/trust') {
@@ -354,7 +356,7 @@ function buildShell({ path, title, description, body, jsonLd = [], robots = 'ind
       ? 'home'
       : faPath.startsWith('/app/')
         ? 'app'
-        : ['/browse', '/search', '/charts', '/compare', '/trust', '/developers', '/wishlist', '/scam-check'].includes(faPath) ||
+        : ['/browse', '/search', '/charts', '/compare', '/trending', '/rankings', '/trust', '/developers', '/wishlist', '/scam-check'].includes(faPath) ||
             faPath.startsWith('/category/') ||
             faPath.startsWith('/check/') ||
             faPath.startsWith('/developer/')
@@ -450,6 +452,9 @@ const CATEGORY_SCHEMA = {
   'ابزار مدیریت': 'BusinessApplication',
   'ابزار': 'UtilitiesApplication',
   'دستیار': 'UtilitiesApplication',
+  'هوش مصنوعی': 'UtilitiesApplication',
+  'وب۳ و دیفای': 'FinanceApplication',
+  'وب3 و دیفای': 'FinanceApplication',
 };
 
 function appSchema(app, locale = 'fa') {
@@ -1019,6 +1024,8 @@ ${appLinks}
 <ul>
 <li><a href="${prefix}/browse">${esc(copy.browse)}</a></li>
 <li><a href="${prefix}/charts">${esc(copy.charts)}</a></li>
+<li><a href="${prefix}/trending">${esc(gt(locale, 'nav.trending'))}</a></li>
+<li><a href="${prefix}/rankings">${esc(gt(locale, 'nav.rankings'))}</a></li>
 <li><a href="${prefix}/scam-check">${esc(copy.scamCheck)}</a></li>
 <li><a href="${prefix}/trust">${esc(copy.trust)}</a></li>
 <li><a href="${prefix}/developers">${esc(copy.developers)}</a></li>
@@ -1065,6 +1072,8 @@ ${faq.map((item) => `<h3>${esc(item.q)}</h3>\n<p>${esc(item.a)}</p>`).join('\n')
 <li><a href="/guides/stay-safe">تشخیص مینی‌اپ کلاهبرداری تلگرام</a></li>
 <li><a href="/guides/best-mini-apps">بهترین مینی‌اپ‌های تلگرام در ۲۰۲۶</a></li>
 <li><a href="/guides/best-telegram-games">بهترین بازی‌های مینی‌اپ تلگرام در ۲۰۲۶</a></li>
+<li><a href="/guides/best-telegram-finance-apps">بهترین مینی‌اپ‌های مالی تلگرام در ۲۰۲۶</a></li>
+<li><a href="/guides/best-ai-telegram-mini-apps">بهترین مینی‌اپ‌های هوش مصنوعی تلگرام در ۲۰۲۶</a></li>
 <li><a href="/guides">همه راهنماها</a></li>
 </ul>`;
 
@@ -1109,7 +1118,56 @@ writeShell(
   }),
 );
 
-/* ---------------- categories ---------------- */
+/* ---------------- categories ----------------
+ * Landing intros + FAQs come from the i18n dictionaries
+ * (categoryIntro.<slug>.*) so shells match the SPA category pages;
+ * the hardcoded intros below remain only as a fallback for a slug
+ * without dictionary copy. Category shells are data-driven: new
+ * categories (ai, web3-defi) appear once prerender-data.json is
+ * refreshed from the live API. */
+
+function categoryIntroParas(locale, slug, fallback) {
+  if (!hasKey(locale, `categoryIntro.${slug}.p1`)) return `<p>${esc(fallback)}</p>`;
+  return [1, 2, 3].map((n) => `<p>${esc(gt(locale, `categoryIntro.${slug}.p${n}`))}</p>`).join('\n');
+}
+
+function categoryFaqBody(locale, slug, heading) {
+  if (!hasKey(locale, `categoryIntro.${slug}.faq1q`)) return '';
+  const items = [1, 2, 3, 4]
+    .map((n) => `<h3>${esc(gt(locale, `categoryIntro.${slug}.faq${n}q`))}</h3>\n<p>${esc(gt(locale, `categoryIntro.${slug}.faq${n}a`))}</p>`)
+    .join('\n');
+  return `<h2>${esc(heading)}</h2>\n${items}`;
+}
+
+function categoryFaqLd(locale, slug) {
+  if (!hasKey(locale, `categoryIntro.${slug}.faq1q`)) return null;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    inLanguage: locale,
+    mainEntity: [1, 2, 3, 4].map((n) => ({
+      '@type': 'Question',
+      name: gt(locale, `categoryIntro.${slug}.faq${n}q`),
+      acceptedAnswer: { '@type': 'Answer', text: gt(locale, `categoryIntro.${slug}.faq${n}a`) },
+    })),
+  };
+}
+
+const CATEGORY_GUIDE_LINK = {
+  games: ['/guides/best-telegram-games', 'guides.games.short'],
+  finance: ['/guides/best-telegram-finance-apps', 'guides.finance.short'],
+  'web3-defi': ['/guides/best-telegram-finance-apps', 'guides.finance.short'],
+  ai: ['/guides/best-ai-telegram-mini-apps', 'guides.ai.short'],
+  'admin-tools': ['/guides/telegram-group-admin-bots', 'guides.adminbots.short'],
+  tools: ['/guides/best-telegram-utility-bots', 'guides.utility.short'],
+  assistants: ['/guides/best-telegram-utility-bots', 'guides.utility.short'],
+};
+
+function categoryGuideLink(locale, slug) {
+  const hit = CATEGORY_GUIDE_LINK[slug];
+  if (!hit) return '';
+  return ` · <a href="${localePrefix(locale)}${hit[0]}">${esc(gt(locale, hit[1]))}</a>`;
+}
 
 const CATEGORY_INTRO = {
   games: 'بازی‌های تلگرامی فارسی، از حدس کلمه روزانه تا بازی‌های رقابتی گروهی، بدون نصب و مستقیم داخل تلگرام اجرا می‌شوند. در این دسته بهترین بازی‌های مینی‌اپ فارسی تلگرام را با توضیح و نظر کاربران می‌بینید.',
@@ -1121,6 +1179,8 @@ const CATEGORY_INTRO = {
   music: 'مینی‌اپ‌های موسیقی فارسی تلگرام برای پیدا کردن و گوش دادن به موسیقی، بدون نصب برنامه جداگانه.',
   news: 'مینی‌اپ‌های خبری فارسی تلگرام برای دنبال کردن خبرها و اطلاع‌رسانی سریع به زبان فارسی.',
   finance: 'مینی‌اپ‌های مالی فارسی تلگرام: قیمت لحظه‌ای ارز و طلا، داده‌های بازار و ابزارهای مالی فارسی داخل تلگرام.',
+  ai: 'مینی‌اپ‌های هوش مصنوعی تلگرام: چت‌بات، آزمون‌ساز و سازنده‌های محتوا داخل تلگرام.',
+  'web3-defi': 'مینی‌اپ‌های وب۳ و دیفای تلگرام: کیف پول، سواپ و ابزارهای روی زنجیره.',
 };
 
 for (const cat of categoriesForLocale('fa')) {
@@ -1129,7 +1189,7 @@ for (const cat of categoriesForLocale('fa')) {
   const body = `
 ${breadcrumbNav([{ name: 'مینی‌بازار', path: '/' }, { name: `مینی‌اپ‌های ${cat.name}`, path }])}
 <h1>مینی‌اپ‌های ${esc(cat.name)} تلگرام</h1>
-<p>${esc(CATEGORY_INTRO[cat.slug] || cat.descriptionFa)}</p>
+${categoryIntroParas('fa', cat.slug, CATEGORY_INTRO[cat.slug] || cat.descriptionFa)}
 <p>در این دسته ${faNumber(list.length)} مینی‌اپ فارسی‌زبان در مینی‌بازار ثبت شده است. هر اپ پیش از انتشار از بررسی امنیتی مینی‌بازار عبور کرده و صفحه اختصاصی فارسی دارد.</p>
 <ul>
 ${list.map(appListItem).join('\n')}
@@ -1138,13 +1198,10 @@ ${list.map(appListItem).join('\n')}
 <ul>
 ${categoriesForLocale('fa').filter((c) => c.slug !== cat.slug).map((c) => `<li><a href="/category/${c.slug}">مینی‌اپ‌های ${esc(c.name)} تلگرام</a></li>`).join('\n')}
 </ul>
-<p>برای انتخاب مطمئن‌تر، <a href="/guides/best-mini-apps">راهنمای بهترین مینی‌اپ‌های تلگرام</a>${cat.slug === 'games' ? ' و <a href="/guides/best-telegram-games">راهنمای بهترین بازی‌های مینی‌اپ تلگرام</a>' : ''} و <a href="/guides/stay-safe">راهنمای تشخیص مینی‌اپ کلاهبرداری</a> را بخوانید و پیش از اتصال کیف پول نام کاربری ربات را با <a href="/scam-check">ابزار بررسی کلاهبرداری</a> چک کنید؛ اگر توسعه‌دهنده هستید، <a href="/guides/build-mini-app">آموزش ساخت مینی‌اپ تلگرام</a> مسیر ثبت رایگان اپ شما را نشان می‌دهد.</p>
-<h2>پرسش‌های پرتکرار درباره مینی‌اپ‌های ${esc(cat.name)}</h2>
-<h3>بهترین مینی‌اپ‌های ${esc(cat.name)} تلگرام کدام‌اند؟</h3>
-<p>در همین صفحه پرامتیازترین مینی‌اپ‌های ${esc(cat.name)} فارسی تلگرام را می‌بینید؛ رتبه‌بندی بر اساس تأیید مینی‌بازار، امتیاز نظر کاربران و رأی جامعه است. فهرست کامل بهترین‌ها در راهنمای بهترین مینی‌اپ‌های تلگرام مینی‌بازار آمده است.</p>
-<h3>چطور مینی‌اپ ${esc(cat.name)} امن را تشخیص دهم؟</h3>
-<p>نشان تأیید مینی‌بازار، نظر کاربران و تطبیق نام کاربری ربات با لینک رسمی سه نشانه اصلی‌اند. اگر اپی عبارت بازیابی کیف پول خواست، فوراً خارج شوید؛ راهنمای تشخیص مینی‌اپ کلاهبرداری چک‌لیست کامل را دارد و ابزار بررسی کلاهبرداری نام کاربری را رایگان چک می‌کند.</p>
-<p><a href="/browse">همه مینی‌اپ‌های فارسی تلگرام</a> · <a href="/charts">جدول برترین مینی‌اپ‌های تلگرام</a> · <a href="/">صفحه اصلی مینی‌بازار</a></p>`;
+<p>برای انتخاب مطمئن‌تر، <a href="/guides/best-mini-apps">راهنمای بهترین مینی‌اپ‌های تلگرام</a>${categoryGuideLink('fa', cat.slug)} و <a href="/guides/stay-safe">راهنمای تشخیص مینی‌اپ کلاهبرداری</a> را بخوانید و پیش از اتصال کیف پول نام کاربری ربات را با <a href="/scam-check">ابزار بررسی کلاهبرداری</a> چک کنید؛ اگر توسعه‌دهنده هستید، <a href="/guides/build-mini-app">آموزش ساخت مینی‌اپ تلگرام</a> مسیر ثبت رایگان اپ شما را نشان می‌دهد.</p>
+${categoryFaqBody('fa', cat.slug, `پرسش‌های پرتکرار درباره مینی‌اپ‌های ${cat.name}`)}
+<p><a href="/browse">همه مینی‌اپ‌های فارسی تلگرام</a> · <a href="/charts">جدول برترین مینی‌اپ‌های تلگرام</a> · <a href="/trending">${esc(gt('fa', 'nav.trending'))}</a> · <a href="/rankings">${esc(gt('fa', 'nav.rankings'))}</a> · <a href="/trust">مینی‌بازار چطور اپ‌ها را بررسی می‌کند؟</a> · <a href="/">صفحه اصلی مینی‌بازار</a></p>`;
+  const catFaqLd = categoryFaqLd('fa', cat.slug);
   writeShell(
     path,
     buildShell({
@@ -1154,29 +1211,7 @@ ${categoriesForLocale('fa').filter((c) => c.slug !== cat.slug).map((c) => `<li><
       body,
       jsonLd: [
         itemList(`مینی‌اپ‌های ${cat.name} تلگرام`, list, path),
-        {
-          '@context': 'https://schema.org',
-          '@type': 'FAQPage',
-          inLanguage: 'fa',
-          mainEntity: [
-            {
-              '@type': 'Question',
-              name: `بهترین مینی‌اپ‌های ${cat.name} تلگرام کدام‌اند؟`,
-              acceptedAnswer: {
-                '@type': 'Answer',
-                text: `در همین صفحه پرامتیازترین مینی‌اپ‌های ${cat.name} فارسی تلگرام را می‌بینید؛ رتبه‌بندی بر اساس تأیید مینی‌بازار، امتیاز نظر کاربران و رأی جامعه است. فهرست کامل بهترین‌ها در راهنمای بهترین مینی‌اپ‌های تلگرام مینی‌بازار آمده است.`,
-              },
-            },
-            {
-              '@type': 'Question',
-              name: `چطور مینی‌اپ ${cat.name} امن را تشخیص دهم؟`,
-              acceptedAnswer: {
-                '@type': 'Answer',
-                text: 'نشان تأیید مینی‌بازار، نظر کاربران و تطبیق نام کاربری ربات با لینک رسمی سه نشانه اصلی‌اند. اگر اپی عبارت بازیابی کیف پول خواست، فوراً خارج شوید؛ راهنمای تشخیص مینی‌اپ کلاهبرداری چک‌لیست کامل را دارد و ابزار بررسی کلاهبرداری نام کاربری را رایگان چک می‌کند.',
-              },
-            },
-          ],
-        },
+        ...(catFaqLd ? [catFaqLd] : []),
         breadcrumbs([
           { name: 'مینی‌بازار', path: '/' },
           { name: `مینی‌اپ‌های ${cat.name}`, path },
@@ -1501,6 +1536,8 @@ ${categories.map((cat) => `<li><a href="/category/${cat.slug}">مینی‌اپ�
 <li><a href="/guides/stay-safe">تشخیص مینی‌اپ کلاهبرداری تلگرام</a></li>
 <li><a href="/guides/best-mini-apps">بهترین مینی‌اپ‌های تلگرام در ۲۰۲۶</a></li>
 <li><a href="/guides/best-telegram-games">بهترین بازی‌های مینی‌اپ تلگرام در ۲۰۲۶</a></li>
+<li><a href="/guides/best-telegram-finance-apps">بهترین مینی‌اپ‌های مالی تلگرام در ۲۰۲۶</a></li>
+<li><a href="/guides/best-ai-telegram-mini-apps">بهترین مینی‌اپ‌های هوش مصنوعی تلگرام در ۲۰۲۶</a></li>
 </ul>
 <p><a href="/browse">همه مینی‌اپ‌های فارسی تلگرام</a> · <a href="/">صفحه اصلی مینی‌بازار</a></p>`;
   writeShell(
@@ -1655,6 +1692,30 @@ const GUIDE_STRUCTURE = {
       { to: '/scam-check', labelKey: 'nav.scamCheck' },
     ],
   },
+  finance: {
+    path: '/guides/best-telegram-finance-apps',
+    sections: [],
+    ctaTo: '/category/finance',
+    ctaKey: 'guides.finance.ctaButton',
+    nextLinks: [
+      { to: '/guides/best-ai-telegram-mini-apps', labelKey: 'guides.ai.short' },
+      { to: '/guides/stars-payments', labelKey: 'guides.stars.short' },
+      { to: '/guides/stay-safe', labelKey: 'guides.safe.short' },
+      { to: '/scam-check', labelKey: 'nav.scamCheck' },
+    ],
+  },
+  ai: {
+    path: '/guides/best-ai-telegram-mini-apps',
+    sections: [],
+    ctaTo: '/category/ai',
+    ctaKey: 'guides.ai.ctaButton',
+    nextLinks: [
+      { to: '/guides/best-telegram-finance-apps', labelKey: 'guides.finance.short' },
+      { to: '/guides/best-telegram-utility-bots', labelKey: 'guides.utility.short' },
+      { to: '/guides/best-mini-apps', labelKey: 'guides.best.short' },
+      { to: '/scam-check', labelKey: 'nav.scamCheck' },
+    ],
+  },
 };
 
 const GUIDE_SLUGS = Object.keys(GUIDE_STRUCTURE);
@@ -1681,7 +1742,7 @@ function guideArticleLd(locale, slug, path) {
     headline: gt(locale, `guides.${slug}.title`),
     description: gt(locale, `guides.${slug}.metaDesc`),
     inLanguage: locale,
-    datePublished: slug === 'games' || slug === 'whatis' || slug === 'adminbots' || slug === 'utility' ? BUILD_DATE : '2026-12-09',
+    datePublished: slug === 'games' || slug === 'whatis' || slug === 'adminbots' || slug === 'utility' || slug === 'finance' || slug === 'ai' ? BUILD_DATE : '2026-12-09',
     dateModified: BUILD_DATE,
     author: { '@type': 'Organization', name: locale === 'ar' ? 'ميني بازار' : locale === 'en' ? 'MiniBazaar' : 'مینی‌بازار', url: SITE },
     publisher: {
@@ -1711,7 +1772,7 @@ function guideRelatedBody(locale, currentSlug) {
 
 /* Each guide cross-links to one relevant catalog category plus the
  * scam check, so guide shells feed crawlable paths into the catalog. */
-const GUIDE_CATEGORY = { whatis: 'tools', build: 'tools', stars: 'finance', safe: 'games', best: 'games', games: 'games', adminbots: 'admin-tools', utility: 'tools' };
+const GUIDE_CATEGORY = { whatis: 'tools', build: 'tools', stars: 'finance', safe: 'games', best: 'games', games: 'games', adminbots: 'admin-tools', utility: 'tools', finance: 'finance', ai: 'ai' };
 
 function guideCtaBody(locale, def) {
   const prefix = localePrefix(locale);
@@ -1742,6 +1803,36 @@ function guideSectionsBody(locale, slug, sections) {
       return `<h2>${esc(gt(locale, `guides.${slug}.${section.h}`))}</h2>\n${paras}${list ? `\n${list}` : ''}${after ? `\n${after}` : ''}`;
     })
     .join('\n');
+}
+
+/* Green-check tier gate for guide lists: green apps always above
+ * non-green, ranked score breaks ties within a tier (stable sort
+ * preserves the rankedApps order). */
+function byGreenTier(a, b) {
+  return (securityOf(b)?.greenCheck ? 1 : 0) - (securityOf(a)?.greenCheck ? 1 : 0);
+}
+
+/* AI-guide qualification, mirroring the SPA rule: the app is in the
+ * AI category or its own listing text genuinely indicates AI. */
+const AI_TEXT_PATTERN = /\bAI\b|artificial intelligence|هوش مصنوعی|الذكاء الاصطناعي|\bGPT\b|chatgpt|machine learning|یادگیری ماشین/i;
+
+function indicatesAiApp(app) {
+  const text = [
+    app.nameFa,
+    app.nameEn,
+    app.nameAr,
+    app.shortFa,
+    app.shortAr,
+    app.descriptionFa,
+    app.descriptionEn,
+    app.descriptionAr,
+    (app.tags || []).join(' '),
+    (app.featuresFa || []).join(' '),
+    (app.featuresAr || []).join(' '),
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return AI_TEXT_PATTERN.test(text);
 }
 
 function rankedApps(locale) {
@@ -1846,6 +1937,53 @@ ${topGames.map((app) => bestListItem(app, locale)).join('\n')}
 <h2>${esc(gt(locale, 'guides.games.chooseTitle'))}</h2>
 <p>${esc(gt(locale, 'guides.games.chooseP'))}</p>`;
       extraLd.push(itemList(gt(locale, 'guides.games.title'), topGames, path, locale));
+    } else if (slug === 'finance') {
+      const catNames = categories.filter((cat) => cat.slug === 'finance' || cat.slug === 'web3-defi').map((cat) => cat.name);
+      const listed = rankedApps(locale).filter((app) => catNames.includes(app.category)).sort(byGreenTier);
+      const topListed = listed.slice(0, 10);
+      middle = `
+<h2>${esc(gt(locale, 'guides.finance.methodTitle'))}</h2>
+<p>${esc(gt(locale, 'guides.finance.methodP'))}</p>
+<h2>${esc(gt(locale, 'guides.finance.listTitle'))}</h2>
+<p>${esc(fill(gt(locale, 'guides.finance.countLine'), { count: locale === 'fa' ? faNumber(listed.length) : arNumber(listed.length) }))}</p>
+${listed.length ? `<ol>\n${topListed.map((app) => bestListItem(app, locale)).join('\n')}\n</ol>` : `<p>${esc(gt(locale, 'guides.finance.emptyText'))}</p>`}
+<p><a href="${prefix}/category/finance">${esc(gt(locale, 'guides.finance.ctaButton'))}</a></p>
+<h2>${esc(gt(locale, 'guides.finance.safetyTitle'))}</h2>
+<p>${esc(gt(locale, 'guides.finance.safetyP'))}</p>
+<ol>
+<li>${esc(gt(locale, 'guides.finance.safetyL1'))}</li>
+<li>${esc(gt(locale, 'guides.finance.safetyL2'))}</li>
+<li>${esc(gt(locale, 'guides.finance.safetyL3'))}</li>
+</ol>
+<h2>${esc(gt(locale, 'guides.finance.picksTitle'))}</h2>
+<p>${esc(gt(locale, 'guides.finance.picksP1'))}</p>
+<p>${esc(gt(locale, 'guides.finance.picksP2'))}</p>
+<h2>${esc(gt(locale, 'guides.finance.chooseTitle'))}</h2>
+<p>${esc(gt(locale, 'guides.finance.chooseP'))}</p>`;
+      if (topListed.length) extraLd.push(itemList(gt(locale, 'guides.finance.title'), topListed, path, locale));
+    } else if (slug === 'ai') {
+      const aiCat = categories.find((cat) => cat.slug === 'ai');
+      const listed = rankedApps()
+        .filter((app) => (aiCat && app.category === aiCat.name) || indicatesAiApp(app))
+        .sort(byGreenTier);
+      const topListed = listed.slice(0, 10);
+      middle = `
+<h2>${esc(gt(locale, 'guides.ai.methodTitle'))}</h2>
+<p>${esc(gt(locale, 'guides.ai.methodP'))}</p>
+<h2>${esc(gt(locale, 'guides.ai.listTitle'))}</h2>
+<p>${esc(fill(gt(locale, 'guides.ai.countLine'), { count: locale === 'fa' ? faNumber(listed.length) : arNumber(listed.length) }))}</p>
+<p>${esc(gt(locale, 'guides.ai.langNote'))}</p>
+${listed.length ? `<ol>\n${topListed.map((app) => bestListItem(app, locale)).join('\n')}\n</ol>` : `<p>${esc(gt(locale, 'guides.ai.emptyText'))}</p>`}
+<p><a href="${prefix}/category/ai">${esc(gt(locale, 'guides.ai.ctaButton'))}</a></p>
+<h2>${esc(gt(locale, 'guides.ai.criteriaTitle'))}</h2>
+<p>${esc(gt(locale, 'guides.ai.criteriaP'))}</p>
+<p>${esc(gt(locale, 'guides.ai.growingP'))}</p>
+<h2>${esc(gt(locale, 'guides.ai.picksTitle'))}</h2>
+<p>${esc(gt(locale, 'guides.ai.picksP1'))}</p>
+<p>${esc(gt(locale, 'guides.ai.picksP2'))}</p>
+<h2>${esc(gt(locale, 'guides.ai.chooseTitle'))}</h2>
+<p>${esc(gt(locale, 'guides.ai.chooseP'))}</p>`;
+      if (topListed.length) extraLd.push(itemList(gt(locale, 'guides.ai.title'), topListed, path, locale));
     } else if (slug === 'adminbots' || slug === 'utility') {
       const catSlugs = slug === 'adminbots' ? ['admin-tools'] : ['tools', 'assistants'];
       const catNames = categories.filter((cat) => catSlugs.includes(cat.slug)).map((cat) => cat.name);
@@ -1910,6 +2048,130 @@ ${guideCtaBody(locale, def)}`;
 }
 
 writeGuideShells('fa');
+
+/* ---------------- trending + rankings ----------------
+ * Static SEO shells for the SPA trending/rankings pages. Copy comes
+ * from the i18n dictionaries (trending.* / rankings.* methodology
+ * text shared with the SPA, seoPages.* meta). Lists mirror the SPA
+ * rules from prerender data only: paid placements never appear;
+ * trending needs recorded 7-day activity in the snapshot, and
+ * until the data refresh carries it the shell shows the same
+ * honest empty state as the SPA instead of inventing a ranking. */
+
+const paidWindowActive = (until) => Boolean(until && Date.parse(until) > Date.now());
+const isPaidActive = (app) =>
+  (app.featured && paidWindowActive(app.featuredUntil)) || paidWindowActive(app.heroUntil) || paidWindowActive(app.categoryTopUntil);
+const activity7dOf = (app) => (app.views7d || 0) + (app.clicks7d || 0);
+
+function rankingListBody(locale, titleKey, textKey, list, emptyKey) {
+  const items = list.length
+    ? `<ol>\n${list.map((app) => bestListItem(app, locale)).join('\n')}\n</ol>`
+    : `<p>${esc(gt(locale, emptyKey))}</p>`;
+  return `<h2>${esc(gt(locale, titleKey))}</h2>\n<p>${esc(gt(locale, textKey))}</p>\n${items}`;
+}
+
+function writeTrendingRankingsShells(locale) {
+  const prefix = localePrefix(locale);
+  const brand = locale === 'ar' ? 'ميني بازار' : locale === 'en' ? 'MiniBazaar' : 'مینی‌بازار';
+  const homePath = locale === 'fa' ? '/' : `/${locale}/`;
+  const pool = appsForLocale(locale).filter((app) => !isPaidActive(app));
+  const exploreLinks = `<p><a href="${prefix}/browse">${esc(gt(locale, 'footer.discoverAll'))}</a> · <a href="${prefix}/charts">${esc(gt(locale, 'nav.charts'))}</a> · <a href="${prefix}/category/games">${esc(gt(locale, 'cat.games.name'))}</a> · <a href="${prefix}/category/finance">${esc(gt(locale, 'cat.finance.name'))}</a> · <a href="${prefix}/category/ai">${esc(gt(locale, 'cat.ai.name'))}</a> · <a href="${prefix}/trust">${esc(gt(locale, 'trust.title'))}</a> · <a href="${prefix}/guides/best-mini-apps">${esc(gt(locale, 'guides.best.short'))}</a> · <a href="${prefix}/scam-check">${esc(gt(locale, 'nav.scamCheck'))}</a></p>`;
+
+  /* ---- /trending ---- */
+  const trendingPath = `${prefix}/trending`;
+  const trending = pool.filter((app) => activity7dOf(app) > 0).sort((a, b) => activity7dOf(b) - activity7dOf(a)).slice(0, 10);
+  const trendingBody = `
+${breadcrumbNav([{ name: brand, path: homePath }, { name: gt(locale, 'nav.trending'), path: trendingPath }], locale)}
+<h1>${esc(gt(locale, 'seoPages.trending.title'))}</h1>
+<p>${esc(gt(locale, 'trending.subtitle'))}</p>
+<p>${esc(gt(locale, 'seoPages.trending.p1'))}</p>
+<h2>${esc(gt(locale, 'trending.methodologyTitle'))}</h2>
+<p>${esc(gt(locale, 'trending.methodology'))}</p>
+<p>${esc(gt(locale, 'trending.paidNote'))}</p>
+<p>${esc(gt(locale, 'seoPages.trending.p2'))}</p>
+<h2>${esc(gt(locale, 'trending.listTitle'))}</h2>
+${trending.length ? `<p>${esc(gt(locale, 'trending.listText'))}</p>\n<ol>\n${trending.map((app) => bestListItem(app, locale)).join('\n')}\n</ol>` : `<p>${esc(gt(locale, 'trending.emptyText'))}</p>`}
+<p>${esc(gt(locale, 'seoPages.trending.p3'))}</p>
+<p><a href="${prefix}/rankings">${esc(gt(locale, 'nav.rankings'))}</a></p>
+${exploreLinks}`;
+  writeShell(
+    trendingPath,
+    buildShell({
+      path: trendingPath,
+      locale,
+      title: gt(locale, 'seoPages.trending.metaTitle'),
+      description: gt(locale, 'seoPages.trending.metaDesc'),
+      body: trendingBody,
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          name: gt(locale, 'seoPages.trending.title'),
+          url: canonUrl(trendingPath),
+          inLanguage: locale,
+          isPartOf: { '@type': 'WebSite', name: brand, url: SITE },
+        },
+        ...(trending.length ? [itemList(gt(locale, 'seoPages.trending.title'), trending, trendingPath, locale)] : []),
+        breadcrumbs([{ name: brand, path: homePath }, { name: gt(locale, 'nav.trending'), path: trendingPath }]),
+      ],
+    }),
+  );
+
+  /* ---- /rankings ---- */
+  const rankingsPath = `${prefix}/rankings`;
+  const trustList = rankedApps(locale).filter((app) => !isPaidActive(app)).sort(byGreenTier).slice(0, 10);
+  const mostUsed = pool.filter((app) => (app.clickCount || 0) > 0).sort((a, b) => (b.clickCount || 0) - (a.clickCount || 0)).slice(0, 10);
+  const topRated = pool
+    .filter((app) => app.reviewCount > 0 && app.reviewAverage)
+    .sort((a, b) => b.reviewAverage - a.reviewAverage || b.reviewCount - a.reviewCount)
+    .slice(0, 10);
+  const editors = pool
+    .filter((app) => app.editorChoice === true && app.securityStatus !== 'reported')
+    .sort(byGreenTier)
+    .slice(0, 10);
+  const rankingsBody = `
+${breadcrumbNav([{ name: brand, path: homePath }, { name: gt(locale, 'nav.rankings'), path: rankingsPath }], locale)}
+<h1>${esc(gt(locale, 'seoPages.rankings.title'))}</h1>
+<p>${esc(gt(locale, 'rankings.subtitle'))}</p>
+<p>${esc(gt(locale, 'seoPages.rankings.p1'))}</p>
+<h2>${esc(gt(locale, 'rankings.methodologyTitle'))}</h2>
+<p>${esc(gt(locale, 'rankings.methodology'))}</p>
+<p>${esc(gt(locale, 'rankings.paidNote'))}</p>
+<p>${esc(gt(locale, 'seoPages.rankings.p2'))}</p>
+${rankingListBody(locale, 'rankings.trustTitle', 'rankings.trustText', trustList, 'rankings.emptyTrust')}
+${rankingListBody(locale, 'rankings.mostUsedTitle', 'rankings.mostUsedText', mostUsed, 'rankings.emptyMostUsed')}
+${rankingListBody(locale, 'rankings.topRatedTitle', 'rankings.topRatedText', topRated, 'rankings.emptyTopRated')}
+${rankingListBody(locale, 'rankings.editorsTitle', 'rankings.editorsText', editors, 'rankings.emptyEditors')}
+<p>${esc(gt(locale, 'seoPages.rankings.p3'))}</p>
+<p><a href="${prefix}/trending">${esc(gt(locale, 'nav.trending'))}</a></p>
+${exploreLinks}`;
+  writeShell(
+    rankingsPath,
+    buildShell({
+      path: rankingsPath,
+      locale,
+      title: gt(locale, 'seoPages.rankings.metaTitle'),
+      description: gt(locale, 'seoPages.rankings.metaDesc'),
+      body: rankingsBody,
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'WebPage',
+          name: gt(locale, 'seoPages.rankings.title'),
+          url: canonUrl(rankingsPath),
+          inLanguage: locale,
+          isPartOf: { '@type': 'WebSite', name: brand, url: SITE },
+        },
+        ...(trustList.length ? [itemList(gt(locale, 'rankings.trustTitle'), trustList, rankingsPath, locale)] : []),
+        breadcrumbs([{ name: brand, path: homePath }, { name: gt(locale, 'nav.rankings'), path: rankingsPath }]),
+      ],
+    }),
+  );
+}
+
+writeTrendingRankingsShells('fa');
+writeTrendingRankingsShells('ar');
+writeTrendingRankingsShells('en');
 
 /* ---------------- private: /my-apps + /admin (noindex) ---------------- */
 
@@ -2001,6 +2263,8 @@ ${faqAr.map((item) => `<h3>${esc(item.q)}</h3>\n<p>${esc(item.a)}</p>`).join('\n
 <li><a href="/ar/guides/stay-safe">كشف تطبيقات تيليغرام الاحتيالية</a></li>
 <li><a href="/ar/guides/best-mini-apps">أفضل تطبيقات تيليغرام المصغّرة 2026</a></li>
 <li><a href="/ar/guides/best-telegram-games">أفضل ألعاب تيليغرام المصغّرة 2026</a></li>
+<li><a href="/ar/guides/best-telegram-finance-apps">أفضل تطبيقات تيليغرام المالية المصغّرة 2026</a></li>
+<li><a href="/ar/guides/best-ai-telegram-mini-apps">أفضل تطبيقات تيليغرام المصغّرة بالذكاء الاصطناعي 2026</a></li>
 <li><a href="/ar/guides">جميع الأدلة</a></li>
 </ul>`;
 
@@ -2055,6 +2319,8 @@ const AR_CATEGORY_INTRO = {
   music: 'تطبيقات تيليغرام الموسيقية المصغّرة بالعربية للعثور على الموسيقى والاستماع إليها، دون تثبيت تطبيق منفصل.',
   news: 'تطبيقات تيليغرام الإخبارية المصغّرة بالعربية لمتابعة الأخبار والإشعارات السريعة بالعربية.',
   finance: 'تطبيقات تيليغرام المالية المصغّرة بالعربية: أسعار العملات والذهب لحظيًا وبيانات السوق وأدوات مالية بالعربية داخل تيليغرام.',
+  ai: 'تطبيقات تيليغرام المصغّرة بالذكاء الاصطناعي: روبوتات محادثة وصانعو اختبارات ومولّدات داخل تيليغرام.',
+  'web3-defi': 'تطبيقات ويب3 والتمويل اللامركزي المصغّرة في تيليغرام: محافظ ومبادلات وأدوات على السلسلة.',
 };
 
 for (const cat of categoriesForLocale('ar')) {
@@ -2065,7 +2331,7 @@ for (const cat of categoriesForLocale('ar')) {
   const body = `
 ${breadcrumbNav([{ name: 'ميني بازار', path: '/ar/' }, { name: `تطبيقات ${arName} المصغّرة`, path }], 'ar')}
 <h1>تطبيقات تيليغرام المصغّرة في ${esc(arName)}</h1>
-<p>${esc(AR_CATEGORY_INTRO[cat.slug] || arDesc)}</p>
+${categoryIntroParas('ar', cat.slug, AR_CATEGORY_INTRO[cat.slug] || arDesc)}
 <p>يوجد في هذا التصنيف ${arNumber(list.length)} تطبيقًا مصغّرًا ناطقًا بالعربية في ميني بازار. اجتاز كل تطبيق مراجعة ميني بازار الأمنية قبل النشر وله صفحة مخصّصة بالعربية.</p>
 <ul>
 ${list.map((app) => appListItem(app, 'ar')).join('\n')}
@@ -2074,13 +2340,10 @@ ${list.map((app) => appListItem(app, 'ar')).join('\n')}
 <ul>
 ${categoriesForLocale('ar').filter((c) => c.slug !== cat.slug).map((c) => `<li><a href="/ar/category/${c.slug}">تطبيقات تيليغرام المصغّرة في ${esc(AR_CATEGORY[c.slug]?.name || c.name)}</a></li>`).join('\n')}
 </ul>
-<p>لاختيار أكثر أمانًا، اقرأ <a href="/ar/guides/best-mini-apps">دليل أفضل تطبيقات تيليغرام المصغّرة</a>${cat.slug === 'games' ? ' و<a href="/ar/guides/best-telegram-games">دليل أفضل ألعاب تيليغرام المصغّرة</a>' : ''} و<a href="/ar/guides/stay-safe">دليل كشف التطبيقات الاحتيالية</a> وافحص اسم مستخدم البوت في <a href="/ar/scam-check">أداة فحص الاحتيال</a> قبل ربط محفظتك؛ وإن كنت مطوّرًا، يريك <a href="/ar/guides/build-mini-app">دليل إنشاء تطبيق تيليغرام مصغّر</a> طريق الإضافة المجانية.</p>
-<h2>الأسئلة الشائعة حول تطبيقات ${esc(arName)} المصغّرة</h2>
-<h3>ما أفضل تطبيقات تيليغرام المصغّرة في ${esc(arName)}؟</h3>
-<p>تشاهد في هذه الصفحة أعلى تطبيقات ${esc(arName)} المصغّرة بالعربية تقييمًا في تيليغرام؛ يعتمد الترتيب على توثيق ميني بازار وتقييم آراء المستخدمين وأصوات المجتمع. تجد القائمة الكاملة للأفضل في دليل أفضل تطبيقات تيليغرام المصغّرة في ميني بازار.</p>
-<h3>كيف أميّز تطبيق ${esc(arName)} مصغّرًا آمنًا؟</h3>
-<p>شارة توثيق ميني بازار وآراء المستخدمين ومطابقة اسم مستخدم البوت مع الرابط الرسمي هي العلامات الثلاث الرئيسية. إن طلب تطبيق عبارة استرداد محفظتك فاخرج فورًا؛ يضمّ دليل كشف التطبيقات الاحتيالية القائمة الكاملة وتفحص أداة فحص الاحتيال اسم المستخدم مجانًا.</p>
-<p><a href="/ar/browse">جميع تطبيقات تيليغرام المصغّرة بالعربية</a> · <a href="/ar/charts">جداول أفضل تطبيقات تيليغرام المصغّرة</a> · <a href="/ar/">الصفحة الرئيسية لميني بازار</a></p>`;
+<p>لاختيار أكثر أمانًا، اقرأ <a href="/ar/guides/best-mini-apps">دليل أفضل تطبيقات تيليغرام المصغّرة</a>${categoryGuideLink('ar', cat.slug)} و<a href="/ar/guides/stay-safe">دليل كشف التطبيقات الاحتيالية</a> وافحص اسم مستخدم البوت في <a href="/ar/scam-check">أداة فحص الاحتيال</a> قبل ربط محفظتك؛ وإن كنت مطوّرًا، يريك <a href="/ar/guides/build-mini-app">دليل إنشاء تطبيق تيليغرام مصغّر</a> طريق الإضافة المجانية.</p>
+${categoryFaqBody('ar', cat.slug, `الأسئلة الشائعة حول تطبيقات ${arName} المصغّرة`)}
+<p><a href="/ar/browse">جميع تطبيقات تيليغرام المصغّرة بالعربية</a> · <a href="/ar/charts">جداول أفضل تطبيقات تيليغرام المصغّرة</a> · <a href="/ar/trending">${esc(gt('ar', 'nav.trending'))}</a> · <a href="/ar/rankings">${esc(gt('ar', 'nav.rankings'))}</a> · <a href="/ar/trust">كيف يفحص ميني بازار التطبيقات؟</a> · <a href="/ar/">الصفحة الرئيسية لميني بازار</a></p>`;
+  const catFaqLdAr = categoryFaqLd('ar', cat.slug);
   writeShell(
     path,
     buildShell({
@@ -2091,29 +2354,7 @@ ${categoriesForLocale('ar').filter((c) => c.slug !== cat.slug).map((c) => `<li><
       body,
       jsonLd: [
         itemList(`تطبيقات تيليغرام المصغّرة في ${arName}`, list, path, 'ar'),
-        {
-          '@context': 'https://schema.org',
-          '@type': 'FAQPage',
-          inLanguage: 'ar',
-          mainEntity: [
-            {
-              '@type': 'Question',
-              name: `ما أفضل تطبيقات تيليغرام المصغّرة في ${arName}؟`,
-              acceptedAnswer: {
-                '@type': 'Answer',
-                text: `تشاهد في هذه الصفحة أعلى تطبيقات ${arName} المصغّرة بالعربية تقييمًا في تيليغرام؛ يعتمد الترتيب على توثيق ميني بازار وتقييم آراء المستخدمين وأصوات المجتمع. تجد القائمة الكاملة للأفضل في دليل أفضل تطبيقات تيليغرام المصغّرة في ميني بازار.`,
-              },
-            },
-            {
-              '@type': 'Question',
-              name: `كيف أميّز تطبيق ${arName} مصغّرًا آمنًا؟`,
-              acceptedAnswer: {
-                '@type': 'Answer',
-                text: 'شارة توثيق ميني بازار وآراء المستخدمين ومطابقة اسم مستخدم البوت مع الرابط الرسمي هي العلامات الثلاث الرئيسية. إن طلب تطبيق عبارة استرداد محفظتك فاخرج فورًا؛ يضمّ دليل كشف التطبيقات الاحتيالية القائمة الكاملة وتفحص أداة فحص الاحتيال اسم المستخدم مجانًا.',
-              },
-            },
-          ],
-        },
+        ...(catFaqLdAr ? [catFaqLdAr] : []),
         breadcrumbs([
           { name: 'ميني بازار', path: '/ar/' },
           { name: `تطبيقات ${arName} المصغّرة`, path },
@@ -2429,6 +2670,8 @@ ${categories.map((cat) => `<li><a href="/ar/category/${cat.slug}">تطبيقات
 <li><a href="/ar/guides/stay-safe">كشف تطبيقات تيليغرام الاحتيالية</a></li>
 <li><a href="/ar/guides/best-mini-apps">أفضل تطبيقات تيليغرام المصغّرة 2026</a></li>
 <li><a href="/ar/guides/best-telegram-games">أفضل ألعاب تيليغرام المصغّرة 2026</a></li>
+<li><a href="/ar/guides/best-telegram-finance-apps">أفضل تطبيقات تيليغرام المالية المصغّرة 2026</a></li>
+<li><a href="/ar/guides/best-ai-telegram-mini-apps">أفضل تطبيقات تيليغرام المصغّرة بالذكاء الاصطناعي 2026</a></li>
 </ul>
 <p><a href="/ar/browse">جميع تطبيقات تيليغرام المصغّرة بالفارسية</a> · <a href="/ar/">الصفحة الرئيسية لميني بازار</a></p>`;
   writeShell(
@@ -2536,6 +2779,8 @@ ${faqEn.map((item) => `<h3>${esc(item.q)}</h3>\n<p>${esc(item.a)}</p>`).join('\n
 <li><a href="/en/guides/stay-safe">Spotting Telegram Mini App scams</a></li>
 <li><a href="/en/guides/best-mini-apps">Best Telegram Mini Apps in 2026</a></li>
 <li><a href="/en/guides/best-telegram-games">Best Telegram Mini App Games in 2026</a></li>
+<li><a href="/en/guides/best-telegram-finance-apps">Best Telegram Finance Mini Apps in 2026</a></li>
+<li><a href="/en/guides/best-ai-telegram-mini-apps">Best AI Telegram Mini Apps in 2026</a></li>
 <li><a href="/en/guides">All guides</a></li>
 </ul>`;
 
@@ -2590,6 +2835,8 @@ const EN_CATEGORY_INTRO = {
   music: 'Persian Telegram music Mini Apps for finding and listening to music, with no separate app to install.',
   news: 'Persian Telegram news Mini Apps for following news and fast updates in Persian.',
   finance: 'Persian Telegram finance Mini Apps: live currency and gold prices, market data and Persian financial tools inside Telegram.',
+  ai: 'AI Telegram Mini Apps: chatbots, AI quiz makers and generators inside Telegram.',
+  'web3-defi': 'Web3 and DeFi Telegram Mini Apps: wallets, swaps and on-chain tools.',
 };
 
 for (const cat of categoriesForLocale('en')) {
@@ -2600,7 +2847,7 @@ for (const cat of categoriesForLocale('en')) {
   const body = `
 ${breadcrumbNav([{ name: 'MiniBazaar', path: '/en/' }, { name: `${enName} Mini Apps`, path }], 'en')}
 <h1>${esc(enName)} Telegram Mini Apps</h1>
-<p>${esc(EN_CATEGORY_INTRO[cat.slug] || enDesc)}</p>
+${categoryIntroParas('en', cat.slug, EN_CATEGORY_INTRO[cat.slug] || enDesc)}
 <p>This category has ${arNumber(list.length)} English-supporting Mini Apps on MiniBazaar. Every app passed MiniBazaar’s security review before publication and has its own page.</p>
 <ul>
 ${list.map((app) => appListItem(app, 'en')).join('\n')}
@@ -2609,13 +2856,10 @@ ${list.map((app) => appListItem(app, 'en')).join('\n')}
 <ul>
 ${categoriesForLocale('en').filter((c) => c.slug !== cat.slug).map((c) => `<li><a href="/en/category/${c.slug}">${esc(gt('en', `cat.${c.slug}.name`))} Telegram Mini Apps</a></li>`).join('\n')}
 </ul>
-<p>For a safer choice, read the <a href="/en/guides/best-mini-apps">best Telegram Mini Apps guide</a>${cat.slug === 'games' ? ' and the <a href="/en/guides/best-telegram-games">best Telegram Mini App games guide</a>' : ''} and the <a href="/en/guides/stay-safe">Mini App scam-spotting guide</a>, and check the bot’s username with the <a href="/en/scam-check">scam-check tool</a> before connecting a wallet; if you are a developer, the <a href="/en/guides/build-mini-app">Telegram Mini App building guide</a> shows the path to a free listing.</p>
-<h2>Frequently asked questions about ${esc(enName)} Mini Apps</h2>
-<h3>What are the best ${esc(enName)} Telegram Mini Apps?</h3>
-<p>On this page you will find the top-rated ${esc(enName)} Telegram Mini Apps; ranking is based on MiniBazaar verification, user review ratings and community votes. The full best-of list is in MiniBazaar’s best Telegram Mini Apps guide.</p>
-<h3>How do I recognize a safe ${esc(enName)} Mini App?</h3>
-<p>The MiniBazaar verified badge, user reviews, and matching the bot’s username against the official link are the three main signs. If an app asks for your wallet recovery phrase, leave immediately; the scam-spotting guide has the full checklist and the scam-check tool verifies usernames for free.</p>
-<p><a href="/en/browse">All Telegram Mini Apps</a> · <a href="/en/charts">Top Telegram Mini Apps charts</a> · <a href="/en/">MiniBazaar home page</a></p>`;
+<p>For a safer choice, read the <a href="/en/guides/best-mini-apps">best Telegram Mini Apps guide</a>${categoryGuideLink('en', cat.slug)} and the <a href="/en/guides/stay-safe">Mini App scam-spotting guide</a>, and check the bot’s username with the <a href="/en/scam-check">scam-check tool</a> before connecting a wallet; if you are a developer, the <a href="/en/guides/build-mini-app">Telegram Mini App building guide</a> shows the path to a free listing.</p>
+${categoryFaqBody('en', cat.slug, `Frequently asked questions about ${enName} Mini Apps`)}
+<p><a href="/en/browse">All Telegram Mini Apps</a> · <a href="/en/charts">Top Telegram Mini Apps charts</a> · <a href="/en/trending">${esc(gt('en', 'nav.trending'))}</a> · <a href="/en/rankings">${esc(gt('en', 'nav.rankings'))}</a> · <a href="/en/trust">How MiniBazaar screens apps</a> · <a href="/en/">MiniBazaar home page</a></p>`;
+  const catFaqLdEn = categoryFaqLd('en', cat.slug);
   writeShell(
     path,
     buildShell({
@@ -2626,29 +2870,7 @@ ${categoriesForLocale('en').filter((c) => c.slug !== cat.slug).map((c) => `<li><
       body,
       jsonLd: [
         itemList(`${enName} Telegram Mini Apps`, list, path, 'en'),
-        {
-          '@context': 'https://schema.org',
-          '@type': 'FAQPage',
-          inLanguage: 'en',
-          mainEntity: [
-            {
-              '@type': 'Question',
-              name: `What are the best ${enName} Telegram Mini Apps?`,
-              acceptedAnswer: {
-                '@type': 'Answer',
-                text: `On this page you will find the top-rated ${enName} Telegram Mini Apps; ranking is based on MiniBazaar verification, user review ratings and community votes. The full best-of list is in MiniBazaar’s best Telegram Mini Apps guide.`,
-              },
-            },
-            {
-              '@type': 'Question',
-              name: `How do I recognize a safe ${enName} Mini App?`,
-              acceptedAnswer: {
-                '@type': 'Answer',
-                text: 'The MiniBazaar verified badge, user reviews, and matching the bot’s username against the official link are the three main signs. If an app asks for your wallet recovery phrase, leave immediately; the scam-spotting guide has the full checklist and the scam-check tool verifies usernames for free.',
-              },
-            },
-          ],
-        },
+        ...(catFaqLdEn ? [catFaqLdEn] : []),
         breadcrumbs([
           { name: 'MiniBazaar', path: '/en/' },
           { name: `${enName} Mini Apps`, path },
@@ -2962,6 +3184,8 @@ ${categories.map((cat) => `<li><a href="/en/category/${cat.slug}">${esc(gt('en',
 <li><a href="/en/guides/stay-safe">Spotting Telegram Mini App scams</a></li>
 <li><a href="/en/guides/best-mini-apps">Best Telegram Mini Apps in 2026</a></li>
 <li><a href="/en/guides/best-telegram-games">Best Telegram Mini App Games in 2026</a></li>
+<li><a href="/en/guides/best-telegram-finance-apps">Best Telegram Finance Mini Apps in 2026</a></li>
+<li><a href="/en/guides/best-ai-telegram-mini-apps">Best AI Telegram Mini Apps in 2026</a></li>
 </ul>
 <p><a href="/en/browse">All Telegram Mini Apps</a> · <a href="/en/">MiniBazaar home page</a></p>`;
   writeShell(
@@ -3938,6 +4162,8 @@ const sitemapEntries = [
   { path: '/', lastmod: BUILD_DATE, changefreq: 'daily', priority: '1.0' },
   { path: '/browse', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.9' },
   { path: '/charts', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.8' },
+  { path: '/trending', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.8' },
+  { path: '/rankings', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.8' },
   { path: '/trust', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
   { path: '/developers', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
   ...developers.filter((dev) => dev.appSlugs.some((slug) => appBySlug.get(slug) && appSupports(appBySlug.get(slug), 'fa'))).map((dev) => ({
@@ -3982,6 +4208,8 @@ const sitemapEntries = [
   { path: '/ar/', lastmod: BUILD_DATE, changefreq: 'daily', priority: '1.0' },
   { path: '/ar/browse', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.9' },
   { path: '/ar/charts', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.8' },
+  { path: '/ar/trending', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.8' },
+  { path: '/ar/rankings', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.8' },
   { path: '/ar/trust', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
   { path: '/ar/developers', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.6' },
   ...developers.filter((dev) => dev.appSlugs.some((slug) => appBySlug.get(slug) && appSupports(appBySlug.get(slug), 'ar'))).map((dev) => ({
@@ -4025,6 +4253,8 @@ const sitemapEntries = [
   { path: '/en/', lastmod: BUILD_DATE, changefreq: 'daily', priority: '1.0' },
   { path: '/en/browse', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.9' },
   { path: '/en/charts', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.8' },
+  { path: '/en/trending', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.8' },
+  { path: '/en/rankings', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.8' },
   { path: '/en/trust', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
   { path: '/en/developers', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.6' },
   ...developers.filter((dev) => dev.appSlugs.some((slug) => appBySlug.get(slug) && appSupports(appBySlug.get(slug), 'en'))).map((dev) => ({

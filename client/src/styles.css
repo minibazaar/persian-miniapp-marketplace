@@ -1464,6 +1464,9 @@ button.pricing-card { cursor: pointer; }
 .guide-card span:last-child { color: var(--teal-dark); font-weight: 800; }
 .guide-cta-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .guide-rank-wrap { position: relative; display: grid; }
+.guide-app-oneliner { margin: 8px 2px 0; color: var(--muted); font-size: .92rem; line-height: 1.9; }
+.category-intro { margin-top: 36px; }
+.category-intro h2 { margin-top: 1.4em; }
 .paid-chip {
   position: absolute; top: 10px; inset-inline-start: 10px; z-index: 2;
   background: #fef3c7; color: #92400e; border: 1px solid #fcd34d;
@@ -1564,6 +1567,43 @@ button.pricing-card { cursor: pointer; }
 .detail-developer-line a { color: var(--teal-dark); font-weight: 900; }
 .detail-hero-actions { display: flex; flex-wrap: wrap; gap: 9px; align-items: center; margin-top: 16px; }
 .detail-tags { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+
+/* Pass 2: trust signals panel, report form, developer follows */
+.trust-signals-list div { flex-wrap: wrap; }
+.trust-signals-list dd { overflow-wrap: anywhere; }
+.completeness-bar { flex-basis: 100%; height: 8px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.completeness-fill { display: block; height: 100%; border-radius: 999px; background: var(--teal); }
+.trust-signals-methodology { margin-top: 12px; }
+.trust-signals-methodology a { color: var(--teal-dark); font-weight: 900; }
+.report-app { display: contents; }
+.report-form { flex-basis: 100%; padding: 18px; border: 1px solid #fecaca; border-radius: 18px; background: #fff7f7; display: grid; gap: 12px; max-width: 560px; }
+.report-form h3 { margin: 0; }
+.report-form p { margin: 0; color: #3f4a5d; }
+.report-form label { display: grid; gap: 7px; font-weight: 900; }
+.report-form select, .report-form textarea { width: 100%; padding: 11px 13px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font: inherit; }
+.report-form select:focus, .report-form textarea:focus { outline: 2px solid var(--teal); outline-offset: 1px; }
+.report-char-count { color: var(--muted); font-weight: 700; }
+.report-form-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.follow-developer { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.follow-button { padding: 6px 14px; font-size: 0.88rem; }
+.follow-count { color: var(--muted); font-weight: 800; font-size: 0.88rem; }
+.follow-prompt, .follow-error { flex-basis: 100%; font-size: 0.88rem; font-weight: 700; }
+.follow-prompt a { color: var(--teal-dark); font-weight: 900; }
+.follow-error { color: #b91c1c; }
+.developer-follow-row { margin: 10px 0 0; }
+.reporter-points { margin: 0 0 8px; font-size: 1.4rem; }
+.report-history-main { display: grid; gap: 2px; min-width: 0; }
+.report-history-main small { color: var(--muted); font-weight: 700; }
+.report-status-chip { flex-shrink: 0; padding: 3px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 900; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); }
+.report-status-chip.confirmed { border-color: #16a34a; color: #15803d; background: #dcfce7; }
+.report-status-chip.pending { border-color: #d97706; color: #b45309; background: #fef3c7; }
+.admin-editor-choice-list li { background: #fff; border-color: var(--line); }
+@media (max-width: 560px) {
+  .trust-signals-list div { flex-direction: column; gap: 4px; }
+  .trust-signals-list dd { text-align: start; }
+  .report-form { max-width: none; }
+  .report-history-list li, .followed-developers-list li { flex-wrap: wrap; }
+}
 .wallet-warning { margin-top: 18px; padding: 16px 18px; border: 1px solid #fed7aa; border-radius: var(--radius-md); background: #fff7ed; color: #7c2d12; }
 .wallet-warning p { margin: 4px 0 8px; }
 .wallet-warning a { color: #9a3412; font-weight: 900; }
@@ -1819,9 +1859,9 @@ button.pricing-card { cursor: pointer; }
 .site-header .brand-name-alt, .site-header .brand-text small { display: none; }
 .desktop-nav { gap: 2px; }
 .nav-link { padding: 8px 8px; font-size: 0.9rem; }
-.desktop-nav .nav-link:nth-child(6),
-.desktop-nav .nav-link:nth-child(7),
-.desktop-nav .nav-link:nth-child(9) { display: none; }
+.desktop-nav .nav-link:nth-child(8),
+.desktop-nav .nav-link:nth-child(9),
+.desktop-nav .nav-link:nth-child(11) { display: none; }
 .header-cta { white-space: nowrap; flex-shrink: 0; }
 
 /* Tablets: bottom mobile nav takes over earlier so the top header

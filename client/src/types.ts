@@ -1,6 +1,9 @@
 export type SortMode = 'top' | 'new' | 'users';
 export type AppOrigin = 'iran' | 'global';
 
+/** Network mentioned in an app listing (server-classified). */
+export type AppNetwork = 'ton' | 'crypto' | 'none';
+
 export type SecurityStepKey =
   | 'link_valid'
   | 'scan_clean'
@@ -90,6 +93,21 @@ export interface MarketplaceApp {
   verified: boolean;
   isMiniApp: boolean;
   featured: boolean;
+  /**
+   * Editor's Choice: an unpaid editorial pick set by the admin
+   * (absent on older API/prerender snapshots).
+   */
+  editorChoice?: boolean;
+  /** Network advertised by the listing text ('ton' | 'crypto' | 'none'). */
+  network?: 'ton' | 'crypto' | 'none';
+  /** Recorded views/clicks in the last 7/30 days (real events only). */
+  views7d?: number;
+  clicks7d?: number;
+  views30d?: number;
+  clicks30d?: number;
+  /** All-time recorded views/clicks (deduped per visitor, 30 min). */
+  viewCount?: number;
+  clickCount?: number;
   featuredUntil: string | null;
   heroUntil: string | null;
   categoryTopUntil: string | null;
@@ -145,13 +163,6 @@ export interface MarketplaceApp {
 
 export interface AppDetail extends MarketplaceApp {
   similar: MarketplaceApp[];
-  /**
-   * All-time recorded views/clicks measured by MiniBazaar itself.
-   * Optional: prerender snapshots predate event tracking, so the
-   * counts arrive with the API refresh.
-   */
-  viewCount?: number;
-  clickCount?: number;
 }
 
 /** Per-app analytics for the owning developer (GET /api/dev/analytics). */
@@ -438,6 +449,16 @@ export interface DeveloperAppSummary {
   rating: number;
   monthlyUsers: number;
   createdAt: string;
+  /** Editor's Choice pick; absent on older payloads. */
+  editorChoice?: boolean;
+  /** Network advertised by the listing text. */
+  network?: 'ton' | 'crypto' | 'none';
+  views7d?: number;
+  clicks7d?: number;
+  views30d?: number;
+  clicks30d?: number;
+  viewCount?: number;
+  clickCount?: number;
 }
 
 /** Response of GET /api/developers/:slug. */
@@ -449,6 +470,63 @@ export interface DeveloperProfile {
   joinedAt?: string | null;
   telegram?: string;
   website?: string;
+  /** Real follower count (pass 2); absent on older payloads. */
+  followerCount?: number;
+}
+
+/* ---------------- app reports + developer follows (pass 2) ---------------- */
+
+export type AppReportCategory =
+  | 'scam'
+  | 'impersonation'
+  | 'malware'
+  | 'spam'
+  | 'misleading'
+  | 'other';
+
+export type AppReportStatus = 'pending' | 'confirmed' | 'dismissed';
+
+/** One user report against a catalog app. */
+export interface AppReport {
+  id: number;
+  appSlug: string;
+  appNameFa: string;
+  appNameEn: string;
+  reasonCategory: AppReportCategory;
+  /** Reporter's free-text details (admin view; may be absent). */
+  details?: string;
+  status: AppReportStatus;
+  createdAt: string;
+  reviewedAt?: string | null;
+  /** Admin view only: whether the reporter was signed in. */
+  reporterSignedIn?: boolean;
+}
+
+export interface ReportAppPayload {
+  reasonCategory: AppReportCategory;
+  details?: string;
+}
+
+/** Response of POST /api/apps/:slug/report. */
+export interface ReportAppResult {
+  ok: boolean;
+  /** True when an identical recent report already covers this app. */
+  deduped?: boolean;
+  report?: AppReport;
+}
+
+/** Response of GET /api/account/reports. */
+export interface MyReportsResult {
+  /** Reporter points: 10 per admin-confirmed report. */
+  points: number;
+  reports: AppReport[];
+}
+
+/** Response of POST/DELETE /api/developers/:slug/follow. */
+export interface FollowDeveloperResult {
+  ok: boolean;
+  following: boolean;
+  followerCount: number;
 }
 
 export interface ScamWarning {

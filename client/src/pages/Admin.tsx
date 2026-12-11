@@ -1,9 +1,20 @@
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/fa';
-import { fetchAdminKpis, fetchPendingEdits, fetchPendingScamReports, reviewPendingEdit, reviewScamReport } from '../lib/api';
+import {
+  fetchAdminAppReports,
+  fetchAdminKpis,
+  fetchApps,
+  fetchPendingEdits,
+  fetchPendingScamReports,
+  reviewAdminAppReport,
+  reviewPendingEdit,
+  reviewScamReport,
+  setAdminEditorChoice,
+} from '../lib/api';
 import { formatDateLocale, formatDecimal, formatNumber } from '../lib/format';
-import type { AdminKpis, DevApp, PendingEdit, ScamReportSubmission } from '../types';
+import type { AdminKpis, AppReport, AppReportStatus, DevApp, MarketplaceApp, PendingEdit, ScamReportSubmission } from '../types';
 
 const CATEGORY_LABEL_KEYS: Record<string, MessageKey> = {
   drainer: 'scam.cat.drainer',
@@ -179,6 +190,157 @@ function PendingEditsBlock({
   );
 }
 
+const APP_REPORT_TABS: AppReportStatus[] = ['pending', 'confirmed', 'dismissed'];
+
+/**
+ * App-report queue (pass 2): user reports against catalog apps.
+ * Confirming awards the signed-in reporter 10 points server-side
+ * and keeps the app in "reported" state; dismissing closes the
+ * report with no finding. Mirrors the scam-reports queue below.
+ */
+function AppReportsBlock({
+  reports,
+  tab,
+  busyId,
+  onTabChange,
+  onReview,
+}: {
+  reports: AppReport[];
+  tab: AppReportStatus;
+  busyId: number | null;
+  onTabChange: (tab: AppReportStatus) => void;
+  onReview: (id: number, action: 'confirm' | 'dismiss') => void;
+}) {
+  const { t, locale, lp } = useI18n();
+  return (
+    <>
+      <h2>{t('admin.reportsTitle')}</h2>
+      <div className="chart-tabs" role="tablist" aria-label={t('admin.reportsTitle')}>
+        {APP_REPORT_TABS.map((status) => (
+          <button
+            key={status}
+            type="button"
+            role="tab"
+            aria-selected={tab === status}
+            className={tab === status ? 'chart-tab active' : 'chart-tab'}
+            onClick={() => onTabChange(status)}
+          >
+            {t(`admin.reportsTab.${status}`)}
+          </button>
+        ))}
+      </div>
+      {reports.length === 0 && <p>{t('admin.reportsEmpty')}</p>}
+      <ul className="admin-report-list">
+        {reports.map((report) => (
+          <li key={report.id}>
+            <div className="scam-warning-head">
+              <span>
+                <Link to={lp(`/app/${report.appSlug}`)}>
+                  {locale === 'en' ? report.appNameEn || report.appNameFa : report.appNameFa}
+                </Link>
+              </span>
+              <span className="scam-warning-cat">{t(`report.cat.${report.reasonCategory}`)}</span>
+            </div>
+            <p>{report.details ? report.details : t('admin.reportsNoDetails')}</p>
+            <small>
+              {formatDateLocale(locale, report.createdAt)} ·{' '}
+              {report.reporterSignedIn ? t('admin.reportsReporterSignedIn') : t('admin.reportsReporterAnonymous')} ·{' '}
+              {t(`account.reportsStatus.${report.status}`)}
+            </small>
+            {report.status === 'pending' && (
+              <div className="scam-actions">
+                <button
+                  type="button"
+                  className="button button-primary"
+                  disabled={busyId === report.id}
+                  onClick={() => onReview(report.id, 'confirm')}
+                >
+                  {t('admin.reportsConfirm')}
+                </button>
+                <button
+                  type="button"
+                  className="button button-ghost"
+                  disabled={busyId === report.id}
+                  onClick={() => onReview(report.id, 'dismiss')}
+                >
+                  {t('admin.reportsDismiss')}
+                </button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/**
+ * Editor's Choice toggles (pass 2): one switch per catalog app,
+ * saved immediately via PATCH /api/admin/apps/:slug. The current
+ * state comes from the app payload (editorChoice).
+ */
+function EditorChoiceBlock({
+  apps,
+  busySlug,
+  onToggle,
+}: {
+  apps: MarketplaceApp[];
+  busySlug: string | null;
+  onToggle: (app: MarketplaceApp) => void;
+}) {
+  const { t, locale } = useI18n();
+  const [filter, setFilter] = useState('');
+  const query = filter.trim().toLowerCase();
+  const visible = query
+    ? apps.filter(
+        (app) =>
+          app.nameFa.toLowerCase().includes(query) ||
+          app.nameEn.toLowerCase().includes(query) ||
+          app.username.toLowerCase().includes(query) ||
+          app.slug.includes(query),
+      )
+    : apps;
+  const marked = apps.filter((app) => app.editorChoice).length;
+  return (
+    <>
+      <h2>{t('admin.editorChoiceTitle')}</h2>
+      <p>{t('admin.editorChoiceText')}</p>
+      <p>{t('admin.editorChoiceCount', { count: formatNumber(locale, marked) })}</p>
+      <div className="scam-input-row">
+        <input
+          type="search"
+          value={filter}
+          onChange={(event) => setFilter(event.target.value)}
+          placeholder={t('admin.editorChoiceSearch')}
+          aria-label={t('admin.editorChoiceSearch')}
+        />
+      </div>
+      {visible.length === 0 && <p>{t('admin.editorChoiceEmpty')}</p>}
+      <ul className="admin-report-list admin-editor-choice-list">
+        {visible.map((app) => (
+          <li key={app.slug}>
+            <div className="scam-warning-head">
+              <span>{locale === 'en' ? app.nameEn || app.nameFa : app.nameFa}</span>
+              <span dir="ltr">@{app.username}</span>
+            </div>
+            <div className="scam-actions">
+              <button
+                type="button"
+                className={app.editorChoice ? 'button button-primary' : 'button button-ghost'}
+                aria-pressed={Boolean(app.editorChoice)}
+                disabled={busySlug === app.slug}
+                onClick={() => onToggle(app)}
+              >
+                {app.editorChoice ? `✓ ${t('admin.editorChoiceOn')}` : t('admin.editorChoiceOff')}
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 export function AdminPage() {
   const { t, locale } = useI18n();
   const [token, setToken] = useState('');
@@ -192,6 +354,15 @@ export function AdminPage() {
   const [busyId, setBusyId] = useState<number | null>(null);
   const [busySlug, setBusySlug] = useState<string | null>(null);
   const [doneId, setDoneId] = useState<number | null>(null);
+  // Pass 2: app-report queue + Editor's Choice toggles.
+  const [appReports, setAppReports] = useState<AppReport[] | null>(null);
+  const [appReportsTab, setAppReportsTab] = useState<AppReportStatus>('pending');
+  const [appReportsError, setAppReportsError] = useState('');
+  const [busyReportId, setBusyReportId] = useState<number | null>(null);
+  const [catalogApps, setCatalogApps] = useState<MarketplaceApp[] | null>(null);
+  const [busyChoiceSlug, setBusyChoiceSlug] = useState<string | null>(null);
+  const [choiceError, setChoiceError] = useState('');
+  const [pass2Done, setPass2Done] = useState(false);
 
   async function load(event?: FormEvent) {
     event?.preventDefault();
@@ -218,8 +389,75 @@ export function AdminPage() {
     } catch {
       setEdits(null);
       setEditsError(t('admin.editsErr'));
+    }
+    // Pass 2: app reports (current tab) + catalog for Editor's Choice.
+    try {
+      setAppReports(await fetchAdminAppReports(token.trim(), appReportsTab));
+      setAppReportsError('');
+    } catch {
+      setAppReports(null);
+      setAppReportsError(t('admin.reportsErr'));
+    }
+    try {
+      setCatalogApps(await fetchApps({ sort: 'top' }));
+      setChoiceError('');
+    } catch {
+      setCatalogApps(null);
+      setChoiceError(t('admin.editorChoiceErr'));
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function changeAppReportsTab(tab: AppReportStatus) {
+    setAppReportsTab(tab);
+    if (!token.trim()) return;
+    setAppReportsError('');
+    try {
+      setAppReports(await fetchAdminAppReports(token.trim(), tab));
+    } catch {
+      setAppReports(null);
+      setAppReportsError(t('admin.reportsErr'));
+    }
+  }
+
+  async function reviewAppReport(id: number, action: 'confirm' | 'dismiss') {
+    setBusyReportId(id);
+    setAppReportsError('');
+    try {
+      const updated = await reviewAdminAppReport(token.trim(), id, action);
+      setPass2Done(true);
+      setAppReports((current) =>
+        current
+          ? appReportsTab === 'pending'
+            ? current.filter((report) => report.id !== id)
+            : current.map((report) => (report.id === id ? updated : report))
+          : current,
+      );
+    } catch {
+      setAppReportsError(t('admin.reportsErr'));
+    } finally {
+      setBusyReportId(null);
+    }
+  }
+
+  async function toggleEditorChoice(app: MarketplaceApp) {
+    setBusyChoiceSlug(app.slug);
+    setChoiceError('');
+    try {
+      const updated = await setAdminEditorChoice(token.trim(), app.slug, !app.editorChoice);
+      setPass2Done(true);
+      setCatalogApps((current) =>
+        current
+          ? current.map((item) =>
+              item.slug === app.slug ? { ...item, editorChoice: updated.editorChoice ?? !app.editorChoice } : item,
+            )
+          : current,
+      );
+    } catch {
+      setChoiceError(t('admin.editorChoiceErr'));
+    } finally {
+      setBusyChoiceSlug(null);
     }
   }
 
@@ -355,6 +593,40 @@ export function AdminPage() {
             edits={edits}
             busySlug={busySlug}
             onReview={(slug, action) => void reviewEdit(slug, action)}
+          />
+        )}
+
+        {pass2Done && (
+          <div className="notice success" role="status">
+            {t('admin.done')}
+          </div>
+        )}
+
+        {appReportsError && (
+          <div className="notice error" role="alert">
+            {appReportsError}
+          </div>
+        )}
+        {appReports !== null && (
+          <AppReportsBlock
+            reports={appReports}
+            tab={appReportsTab}
+            busyId={busyReportId}
+            onTabChange={(tab) => void changeAppReportsTab(tab)}
+            onReview={(id, action) => void reviewAppReport(id, action)}
+          />
+        )}
+
+        {choiceError && (
+          <div className="notice error" role="alert">
+            {choiceError}
+          </div>
+        )}
+        {catalogApps !== null && (
+          <EditorChoiceBlock
+            apps={catalogApps}
+            busySlug={busyChoiceSlug}
+            onToggle={(app) => void toggleEditorChoice(app)}
           />
         )}
       </section>

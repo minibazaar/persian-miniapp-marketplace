@@ -20,10 +20,20 @@ import { formatNumber } from '../lib/format';
 import { matchesQuery } from '../lib/search';
 import type { CategorySummary, MarketplaceApp } from '../types';
 
+/** Category slugs with landing intro copy (`categoryIntro.<slug>.*`). */
+const CATEGORY_INTRO_SLUGS = new Set([
+  'games', 'tools', 'education', 'admin-tools', 'entertainment',
+  'assistants', 'music', 'news', 'finance', 'ai', 'web3-defi',
+]);
+
 type BrowseSort = 'popular' | 'rating' | 'new' | 'name';
 type LangFilter = '' | 'any' | 'fa' | 'ar' | 'en';
 type PriceFilter = 'all' | 'free' | 'purchases';
 type WalletFilter = 'all' | 'none' | 'required';
+type NetworkFilter = 'all' | 'ton' | 'crypto' | 'none';
+type MinRatingFilter = '' | '3' | '4' | '4.5';
+type UpdatedFilter = '' | '30' | '90';
+type ActivityFilter = 'all' | 'active';
 
 function parseSort(value: string | null): BrowseSort {
   // Back-compat: old links used top/users.
@@ -44,6 +54,38 @@ function parseWallet(value: string | null): WalletFilter {
   return value === 'none' || value === 'required' ? value : 'all';
 }
 
+function parseNetwork(value: string | null): NetworkFilter {
+  return value === 'ton' || value === 'crypto' || value === 'none' ? value : 'all';
+}
+
+function parseMinRating(value: string | null): MinRatingFilter {
+  return value === '3' || value === '4' || value === '4.5' ? value : '';
+}
+
+function parseUpdated(value: string | null): UpdatedFilter {
+  return value === '30' || value === '90' ? value : '';
+}
+
+function parseActivity(value: string | null): ActivityFilter {
+  return value === 'active' ? 'active' : 'all';
+}
+
+/** Last listing update (server field, falls back to updatedAt). */
+function lastUpdatedMs(app: MarketplaceApp): number {
+  const parsed = Date.parse(app.lastUpdatedAt ?? app.updatedAt);
+  return Number.isFinite(parsed) ? parsed : NaN;
+}
+
+function updatedWithinDays(app: MarketplaceApp, days: number): boolean {
+  const ms = lastUpdatedMs(app);
+  return Number.isFinite(ms) && Date.now() - ms <= days * 86_400_000;
+}
+
+/** "Active": listing updated within 180 days, or real 30-day activity. */
+function isActiveApp(app: MarketplaceApp): boolean {
+  return updatedWithinDays(app, 180) || (app.views30d ?? 0) + (app.clicks30d ?? 0) > 0;
+}
+
 export function BrowsePage() {
   const { locale, t, lp, categoryName, categoryDesc, errorMessage } = useI18n();
   const { slug } = useParams();
@@ -55,6 +97,10 @@ export function BrowsePage() {
   const langFilter = parseLang(searchParams.get('lang'));
   const priceFilter = parsePrice(searchParams.get('price'));
   const walletFilter = parseWallet(searchParams.get('wallet'));
+  const networkFilter = parseNetwork(searchParams.get('network'));
+  const minRatingFilter = parseMinRating(searchParams.get('rating'));
+  const updatedFilter = parseUpdated(searchParams.get('updated'));
+  const activityFilter = parseActivity(searchParams.get('activity'));
 
   const embedded = useMemo(() => getPrerenderData(), []);
   const [categories, setCategories] = useState<CategorySummary[]>(() => embedded?.categories ?? []);
@@ -149,11 +195,22 @@ export function BrowsePage() {
       next.delete('price');
       next.delete('wallet');
       next.delete('green');
+      next.delete('network');
+      next.delete('rating');
+      next.delete('updated');
+      next.delete('activity');
     });
   }
 
   const activeFilterCount =
-    (langFilter ? 1 : 0) + (priceFilter !== 'all' ? 1 : 0) + (walletFilter !== 'all' ? 1 : 0) + (greenCheckOnly ? 1 : 0);
+    (langFilter ? 1 : 0) +
+    (priceFilter !== 'all' ? 1 : 0) +
+    (walletFilter !== 'all' ? 1 : 0) +
+    (greenCheckOnly ? 1 : 0) +
+    (networkFilter !== 'all' ? 1 : 0) +
+    (minRatingFilter ? 1 : 0) +
+    (updatedFilter ? 1 : 0) +
+    (activityFilter !== 'all' ? 1 : 0);
 
   // Catalog-wide category counts drive small-category handling:
   // a category below the visibility threshold is hidden from
@@ -212,9 +269,27 @@ export function BrowsePage() {
           matchesQuery(app, searchInput) &&
           (!greenCheckOnly || app.security?.greenCheck) &&
           (priceFilter === 'all' || (priceFilter === 'purchases' ? hasPurchases(app) : !hasPurchases(app))) &&
-          (walletFilter === 'all' || walletState(app) === walletFilter),
+          (walletFilter === 'all' || walletState(app) === walletFilter) &&
+          (networkFilter === 'all' || (app.network ?? 'none') === networkFilter) &&
+          (!minRatingFilter ||
+            (app.reviewCount > 0 &&
+              app.reviewAverage !== null &&
+              app.reviewAverage >= Number(minRatingFilter))) &&
+          (!updatedFilter || updatedWithinDays(app, Number(updatedFilter))) &&
+          (activityFilter === 'all' || isActiveApp(app)),
       ),
-    [poolApps, activeCategoryNames, searchInput, greenCheckOnly, priceFilter, walletFilter],
+    [
+      poolApps,
+      activeCategoryNames,
+      searchInput,
+      greenCheckOnly,
+      priceFilter,
+      walletFilter,
+      networkFilter,
+      minRatingFilter,
+      updatedFilter,
+      activityFilter,
+    ],
   );
 
   // Paid category-top placements are shown in their own labelled
@@ -292,20 +367,28 @@ export function BrowsePage() {
     if (priceFilter !== 'all') params.set('price', priceFilter);
     if (walletFilter !== 'all') params.set('wallet', walletFilter);
     if (greenCheckOnly) params.set('green', '1');
+    if (networkFilter !== 'all') params.set('network', networkFilter);
+    if (minRatingFilter) params.set('rating', minRatingFilter);
+    if (updatedFilter) params.set('updated', updatedFilter);
+    if (activityFilter !== 'all') params.set('activity', activityFilter);
     return params.toString();
   }
 
   function categoryGuidePath(categorySlug: string): string {
-    if (categorySlug === 'games') return '/guides/best-mini-apps';
-    if (categorySlug === 'finance') return '/guides/stars-payments';
-    if (categorySlug === 'admin-tools') return '/guides/build-mini-app';
+    if (categorySlug === 'games') return '/guides/best-telegram-games';
+    if (categorySlug === 'finance' || categorySlug === 'web3-defi') return '/guides/best-telegram-finance-apps';
+    if (categorySlug === 'ai') return '/guides/best-ai-telegram-mini-apps';
+    if (categorySlug === 'admin-tools') return '/guides/telegram-group-admin-bots';
+    if (categorySlug === 'tools' || categorySlug === 'assistants') return '/guides/best-telegram-utility-bots';
     return '/guides/stay-safe';
   }
 
   function categoryGuideLabel(categorySlug: string) {
-    if (categorySlug === 'games') return 'guides.best.short' as const;
-    if (categorySlug === 'finance') return 'guides.stars.short' as const;
-    if (categorySlug === 'admin-tools') return 'guides.build.short' as const;
+    if (categorySlug === 'games') return 'guides.games.short' as const;
+    if (categorySlug === 'finance' || categorySlug === 'web3-defi') return 'guides.finance.short' as const;
+    if (categorySlug === 'ai') return 'guides.ai.short' as const;
+    if (categorySlug === 'admin-tools') return 'guides.adminbots.short' as const;
+    if (categorySlug === 'tools' || categorySlug === 'assistants') return 'guides.utility.short' as const;
     return 'guides.safe.short' as const;
   }
 
@@ -345,6 +428,10 @@ export function BrowsePage() {
               <Link to={lp(categoryGuidePath(activeCategory.slug))}>{t(categoryGuideLabel(activeCategory.slug))}</Link>
               {' · '}
               <Link to={lp('/charts')}>{t('charts.title')}</Link>
+              {' · '}
+              <Link to={lp('/trending')}>{t('nav.trending')}</Link>
+              {' · '}
+              <Link to={lp('/rankings')}>{t('nav.rankings')}</Link>
             </p>
           </>
         )}
@@ -435,6 +522,75 @@ export function BrowsePage() {
             <option value="required">{t('filter.walletRequired')}</option>
           </select>
         </label>
+        <label>
+          {t('filter.network')}
+          <select
+            value={networkFilter}
+            onChange={(event) =>
+              updateParams((next) => {
+                const value = event.target.value;
+                if (value === 'all') next.delete('network');
+                else next.set('network', value);
+              })
+            }
+          >
+            <option value="all">{t('filter.networkAll')}</option>
+            <option value="ton">{t('filter.networkTon')}</option>
+            <option value="crypto">{t('filter.networkCrypto')}</option>
+            <option value="none">{t('filter.networkNone')}</option>
+          </select>
+        </label>
+        <label>
+          {t('filter.minRating')}
+          <select
+            value={minRatingFilter}
+            onChange={(event) =>
+              updateParams((next) => {
+                const value = event.target.value;
+                if (value) next.set('rating', value);
+                else next.delete('rating');
+              })
+            }
+          >
+            <option value="">{t('filter.minRatingAny')}</option>
+            <option value="3">{t('filter.minRating3')}</option>
+            <option value="4">{t('filter.minRating4')}</option>
+            <option value="4.5">{t('filter.minRating45')}</option>
+          </select>
+        </label>
+        <label>
+          {t('filter.updated')}
+          <select
+            value={updatedFilter}
+            onChange={(event) =>
+              updateParams((next) => {
+                const value = event.target.value;
+                if (value) next.set('updated', value);
+                else next.delete('updated');
+              })
+            }
+          >
+            <option value="">{t('filter.updatedAny')}</option>
+            <option value="30">{t('filter.updated30')}</option>
+            <option value="90">{t('filter.updated90')}</option>
+          </select>
+        </label>
+        <label>
+          {t('filter.activity')}
+          <select
+            value={activityFilter}
+            onChange={(event) =>
+              updateParams((next) => {
+                const value = event.target.value;
+                if (value === 'all') next.delete('activity');
+                else next.set('activity', value);
+              })
+            }
+          >
+            <option value="all">{t('filter.activityAll')}</option>
+            <option value="active">{t('filter.activityActive')}</option>
+          </select>
+        </label>
         <button
           type="button"
           className={greenCheckOnly ? 'persian-toggle dark active' : 'persian-toggle dark'}
@@ -454,7 +610,8 @@ export function BrowsePage() {
         )}
       </div>
       <p className="browse-filter-notes">
-        {t('filter.priceNote')} {t('filter.walletNote')}
+        {t('filter.priceNote')} {t('filter.walletNote')} {t('filter.networkNote')}{' '}
+        {t('filter.minRatingNote')} {t('filter.activityNote')}
       </p>
 
       <div className="browse-toolbar">
@@ -523,6 +680,41 @@ export function BrowsePage() {
         <div className="app-grid">
           {visibleApps.map((app) => <AppCard key={app.id} app={app} />)}
         </div>
+      )}
+
+      {activeCategory && CATEGORY_INTRO_SLUGS.has(activeCategory.slug) && (
+        <section className="category-intro seo-content" aria-labelledby="category-intro-title">
+          <h2 id="category-intro-title">
+            {t('categoryIntro.aboutTitle', {
+              category: categoryName(activeCategory.slug, activeCategory.name),
+            })}
+          </h2>
+          <p>{t(`categoryIntro.${activeCategory.slug}.p1` as MessageKey)}</p>
+          <p>{t(`categoryIntro.${activeCategory.slug}.p2` as MessageKey)}</p>
+          <p>{t(`categoryIntro.${activeCategory.slug}.p3` as MessageKey)}</p>
+          <div className="seo-faq">
+            <h2>{t('categoryIntro.faqTitle')}</h2>
+            {[1, 2, 3, 4].map((n) => (
+              <details className="faq-item" key={n}>
+                <summary>{t(`categoryIntro.${activeCategory.slug}.faq${n}q` as MessageKey)}</summary>
+                <p>{t(`categoryIntro.${activeCategory.slug}.faq${n}a` as MessageKey)}</p>
+              </details>
+            ))}
+          </div>
+          <p>
+            <Link to={lp(categoryGuidePath(activeCategory.slug))}>
+              {t(categoryGuideLabel(activeCategory.slug))}
+            </Link>
+            {' · '}
+            <Link to={lp('/trending')}>{t('nav.trending')}</Link>
+            {' · '}
+            <Link to={lp('/rankings')}>{t('nav.rankings')}</Link>
+            {' · '}
+            <Link to={lp('/trust')}>{t('trust.title')}</Link>
+            {' · '}
+            <Link to={lp('/scam-check')}>{t('nav.scamCheck')}</Link>
+          </p>
+        </section>
       )}
     </main>
   );
