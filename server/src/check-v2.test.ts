@@ -611,6 +611,22 @@ test('developer pages and app payload developer fields', async () => {
 
     assert.equal(await store.getDeveloper('no-such-developer'), null);
 
+    const directory = await store.listDevelopers();
+    const nimaSummary = directory.find((dev) => dev.slug === 'nima-mdrs');
+    assert.ok(nimaSummary);
+    assert.equal(nimaSummary.name, 'نیما مدرس');
+    assert.equal(nimaSummary.appCount, 2);
+    assert.deepEqual([...nimaSummary.appSlugs].sort(), ['admin-tools', 'kalameh']);
+    assert.equal(nimaSummary.followerCount, 0);
+    assert.ok(nimaSummary.greenCheckCount >= 0 && nimaSummary.greenCheckCount <= 2);
+    assert.ok(nimaSummary.joinedAt);
+    // Generic placeholders aggregate strangers: no directory row.
+    assert.equal(directory.some((dev) => dev.slug === 'tvsah-dhndh-mstghl'), false);
+    // Sorted by app count descending.
+    for (let i = 1; i < directory.length; i += 1) {
+      assert.ok(directory[i - 1].appCount >= directory[i].appCount);
+    }
+
     const app = await store.getApp('kalameh');
     assert.equal(app?.developerSlug, 'nima-mdrs');
     assert.equal(app?.developerVerified, false);
@@ -777,6 +793,17 @@ test('HTTP: scam-check v2 endpoints, stats, helpful votes, developers', async ()
     assert.equal(developerJson.apps.length, 2);
     const missingDeveloper = await fetch(`${server.baseUrl}/api/developers/nope`);
     assert.equal(missingDeveloper.status, 404);
+
+    const directory = await fetch(`${server.baseUrl}/api/developers`);
+    assert.equal(directory.status, 200);
+    const directoryJson = (await directory.json()) as {
+      developers: Array<{ slug: string; appCount: number; appSlugs: string[] }>;
+    };
+    assert.ok(Array.isArray(directoryJson.developers));
+    const nimaRow = directoryJson.developers.find((dev) => dev.slug === 'nima-mdrs');
+    assert.ok(nimaRow);
+    assert.equal(nimaRow.appCount, 2);
+    assert.deepEqual([...nimaRow.appSlugs].sort(), ['admin-tools', 'kalameh']);
 
     const apps = await fetch(`${server.baseUrl}/api/apps`);
     const appsJson = (await apps.json()) as { apps: Array<Record<string, unknown>> };

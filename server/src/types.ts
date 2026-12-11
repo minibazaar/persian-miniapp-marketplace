@@ -250,6 +250,24 @@ export interface DeveloperProfile {
   joinedAt: string | null;
 }
 
+/** One row of GET /api/developers (the developer directory). */
+export interface DeveloperSummary {
+  slug: string;
+  name: string;
+  /** True when at least one app is claimed via Telegram /my-apps. */
+  verified: boolean;
+  /** Real count of accounts following this developer. */
+  followerCount: number;
+  appCount: number;
+  /** Apps currently holding the security green check. */
+  greenCheckCount: number;
+  /** All-time "Open in Telegram" clicks across the developer's apps. */
+  totalClicks: number;
+  appSlugs: string[];
+  /** Earliest listing date among the developer's apps (ISO), if any. */
+  joinedAt: string | null;
+}
+
 export interface AppDetail extends AppRow {
   similar: AppRow[];
   // viewCount/clickCount (all-time totals) are inherited from AppRow.

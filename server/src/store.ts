@@ -48,6 +48,7 @@ import type {
   CreateReviewInput,
   DevAppAnalytics,
   DeveloperProfile,
+  DeveloperSummary,
   MarketplaceStats,
   PackageId,
   PaymentRow,
@@ -3029,6 +3030,56 @@ export class MiniBazaarStore {
       })),
       joinedAt: sorted[0].createdAt,
     };
+  }
+
+  /**
+   * Developer directory (GET /api/developers): every canonical
+   * developer slug carried by a catalog app, with real counts.
+   * Generic placeholder names are excluded (they aggregate
+   * unrelated listings). Sorted by app count, then total
+   * clicks, then name — the order the prerender shells and
+   * directory page expect.
+   */
+  async listDevelopers(): Promise<DeveloperSummary[]> {
+    const bySlug = new Map<string, AppRow[]>();
+    for (const app of await this.allApps()) {
+      if (!app.developerSlug) continue;
+      // Generic placeholders aggregate unrelated listings; their
+      // profile page exists (never verified) but they are not a
+      // directory entry.
+      if (GENERIC_DEVELOPER_NAMES.has(app.developer.trim().toLowerCase())) continue;
+      const group = bySlug.get(app.developerSlug) ?? [];
+      group.push(app);
+      bySlug.set(app.developerSlug, group);
+    }
+    const followerRows = await this.db.query(
+      'SELECT developer_slug, COUNT(*) AS count FROM user_developer_follows GROUP BY developer_slug',
+    ) as SqlRow[];
+    const followers = new Map(
+      followerRows.map((row) => [String(row.developer_slug), number(row.count)]),
+    );
+    const summaries: DeveloperSummary[] = [];
+    for (const [slug, apps] of bySlug) {
+      const sorted = [...apps].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      summaries.push({
+        slug,
+        name: sorted[0].developer,
+        verified: apps.some((app) => app.developerVerified),
+        followerCount: followers.get(slug) ?? 0,
+        appCount: apps.length,
+        greenCheckCount: apps.filter((app) => app.security.greenCheck).length,
+        totalClicks: apps.reduce((sum, app) => sum + app.clickCount, 0),
+        appSlugs: sorted.map((app) => app.slug),
+        joinedAt: sorted[0].createdAt,
+      });
+    }
+    summaries.sort(
+      (a, b) =>
+        b.appCount - a.appCount ||
+        b.totalClicks - a.totalClicks ||
+        a.name.localeCompare(b.name),
+    );
+    return summaries;
   }
 
   /** Real follower count for a developer slug. */

@@ -1482,6 +1482,16 @@ export function createApp(
     }),
   );
 
+  // Developer directory: every developer slug with real counts.
+  // Registered before /api/developers/:slug so the list route wins.
+  app.get(
+    '/api/developers',
+    scamCheckReadRateLimit,
+    asyncHandler(async (_req, res) => {
+      res.json({ developers: await store.listDevelopers() });
+    }),
+  );
+
   // Developer page: apps grouped by the canonical developer slug.
   app.get(
     '/api/developers/:slug',
