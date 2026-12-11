@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createDb, type Db, type DbOptions, type SqlRow } from './db.js';
 import { MIGRATED_COLUMNS, PG_SCHEMA, POST_MIGRATION_INDEXES, SQLITE_SCHEMA } from './schema.js';
 import { CATEGORIES } from './categories.js';
-import { CATEGORY_TOP_SLOT_LIMIT, HERO_SLOT_LIMIT, SUBSCRIPTION_PERIOD_DAYS } from './packages.js';
+import { CATEGORY_TOP_SLOT_LIMIT, DEV_PRO_PASS_DAYS, HERO_SLOT_LIMIT, SUBSCRIPTION_PERIOD_DAYS } from './packages.js';
 import { SEED_APPS, SEED_SCAM_REPORTS } from './seed.js';
 import { seedPgFromSnapshot, type LiveSnapshot, type SeedReport } from './seed-pg.js';
 import {
@@ -47,6 +47,8 @@ import type {
   CreatePaymentInput,
   CreateReviewInput,
   DevAppAnalytics,
+  DevProStatus,
+  DevSubscriptionRow,
   DeveloperProfile,
   DeveloperDirectoryEntry,
   DeveloperSummary,
@@ -321,6 +323,11 @@ function rowToApp(row: SqlRow, security: SecurityContext): AppRow {
     editorChoice: bool(row.editor_choice),
     usefulPick: bool(row.useful_pick),
     priorityReview: bool(row.priority_review),
+    editorNoteFa: text(row.editor_note_fa),
+    editorNoteEn: text(row.editor_note_en),
+    editorNoteAr: text(row.editor_note_ar),
+    hasPayments: (['yes', 'no'].includes(text(row.has_payments)) ? text(row.has_payments) : 'unknown') as AppRow['hasPayments'],
+    beginnerFriendly: bool(row.beginner_friendly),
     network: deriveAppNetwork({
       nameFa: text(row.name_fa),
       nameEn: text(row.name_en),
@@ -458,6 +465,7 @@ function rowToReview(row: SqlRow): ReviewRow {
     text: text(row.text),
     status: status === 'pending' || status === 'rejected' ? status : 'approved',
     helpful: number(row.helpful_count),
+    votedByMe: row.voted_by_me === undefined ? undefined : number(row.voted_by_me) > 0,
     createdAt: text(row.created_at),
   };
 }
@@ -508,7 +516,9 @@ function rowToPayment(row: SqlRow): PaymentRow {
       pkg === 'hero' ||
       pkg === 'category-top' ||
       pkg === 'fast-track' ||
-      pkg === 'audit'
+      pkg === 'audit' ||
+      pkg === 'audit-advanced' ||
+      pkg === 'dev-pro'
         ? pkg
         : 'featured',
     method:
@@ -548,6 +558,7 @@ function rowToAuditOrder(row: SqlRow): AuditOrderRow {
             ? 'paypal'
             : 'stars',
     amount: number(row.amount),
+    tier: text(row.tier) === 'advanced' ? 'advanced' : 'standard',
     target: text(row.target),
     contact: text(row.contact),
     note: text(row.note),
@@ -572,6 +583,31 @@ function rowToSubscription(row: SqlRow): SubscriptionRow {
     stripeCustomerId: text(row.stripe_customer_id),
     status:
       status === 'active' || status === 'past_due' || status === 'canceled' ? status : 'incomplete',
+    currentPeriodEnd: text(row.current_period_end) || null,
+    cancelAtPeriodEnd: bool(row.cancel_at_period_end),
+    lastInvoiceId: text(row.last_invoice_id),
+    createdAt: text(row.created_at),
+    updatedAt: text(row.updated_at),
+  };
+}
+
+function rowToDevSubscription(row: SqlRow): DevSubscriptionRow {
+  const status = text(row.status);
+  const userId = row.user_id === null || row.user_id === undefined ? null : number(row.user_id);
+  const tgUserId = row.tg_user_id === null || row.tg_user_id === undefined ? null : number(row.tg_user_id);
+  return {
+    id: number(row.id),
+    userId: userId && userId > 0 ? userId : null,
+    tgUserId: tgUserId && tgUserId > 0 ? tgUserId : null,
+    plan: text(row.plan) || 'dev-pro',
+    status:
+      status === 'active' || status === 'past_due' || status === 'canceled' ? status : 'pending',
+    method: text(row.method),
+    paymentId:
+      row.payment_id === null || row.payment_id === undefined ? null : number(row.payment_id),
+    stripeSubscriptionId: text(row.stripe_subscription_id),
+    stripeCustomerId: text(row.stripe_customer_id),
+    currentPeriodStart: text(row.current_period_start) || null,
     currentPeriodEnd: text(row.current_period_end) || null,
     cancelAtPeriodEnd: bool(row.cancel_at_period_end),
     lastInvoiceId: text(row.last_invoice_id),
@@ -932,29 +968,127 @@ export class MiniBazaarStore {
     const usefulSeeded = await this.db.get(
       "SELECT value FROM store_meta WHERE key = 'useful_pick_seeded_v1'",
     );
-    if (usefulSeeded) return;
-    const usefulPickSlugs = [
-      'admin-tools',
-      'qr-code',
-      'reminder',
-      'file-tools',
-      'study-yar',
-      'persian-flash',
-      'emad-khan',
-      'currency-gold-price',
-      'iran-weather',
-      'khabar-fori',
-    ];
-    for (const slug of usefulPickSlugs) {
+    if (!usefulSeeded) {
+      const usefulPickSlugs = [
+        'admin-tools',
+        'qr-code',
+        'reminder',
+        'file-tools',
+        'study-yar',
+        'persian-flash',
+        'emad-khan',
+        'currency-gold-price',
+        'iran-weather',
+        'khabar-fori',
+      ];
+      for (const slug of usefulPickSlugs) {
+        await this.db.run(
+          'UPDATE apps SET useful_pick = 1 WHERE slug = ? AND useful_pick = 0',
+          [slug],
+        );
+      }
       await this.db.run(
-        'UPDATE apps SET useful_pick = 1 WHERE slug = ? AND useful_pick = 0',
-        [slug],
+        "INSERT OR IGNORE INTO store_meta (key, value) VALUES ('useful_pick_seeded_v1', ?)",
+        [new Date().toISOString()],
       );
     }
-    await this.db.run(
-      "INSERT OR IGNORE INTO store_meta (key, value) VALUES ('useful_pick_seeded_v1', ?)",
-      [new Date().toISOString()],
+
+    // Ideal-gap seeds (11 Dec 2026 trust review): Editor's Choice
+    // one-line reasons, the beginner-friendly editorial set, and
+    // the evidence-based has_payments tri-state. Seeded once; the
+    // admin curates all three via the curation PATCH afterwards.
+    // has_payments='no' is seeded ONLY where the listing shows no
+    // payment signals at all (data-safety payments all false) and
+    // the app is a plain utility — everything else stays 'unknown'
+    // until reviewed. 'yes' where the listing itself says features
+    // are paid (quizzy) or payments are a known product fact
+    // (admin-tools Pro is sold in Stars).
+    const idealSeeded = await this.db.get(
+      "SELECT value FROM store_meta WHERE key = 'ideal_gaps_seeded_v1'",
     );
+    if (!idealSeeded) {
+      const editorNotes: Array<[slug: string, fa: string, en: string, ar: string]> = [
+        [
+          'admin-tools',
+          'مدیریت کامل گروه تلگرام در یک مینی‌اپ: ضداسپم، نظرسنجی و آمار.',
+          'Full Telegram group management in one Mini App: anti-spam, polls and stats.',
+          'إدارة كاملة لمجموعات تيليجرام في تطبيق واحد: مكافحة إزعاج واستطلاعات وإحصاءات.',
+        ],
+        [
+          'kalameh',
+          'بازی روزانه حدس کلمه فارسی؛ ساده، سریع و بدون نیاز به کیف پول.',
+          'A daily Persian word-guessing game — simple, fast, no wallet needed.',
+          'لعبة يومية لتخمين الكلمات الفارسية؛ بسيطة وسريعة ودون محفظة.',
+        ],
+        [
+          'tonkeeper-bot',
+          'کیف پول رسمی TON در تلگرام؛ قبل از اتصال، هشدارهای امنیتی صفحه اپ را بخوانید.',
+          'The official TON wallet in Telegram — read the safety notes on its app page before connecting.',
+          'محفظة TON الرسمية في تيليجرام؛ اقرأ ملاحظات الأمان في صفحة التطبيق قبل الاتصال.',
+        ],
+        [
+          'limzorobot',
+          'مدیریت و آمار گروه تلگرام با رابط فارسی و عربی؛ برای مدیرانی که گزارش فعالیت می‌خواهند.',
+          'Telegram group management and stats with Persian and Arabic interfaces — for admins who want activity reports.',
+          'إدارة وإحصاءات مجموعات تيليجرام بواجهة فارسية وعربية؛ للمشرفين الذين يريدون تقارير النشاط.',
+        ],
+        [
+          'quizzy-chatbot',
+          'ساخت آزمون چهارگزینه‌ای با هوش مصنوعی از یک موضوع؛ بخشی از امکانات پولی است.',
+          'Builds multiple-choice tests from a topic with AI; some features are paid.',
+          'يبني اختبارات اختيار من متعدد من موضوع ما بالذكاء الاصطناعي؛ بعض الميزات مدفوعة.',
+        ],
+      ];
+      for (const [slug, fa, en, ar] of editorNotes) {
+        await this.db.run(
+          "UPDATE apps SET editor_note_fa = ?, editor_note_en = ?, editor_note_ar = ? WHERE slug = ? AND editor_note_fa = ''",
+          [fa, en, ar, slug],
+        );
+      }
+      const beginnerSlugs = [
+        'kalameh',
+        'qr-code',
+        'reminder',
+        'file-tools',
+        'persian-flash',
+        'iran-weather',
+        'emad-khan',
+        'study-yar',
+        'khabar-fori',
+      ];
+      for (const slug of beginnerSlugs) {
+        await this.db.run(
+          'UPDATE apps SET beginner_friendly = 1 WHERE slug = ? AND beginner_friendly = 0',
+          [slug],
+        );
+      }
+      const noPaymentSlugs = [
+        'kalameh',
+        'reminder',
+        'file-tools',
+        'persian-flash',
+        'iran-weather',
+        'khabar-fori',
+        'emad-khan',
+        'study-yar',
+      ];
+      for (const slug of noPaymentSlugs) {
+        await this.db.run(
+          "UPDATE apps SET has_payments = 'no' WHERE slug = ? AND has_payments = 'unknown'",
+          [slug],
+        );
+      }
+      for (const slug of ['admin-tools', 'quizzy-chatbot']) {
+        await this.db.run(
+          "UPDATE apps SET has_payments = 'yes' WHERE slug = ? AND has_payments = 'unknown'",
+          [slug],
+        );
+      }
+      await this.db.run(
+        "INSERT OR IGNORE INTO store_meta (key, value) VALUES ('ideal_gaps_seeded_v1', ?)",
+        [new Date().toISOString()],
+      );
+    }
   }
 
   /**
@@ -1718,11 +1852,12 @@ export class MiniBazaarStore {
 
   async createAuditOrder(input: CreateAuditOrderInput): Promise<AuditOrderRow> {
     const result = await this.db.run(`
-        INSERT INTO audit_orders (payment_id, currency, amount, target, contact, note, status, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)
+        INSERT INTO audit_orders (payment_id, currency, amount, tier, target, contact, note, status, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?)
       `, [input.paymentId,
         input.currency,
         input.amount,
+        input.tier === 'advanced' ? 'advanced' : 'standard',
         input.target,
         input.contact,
         input.note,
@@ -1785,9 +1920,17 @@ export class MiniBazaarStore {
   }> {
     // Audit payments settle a security-audit order: the order becomes
     // the auditor's paid work item. No catalog effect.
-    if (payment.packageId === 'audit') {
+    if (payment.packageId === 'audit' || payment.packageId === 'audit-advanced') {
       const order = await this.markAuditOrderPaid(payment.id);
       if (!order) throw new Error('Audit order disappeared during payment confirmation');
+      return { app: null, submission: null };
+    }
+
+    // Developer Pro payments grant/extend the buyer's analytics
+    // entitlement (30-day pass for Stars/TON; Stripe subscriptions
+    // extend by period). No catalog effect.
+    if (payment.packageId === 'dev-pro') {
+      await this.grantDevProFromPayment(payment);
       return { app: null, submission: null };
     }
 
@@ -1940,7 +2083,13 @@ export class MiniBazaarStore {
       }
       // Audit payments have neither an app nor a submission target;
       // applyPaidPackage already verified the audit order exists.
-      if (paid.submissionId === null && paid.packageId !== 'audit' && !applied.app) {
+      if (
+        paid.submissionId === null &&
+        paid.packageId !== 'audit' &&
+        paid.packageId !== 'audit-advanced' &&
+        paid.packageId !== 'dev-pro' &&
+        !applied.app
+      ) {
         throw new Error('App disappeared during payment confirmation');
       }
       return { payment: paid, app: applied.app, submission: applied.submission };
@@ -2136,6 +2285,228 @@ export class MiniBazaarStore {
         cancelAtPeriodEnd: false,
         currentPeriodEnd: periodEnd,
       });
+    });
+  }
+
+  // -------------------------------------------------------------------
+  // Developer Pro (€9/mo analytics entitlement). Stripe buys a true
+  // monthly subscription; Stars/TON buy a one-time 30-day pass that
+  // stacks onto any remaining paid time. Entitlement is keyed by
+  // the developer's Telegram id (the analytics identity) and, when
+  // known, the MiniBazaar user id. Pro buys analytics depth only.
+  // -------------------------------------------------------------------
+
+  async createDevSubscription(input: {
+    userId: number | null;
+    tgUserId: number | null;
+    method: string;
+    paymentId: number | null;
+  }): Promise<DevSubscriptionRow> {
+    const now = new Date().toISOString();
+    const result = await this.db.run(`
+        INSERT INTO dev_subscriptions (user_id, tg_user_id, plan, status, method, payment_id, created_at, updated_at)
+        VALUES (?, ?, 'dev-pro', 'pending', ?, ?, ?, ?)
+      `, [input.userId, input.tgUserId, input.method, input.paymentId, now, now]);
+    const created = await this.getDevSubscription(Number(result.lastInsertRowid));
+    if (!created) throw new Error('Dev subscription could not be created');
+    return created;
+  }
+
+  async getDevSubscription(id: number): Promise<DevSubscriptionRow | null> {
+    const row = await this.db.get('SELECT * FROM dev_subscriptions WHERE id = ?', [id]) as SqlRow | undefined;
+    return row ? rowToDevSubscription(row) : null;
+  }
+
+  async getDevSubscriptionByPaymentId(paymentId: number): Promise<DevSubscriptionRow | null> {
+    const row = await this.db.get(
+      'SELECT * FROM dev_subscriptions WHERE payment_id = ? ORDER BY id DESC LIMIT 1',
+      [paymentId],
+    ) as SqlRow | undefined;
+    return row ? rowToDevSubscription(row) : null;
+  }
+
+  async getDevSubscriptionByStripeId(stripeSubscriptionId: string): Promise<DevSubscriptionRow | null> {
+    if (!stripeSubscriptionId) return null;
+    const row = await this.db.get(
+      'SELECT * FROM dev_subscriptions WHERE stripe_subscription_id = ? ORDER BY id DESC LIMIT 1',
+      [stripeSubscriptionId],
+    ) as SqlRow | undefined;
+    return row ? rowToDevSubscription(row) : null;
+  }
+
+  async updateDevSubscription(
+    id: number,
+    fields: Partial<{
+      status: string;
+      stripeSubscriptionId: string;
+      stripeCustomerId: string;
+      currentPeriodStart: string | null;
+      currentPeriodEnd: string | null;
+      cancelAtPeriodEnd: boolean;
+      lastInvoiceId: string;
+    }>,
+  ): Promise<DevSubscriptionRow | null> {
+    const current = await this.getDevSubscription(id);
+    if (!current) return null;
+    await this.db.run(`
+        UPDATE dev_subscriptions
+        SET status = ?, stripe_subscription_id = ?, stripe_customer_id = ?,
+            current_period_start = ?, current_period_end = ?,
+            cancel_at_period_end = ?, last_invoice_id = ?, updated_at = ?
+        WHERE id = ?
+      `, [
+      fields.status ?? current.status,
+      fields.stripeSubscriptionId ?? current.stripeSubscriptionId,
+      fields.stripeCustomerId ?? current.stripeCustomerId,
+      fields.currentPeriodStart !== undefined ? fields.currentPeriodStart : current.currentPeriodStart,
+      fields.currentPeriodEnd !== undefined ? fields.currentPeriodEnd : current.currentPeriodEnd,
+      (fields.cancelAtPeriodEnd ?? current.cancelAtPeriodEnd) ? 1 : 0,
+      fields.lastInvoiceId ?? current.lastInvoiceId,
+      new Date().toISOString(),
+      id,
+    ]);
+    return await this.getDevSubscription(id);
+  }
+
+  /**
+   * Grants/extends Developer Pro from a settled dev-pro payment.
+   * The pending dev_subscriptions row created at checkout carries
+   * the buyer identity; the new period stacks on any remaining
+   * paid time for the same identity. Idempotent per payment: a
+   * row already active for this payment is left untouched.
+   */
+  async grantDevProFromPayment(payment: PaymentRow): Promise<void> {
+    const sub = await this.getDevSubscriptionByPaymentId(payment.id);
+    if (!sub) throw new Error('Dev Pro subscription row disappeared during payment confirmation');
+    if (sub.status === 'active' && sub.currentPeriodEnd) return;
+    const now = new Date();
+    const identityEnd = await this.devProPeriodEnd(sub.tgUserId, sub.userId, sub.id);
+    const base =
+      identityEnd && Date.parse(identityEnd) > now.getTime() ? new Date(identityEnd) : now;
+    const end = new Date(base.getTime() + DEV_PRO_PASS_DAYS * 24 * 60 * 60 * 1000).toISOString();
+    await this.updateDevSubscription(sub.id, {
+      status: 'active',
+      currentPeriodStart: now.toISOString(),
+      currentPeriodEnd: end,
+    });
+  }
+
+  /** Latest paid period end across an identity's dev subscriptions. */
+  private async devProPeriodEnd(
+    tgUserId: number | null,
+    userId: number | null,
+    excludeId?: number,
+  ): Promise<string | null> {
+    const rows = await this.db.query(
+      `SELECT current_period_end FROM dev_subscriptions
+       WHERE status IN ('active', 'past_due') AND current_period_end IS NOT NULL
+         AND ((? IS NOT NULL AND tg_user_id = ?) OR (? IS NOT NULL AND user_id = ?))
+         AND id <> ?`,
+      [tgUserId, tgUserId, userId, userId, excludeId ?? -1],
+    ) as SqlRow[];
+    let latest: string | null = null;
+    for (const row of rows) {
+      const end = text(row.current_period_end);
+      if (end && (!latest || Date.parse(end) > Date.parse(latest))) latest = end;
+    }
+    return latest;
+  }
+
+  /** Current Developer Pro entitlement for an identity. */
+  async devProStatus(
+    tgUserId: number | null,
+    userId: number | null,
+    now: Date = new Date(),
+  ): Promise<DevProStatus> {
+    const rows = await this.db.query(
+      `SELECT * FROM dev_subscriptions
+       WHERE ((? IS NOT NULL AND tg_user_id = ?) OR (? IS NOT NULL AND user_id = ?))
+       ORDER BY id DESC`,
+      [tgUserId, tgUserId, userId, userId],
+    ) as SqlRow[];
+    const subs = rows.map(rowToDevSubscription);
+    const covering = subs.find(
+      (sub) =>
+        (sub.status === 'active' || sub.status === 'past_due') &&
+        sub.currentPeriodEnd &&
+        Date.parse(sub.currentPeriodEnd) > now.getTime(),
+    );
+    if (covering) {
+      return {
+        active: true,
+        plan: 'dev-pro',
+        status: covering.status === 'past_due' ? 'past_due' : 'active',
+        method:
+          covering.method === 'stripe' || covering.method === 'stars' || covering.method === 'ton'
+            ? covering.method
+            : null,
+        autoRenew: covering.method === 'stripe' && !covering.cancelAtPeriodEnd,
+        currentPeriodEnd: covering.currentPeriodEnd,
+        cancelAtPeriodEnd: covering.cancelAtPeriodEnd,
+      };
+    }
+    const latest = subs[0];
+    return {
+      active: false,
+      plan: null,
+      status: latest ? (latest.status === 'canceled' ? 'canceled' : 'expired') : 'none',
+      method: null,
+      autoRenew: false,
+      currentPeriodEnd: latest?.currentPeriodEnd ?? null,
+      cancelAtPeriodEnd: latest?.cancelAtPeriodEnd ?? false,
+    };
+  }
+
+  /**
+   * Applies a Stripe invoice.paid renewal to a Developer Pro
+   * subscription. Idempotent per invoice id.
+   */
+  async applyDevProRenewal(
+    sub: DevSubscriptionRow,
+    invoiceId: string,
+    periodEndIso: string | null,
+  ): Promise<boolean> {
+    if (invoiceId && sub.lastInvoiceId === invoiceId) return false;
+    const until =
+      periodEndIso && (!sub.currentPeriodEnd || Date.parse(periodEndIso) > Date.parse(sub.currentPeriodEnd))
+        ? periodEndIso
+        : extendExpiryIso(sub.currentPeriodEnd, DEV_PRO_PASS_DAYS);
+    await this.updateDevSubscription(sub.id, {
+      status: 'active',
+      currentPeriodEnd: until,
+      lastInvoiceId: invoiceId || sub.lastInvoiceId,
+    });
+    return true;
+  }
+
+  /**
+   * Developer Pro analytics: the free 7d/30d windows plus 90-day
+   * totals, 90d conversion, and each app's share of the
+   * developer's total 90d views (per-app comparison).
+   */
+  async devAnalyticsPro(tgUserId: number, now: Date = new Date()): Promise<DevAppAnalytics[]> {
+    const base = await this.devAnalytics(tgUserId, now);
+    const since90d = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000).toISOString();
+    const rows = await this.db.query(
+      `SELECT a.id AS app_id,
+         (SELECT COUNT(*) FROM app_views v WHERE v.app_id = a.id AND v.created_at >= ?) AS views_90d,
+         (SELECT COUNT(*) FROM app_clicks c WHERE c.app_id = a.id AND c.created_at >= ?) AS clicks_90d
+       FROM apps a WHERE a.owner_tg_id = ?`,
+      [since90d, since90d, tgUserId],
+    ) as SqlRow[];
+    const byId = new Map(rows.map((row) => [number(row.app_id), row]));
+    const totalViews90d = rows.reduce((sum, row) => sum + number(row.views_90d), 0);
+    return base.map((app) => {
+      const row = byId.get(app.appId);
+      const views90d = row ? number(row.views_90d) : 0;
+      const clicks90d = row ? number(row.clicks_90d) : 0;
+      return {
+        ...app,
+        views90d,
+        clicks90d,
+        conversion90d: views90d > 0 ? round1((clicks90d / views90d) * 100) : null,
+        viewShare90d: totalViews90d > 0 ? round1((views90d / totalViews90d) * 100) : null,
+      };
     });
   }
 
@@ -2507,14 +2878,22 @@ export class MiniBazaarStore {
     return row ? rowToReview(row) : null;
   }
 
-  /** Approved reviews for an app, newest first, with the rating aggregate. */
-  async listAppReviews(slug: string): Promise<{ reviews: ReviewRow[]; count: number; average: number | null }> {
+  /**
+   * Approved reviews for an app, most helpful first (then newest),
+   * with the rating aggregate. When a signed-in user id is given,
+   * each review carries votedByMe for that user.
+   */
+  async listAppReviews(
+    slug: string,
+    userId?: number | null,
+  ): Promise<{ reviews: ReviewRow[]; count: number; average: number | null }> {
     const rows = await this.db.query(
-        `SELECT r.*, (SELECT COUNT(*) FROM review_helpful h WHERE h.review_id = r.id) AS helpful_count
+        `SELECT r.*, (SELECT COUNT(*) FROM review_helpful h WHERE h.review_id = r.id) AS helpful_count,
+           (SELECT COUNT(*) FROM review_helpful h WHERE h.review_id = r.id AND h.user_id = ?) AS voted_by_me
          FROM reviews r
          WHERE r.app_slug = ? AND r.status = 'approved'
-         ORDER BY r.created_at DESC, r.id DESC`,
-      [slug]) as SqlRow[];
+         ORDER BY helpful_count DESC, r.created_at DESC, r.id DESC`,
+      [userId ?? -1, slug]) as SqlRow[];
     const reviews = rows.map(rowToReview);
     const average =
       reviews.length > 0
@@ -2623,6 +3002,12 @@ export class MiniBazaarStore {
       featured?: boolean;
       editorChoice?: boolean;
       usefulPick?: boolean;
+      editorNoteFa?: string;
+      editorNoteEn?: string;
+      editorNoteAr?: string;
+      hasPayments?: 'unknown' | 'yes' | 'no';
+      beginnerFriendly?: boolean;
+      screenshots?: string[];
     },
   ): Promise<AppRow | null> {
     const current = await this.getApp(slug);
@@ -2634,6 +3019,8 @@ export class MiniBazaarStore {
             name_en = ?, short_en = ?, description_en = ?, features_fa = ?, features_en = ?,
             languages = ?, supports_persian = ?, icon_emoji = ?,
             icon_color = ?, developer = ?, featured = ?, editor_choice = ?, useful_pick = ?,
+            editor_note_fa = ?, editor_note_en = ?, editor_note_ar = ?,
+            has_payments = ?, beginner_friendly = ?, screenshots = ?,
             updated_at = ?, last_updated_at = ?
         WHERE slug = ?
       `, [fields.nameAr ?? current.nameAr,
@@ -2653,6 +3040,12 @@ export class MiniBazaarStore {
         (fields.featured ?? current.featured) ? 1 : 0,
         (fields.editorChoice ?? current.editorChoice) ? 1 : 0,
         (fields.usefulPick ?? current.usefulPick) ? 1 : 0,
+        fields.editorNoteFa ?? current.editorNoteFa,
+        fields.editorNoteEn ?? current.editorNoteEn,
+        fields.editorNoteAr ?? current.editorNoteAr,
+        fields.hasPayments ?? current.hasPayments,
+        (fields.beginnerFriendly ?? current.beginnerFriendly) ? 1 : 0,
+        JSON.stringify(fields.screenshots ?? current.screenshots),
         new Date().toISOString(),
         new Date().toISOString(),
         slug,]);
@@ -3112,19 +3505,40 @@ export class MiniBazaarStore {
   // -------------------------------------------------------------------
 
   /**
-   * Records one helpful vote per anonymous client token. Returns the
-   * new count, or null when the review does not exist / is not
-   * publicly approved.
+   * Toggles one signed-in user's "helpful" vote on a review: the
+   * first call votes, the next call by the same user withdraws it.
+   * One vote per (review, user) — enforced by the 'user:<id>'
+   * token_hash primary key. Legacy anonymous-token votes still
+   * count in the total. Returns the new count + the user's state,
+   * or null when the review does not exist / is not approved.
    */
-  async voteReviewHelpful(
+  async toggleReviewHelpful(
     reviewId: number,
-    tokenHash: string,
-  ): Promise<{ helpful: number; alreadyVoted: boolean } | null> {
+    userId: number,
+  ): Promise<{ helpful: number; voted: boolean } | null> {
     const review = await this.getReview(reviewId);
     if (!review || review.status !== 'approved') return null;
-    const result = await this.db.run('INSERT OR IGNORE INTO review_helpful (review_id, token_hash, created_at) VALUES (?, ?, ?)', [reviewId, tokenHash, new Date().toISOString()]);
+    const tokenHash = `user:${userId}`;
+    const existing = await this.db.get(
+      'SELECT review_id FROM review_helpful WHERE review_id = ? AND token_hash = ?',
+      [reviewId, tokenHash],
+    ) as SqlRow | undefined;
+    let voted: boolean;
+    if (existing) {
+      await this.db.run(
+        'DELETE FROM review_helpful WHERE review_id = ? AND token_hash = ?',
+        [reviewId, tokenHash],
+      );
+      voted = false;
+    } else {
+      await this.db.run(
+        'INSERT OR IGNORE INTO review_helpful (review_id, token_hash, user_id, created_at) VALUES (?, ?, ?, ?)',
+        [reviewId, tokenHash, userId, new Date().toISOString()],
+      );
+      voted = true;
+    }
     const countRow = await this.db.get('SELECT COUNT(*) AS count FROM review_helpful WHERE review_id = ?', [reviewId]) as SqlRow;
-    return { helpful: number(countRow.count), alreadyVoted: Number(result.changes) === 0 };
+    return { helpful: number(countRow.count), voted };
   }
 
   /**

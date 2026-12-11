@@ -49,6 +49,11 @@ export type SeedApp = Omit<
   | 'introVideoUrl'
   | 'appShortName'
   | 'deepLink'
+  | 'editorNoteFa'
+  | 'editorNoteEn'
+  | 'editorNoteAr'
+  | 'hasPayments'
+  | 'beginnerFriendly'
 > &
   Partial<
     Pick<
@@ -62,6 +67,11 @@ export type SeedApp = Omit<
       | 'editorChoice'
       | 'usefulPick'
       | 'priorityReview'
+      | 'editorNoteFa'
+      | 'editorNoteEn'
+      | 'editorNoteAr'
+      | 'hasPayments'
+      | 'beginnerFriendly'
       | 'screenshots'
       | 'updatedAt'
       | 'descriptionEn'
@@ -699,6 +709,11 @@ export const SEED_APPS: Array<
     editorChoice: app.editorChoice ?? false,
     usefulPick: app.usefulPick ?? false,
     priorityReview: app.priorityReview ?? false,
+    editorNoteFa: app.editorNoteFa ?? '',
+    editorNoteEn: app.editorNoteEn ?? '',
+    editorNoteAr: app.editorNoteAr ?? '',
+    hasPayments: app.hasPayments ?? 'unknown',
+    beginnerFriendly: app.beginnerFriendly ?? false,
     network: deriveAppNetwork(app),
     views7d: 0,
     clicks7d: 0,
@@ -730,6 +745,11 @@ export const SEED_APPS: Array<
     editorChoice: app.editorChoice ?? false,
     usefulPick: app.usefulPick ?? false,
     priorityReview: app.priorityReview ?? false,
+    editorNoteFa: app.editorNoteFa ?? '',
+    editorNoteEn: app.editorNoteEn ?? '',
+    editorNoteAr: app.editorNoteAr ?? '',
+    hasPayments: app.hasPayments ?? 'unknown',
+    beginnerFriendly: app.beginnerFriendly ?? false,
     network: deriveAppNetwork(app),
     views7d: 0,
     clicks7d: 0,

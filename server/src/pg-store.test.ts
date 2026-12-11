@@ -141,15 +141,18 @@ test('pg: reviews, helpful votes, rating aggregate', async () => {
     assert.equal(review.tgUserId, 9876543210987);
     assert.equal(await store.hasReviewFromUser('kalameh', 9876543210987), true);
 
-    const vote = await store.voteReviewHelpful(review.id, 'hash-a');
-    assert.deepEqual(vote, { helpful: 1, alreadyVoted: false });
-    const again = await store.voteReviewHelpful(review.id, 'hash-a');
-    assert.deepEqual(again, { helpful: 1, alreadyVoted: true });
+    const vote = await store.toggleReviewHelpful(review.id, 42);
+    assert.deepEqual(vote, { helpful: 1, voted: true });
+    const toggledOff = await store.toggleReviewHelpful(review.id, 42);
+    assert.deepEqual(toggledOff, { helpful: 0, voted: false });
+    const votedAgain = await store.toggleReviewHelpful(review.id, 42);
+    assert.deepEqual(votedAgain, { helpful: 1, voted: true });
 
-    const listed = await store.listAppReviews('kalameh');
+    const listed = await store.listAppReviews('kalameh', 42);
     assert.equal(listed.count, 1);
     assert.equal(listed.average, 4);
     assert.equal(listed.reviews[0].helpful, 1);
+    assert.equal(listed.reviews[0].votedByMe, true);
 
     const app = await store.getApp('kalameh');
     assert.equal(app?.rating, 4);

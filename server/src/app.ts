@@ -3,8 +3,14 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { CATEGORIES } from './categories.js';
 import { paypalEnabled, stripeEnabled, type Config } from './config.js';
 import {
+  AUDIT_ADVANCED_PRICE_BASIS,
+  AUDIT_ADVANCED_SCOPE,
   AUDIT_PACKAGE,
   AUDIT_PRICE_BASIS,
+  AUDIT_STANDARD_SCOPE,
+  auditPackageForTier,
+  DEV_PRO_PACKAGE,
+  DEV_PRO_PASS_DAYS,
   FAST_TRACK_PACKAGE,
   isPackageId,
   isSlotPackage,
@@ -73,6 +79,8 @@ import type {
   AppOrigin,
   AppReportReasonCategory,
   AppReportStatus,
+  AuditTier,
+  DevProStatus,
   PackageId,
   PaymentRow,
   PendingEdit,
@@ -415,15 +423,20 @@ export function createApp(
    * Telegram user id that owns the claimed apps, or null after
    * responding.
    */
-  async function requireDeveloperTgId(req: Request, res: Response): Promise<number | null> {
+  async function requireDeveloperTgId(
+    req: Request,
+    res: Response,
+  ): Promise<{ tgUserId: number; userId: number | null } | null> {
     const resolved = resolveTelegramUser(req);
     if (resolved.kind === 'invalid') {
       res.status(403).json(INVALID_INIT_DATA);
       return null;
     }
-    if (resolved.kind === 'ok' && resolved.userId !== null) return resolved.userId;
     const user = await sessionUser(req);
-    if (user?.telegramId) return user.telegramId;
+    if (resolved.kind === 'ok' && resolved.userId !== null) {
+      return { tgUserId: resolved.userId, userId: user?.id ?? null };
+    }
+    if (user?.telegramId) return { tgUserId: user.telegramId, userId: user.id };
     if (user) {
       res.status(403).json({
         error: 'telegram_not_linked',
@@ -1388,7 +1401,7 @@ export function createApp(
         res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
         return;
       }
-      res.json(await store.listAppReviews(slug));
+      res.json(await store.listAppReviews(slug, (await sessionUser(req))?.id));
     }),
   );
 
@@ -1451,29 +1464,27 @@ export function createApp(
     }),
   );
 
-  // "Helpful" votes on reviews: one per anonymous client token
-  // (body {token} or X-Client-Token header). The token is stored
-  // only as a SHA-256 hash.
+  // "Helpful" votes on reviews: signed-in MiniBazaar users only,
+  // one vote per user per review, toggleable (second click removes
+  // the vote). Reviews sort by helpful count, then recency.
   app.post(
     '/api/reviews/:id/helpful',
     helpfulRateLimit,
     asyncHandler(async (req, res) => {
+      const user = await sessionUser(req);
+      if (!user) {
+        res.status(401).json({
+          error: 'login_required',
+          messageFa: 'برای رأی «مفید بود» ابتدا وارد شوید.',
+        });
+        return;
+      }
       const reviewId = Number.parseInt(routeParam(req.params.id), 10);
       if (!Number.isInteger(reviewId) || reviewId <= 0) {
         res.status(404).json({ error: 'review_not_found', messageFa: 'این نظر پیدا نشد.' });
         return;
       }
-      const body = (req.body ?? {}) as Record<string, unknown>;
-      const token = cleanText(body.token, 200) || (req.header('x-client-token') ?? '').slice(0, 200);
-      if (token.length < 8) {
-        res.status(400).json({
-          error: 'invalid_token',
-          messageFa: 'توکن رأی معتبر نیست.',
-        });
-        return;
-      }
-      const tokenHash = createHash('sha256').update(token).digest('hex');
-      const result = await store.voteReviewHelpful(reviewId, tokenHash);
+      const result = await store.toggleReviewHelpful(reviewId, user.id);
       if (!result) {
         res.status(404).json({ error: 'review_not_found', messageFa: 'این نظر پیدا نشد.' });
         return;
@@ -2438,6 +2449,9 @@ export function createApp(
   ) {
     return {
       id: order.id,
+      tier: order.tier,
+      scope:
+        order.tier === 'advanced' ? [...AUDIT_ADVANCED_SCOPE] : [...AUDIT_STANDARD_SCOPE],
       currency: order.currency,
       amount: order.amount,
       target: order.target,
@@ -2459,16 +2473,40 @@ export function createApp(
   }
 
   app.get('/api/audit/pricing', (_req, res) => {
+    const advanced = auditPackageForTier('advanced');
     res.json({
       ok: true,
+      // Legacy top-level fields = the standard tier (older clients).
       eurAmount: AUDIT_PACKAGE.eurAmount,
       starsAmount: AUDIT_PACKAGE.starsAmount,
       tonAmount: AUDIT_PACKAGE.tonAmount,
       basis: AUDIT_PRICE_BASIS,
+      tiers: {
+        standard: {
+          id: AUDIT_PACKAGE.id,
+          eurAmount: AUDIT_PACKAGE.eurAmount,
+          starsAmount: AUDIT_PACKAGE.starsAmount,
+          tonAmount: AUDIT_PACKAGE.tonAmount,
+          basis: AUDIT_PRICE_BASIS,
+          scope: [...AUDIT_STANDARD_SCOPE],
+        },
+        advanced: {
+          id: advanced.id,
+          eurAmount: advanced.eurAmount,
+          starsAmount: advanced.starsAmount,
+          tonAmount: advanced.tonAmount,
+          basis: AUDIT_ADVANCED_PRICE_BASIS,
+          scope: [...AUDIT_ADVANCED_SCOPE],
+        },
+      },
       paymentModes: {
         starsDemo: !config.botToken,
         tonDemo: !config.tonWalletAddress,
         stripeEnabled: stripeEnabled(config),
+        // Card checkout for the advanced tier needs its Stripe
+        // Price ID (STRIPE_PRICE_AUDIT_ADVANCED); until then the
+        // client disables EUR for that tier (Stars/TON still work).
+        stripeAdvancedEnabled: stripeEnabled(config) && Boolean(config.stripePriceAuditAdvanced),
         paypalEnabled: isPayPalEnabled(config),
       },
     });
@@ -2503,10 +2541,33 @@ export function createApp(
       const contact = cleanText(body.contact, 200);
       const note = cleanText(body.note, 1000);
 
+      const tierRaw = cleanText(body.tier, 20).toLowerCase();
+      if (tierRaw !== '' && tierRaw !== 'standard' && tierRaw !== 'advanced') {
+        res.status(400).json({
+          error: 'invalid_tier',
+          messageFa: 'سطح ممیزی را انتخاب کنید: استاندارد یا پیشرفته.',
+        });
+        return;
+      }
+      const tier: AuditTier = tierRaw === 'advanced' ? 'advanced' : 'standard';
+      const auditPkg = auditPackageForTier(tier);
+
       if (currency === 'eur' && !stripeEnabled(config)) {
         res.status(503).json({
           error: 'stripe_not_configured',
           messageFa: 'پرداخت یورویی با کارت هنوز روی سرور فعال نشده است. با استارز یا TON پرداخت کنید.',
+        });
+        return;
+      }
+
+      // The advanced tier's card price lives in Stripe as a Price
+      // object (STRIPE_PRICE_AUDIT_ADVANCED). Until that ID is
+      // configured, card checkout for advanced is unavailable —
+      // Stars and TON rails work immediately.
+      if (currency === 'eur' && tier === 'advanced' && !config.stripePriceAuditAdvanced) {
+        res.status(503).json({
+          error: 'checkout_unavailable',
+          messageFa: 'پرداخت کارتی ممیزی پیشرفته هنوز فعال نشده است. با استارز یا TON پرداخت کنید.',
         });
         return;
       }
@@ -2522,17 +2583,17 @@ export function createApp(
       const method = currency === 'eur' ? 'stripe' : currency;
       const amount =
         currency === 'stars'
-          ? AUDIT_PACKAGE.starsAmount
+          ? auditPkg.starsAmount
           : currency === 'ton'
-            ? AUDIT_PACKAGE.tonAmount
-            : AUDIT_PACKAGE.eurAmount;
+            ? auditPkg.tonAmount
+            : auditPkg.eurAmount;
       const wallet = tonWalletForConfig(config);
       const demo = currency === 'stars' ? !config.botToken : currency === 'ton' ? wallet.demo : false;
-      const memo = makePaymentMemo('audit', AUDIT_PACKAGE.id, method);
+      const memo = makePaymentMemo('audit', auditPkg.id, method);
       let payment = await store.createPayment({
         appSlug: null,
         submissionId: null,
-        packageId: AUDIT_PACKAGE.id,
+        packageId: auditPkg.id,
         method,
         amount,
         currency: currency === 'stars' ? 'XTR' : currency === 'ton' ? 'TON' : 'EUR',
@@ -2542,6 +2603,7 @@ export function createApp(
       });
       let order = await store.createAuditOrder({
         paymentId: payment.id,
+        tier,
         currency,
         amount,
         target,
@@ -2555,7 +2617,7 @@ export function createApp(
       };
 
       if (currency === 'stars') {
-        const invoicePayload = buildStarsInvoicePayloadFor(target, AUDIT_PACKAGE, memo);
+        const invoicePayload = buildStarsInvoicePayloadFor(target, auditPkg, memo);
         if (demo) {
           payment =
             (await store.updatePayment(payment.id, { providerRef: `DEMO-STARS-${payment.id}` })) ??
@@ -2599,8 +2661,8 @@ export function createApp(
           demo: wallet.demo,
           order: auditOrderView(order, payment),
           walletAddress: wallet.address,
-          amountTon: AUDIT_PACKAGE.tonAmount,
-          amountNano: tonAmountNano(AUDIT_PACKAGE.tonAmount),
+          amountTon: auditPkg.tonAmount,
+          amountNano: tonAmountNano(auditPkg.tonAmount),
           memo,
           messageFa: wallet.demo
             ? 'سفارش ممیزی با درخواست پرداخت نمایشی TON ساخته شد. آدرس نمایشی است و نباید پول واقعی به آن ارسال شود.'
@@ -2615,9 +2677,9 @@ export function createApp(
       if (currency === 'paypal') {
         try {
           const paypalOrder = await paypal.createOrder({
-            amountCents: AUDIT_PACKAGE.eurAmount,
+            amountCents: auditPkg.eurAmount,
             customId: memo,
-            description: `MiniBazaar security audit for ${target}`,
+            description: `MiniBazaar ${tier} security audit for ${target}`,
             returnUrl: `${config.siteUrl}/audit/thanks?paypal=return`,
             cancelUrl: `${config.siteUrl}/audit?paypal=cancel`,
           });
@@ -2644,7 +2706,7 @@ export function createApp(
       // EUR via Stripe Checkout.
       try {
         const session = await createStripeCheckoutSession(config, {
-          pkg: AUDIT_PACKAGE,
+          pkg: auditPkg,
           displayName: target,
           memo,
           paymentId: payment.id,
@@ -2652,6 +2714,9 @@ export function createApp(
           submissionId: null,
           successPath: '/audit/thanks?stripe=success',
           cancelPath: '/audit?stripe=cancel',
+          priceId:
+            tier === 'advanced' ? config.stripePriceAuditAdvanced : config.stripePriceAuditStandard,
+          extraMetadata: { auditTier: tier },
         });
         if (!session.url) throw new Error('Stripe Checkout session has no URL');
         payment = (await store.updatePayment(payment.id, { providerRef: session.id })) ?? payment;
@@ -2897,6 +2962,36 @@ export function createApp(
       ) {
         return;
       }
+      if (session.mode === 'subscription' && payment.billing === 'subscription' && payment.packageId === 'dev-pro') {
+        // Developer Pro subscription: confirmPaidPayment grants the
+        // first 30-day period; record the Stripe linkage for
+        // renewals. The period end comes from the grant itself.
+        const stripeSubscriptionId = stripeIdOf(session.subscription);
+        const confirmed = await store.confirmPaidPayment(
+          payment.id,
+          stripeSubscriptionId || session.id,
+        );
+        if (confirmed && stripeSubscriptionId) {
+          let devSub = await store.getDevSubscriptionByPaymentId(payment.id);
+          if (!devSub) {
+            devSub = await store.createDevSubscription({
+              userId: null,
+              tgUserId: null,
+              method: 'stripe',
+              paymentId: payment.id,
+            });
+            await store.grantDevProFromPayment(payment);
+          }
+          const granted = await store.getDevSubscription(devSub.id);
+          await store.updateDevSubscription(devSub.id, {
+            status: 'active',
+            stripeSubscriptionId,
+            stripeCustomerId: stripeIdOf(session.customer),
+            currentPeriodEnd: granted?.currentPeriodEnd ?? null,
+          });
+        }
+        return;
+      }
       if (session.mode === 'subscription' && payment.billing === 'subscription') {
         const stripeSubscriptionId = stripeIdOf(session.subscription);
         const confirmed = await store.confirmPaidPayment(
@@ -2937,11 +3032,48 @@ export function createApp(
       if (!stripeSubscriptionId || invoice.currency !== 'eur' || !(Number(invoice.amount_paid) > 0)) {
         return;
       }
+      // Developer Pro renewals first (its subscriptions live in
+      // dev_subscriptions, not the promotion subscriptions table).
+      const devSub = await store.getDevSubscriptionByStripeId(stripeSubscriptionId);
+      if (devSub) {
+        if (invoice.billing_reason === 'subscription_create') {
+          await store.updateDevSubscription(devSub.id, {
+            status: 'active',
+            lastInvoiceId: invoice.id ?? devSub.lastInvoiceId,
+            currentPeriodEnd: invoicePeriodEndIso(invoice) ?? devSub.currentPeriodEnd,
+          });
+          return;
+        }
+        await store.applyDevProRenewal(devSub, invoice.id ?? '', invoicePeriodEndIso(invoice));
+        return;
+      }
       let subscription = await store.getSubscriptionByStripeId(stripeSubscriptionId);
       if (!subscription) {
         // Checkout event was missed: rebuild from subscription metadata.
         const memo = invoiceMetadata(invoice).memo ?? '';
         const payment = memo ? await store.getPaymentByMemo(memo) : null;
+        if (payment && payment.packageId === 'dev-pro' && payment.billing === 'subscription') {
+          if (payment.status === 'pending') {
+            await store.confirmPaidPayment(payment.id, stripeSubscriptionId);
+          }
+          let rebuilt = await store.getDevSubscriptionByPaymentId(payment.id);
+          if (!rebuilt) {
+            rebuilt = await store.createDevSubscription({
+              userId: null,
+              tgUserId: null,
+              method: 'stripe',
+              paymentId: payment.id,
+            });
+            await store.grantDevProFromPayment(payment);
+          }
+          await store.updateDevSubscription(rebuilt.id, {
+            status: 'active',
+            stripeSubscriptionId,
+            lastInvoiceId: invoice.id ?? '',
+            currentPeriodEnd: invoicePeriodEndIso(invoice) ?? rebuilt.currentPeriodEnd,
+          });
+          return;
+        }
         if (!payment || payment.method !== 'stripe' || payment.billing !== 'subscription' || !payment.appSlug) {
           return;
         }
@@ -2982,6 +3114,11 @@ export function createApp(
 
     if (event.type === 'invoice.payment_failed') {
       const invoice = event.data.object as StripeInvoiceLike;
+      const devSub = await store.getDevSubscriptionByStripeId(invoiceSubscriptionId(invoice));
+      if (devSub && devSub.status === 'active') {
+        await store.updateDevSubscription(devSub.id, { status: 'past_due' });
+        return;
+      }
       const subscription = await store.getSubscriptionByStripeId(invoiceSubscriptionId(invoice));
       if (subscription && subscription.status === 'active') {
         // Do not cut the promotion: Stripe retries the charge and the
@@ -2999,6 +3136,26 @@ export function createApp(
         cancel_at_period_end?: boolean;
         customer?: unknown;
       };
+      const devSub = await store.getDevSubscriptionByStripeId(stripeSub.id);
+      if (devSub) {
+        const devStatus =
+          stripeSub.status === 'active' || stripeSub.status === 'trialing'
+            ? 'active'
+            : stripeSub.status === 'past_due'
+              ? 'past_due'
+              : stripeSub.status === 'canceled' || stripeSub.status === 'unpaid' || stripeSub.status === 'incomplete_expired'
+                ? 'canceled'
+                : devSub.status;
+        await store.updateDevSubscription(devSub.id, {
+          status: devStatus,
+          currentPeriodEnd: unixToIso(stripeSub.current_period_end) ?? devSub.currentPeriodEnd,
+          cancelAtPeriodEnd: stripeSub.cancel_at_period_end === true,
+          ...(stripeIdOf(stripeSub.customer)
+            ? { stripeCustomerId: stripeIdOf(stripeSub.customer) }
+            : {}),
+        });
+        return;
+      }
       const subscription = await store.getSubscriptionByStripeId(stripeSub.id);
       if (!subscription) return;
       const status =
@@ -3022,6 +3179,15 @@ export function createApp(
 
     if (event.type === 'customer.subscription.deleted') {
       const stripeSub = event.data.object as { id: string; current_period_end?: number };
+      const devSub = await store.getDevSubscriptionByStripeId(stripeSub.id);
+      if (devSub) {
+        await store.updateDevSubscription(devSub.id, {
+          status: 'canceled',
+          cancelAtPeriodEnd: false,
+          currentPeriodEnd: unixToIso(stripeSub.current_period_end) ?? devSub.currentPeriodEnd,
+        });
+        return;
+      }
       const subscription = await store.getSubscriptionByStripeId(stripeSub.id);
       if (subscription) {
         await store.endSubscription(subscription, unixToIso(stripeSub.current_period_end));
@@ -3337,15 +3503,313 @@ export function createApp(
     }),
   );
 
-  // Per-app views/clicks (7d + 30d) for the signed-in developer's
-  // claimed apps only. Ownership is proven by Telegram initData or
-  // by a session with a linked Telegram id (requireDeveloperTgId).
+  // Per-app views/clicks for the signed-in developer's claimed apps
+  // only. Ownership is proven by Telegram initData or by a session
+  // with a linked Telegram id (requireDeveloperTgId). Free tier:
+  // 7d + 30d windows. Developer Pro adds 90d totals, 90d
+  // conversion, per-app view share, and CSV export. Pro buys
+  // analytics depth only — never trust, badges, or ranking.
   app.get(
     '/api/dev/analytics',
     asyncHandler(async (req, res) => {
-      const tgUserId = await requireDeveloperTgId(req, res);
-      if (tgUserId === null) return;
-      res.json({ apps: await store.devAnalytics(tgUserId) });
+      const identity = await requireDeveloperTgId(req, res);
+      if (identity === null) return;
+      const pro = await store.devProStatus(identity.tgUserId, identity.userId);
+      const apps = pro.active
+        ? await store.devAnalyticsPro(identity.tgUserId)
+        : await store.devAnalytics(identity.tgUserId);
+      res.json({ apps, pro });
+    }),
+  );
+
+  // CSV export of the Pro analytics (Developer Pro only).
+  app.get(
+    '/api/dev/analytics.csv',
+    asyncHandler(async (req, res) => {
+      const identity = await requireDeveloperTgId(req, res);
+      if (identity === null) return;
+      const pro = await store.devProStatus(identity.tgUserId, identity.userId);
+      if (!pro.active) {
+        res.status(403).json({
+          error: 'pro_required',
+          messageFa: 'خروجی CSV بخشی از اشتراک Developer Pro است.',
+        });
+        return;
+      }
+      const apps = await store.devAnalyticsPro(identity.tgUserId);
+      const csvCell = (value: string | number | null): string => {
+        const text = value === null ? '' : String(value);
+        return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+      };
+      const header =
+        'slug,nameFa,nameEn,views7d,views30d,views90d,clicks7d,clicks30d,clicks90d,conversion7d,conversion30d,conversion90d,viewShare90d';
+      const lines = apps.map((app) =>
+        [
+          app.slug,
+          app.nameFa,
+          app.nameEn,
+          app.views7d,
+          app.views30d,
+          app.views90d ?? 0,
+          app.clicks7d,
+          app.clicks30d,
+          app.clicks90d ?? 0,
+          app.conversion7d,
+          app.conversion30d,
+          app.conversion90d ?? null,
+          app.viewShare90d ?? null,
+        ]
+          .map(csvCell)
+          .join(','),
+      );
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', 'attachment; filename="minibazaar-analytics.csv"');
+      res.send(`\uFEFF${header}\n${lines.join('\n')}\n`);
+    }),
+  );
+
+  // Developer Pro entitlement + checkout. Stripe buys a true
+  // auto-renewing monthly subscription (€9/mo, needs the
+  // STRIPE_PRICE_DEVPRO price ID); Stars/TON buy a one-time
+  // 30-day pass (475 Stars / 3 TON) that stacks onto remaining
+  // paid time and does NOT auto-renew.
+  app.get(
+    '/api/dev/pro/status',
+    asyncHandler(async (req, res) => {
+      const identity = await requireDeveloperTgId(req, res);
+      if (identity === null) return;
+      const pro = await store.devProStatus(identity.tgUserId, identity.userId);
+      res.json({
+        ok: true,
+        pro,
+        pricing: {
+          eurMonthlyAmount: DEV_PRO_PACKAGE.eurAmount,
+          starsPassAmount: DEV_PRO_PACKAGE.starsAmount,
+          tonPassAmount: DEV_PRO_PACKAGE.tonAmount,
+          passDays: DEV_PRO_PASS_DAYS,
+          stripeEnabled: stripeEnabled(config) && Boolean(config.stripePriceDevPro),
+          starsDemo: !config.botToken,
+          tonDemo: !config.tonWalletAddress,
+        },
+      });
+    }),
+  );
+
+  app.post(
+    '/api/dev/pro/checkout',
+    paymentRateLimit,
+    asyncHandler(async (req, res) => {
+      const identity = await requireDeveloperTgId(req, res);
+      if (identity === null) return;
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const method = cleanText(body.method, 20).toLowerCase();
+      if (method !== 'stripe' && method !== 'stars' && method !== 'ton') {
+        res.status(400).json({
+          error: 'invalid_method',
+          messageFa: 'روش پرداخت را انتخاب کنید: کارت، استارز یا TON.',
+        });
+        return;
+      }
+      if (method === 'stripe' && !stripeEnabled(config)) {
+        res.status(503).json({
+          error: 'stripe_not_configured',
+          messageFa: 'پرداخت کارتی هنوز روی سرور فعال نشده است. با استارز یا TON پرداخت کنید.',
+        });
+        return;
+      }
+      if (method === 'stripe' && !config.stripePriceDevPro) {
+        res.status(503).json({
+          error: 'checkout_unavailable',
+          messageFa: 'اشتراک کارتی Developer Pro هنوز فعال نشده است. با استارز یا TON، گذر ۳۰روزه بخرید.',
+        });
+        return;
+      }
+
+      const pkg = DEV_PRO_PACKAGE;
+      const amount =
+        method === 'stars' ? pkg.starsAmount : method === 'ton' ? pkg.tonAmount : pkg.eurAmount;
+      const wallet = tonWalletForConfig(config);
+      const demo = method === 'stars' ? !config.botToken : method === 'ton' ? wallet.demo : false;
+      const memo = makePaymentMemo('devpro', pkg.id, method);
+      let payment = await store.createPayment({
+        appSlug: null,
+        submissionId: null,
+        packageId: pkg.id,
+        method,
+        amount,
+        currency: method === 'stars' ? 'XTR' : method === 'ton' ? 'TON' : 'EUR',
+        memo,
+        demo,
+        billing: method === 'stripe' ? 'subscription' : 'one_off',
+        ...(method === 'ton' ? { providerRef: wallet.address } : {}),
+      });
+      const sub = await store.createDevSubscription({
+        userId: identity.userId,
+        tgUserId: identity.tgUserId,
+        method,
+        paymentId: payment.id,
+      });
+      const failCheckout = async () => {
+        payment = (await store.updatePayment(payment.id, { status: 'failed' })) ?? payment;
+        await store.updateDevSubscription(sub.id, { status: 'canceled' });
+      };
+      const proView = async (): Promise<DevProStatus> =>
+        store.devProStatus(identity.tgUserId, identity.userId);
+
+      if (method === 'stars') {
+        const invoicePayload = buildStarsInvoicePayloadFor('Developer Pro', pkg, memo);
+        if (demo) {
+          payment =
+            (await store.updatePayment(payment.id, { providerRef: `DEMO-STARS-${payment.id}` })) ??
+            payment;
+          res.status(201).json({
+            ok: true,
+            demo: true,
+            paymentId: payment.id,
+            memo,
+            invoiceRef: payment.providerRef,
+            invoicePayload,
+            pro: await proView(),
+            messageFa: 'گذر نمایشی Developer Pro ساخته شد. در حالت دمو مبلغ واقعی پرداخت نمی‌شود.',
+          });
+          return;
+        }
+        try {
+          const invoiceLink = await createRealStarsInvoiceLink(config, invoicePayload);
+          payment = (await store.updatePayment(payment.id, { providerRef: invoiceLink })) ?? payment;
+          res.status(201).json({
+            ok: true,
+            demo: false,
+            paymentId: payment.id,
+            memo,
+            invoiceLink,
+            invoicePayload,
+            pro: await proView(),
+            messageFa: 'پس از پرداخت استارز، گذر ۳۰روزه Developer Pro فعال می‌شود (تمدید خودکار ندارد).',
+          });
+        } catch (error) {
+          await failCheckout();
+          console.error('[minibazaar] DevPro Stars invoice creation failed:', error instanceof Error ? error.message : error);
+          res.status(502).json({
+            error: 'stars_invoice_failed',
+            messageFa: 'ساخت لینک پرداخت استارز انجام نشد. لطفاً کمی بعد دوباره تلاش کنید.',
+          });
+        }
+        return;
+      }
+
+      if (method === 'ton') {
+        res.status(201).json({
+          ok: true,
+          demo: wallet.demo,
+          paymentId: payment.id,
+          memo,
+          walletAddress: wallet.address,
+          amountTon: pkg.tonAmount,
+          amountNano: tonAmountNano(pkg.tonAmount),
+          pro: await proView(),
+          messageFa: wallet.demo
+            ? 'درخواست پرداخت نمایشی TON ساخته شد. آدرس نمایشی است و نباید پول واقعی به آن ارسال شود.'
+            : 'مبلغ دقیق TON را با همین یادداشت پرداخت کنید؛ پس از تأیید روی شبکه، گذر ۳۰روزه Developer Pro فعال می‌شود (تمدید خودکار ندارد).',
+        });
+        return;
+      }
+
+      // Stripe monthly subscription.
+      try {
+        const session = await createStripeSubscriptionCheckoutSession(config, {
+          pkg,
+          displayName: 'Developer Pro',
+          memo,
+          paymentId: payment.id,
+          appSlug: null,
+          submissionId: null,
+          successPath: '/my-apps?stripe=pro-success',
+          cancelPath: '/my-apps?stripe=pro-cancel',
+          priceId: config.stripePriceDevPro,
+          extraMetadata: {
+            devPro: '1',
+            devSubscriptionId: String(sub.id),
+            tgUserId: String(identity.tgUserId),
+            userId: identity.userId ? String(identity.userId) : '',
+          },
+        });
+        if (!session.url) throw new Error('Stripe Checkout session has no URL');
+        payment = (await store.updatePayment(payment.id, { providerRef: session.id })) ?? payment;
+        res.status(201).json({
+          ok: true,
+          demo: false,
+          paymentId: payment.id,
+          memo,
+          checkoutUrl: session.url,
+          pro: await proView(),
+          messageFa: 'پرداخت اشتراک ماهانه را در صفحه امن Stripe کامل کنید.',
+        });
+      } catch (error) {
+        await failCheckout();
+        console.error('[minibazaar] DevPro Stripe checkout creation failed:', error instanceof Error ? error.message : error);
+        res.status(502).json({
+          error: 'stripe_checkout_failed',
+          messageFa: 'ساخت صفحه پرداخت کارت انجام نشد. لطفاً کمی بعد دوباره تلاش کنید.',
+        });
+      }
+    }),
+  );
+
+  // TON settlement check for a Developer Pro pass (same memo-bound
+  // verification as the audit flow).
+  app.post(
+    '/api/dev/pro/verify-ton',
+    paymentRateLimit,
+    asyncHandler(async (req, res) => {
+      const identity = await requireDeveloperTgId(req, res);
+      if (identity === null) return;
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const paymentId = Number.parseInt(String(body.paymentId ?? ''), 10);
+      const memo = cleanText(body.memo, 200);
+      const payment = Number.isInteger(paymentId) ? await store.getPayment(paymentId) : null;
+      const sub = payment ? await store.getDevSubscriptionByPaymentId(payment.id) : null;
+      if (
+        !payment ||
+        payment.packageId !== 'dev-pro' ||
+        !sub ||
+        sub.tgUserId !== identity.tgUserId ||
+        !memo ||
+        payment.memo !== memo
+      ) {
+        res.status(404).json({ error: 'payment_not_found', messageFa: 'این پرداخت پیدا نشد.' });
+        return;
+      }
+      if (payment.status === 'paid') {
+        res.json({ ok: true, status: 'paid', pro: await store.devProStatus(identity.tgUserId, identity.userId) });
+        return;
+      }
+      const wallet = tonWalletForConfig(config);
+      if (wallet.demo) {
+        res.status(503).json({
+          error: 'ton_not_configured',
+          messageFa: 'پرداخت TON روی سرور فعال نیست.',
+        });
+        return;
+      }
+      try {
+        const settled = await verifyPendingTonPayment(payment);
+        res.json({
+          ok: true,
+          status: settled.status,
+          pro: await store.devProStatus(identity.tgUserId, identity.userId),
+          messageFa:
+            settled.status === 'paid'
+              ? 'پرداخت تأیید شد و گذر ۳۰روزه Developer Pro فعال شد.'
+              : 'تراکنش هنوز روی شبکه پیدا نشد. چند لحظه دیگر دوباره بررسی کنید.',
+        });
+      } catch (error) {
+        console.error('[minibazaar] DevPro TON verification failed:', error instanceof Error ? error.message : error);
+        res.status(502).json({
+          error: 'ton_verify_failed',
+          messageFa: 'بررسی تراکنش TON انجام نشد. لطفاً کمی بعد دوباره تلاش کنید.',
+        });
+      }
     }),
   );
 
@@ -3971,6 +4435,33 @@ export function createApp(
         languages = parsed;
       }
 
+      // Payment presence is tri-state and never guessed: only an
+      // explicit editorial mark ('yes'/'no') changes it.
+      let hasPayments: 'unknown' | 'yes' | 'no' | undefined;
+      if (body.hasPayments !== undefined) {
+        if (body.hasPayments !== 'unknown' && body.hasPayments !== 'yes' && body.hasPayments !== 'no') {
+          res.status(400).json({
+            error: 'invalid_has_payments',
+            messageFa: 'وضعیت پرداخت باید «نامشخص»، «دارد» یا «ندارد» باشد.',
+          });
+          return;
+        }
+        hasPayments = body.hasPayments;
+      }
+
+      let screenshots: string[] | undefined;
+      if (body.screenshots !== undefined) {
+        const screenshotsResult = validateScreenshots(body.screenshots);
+        if (!screenshotsResult.ok) {
+          res.status(400).json({
+            error: 'invalid_screenshots',
+            messageFa: 'تصاویر باید نشانی‌های معتبر http(s) یا مسیر /screenshots/ باشند.',
+          });
+          return;
+        }
+        screenshots = screenshotsResult.screenshots;
+      }
+
       const fields = {
         nameAr: textField(body.nameAr, 120),
         shortAr: textField(body.shortAr, 200),
@@ -3988,6 +4479,13 @@ export function createApp(
         featured: typeof body.featured === 'boolean' ? body.featured : undefined,
         editorChoice: typeof body.editorChoice === 'boolean' ? body.editorChoice : undefined,
         usefulPick: typeof body.usefulPick === 'boolean' ? body.usefulPick : undefined,
+        editorNoteFa: textField(body.editorNoteFa, 200),
+        editorNoteEn: textField(body.editorNoteEn, 200),
+        editorNoteAr: textField(body.editorNoteAr, 200),
+        hasPayments,
+        beginnerFriendly:
+          typeof body.beginnerFriendly === 'boolean' ? body.beginnerFriendly : undefined,
+        screenshots,
       };
 
       // An editorial un-feature must not cancel a paid featured window.
@@ -4013,6 +4511,9 @@ export function createApp(
         ...(fields.featuresAr ?? []),
         ...(fields.featuresEn ?? []),
         ...(fields.featuresFa ?? []),
+        fields.editorNoteFa ?? '',
+        fields.editorNoteEn ?? '',
+        fields.editorNoteAr ?? '',
       );
       if (scan.hard.length > 0) {
         res.status(422).json({

@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { test } from 'node:test';
 import { createApp } from './app.js';
@@ -548,7 +547,7 @@ test('relatedChecks: same-session co-checks and category fallback', async () => 
   }
 });
 
-test('helpful votes dedupe per client token', async () => {
+test('helpful votes are per-user toggles and sort reviews by helpfulness', async () => {
   const store = await createStore(':memory:');
   try {
     const review = await store.createReview({
@@ -560,13 +559,35 @@ test('helpful votes dedupe per client token', async () => {
       status: 'approved',
     });
     assert.equal(review.helpful, 0);
-    const hashA = createHash('sha256').update('token-a').digest('hex');
-    const hashB = createHash('sha256').update('token-b').digest('hex');
-    assert.deepEqual(await store.voteReviewHelpful(review.id, hashA), { helpful: 1, alreadyVoted: false });
-    assert.deepEqual(await store.voteReviewHelpful(review.id, hashA), { helpful: 1, alreadyVoted: true });
-    assert.deepEqual(await store.voteReviewHelpful(review.id, hashB), { helpful: 2, alreadyVoted: false });
-    assert.equal((await store.listAppReviews('kalameh')).reviews[0].helpful, 2);
-    assert.equal(await store.voteReviewHelpful(999999, hashA), null);
+    // One vote per user; a second click toggles it off.
+    assert.deepEqual(await store.toggleReviewHelpful(review.id, 101), { helpful: 1, voted: true });
+    assert.deepEqual(await store.toggleReviewHelpful(review.id, 102), { helpful: 2, voted: true });
+    assert.deepEqual(await store.toggleReviewHelpful(review.id, 101), { helpful: 1, voted: false });
+    assert.deepEqual(await store.toggleReviewHelpful(review.id, 101), { helpful: 2, voted: true });
+    assert.equal(await store.toggleReviewHelpful(999999, 101), null);
+
+    // votedByMe reflects the asking user; anonymous listing has none.
+    const asUser = await store.listAppReviews('kalameh', 101);
+    assert.equal(asUser.reviews[0].helpful, 2);
+    assert.equal(asUser.reviews[0].votedByMe, true);
+    const asOther = await store.listAppReviews('kalameh', 103);
+    assert.equal(asOther.reviews[0].votedByMe, false);
+    const anonymous = await store.listAppReviews('kalameh');
+    assert.equal(anonymous.reviews[0].votedByMe, false);
+
+    // Sort: helpful desc, then newest.
+    const newer = await store.createReview({
+      appSlug: 'kalameh',
+      tgUserId: null,
+      authorName: 'Newer',
+      rating: 4,
+      text: 'Newer but less helpful.',
+      status: 'approved',
+    });
+    assert.deepEqual(await store.toggleReviewHelpful(newer.id, 104), { helpful: 1, voted: true });
+    const sorted = await store.listAppReviews('kalameh');
+    assert.equal(sorted.reviews[0].id, review.id);
+    assert.equal(sorted.reviews[1].id, newer.id);
 
     const pending = await store.createReview({
       appSlug: 'kalameh',
@@ -576,7 +597,7 @@ test('helpful votes dedupe per client token', async () => {
       text: 'Awaiting moderation.',
       status: 'pending',
     });
-    assert.equal(await store.voteReviewHelpful(pending.id, hashA), null);
+    assert.equal(await store.toggleReviewHelpful(pending.id, 101), null);
   } finally {
     await store.close();
   }
@@ -789,13 +810,34 @@ test('HTTP: scam-check v2 endpoints, stats, helpful votes, developers', async ()
       text: 'Solid Persian word game.',
       status: 'approved',
     });
-    const vote1 = await post(`/api/reviews/${review.id}/helpful`, { token: 'client-token-abc' });
+    // Helpful votes require a signed-in user and toggle per user.
+    const anonVote = await post(`/api/reviews/${review.id}/helpful`, {});
+    assert.equal(anonVote.status, 401);
+    assert.equal(anonVote.json.error, 'login_required');
+
+    const registered = await post('/api/auth/email/register', {
+      email: 'voter@example.com',
+      password: 'password-123',
+      displayName: 'Voter',
+    });
+    assert.equal(registered.status, 200);
+    const voterToken = registered.json.token as string;
+    assert.ok(voterToken);
+    const postAsVoter = async (path: string) => {
+      const response = await fetch(`${server.baseUrl}${path}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${voterToken}` },
+        body: '{}',
+      });
+      return { status: response.status, json: (await response.json()) as Record<string, unknown> };
+    };
+    const vote1 = await postAsVoter(`/api/reviews/${review.id}/helpful`);
     assert.equal(vote1.status, 200);
-    assert.deepEqual(vote1.json, { helpful: 1, alreadyVoted: false });
-    const vote2 = await post(`/api/reviews/${review.id}/helpful`, { token: 'client-token-abc' });
-    assert.deepEqual(vote2.json, { helpful: 1, alreadyVoted: true });
-    const badVote = await post(`/api/reviews/${review.id}/helpful`, { token: 'x' });
-    assert.equal(badVote.status, 400);
+    assert.deepEqual(vote1.json, { helpful: 1, voted: true });
+    const vote2 = await postAsVoter(`/api/reviews/${review.id}/helpful`);
+    assert.deepEqual(vote2.json, { helpful: 0, voted: false });
+    const missingVote = await postAsVoter('/api/reviews/999999/helpful');
+    assert.equal(missingVote.status, 404);
 
     const developer = await fetch(`${server.baseUrl}/api/developers/nima-mdrs`);
     assert.equal(developer.status, 200);

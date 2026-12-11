@@ -128,9 +128,89 @@ export const AUDIT_PRICE_BASIS =
   '(€19 = 1000 Stars = 6 TON): €1 ≈ 52.6 Stars, €1 ≈ 0.316 TON (≈€3.17/TON), ' +
   'rounded to 2500 Stars / 15 TON. Set 11 Dec 2026; approved by the owner 11 Dec 2026.';
 
+/** What each audit tier actually reviews. The issued report and any
+ * badge list ONLY the areas that were really reviewed — advanced
+ * scope is never claimed for a standard audit. */
+export const AUDIT_STANDARD_SCOPE = [
+  'bot_identity_and_token_hygiene',
+  'initdata_validation',
+  'payment_flow_review',
+  'scam_pattern_scan',
+  'privacy_and_permissions',
+  'written_report_with_fixes',
+] as const;
+
+export const AUDIT_ADVANCED_SCOPE = [
+  ...AUDIT_STANDARD_SCOPE,
+  'deeper_server_side_review',
+  'api_security_review',
+  'payment_flow_testing',
+  'remediation_guidance',
+] as const;
+
+/**
+ * Advanced security audit (€129, inside the €99–149 band from the
+ * 11 Dec trust review): everything in the standard audit plus a
+ * deeper server-side review, permissions/API security review,
+ * payment-flow testing, and remediation guidance. Stars/TON at the
+ * house ratios: €129 × 52.6 ≈ 6,785 → 6,800 Stars; €129 × 0.316
+ * ≈ 40.8 → 41 TON. Sold only via POST /api/audit/orders with
+ * tier=advanced; never via promotion endpoints.
+ */
+export const AUDIT_ADVANCED_PACKAGE: PromotionPackage = {
+  id: 'audit-advanced',
+  nameFa: 'ممیزی امنیتی پیشرفته',
+  descriptionFa: 'همه بررسی‌های ممیزی استاندارد، به‌علاوه بازبینی عمیق‌تر سمت سرور، بررسی مجوزها و امنیت API، تست جریان پرداخت و راهنمای اصلاح گام‌به‌گام.',
+  starsAmount: 6800,
+  tonAmount: 41,
+  eurAmount: 12900,
+  monthlyEurAmount: 0,
+  durationDays: null,
+  featuresFa: [
+    'همه موارد ممیزی استاندارد',
+    'بازبینی عمیق‌تر سمت سرور و مجوزها',
+    'بررسی امنیت API و تست جریان پرداخت',
+    'گزارش مکتوب با راهنمای اصلاح اولویت‌بندی‌شده',
+  ],
+};
+
+export const AUDIT_ADVANCED_PRICE_BASIS =
+  '€129 base. Stars/TON equivalents use the house ratios (€1 ≈ 52.6 Stars, €1 ≈ 0.316 TON), ' +
+  'rounded to 6800 Stars / 41 TON. Set 11 Dec 2026.';
+
+export function auditPackageForTier(tier: 'standard' | 'advanced'): PromotionPackage {
+  return tier === 'advanced' ? AUDIT_ADVANCED_PACKAGE : AUDIT_PACKAGE;
+}
+
+/**
+ * Developer Pro (€9/month): advanced developer analytics — 90-day
+ * history, per-app comparison, CSV export. Stripe sells it as a
+ * true monthly subscription; Stars/TON sell a one-time 30-day pass
+ * (475 Stars / 3 TON at the house ratios) that the developer renews
+ * manually — the UI labels it a 30-day pass, never auto-renewing.
+ * Sold only via POST /api/dev/pro/checkout; never via promotion
+ * endpoints. Pro buys analytics depth only — never ranking,
+ * badges, or review outcomes.
+ */
+export const DEV_PRO_PACKAGE: PromotionPackage = {
+  id: 'dev-pro',
+  nameFa: 'حرفه‌ای توسعه‌دهنده',
+  descriptionFa: 'آمار پیشرفته برای توسعه‌دهندگان: تاریخچه ۹۰ روزه، مقایسه اپ‌ها و خروجی CSV.',
+  starsAmount: 475,
+  tonAmount: 3,
+  eurAmount: 900,
+  monthlyEurAmount: 900,
+  durationDays: 30,
+  featuresFa: ['تاریخچه آمار ۹۰ روزه', 'مقایسه عملکرد اپ‌ها', 'خروجی CSV آمار'],
+};
+
+export const DEV_PRO_PASS_DAYS = 30;
+
 export function packageById(id: string): PromotionPackage | undefined {
   if (id === FAST_TRACK_PACKAGE.id) return FAST_TRACK_PACKAGE;
   if (id === AUDIT_PACKAGE.id) return AUDIT_PACKAGE;
+  if (id === AUDIT_ADVANCED_PACKAGE.id) return AUDIT_ADVANCED_PACKAGE;
+  if (id === DEV_PRO_PACKAGE.id) return DEV_PRO_PACKAGE;
   if (id === LEGACY_VERIFIED_PACKAGE.id) return LEGACY_VERIFIED_PACKAGE;
   return PROMOTION_PACKAGES.find((item) => item.id === id);
 }

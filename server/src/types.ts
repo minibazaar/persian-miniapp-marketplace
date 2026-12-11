@@ -152,6 +152,25 @@ export interface AppRow {
    * re-review queue. Queue position only — never a badge.
    */
   priorityReview: boolean;
+  /**
+   * One-line editorial reason shown with an Editor's Choice pick
+   * ('' when unset). Written by the admin; never bought.
+   */
+  editorNoteFa: string;
+  editorNoteEn: string;
+  editorNoteAr: string;
+  /**
+   * In-app payments tri-state, set editorially from evidence:
+   * 'no' = verified free with no in-app payments, 'yes' = payments
+   * present, 'unknown' = not established (the default). Never
+   * inferred from listing-text signals alone.
+   */
+  hasPayments: 'unknown' | 'yes' | 'no';
+  /**
+   * Beginner-friendly editorial flag: simple, low-risk first apps
+   * for new Mini App users. Set by the admin; unpaid.
+   */
+  beginnerFriendly: boolean;
   /** Network advertised by the listing text (see network.ts). */
   network: AppNetwork;
   /** Recorded app-page views in the last 7 days (real events only). */
@@ -355,6 +374,43 @@ export interface DevAppAnalytics {
   clicks30d: number;
   conversion7d: number | null;
   conversion30d: number | null;
+  /** Developer Pro only: 90-day window (absent on the free tier). */
+  views90d?: number;
+  clicks90d?: number;
+  conversion90d?: number | null;
+  /** Developer Pro only: share of the developer's total 90d views (%). */
+  viewShare90d?: number | null;
+}
+
+/** Developer Pro subscription/pass state for one developer identity. */
+export interface DevProStatus {
+  /** True while a paid period covers now. */
+  active: boolean;
+  plan: 'dev-pro' | null;
+  status: 'active' | 'past_due' | 'canceled' | 'expired' | 'none';
+  /** How the current period was bought: stripe (auto-renewing) or a 30-day Stars/TON pass. */
+  method: 'stripe' | 'stars' | 'ton' | null;
+  autoRenew: boolean;
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+}
+
+export interface DevSubscriptionRow {
+  id: number;
+  userId: number | null;
+  tgUserId: number | null;
+  plan: string;
+  status: string;
+  method: string;
+  paymentId: number | null;
+  stripeSubscriptionId: string;
+  stripeCustomerId: string;
+  currentPeriodStart: string | null;
+  currentPeriodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+  lastInvoiceId: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 /** Admin KPI summary (GET /api/admin/kpis). Real numbers only. */
@@ -412,8 +468,10 @@ export interface ReviewRow {
   rating: number;
   text: string;
   status: ReviewStatus;
-  /** Number of "helpful" votes (one per anonymous client token). */
+  /** Number of "helpful" votes (one per signed-in user; legacy anonymous votes included). */
   helpful: number;
+  /** True when the requesting signed-in user voted this review helpful. */
+  votedByMe?: boolean;
   createdAt: string;
 }
 
@@ -669,7 +727,9 @@ export type PackageId =
   | 'hero'
   | 'category-top'
   | 'fast-track'
-  | 'audit';
+  | 'audit'
+  | 'audit-advanced'
+  | 'dev-pro';
 export type PaymentMethod = 'stars' | 'ton' | 'stripe' | 'paypal';
 export type PaymentStatus = 'pending' | 'paid' | 'failed';
 
@@ -771,6 +831,8 @@ export type AuditOrderStatus = 'pending' | 'paid' | 'failed';
  * reach the buyer. Status flips to 'paid' when the linked payment
  * settles (Stars webhook, TON verification, or Stripe webhook).
  */
+export type AuditTier = 'standard' | 'advanced';
+
 export interface AuditOrderRow {
   id: number;
   /** Linked payments row that settles this order. */
@@ -778,6 +840,8 @@ export interface AuditOrderRow {
   currency: AuditCurrency;
   /** Amount in the payment's units: Stars count, TON, or EUR cents. */
   amount: number;
+  /** Audit depth bought: standard (€49) or advanced (€129). */
+  tier: AuditTier;
   /** Bot/app username or link the buyer wants audited (as given, cleaned). */
   target: string;
   /** Buyer contact (email or Telegram handle). May be empty. */
@@ -793,6 +857,7 @@ export interface CreateAuditOrderInput {
   paymentId: number;
   currency: AuditCurrency;
   amount: number;
+  tier: AuditTier;
   target: string;
   contact: string;
   note: string;

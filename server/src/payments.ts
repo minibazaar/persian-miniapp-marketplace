@@ -215,6 +215,13 @@ export interface StripeCheckoutInput {
   /** Site-relative redirect paths; default to the /promote flow. */
   successPath?: string;
   cancelPath?: string;
+  /**
+   * Dashboard Stripe Price ID. When set, the line item uses it
+   * instead of inline price_data (audit tiers / Developer Pro).
+   */
+  priceId?: string;
+  /** Extra metadata merged into session + subscription metadata. */
+  extraMetadata?: Record<string, string>;
 }
 
 /**
@@ -230,17 +237,19 @@ export async function createStripeCheckoutSession(
   return stripe.checkout.sessions.create({
     mode: 'payment',
     line_items: [
-      {
-        quantity: 1,
-        price_data: {
-          currency: 'eur',
-          unit_amount: input.pkg.eurAmount,
-          product_data: {
-            name: `MiniBazaar — ${input.pkg.nameFa}`,
-            description: `${input.pkg.nameFa} برای «${input.displayName}» در مینی‌بازار`,
+      input.priceId
+        ? { quantity: 1, price: input.priceId }
+        : {
+            quantity: 1,
+            price_data: {
+              currency: 'eur',
+              unit_amount: input.pkg.eurAmount,
+              product_data: {
+                name: `MiniBazaar — ${input.pkg.nameFa}`,
+                description: `${input.pkg.nameFa} برای «${input.displayName}» در مینی‌بازار`,
+              },
+            },
           },
-        },
-      },
     ],
     success_url: `${config.siteUrl}${input.successPath ?? '/promote?stripe=success'}`,
     cancel_url: `${config.siteUrl}${input.cancelPath ?? '/promote?stripe=cancel'}`,
@@ -251,6 +260,7 @@ export async function createStripeCheckoutSession(
       memo: input.memo,
       ...(input.appSlug ? { appSlug: input.appSlug } : {}),
       ...(input.submissionId !== null ? { submissionId: String(input.submissionId) } : {}),
+      ...(input.extraMetadata ?? {}),
     },
   });
 }
@@ -271,19 +281,21 @@ export async function createStripeSubscriptionCheckoutSession(
   return stripe.checkout.sessions.create({
     mode: 'subscription',
     line_items: [
-      {
-        quantity: 1,
-        price_data: {
-          currency: 'eur',
-          unit_amount: input.pkg.monthlyEurAmount,
-          tax_behavior: 'inclusive',
-          recurring: { interval: 'month' },
-          product_data: {
-            name: `MiniBazaar — ${input.pkg.nameFa} (ماهانه)`,
-            description: `اشتراک ماهانه ${input.pkg.nameFa} برای «${input.displayName}» در مینی‌بازار`,
+      input.priceId
+        ? { quantity: 1, price: input.priceId }
+        : {
+            quantity: 1,
+            price_data: {
+              currency: 'eur',
+              unit_amount: input.pkg.monthlyEurAmount,
+              tax_behavior: 'inclusive',
+              recurring: { interval: 'month' },
+              product_data: {
+                name: `MiniBazaar — ${input.pkg.nameFa} (ماهانه)`,
+                description: `اشتراک ماهانه ${input.pkg.nameFa} برای «${input.displayName}» در مینی‌بازار`,
+              },
+            },
           },
-        },
-      },
     ],
     subscription_data: {
       metadata: {
@@ -291,10 +303,11 @@ export async function createStripeSubscriptionCheckoutSession(
         packageId: input.pkg.id,
         memo: input.memo,
         ...(input.appSlug ? { appSlug: input.appSlug } : {}),
+        ...(input.extraMetadata ?? {}),
       },
     },
-    success_url: `${config.siteUrl}/promote?stripe=success&billing=subscription&memo=${encodeURIComponent(input.memo)}`,
-    cancel_url: `${config.siteUrl}/promote?stripe=cancel&billing=subscription`,
+    success_url: `${config.siteUrl}${input.successPath ?? `/promote?stripe=success&billing=subscription&memo=${encodeURIComponent(input.memo)}`}`,
+    cancel_url: `${config.siteUrl}${input.cancelPath ?? '/promote?stripe=cancel&billing=subscription'}`,
     client_reference_id: input.memo,
     metadata: {
       paymentId: String(input.paymentId),
@@ -302,6 +315,7 @@ export async function createStripeSubscriptionCheckoutSession(
       memo: input.memo,
       billing: 'subscription',
       ...(input.appSlug ? { appSlug: input.appSlug } : {}),
+      ...(input.extraMetadata ?? {}),
     },
   });
 }

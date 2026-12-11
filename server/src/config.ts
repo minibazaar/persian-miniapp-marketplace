@@ -45,6 +45,16 @@ export interface Config {
    */
   stripeWebhookSecret: string;
   /**
+   * Optional Stripe Price IDs for the audit tiers and Developer Pro.
+   * When set, checkout uses the dashboard Price; when empty, the
+   * standard audit keeps its inline price_data checkout, while the
+   * advanced audit and Developer Pro card checkouts report
+   * "checkout unavailable" (Stars/TON rails still work).
+   */
+  stripePriceAuditStandard: string;
+  stripePriceAuditAdvanced: string;
+  stripePriceDevPro: string;
+  /**
    * PayPal REST app client ID (PAYPAL_CLIENT_ID). Public-safe: it is
    * sent to browsers for the JS SDK. Empty = PayPal disabled.
    */
@@ -151,6 +161,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     googleSafeBrowsingKey: (env.GOOGLE_SAFE_BROWSING_KEY ?? '').trim(),
     stripeSecretKey: (env.STRIPE_SECRET_KEY ?? '').trim(),
     stripeWebhookSecret: (env.STRIPE_WEBHOOK_SECRET ?? '').trim(),
+    stripePriceAuditStandard: (env.STRIPE_PRICE_AUDIT_STANDARD ?? '').trim(),
+    stripePriceAuditAdvanced: (env.STRIPE_PRICE_AUDIT_ADVANCED ?? '').trim(),
+    stripePriceDevPro: (env.STRIPE_PRICE_DEVPRO ?? '').trim(),
     paypalClientId: (env.PAYPAL_CLIENT_ID ?? '').trim(),
     paypalClientSecret: (env.PAYPAL_CLIENT_SECRET ?? '').trim(),
     paypalWebhookId: (env.PAYPAL_WEBHOOK_ID ?? '').trim(),
