@@ -1594,6 +1594,30 @@ const GUIDE_STRUCTURE = {
       { to: '/scam-check', labelKey: 'nav.scamCheck' },
     ],
   },
+  adminbots: {
+    path: '/guides/telegram-group-admin-bots',
+    sections: [],
+    ctaTo: '/category/admin-tools',
+    ctaKey: 'guides.adminbots.ctaButton',
+    nextLinks: [
+      { to: '/guides/best-telegram-utility-bots', labelKey: 'guides.utility.short' },
+      { to: '/guides/best-mini-apps', labelKey: 'guides.best.short' },
+      { to: '/guides/stay-safe', labelKey: 'guides.safe.short' },
+      { to: '/scam-check', labelKey: 'nav.scamCheck' },
+    ],
+  },
+  utility: {
+    path: '/guides/best-telegram-utility-bots',
+    sections: [],
+    ctaTo: '/category/tools',
+    ctaKey: 'guides.utility.ctaButton',
+    nextLinks: [
+      { to: '/guides/telegram-group-admin-bots', labelKey: 'guides.adminbots.short' },
+      { to: '/guides/best-mini-apps', labelKey: 'guides.best.short' },
+      { to: '/persian-mini-apps', labelKey: 'hub.persian.short' },
+      { to: '/scam-check', labelKey: 'nav.scamCheck' },
+    ],
+  },
 };
 
 const GUIDE_SLUGS = Object.keys(GUIDE_STRUCTURE);
@@ -1620,7 +1644,7 @@ function guideArticleLd(locale, slug, path) {
     headline: gt(locale, `guides.${slug}.title`),
     description: gt(locale, `guides.${slug}.metaDesc`),
     inLanguage: locale,
-    datePublished: slug === 'games' || slug === 'whatis' ? BUILD_DATE : '2026-12-09',
+    datePublished: slug === 'games' || slug === 'whatis' || slug === 'adminbots' || slug === 'utility' ? BUILD_DATE : '2026-12-09',
     dateModified: BUILD_DATE,
     author: { '@type': 'Organization', name: locale === 'ar' ? 'ميني بازار' : locale === 'en' ? 'MiniBazaar' : 'مینی‌بازار', url: SITE },
     publisher: {
@@ -1650,7 +1674,7 @@ function guideRelatedBody(locale, currentSlug) {
 
 /* Each guide cross-links to one relevant catalog category plus the
  * scam check, so guide shells feed crawlable paths into the catalog. */
-const GUIDE_CATEGORY = { whatis: 'tools', build: 'tools', stars: 'finance', safe: 'games', best: 'games', games: 'games' };
+const GUIDE_CATEGORY = { whatis: 'tools', build: 'tools', stars: 'finance', safe: 'games', best: 'games', games: 'games', adminbots: 'admin-tools', utility: 'tools' };
 
 function guideCtaBody(locale, def) {
   const prefix = localePrefix(locale);
@@ -1785,6 +1809,25 @@ ${topGames.map((app) => bestListItem(app, locale)).join('\n')}
 <h2>${esc(gt(locale, 'guides.games.chooseTitle'))}</h2>
 <p>${esc(gt(locale, 'guides.games.chooseP'))}</p>`;
       extraLd.push(itemList(gt(locale, 'guides.games.title'), topGames, path, locale));
+    } else if (slug === 'adminbots' || slug === 'utility') {
+      const catSlugs = slug === 'adminbots' ? ['admin-tools'] : ['tools', 'assistants'];
+      const catNames = categories.filter((cat) => catSlugs.includes(cat.slug)).map((cat) => cat.name);
+      const listed = rankedApps(locale).filter((app) => catNames.includes(app.category));
+      const topListed = listed.slice(0, 10);
+      middle = `
+<h2>${esc(gt(locale, `guides.${slug}.methodTitle`))}</h2>
+<p>${esc(gt(locale, `guides.${slug}.methodP`))}</p>
+<h2>${esc(gt(locale, `guides.${slug}.listTitle`))}</h2>
+<ol>
+${topListed.map((app) => bestListItem(app, locale)).join('\n')}
+</ol>
+<p><a href="${prefix}${def.ctaTo}">${esc(gt(locale, `guides.${slug}.ctaButton`))}</a></p>
+<h2>${esc(gt(locale, `guides.${slug}.picksTitle`))}</h2>
+<p>${esc(gt(locale, `guides.${slug}.picksP1`))}</p>
+<p>${esc(gt(locale, `guides.${slug}.picksP2`))}</p>
+<h2>${esc(gt(locale, `guides.${slug}.chooseTitle`))}</h2>
+<p>${esc(gt(locale, `guides.${slug}.chooseP`))}</p>`;
+      extraLd.push(itemList(gt(locale, `guides.${slug}.title`), topListed, path, locale));
     } else {
       middle = guideSectionsBody(locale, slug, def.sections);
     }

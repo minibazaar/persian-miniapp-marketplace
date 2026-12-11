@@ -8,7 +8,7 @@ import { fetchApps, fetchCategories } from '../lib/api';
 import { appSupportsLang, filterAppsByLang } from '../lib/lang';
 import type { CategorySummary, MarketplaceApp } from '../types';
 
-type GuideSlug = 'whatis' | 'build' | 'stars' | 'safe' | 'best' | 'games';
+type GuideSlug = 'whatis' | 'build' | 'stars' | 'safe' | 'best' | 'games' | 'adminbots' | 'utility';
 
 interface GuideSection {
   h: string;
@@ -143,7 +143,37 @@ const GAMES_DEF: GuideDef = {
   ],
 };
 
-const ALL_GUIDES: GuideDef[] = [...GUIDE_DEFS, BEST_DEF, GAMES_DEF];
+const ADMINBOTS_DEF: GuideDef = {
+  slug: 'adminbots',
+  path: '/guides/telegram-group-admin-bots',
+  sections: [],
+  faqCount: 5,
+  ctaTo: '/category/admin-tools',
+  ctaKey: 'guides.adminbots.ctaButton',
+  nextLinks: [
+    { to: '/guides/best-telegram-utility-bots', labelKey: 'guides.utility.short' },
+    { to: '/guides/best-mini-apps', labelKey: 'guides.best.short' },
+    { to: '/guides/stay-safe', labelKey: 'guides.safe.short' },
+    { to: '/scam-check', labelKey: 'nav.scamCheck' },
+  ],
+};
+
+const UTILITY_DEF: GuideDef = {
+  slug: 'utility',
+  path: '/guides/best-telegram-utility-bots',
+  sections: [],
+  faqCount: 5,
+  ctaTo: '/category/tools',
+  ctaKey: 'guides.utility.ctaButton',
+  nextLinks: [
+    { to: '/guides/telegram-group-admin-bots', labelKey: 'guides.adminbots.short' },
+    { to: '/guides/best-mini-apps', labelKey: 'guides.best.short' },
+    { to: '/persian-mini-apps', labelKey: 'hub.persian.short' },
+    { to: '/scam-check', labelKey: 'nav.scamCheck' },
+  ],
+};
+
+const ALL_GUIDES: GuideDef[] = [...GUIDE_DEFS, BEST_DEF, GAMES_DEF, ADMINBOTS_DEF, UTILITY_DEF];
 
 function gk(slug: GuideSlug, suffix: string): MessageKey {
   return `guides.${slug}.${suffix}` as MessageKey;
@@ -545,6 +575,117 @@ export function GamesGuidePage() {
       <GuideCta def={GAMES_DEF} />
     </main>
   );
+}
+
+/* Category guides (group-admin bots, utility bots): same shape as
+ * the games guide — live catalog list for the given category slugs,
+ * transparent method, picks, safety checks, FAQ. */
+function CategoryGuidePage({ def, categorySlugs }: { def: GuideDef; categorySlugs: string[] }) {
+  const { t, lp, locale, errorMessage } = useI18n();
+  usePageMeta(gk(def.slug, 'metaTitle'), gk(def.slug, 'metaDesc'));
+  const [apps, setApps] = useState<MarketplaceApp[]>([]);
+  const [categories, setCategories] = useState<CategorySummary[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError('');
+    Promise.all([fetchApps({ sort: 'top' }), fetchCategories(false)])
+      .then(([appRows, categoryRows]) => {
+        if (cancelled) return;
+        setApps(appRows);
+        setCategories(categoryRows);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(errorMessage(err, 'home.loadError'));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reloadKey]);
+
+  const listed = useMemo(() => {
+    const names = categories.filter((category) => categorySlugs.includes(category.slug)).map((category) => category.name);
+    return filterAppsByLang(apps, locale)
+      .filter((app) => names.includes(app.category))
+      .sort((a, b) => rankScore(b) - rankScore(a));
+  }, [apps, categories, locale, categorySlugs]);
+
+  return (
+    <main className="container page-main guide-page">
+      <GuideBreadcrumb currentKey={gk(def.slug, 'short')} />
+      <div className="page-heading narrow">
+        <span className="section-kicker">{t(gk(def.slug, 'kicker'))}</span>
+        <h1>{t(gk(def.slug, 'title'))}</h1>
+        <p>{t(gk(def.slug, 'subtitle'))}</p>
+      </div>
+
+      <article className="guide-article">
+        <p>{t(gk(def.slug, 'intro1'))}</p>
+        <p>{t(gk(def.slug, 'intro2'))}</p>
+        <section className="guide-section" aria-labelledby={`${def.slug}-method-title`}>
+          <h2 id={`${def.slug}-method-title`}>{t(gk(def.slug, 'methodTitle'))}</h2>
+          <p>{t(gk(def.slug, 'methodP'))}</p>
+        </section>
+      </article>
+
+      {loading && <LoadingState message={t('home.loading')} />}
+      {!loading && error && <ErrorState message={error} onRetry={() => setReloadKey((key) => key + 1)} />}
+
+      {!loading && !error && (
+        <section className="section-block" aria-labelledby={`${def.slug}-list-title`}>
+          <div className="section-heading">
+            <div>
+              <span className="section-kicker">{t(gk(def.slug, 'kicker'))}</span>
+              <h2 id={`${def.slug}-list-title`}>{t(gk(def.slug, 'listTitle'))}</h2>
+            </div>
+          </div>
+          <div className="app-grid">
+            {listed.slice(0, 12).map((app) => (
+              <div className="guide-rank-wrap" key={app.id}>
+                {isPaid(app) && <span className="paid-chip">{t('guides.common.paidLabel')}</span>}
+                <AppCard app={app} featured={isPaid(app)} />
+              </div>
+            ))}
+          </div>
+          <p>
+            <Link to={lp(def.ctaTo)}>{t(gk(def.slug, 'ctaButton'))}</Link>
+          </p>
+        </section>
+      )}
+
+      <article className="guide-article">
+        <section className="guide-section" aria-labelledby={`${def.slug}-picks-title`}>
+          <h2 id={`${def.slug}-picks-title`}>{t(gk(def.slug, 'picksTitle'))}</h2>
+          <p>{t(gk(def.slug, 'picksP1'))}</p>
+          <p>{t(gk(def.slug, 'picksP2'))}</p>
+        </section>
+        <section className="guide-section" aria-labelledby={`${def.slug}-choose-title`}>
+          <h2 id={`${def.slug}-choose-title`}>{t(gk(def.slug, 'chooseTitle'))}</h2>
+          <p>{t(gk(def.slug, 'chooseP'))}</p>
+        </section>
+      </article>
+
+      <GuideFaq slug={def.slug} count={def.faqCount} />
+      <RelatedGuides current={def.slug} />
+      <GuideCta def={def} />
+    </main>
+  );
+}
+
+export function AdminBotsGuidePage() {
+  return <CategoryGuidePage def={ADMINBOTS_DEF} categorySlugs={['admin-tools']} />;
+}
+
+export function UtilityGuidePage() {
+  return <CategoryGuidePage def={UTILITY_DEF} categorySlugs={['tools', 'assistants']} />;
 }
 
 /* Persian-language hub: every catalog app with Persian support,

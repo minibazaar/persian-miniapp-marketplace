@@ -18,6 +18,8 @@ const GuidesIndexPage = lazy(() => import('./pages/Guides').then((m) => ({ defau
 const GuideArticlePage = lazy(() => import('./pages/Guides').then((m) => ({ default: m.GuideArticlePage })));
 const BestMiniAppsPage = lazy(() => import('./pages/Guides').then((m) => ({ default: m.BestMiniAppsPage })));
 const GamesGuidePage = lazy(() => import('./pages/Guides').then((m) => ({ default: m.GamesGuidePage })));
+const AdminBotsGuidePage = lazy(() => import('./pages/Guides').then((m) => ({ default: m.AdminBotsGuidePage })));
+const UtilityGuidePage = lazy(() => import('./pages/Guides').then((m) => ({ default: m.UtilityGuidePage })));
 const PersianHubPage = lazy(() => import('./pages/Guides').then((m) => ({ default: m.PersianHubPage })));
 const MyAppsPage = lazy(() => import('./pages/MyApps').then((m) => ({ default: m.MyAppsPage })));
 const PricingPage = lazy(() => import('./pages/Pricing').then((m) => ({ default: m.PricingPage })));
@@ -115,6 +117,8 @@ function AppRoutes() {
       <Route path="guides/stay-safe" element={<DictGate><GuideArticlePage slug="safe" /></DictGate>} />
       <Route path="guides/best-mini-apps" element={<DictGate><BestMiniAppsPage /></DictGate>} />
       <Route path="guides/best-telegram-games" element={<DictGate><GamesGuidePage /></DictGate>} />
+      <Route path="guides/telegram-group-admin-bots" element={<DictGate><AdminBotsGuidePage /></DictGate>} />
+      <Route path="guides/best-telegram-utility-bots" element={<DictGate><UtilityGuidePage /></DictGate>} />
       <Route path="guides/what-is-telegram-mini-app" element={<DictGate><GuideArticlePage slug="whatis" /></DictGate>} />
       <Route path="persian-mini-apps" element={<DictGate><PersianHubPage /></DictGate>} />
       <Route path="*" element={<Navigate to=".." replace />} />
