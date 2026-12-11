@@ -862,6 +862,7 @@ button.pricing-card { cursor: pointer; }
 .developer-badge.community { color: var(--muted); background: var(--surface-2); border: 1px solid var(--line); font-weight: 700; }
 .app-rail { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 10px; scroll-snap-type: x proximity; scrollbar-width: thin; }
 .app-rail > .app-card { flex: 0 0 min(320px, 84vw); scroll-snap-align: start; }
+.editor-pick > .app-card { min-width: 0; }
 .home-chips { margin-top: 0; margin-bottom: 16px; }
 .chart-tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 14px; scrollbar-width: thin; }
 .chart-tab { flex-shrink: 0; padding: 9px 16px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: #3f4a5d; font-weight: 900; cursor: pointer; }
@@ -916,7 +917,9 @@ button.pricing-card { cursor: pointer; }
 @media (max-width: 760px) {
 .mobile-nav { grid-template-columns: repeat(9, minmax(0, 1fr)); }
 .mobile-nav-link small { font-size: clamp(0.46rem, 2.1vw, 0.56rem); line-height: 1.15; overflow: hidden; }
-.detail-page { padding-bottom: 90px; }
+.sticky-install-bar .button { flex-shrink: 0; min-height: 40px; padding: 6px 16px; font-size: 0.95rem; white-space: nowrap; }
+.detail-page { padding-bottom: 150px; }
+body:has(.detail-page) .footer-bottom { padding-bottom: calc(24px + 150px + env(safe-area-inset-bottom, 0px)); }
 .app-row { flex-wrap: wrap; }
 }
 .devland-tier .button { margin-top: 10px; justify-self: start; }
