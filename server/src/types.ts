@@ -98,6 +98,8 @@ export interface AppRow {
   link: string;
   category: string;
   shortFa: string;
+  /** English short line for cards; '' falls back to descriptionEn, then shortFa. */
+  shortEn: string;
   descriptionFa: string;
   /** Optional English description (developer-editable); '' when unset. */
   descriptionEn: string;

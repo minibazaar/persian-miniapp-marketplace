@@ -39,6 +39,7 @@ export interface GreenCheckInput {
   nameFa: string;
   nameEn: string;
   shortFa: string;
+  shortEn: string;
   descriptionFa: string;
   descriptionEn: string;
   nameAr: string;
@@ -77,6 +78,7 @@ export function computeSecurityBadge(
     app.nameEn,
     app.nameAr,
     app.shortFa,
+    app.shortEn,
     app.shortAr,
     app.descriptionFa,
     app.descriptionEn,

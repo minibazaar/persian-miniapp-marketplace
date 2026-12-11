@@ -20,6 +20,8 @@ export interface SnapshotApp {
   link: string;
   category: string;
   shortFa: string;
+  /** English short line (absent in snapshots taken before it landed). */
+  shortEn?: string;
   descriptionFa: string;
   descriptionEn: string;
   featuresFa: string[];
@@ -89,7 +91,7 @@ function botVerifiedOf(app: SnapshotApp): number {
 }
 
 const APP_COLUMNS = [
-  'slug', 'name_fa', 'name_en', 'username', 'link', 'category', 'short_fa',
+  'slug', 'name_fa', 'name_en', 'username', 'link', 'category', 'short_fa', 'short_en',
   'description_fa', 'description_en', 'features_fa', 'icon_emoji', 'icon_color',
   'monthly_users', 'rating', 'upvotes', 'verified', 'verified_until', 'bot_verified',
   'is_miniapp', 'featured', 'editor_choice', 'featured_until', 'hero_until', 'category_top_until',
@@ -107,6 +109,7 @@ function appValues(app: SnapshotApp): Array<string | number | null> {
     app.link,
     app.category,
     app.shortFa,
+    app.shortEn ?? '',
     app.descriptionFa,
     app.descriptionEn ?? '',
     JSON.stringify(app.featuresFa ?? []),

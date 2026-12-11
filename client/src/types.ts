@@ -75,6 +75,8 @@ export interface MarketplaceApp {
   link: string;
   category: string;
   shortFa: string;
+  /** English short line (absent on older API/prerender snapshots). */
+  shortEn?: string;
   descriptionFa: string;
   descriptionEn: string;
   /** Arabic listing text (absent on older API/prerender snapshots). */

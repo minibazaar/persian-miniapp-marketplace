@@ -12,6 +12,7 @@ const CLEAN_APP: GreenCheckInput = {
   nameFa: 'کلمه',
   nameEn: 'Kalameh',
   shortFa: 'بازی حدس کلمه فارسی',
+  shortEn: 'Daily word-guessing game',
   descriptionFa: 'هر روز یک کلمه پنج‌حرفی را حدس بزنید.',
   descriptionEn: 'Guess the daily five-letter word.',
   featuresFa: ['پنج زبان'],

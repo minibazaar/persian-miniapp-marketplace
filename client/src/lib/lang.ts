@@ -50,8 +50,22 @@ export function localizedName(app: MarketplaceApp, locale: Locale): string {
   return app.nameFa || app.nameAr || app.nameEn;
 }
 
+/** First ~140 chars of a text, trimmed at a word boundary with an ellipsis. */
+function excerpt(text: string, max = 140): string {
+  const clean = text.trim().replace(/\s+/g, ' ');
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max);
+  const lastSpace = cut.lastIndexOf(' ');
+  return `${(lastSpace > 0 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
+}
+
 export function localizedShort(app: MarketplaceApp, locale: Locale): string {
   if (locale === 'ar') return app.shortAr || app.shortFa;
+  if (locale === 'en') {
+    if (app.shortEn) return app.shortEn;
+    if (app.descriptionEn) return excerpt(app.descriptionEn);
+    return app.shortFa || app.shortAr || '';
+  }
   return app.shortFa || app.shortAr || '';
 }
 

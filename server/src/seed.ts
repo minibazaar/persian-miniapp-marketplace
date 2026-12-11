@@ -17,6 +17,7 @@ export type SeedApp = Omit<
   | 'screenshots'
   | 'updatedAt'
   | 'descriptionEn'
+  | 'shortEn'
   | 'nameAr'
   | 'shortAr'
   | 'descriptionAr'
@@ -59,6 +60,7 @@ export type SeedApp = Omit<
       | 'screenshots'
       | 'updatedAt'
       | 'descriptionEn'
+      | 'shortEn'
       | 'nameAr'
       | 'shortAr'
       | 'descriptionAr'
@@ -679,6 +681,7 @@ export const SEED_APPS: Array<
     supportsPersian: app.supportsPersian ?? true,
     origin: app.origin ?? 'iran',
     descriptionEn: app.descriptionEn ?? '',
+    shortEn: app.shortEn ?? '',
     nameAr: app.nameAr ?? '',
     shortAr: app.shortAr ?? '',
     descriptionAr: app.descriptionAr ?? '',
@@ -706,6 +709,7 @@ export const SEED_APPS: Array<
     supportsPersian: app.supportsPersian ?? true,
     origin: app.origin ?? 'global',
     descriptionEn: app.descriptionEn ?? '',
+    shortEn: app.shortEn ?? '',
     nameAr: app.nameAr ?? '',
     shortAr: app.shortAr ?? '',
     descriptionAr: app.descriptionAr ?? '',

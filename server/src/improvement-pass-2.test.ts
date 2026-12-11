@@ -429,3 +429,61 @@ test('admin PATCH toggles editorChoice and payloads reflect it', async () => {
     await store.close();
   }
 });
+
+// ---------------------------------------------------------------------
+// Admin localization patch (shortEn + localized text)
+// ---------------------------------------------------------------------
+
+test('admin localization PATCH round-trips shortEn and leaves other fields untouched', async () => {
+  const store = await createStore(':memory:');
+  const { baseUrl, close } = await startServer(store);
+  try {
+    const before = await store.getApp('kalameh');
+    assert.ok(before);
+    assert.equal(before.shortEn, '');
+
+    const noToken = await fetch(`${baseUrl}/api/admin/apps/kalameh/localization`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ shortEn: 'Daily word game' }),
+    });
+    assert.equal(noToken.status, 401);
+
+    const missing = await fetch(`${baseUrl}/api/admin/apps/no-such-app/localization`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', 'x-admin-token': ADMIN_TOKEN },
+      body: JSON.stringify({ shortEn: 'Daily word game' }),
+    });
+    assert.equal(missing.status, 404);
+
+    const patchRes = await fetch(`${baseUrl}/api/admin/apps/kalameh/localization`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', 'x-admin-token': ADMIN_TOKEN },
+      body: JSON.stringify({
+        shortEn: 'Daily word-guessing game in five languages',
+        descriptionEn: 'Guess the daily five-letter word in six tries.',
+      }),
+    });
+    assert.equal(patchRes.status, 200);
+    const patched = (await patchRes.json()) as { app: AppRow };
+    assert.equal(patched.app.shortEn, 'Daily word-guessing game in five languages');
+    assert.equal(patched.app.descriptionEn, 'Guess the daily five-letter word in six tries.');
+    // Untouched fields keep their values.
+    assert.equal(patched.app.shortFa, before.shortFa);
+    assert.equal(patched.app.shortAr, before.shortAr);
+    assert.equal(patched.app.nameEn, before.nameEn);
+
+    // The mapping survives a fresh read (short_en column round-trip).
+    const reread = await store.getApp('kalameh');
+    assert.equal(reread?.shortEn, 'Daily word-guessing game in five languages');
+
+    // Store-level: partial update + unknown slug.
+    const partial = await store.updateAppLocalization('kalameh', { nameAr: 'كلمة' });
+    assert.equal(partial?.nameAr, 'كلمة');
+    assert.equal(partial?.shortEn, 'Daily word-guessing game in five languages');
+    assert.equal(await store.updateAppLocalization('no-such-app', { shortEn: 'x' }), null);
+  } finally {
+    await close();
+    await store.close();
+  }
+});

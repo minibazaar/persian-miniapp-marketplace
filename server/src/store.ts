@@ -255,6 +255,7 @@ function rowToApp(row: SqlRow, security: SecurityContext): AppRow {
       nameFa: text(row.name_fa),
       nameEn: text(row.name_en),
       shortFa: text(row.short_fa),
+      shortEn: text(row.short_en),
       descriptionFa: text(row.description_fa),
       descriptionEn: text(row.description_en),
       nameAr: text(row.name_ar),
@@ -289,6 +290,7 @@ function rowToApp(row: SqlRow, security: SecurityContext): AppRow {
     link: text(row.link),
     category: text(row.category),
     shortFa: text(row.short_fa),
+    shortEn: text(row.short_en),
     descriptionFa: text(row.description_fa),
     descriptionEn: text(row.description_en),
     nameAr: text(row.name_ar),
@@ -397,7 +399,7 @@ function trustInputFromApp(app: AppRow): TrustScoreInput & { slug: string } {
     localeText: {
       fa: !!app.nameFa,
       ar: !!(app.nameAr || app.shortAr || app.descriptionAr),
-      en: !!(app.nameEn || app.descriptionEn),
+      en: !!(app.nameEn || app.shortEn || app.descriptionEn),
     },
     supportsLocale: {
       fa: langs.includes('fa'),
@@ -763,13 +765,13 @@ export class MiniBazaarStore {
           await this.db.run(
             `
         INSERT INTO apps (
-          slug, name_fa, name_en, username, link, category, short_fa,
+          slug, name_fa, name_en, username, link, category, short_fa, short_en,
           description_fa, description_en, features_fa, name_ar, short_ar,
           description_ar, features_ar, icon_emoji, icon_color,
           monthly_users, rating, upvotes, verified, is_miniapp, featured, editor_choice, featured_until,
           supports_persian, origin, languages, developer, screenshots, created_at, updated_at,
           release_date, last_updated_at, developer_name, official_website, intro_video_url, app_short_name
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
             [
               app.slug,
@@ -779,6 +781,7 @@ export class MiniBazaarStore {
               app.link,
               app.category,
               app.shortFa,
+              app.shortEn,
               app.descriptionFa,
               app.descriptionEn,
               JSON.stringify(app.featuresFa),
@@ -1101,7 +1104,7 @@ export class MiniBazaarStore {
     if (search) {
       apps = apps.filter((app) => {
         const haystack = normalizeSearch(
-          [app.nameFa, app.nameEn, app.nameAr, app.username, app.shortFa, app.shortAr, app.descriptionFa, app.descriptionAr, app.category, app.developer].join(' '),
+          [app.nameFa, app.nameEn, app.nameAr, app.username, app.shortFa, app.shortEn, app.shortAr, app.descriptionFa, app.descriptionEn, app.descriptionAr, app.category, app.developer].join(' '),
         );
         return search.split(' ').every((term) => haystack.includes(term));
       });
@@ -2526,6 +2529,7 @@ export class MiniBazaarStore {
       descriptionAr?: string;
       featuresAr?: string[];
       nameEn?: string;
+      shortEn?: string;
       descriptionEn?: string;
       featuresFa?: string[];
       languages?: string;
@@ -2542,7 +2546,7 @@ export class MiniBazaarStore {
     await this.db.run(`
         UPDATE apps
         SET name_ar = ?, short_ar = ?, description_ar = ?, features_ar = ?,
-            name_en = ?, description_en = ?, features_fa = ?,
+            name_en = ?, short_en = ?, description_en = ?, features_fa = ?,
             languages = ?, supports_persian = ?, icon_emoji = ?,
             icon_color = ?, developer = ?, featured = ?, editor_choice = ?,
             updated_at = ?, last_updated_at = ?
@@ -2552,6 +2556,7 @@ export class MiniBazaarStore {
         fields.descriptionAr ?? current.descriptionAr,
         JSON.stringify(fields.featuresAr ?? current.featuresAr),
         fields.nameEn ?? current.nameEn,
+        fields.shortEn ?? current.shortEn,
         fields.descriptionEn ?? current.descriptionEn,
         JSON.stringify(fields.featuresFa ?? current.featuresFa),
         languages,
@@ -2564,6 +2569,41 @@ export class MiniBazaarStore {
         new Date().toISOString(),
         new Date().toISOString(),
         slug,]);
+    return await this.getApp(slug);
+  }
+
+  /**
+   * Admin localization patch: only the provided localized text fields
+   * change (undefined = untouched; '' clears a field). Returns null
+   * for an unknown slug.
+   */
+  async updateAppLocalization(
+    slug: string,
+    fields: {
+      shortEn?: string;
+      descriptionEn?: string;
+      shortAr?: string;
+      descriptionAr?: string;
+      nameEn?: string;
+      nameAr?: string;
+    },
+  ): Promise<AppRow | null> {
+    const current = await this.getApp(slug);
+    if (!current) return null;
+    const columns: Array<[string, string]> = [];
+    if (fields.shortEn !== undefined) columns.push(['short_en', fields.shortEn]);
+    if (fields.descriptionEn !== undefined) columns.push(['description_en', fields.descriptionEn]);
+    if (fields.shortAr !== undefined) columns.push(['short_ar', fields.shortAr]);
+    if (fields.descriptionAr !== undefined) columns.push(['description_ar', fields.descriptionAr]);
+    if (fields.nameEn !== undefined) columns.push(['name_en', fields.nameEn]);
+    if (fields.nameAr !== undefined) columns.push(['name_ar', fields.nameAr]);
+    if (columns.length === 0) return current;
+    const now = new Date().toISOString();
+    const assignments = columns.map(([column]) => `${column} = ?`).join(', ');
+    await this.db.run(
+      `UPDATE apps SET ${assignments}, updated_at = ?, last_updated_at = ? WHERE slug = ?`,
+      [...columns.map(([, value]) => value), now, now, slug],
+    );
     return await this.getApp(slug);
   }
 

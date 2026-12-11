@@ -634,6 +634,7 @@ export const MIGRATED_COLUMNS: Array<{ table: string; column: string; definition
   { table: 'apps', column: 'bot_verified', definition: 'INTEGER NOT NULL DEFAULT 0' },
   { table: 'apps', column: 'name_ar', definition: "TEXT NOT NULL DEFAULT ''" },
   { table: 'apps', column: 'short_ar', definition: "TEXT NOT NULL DEFAULT ''" },
+  { table: 'apps', column: 'short_en', definition: "TEXT NOT NULL DEFAULT ''" },
   { table: 'apps', column: 'description_ar', definition: "TEXT NOT NULL DEFAULT ''" },
   { table: 'apps', column: 'features_ar', definition: "TEXT NOT NULL DEFAULT '[]'" },
   { table: 'submissions', column: 'bot_verified', definition: 'INTEGER NOT NULL DEFAULT 0' },

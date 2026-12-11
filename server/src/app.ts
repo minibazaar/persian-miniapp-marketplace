@@ -3979,6 +3979,7 @@ export function createApp(
         descriptionAr: textField(body.descriptionAr, 1200),
         featuresAr: listField(body.featuresAr),
         nameEn: textField(body.nameEn, 120),
+        shortEn: textField(body.shortEn, 200),
         descriptionEn: textField(body.descriptionEn, 1200),
         featuresFa: listField(body.featuresFa),
         languages,
@@ -4007,6 +4008,7 @@ export function createApp(
         fields.shortAr ?? '',
         fields.descriptionAr ?? '',
         fields.nameEn ?? '',
+        fields.shortEn ?? '',
         fields.descriptionEn ?? '',
         ...(fields.featuresAr ?? []),
         ...(fields.featuresFa ?? []),
@@ -4024,6 +4026,54 @@ export function createApp(
         ok: true,
         app: await store.updateAppCuration(slug, fields),
         messageFa: 'مشخصات اپ به‌روزرسانی شد.',
+      });
+    }),
+  );
+
+  // Admin localization patch: localized listing text only (English /
+  // Arabic name, short line, description). Only provided string
+  // fields change; hard scam patterns in new text block the patch.
+  app.patch(
+    '/api/admin/apps/:slug/localization',
+    adminGuard,
+    asyncHandler(async (req, res) => {
+      const slug = routeParam(req.params.slug);
+      const current = await store.getApp(slug);
+      if (!current) {
+        res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
+        return;
+      }
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const textField = (value: unknown, max: number): string | undefined =>
+        typeof value === 'string' ? cleanText(value, max) : undefined;
+      const fields = {
+        shortEn: textField(body.shortEn, 200),
+        descriptionEn: textField(body.descriptionEn, 1200),
+        shortAr: textField(body.shortAr, 200),
+        descriptionAr: textField(body.descriptionAr, 1200),
+        nameEn: textField(body.nameEn, 120),
+        nameAr: textField(body.nameAr, 120),
+      };
+      const scan = scanSubmissionText(
+        fields.shortEn ?? '',
+        fields.descriptionEn ?? '',
+        fields.shortAr ?? '',
+        fields.descriptionAr ?? '',
+        fields.nameEn ?? '',
+        fields.nameAr ?? '',
+      );
+      if (scan.hard.length > 0) {
+        res.status(422).json({
+          error: 'localization_blocked_security',
+          reasons: scan.hard,
+          messageFa: 'متن جدید به دلیل نشانه‌های امنیتی قابل اعمال نیست.',
+        });
+        return;
+      }
+      res.json({
+        ok: true,
+        app: await store.updateAppLocalization(slug, fields),
+        messageFa: 'متن‌های محلی اپ به‌روزرسانی شد.',
       });
     }),
   );
