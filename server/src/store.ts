@@ -48,6 +48,7 @@ import type {
   CreateReviewInput,
   DevAppAnalytics,
   DeveloperProfile,
+  DeveloperDirectoryEntry,
   DeveloperSummary,
   MarketplaceStats,
   PackageId,
@@ -3040,7 +3041,7 @@ export class MiniBazaarStore {
    * clicks, then name — the order the prerender shells and
    * directory page expect.
    */
-  async listDevelopers(): Promise<DeveloperSummary[]> {
+  async listDevelopers(): Promise<DeveloperDirectoryEntry[]> {
     const bySlug = new Map<string, AppRow[]>();
     for (const app of await this.allApps()) {
       if (!app.developerSlug) continue;
@@ -3058,7 +3059,7 @@ export class MiniBazaarStore {
     const followers = new Map(
       followerRows.map((row) => [String(row.developer_slug), number(row.count)]),
     );
-    const summaries: DeveloperSummary[] = [];
+    const summaries: DeveloperDirectoryEntry[] = [];
     for (const [slug, apps] of bySlug) {
       const sorted = [...apps].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
       summaries.push({

@@ -251,7 +251,7 @@ export interface DeveloperProfile {
 }
 
 /** One row of GET /api/developers (the developer directory). */
-export interface DeveloperSummary {
+export interface DeveloperDirectoryEntry {
   slug: string;
   name: string;
   /** True when at least one app is claimed via Telegram /my-apps. */
