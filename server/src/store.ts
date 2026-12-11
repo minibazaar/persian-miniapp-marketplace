@@ -1541,6 +1541,7 @@ export class MiniBazaarStore {
       iconEmoji?: string;
       iconColor?: string;
       developer?: string;
+      featured?: boolean;
     },
   ): Promise<AppRow | null> {
     const current = await this.getApp(slug);
@@ -1551,7 +1552,7 @@ export class MiniBazaarStore {
         SET name_ar = ?, short_ar = ?, description_ar = ?, features_ar = ?,
             name_en = ?, description_en = ?, features_fa = ?,
             languages = ?, supports_persian = ?, icon_emoji = ?,
-            icon_color = ?, developer = ?, updated_at = ?
+            icon_color = ?, developer = ?, featured = ?, updated_at = ?
         WHERE slug = ?
       `, [fields.nameAr ?? current.nameAr,
         fields.shortAr ?? current.shortAr,
@@ -1565,6 +1566,7 @@ export class MiniBazaarStore {
         fields.iconEmoji ?? current.iconEmoji,
         fields.iconColor ?? current.iconColor,
         fields.developer ?? current.developer,
+        (fields.featured ?? current.featured) ? 1 : 0,
         new Date().toISOString(),
         slug,]);
     return await this.getApp(slug);

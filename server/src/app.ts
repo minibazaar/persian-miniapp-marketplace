@@ -2648,7 +2648,21 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
         iconEmoji: textField(body.iconEmoji, 16),
         iconColor: textField(body.iconColor, 16),
         developer: textField(body.developer, 120),
+        featured: typeof body.featured === 'boolean' ? body.featured : undefined,
       };
+
+      // An editorial un-feature must not cancel a paid featured window.
+      if (
+        fields.featured === false &&
+        current.featuredUntil &&
+        Date.parse(current.featuredUntil) > Date.now()
+      ) {
+        res.status(409).json({
+          error: 'paid_featured_active',
+          messageFa: 'این اپ جایگاه ویژه پولی فعال دارد و تا پایان آن نمی‌توان ویژه بودنش را برداشت.',
+        });
+        return;
+      }
 
       const scan = scanSubmissionText(
         fields.nameAr ?? '',
