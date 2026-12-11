@@ -37,6 +37,7 @@ import {
   verifyBotExists,
 } from './security.js';
 import { DdXyzProvider, HeuristicProvider, type RiskProvider } from './check-v2.js';
+import { captureError } from './sentry.js';
 import {
   AuthStore,
   normalizeEmail,
@@ -2703,6 +2704,7 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
 
   app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
     console.error('[minibazaar] request failed:', error);
+    captureError(error, { source: 'express-error-handler' });
     res.status(500).json({ error: 'server_error', messageFa: 'خطایی در سرور رخ داد. لطفاً دوباره تلاش کنید.' });
   });
 

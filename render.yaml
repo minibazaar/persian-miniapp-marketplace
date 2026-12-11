@@ -14,3 +14,5 @@ services:
         sync: false
       - key: TON_WALLET_ADDRESS
         sync: false
+      - key: SENTRY_DSN
+        sync: false

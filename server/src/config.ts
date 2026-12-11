@@ -69,6 +69,8 @@ export interface Config {
   emailFrom: string;
   /** Telegram bot username for the Login Widget (TELEGRAM_BOT_USERNAME). */
   telegramBotUsername: string;
+  /** Sentry DSN (SENTRY_DSN). Empty = error monitoring disabled. */
+  sentryDsn: string;
 }
 
 /** True when card payments can be created (Stripe secret key present). */
@@ -115,5 +117,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     resendApiKey: (env.RESEND_API_KEY ?? '').trim(),
     emailFrom: (env.EMAIL_FROM ?? 'MiniBazaar <login@minibazaar.app>').trim(),
     telegramBotUsername: (env.TELEGRAM_BOT_USERNAME ?? 'minibazaar_bot').trim().replace(/^@/, ''),
+    sentryDsn: (env.SENTRY_DSN ?? '').trim(),
   };
 }

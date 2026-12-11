@@ -2,9 +2,21 @@ import { createApp } from './app.js';
 import { loadConfig } from './config.js';
 import { setTelegramWebhook } from './payments.js';
 import { verifyBotExists } from './security.js';
+import { captureError, initSentry } from './sentry.js';
 import { createStore } from './store.js';
 
 const config = loadConfig();
+initSentry(config.sentryDsn);
+
+// Last-resort reporting: log + Sentry, never swallow silently.
+process.on('unhandledRejection', (reason: unknown) => {
+  console.error('[minibazaar] unhandled rejection:', reason);
+  captureError(reason, { source: 'unhandledRejection' });
+});
+process.on('uncaughtException', (error: Error) => {
+  console.error('[minibazaar] uncaught exception:', error);
+  captureError(error, { source: 'uncaughtException' });
+});
 const store = await createStore({
   mode: config.dbMode,
   databaseUrl: config.databaseUrl,

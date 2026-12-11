@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "@sentry/node": "^11.26.0",
     "express": "^5.1.0",
     "pg": "^8.23.1",
     "stripe": "^23.3.0"
