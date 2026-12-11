@@ -115,6 +115,45 @@ export interface MarketplaceApp {
 
 export interface AppDetail extends MarketplaceApp {
   similar: MarketplaceApp[];
+  /**
+   * All-time recorded views/clicks measured by MiniBazaar itself.
+   * Optional: prerender snapshots predate event tracking, so the
+   * counts arrive with the API refresh.
+   */
+  viewCount?: number;
+  clickCount?: number;
+}
+
+/** Per-app analytics for the owning developer (GET /api/dev/analytics). */
+export interface DevAppAnalytics {
+  appId: number;
+  slug: string;
+  nameFa: string;
+  nameEn: string;
+  username: string;
+  views7d: number;
+  views30d: number;
+  clicks7d: number;
+  clicks30d: number;
+  /** Clicks/views % (1 decimal); null when the window has no views. */
+  conversion7d: number | null;
+  conversion30d: number | null;
+}
+
+/** Admin KPI summary (GET /api/admin/kpis). */
+export interface AdminKpis {
+  views7d: number;
+  views30d: number;
+  clicks7d: number;
+  clicks30d: number;
+  conversion7d: number | null;
+  conversion30d: number | null;
+  activeDevelopers: number;
+  totalApps: number;
+  pendingSubmissions: number;
+  pendingOver48h: number;
+  oldestPendingAgeHours: number | null;
+  generatedAt: string;
 }
 
 export type ReviewStatus = 'approved' | 'pending' | 'rejected';

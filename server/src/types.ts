@@ -156,6 +156,50 @@ export interface DeveloperProfile {
 
 export interface AppDetail extends AppRow {
   similar: AppRow[];
+  /** All-time recorded app-page views (deduped per visitor, 30 min). */
+  viewCount: number;
+  /** All-time recorded "Open in Telegram" clicks (deduped per visitor, 30 min). */
+  clickCount: number;
+}
+
+/**
+ * Per-app analytics for the owning developer (GET /api/dev/analytics).
+ * Counts are real recorded events only; conversion is clicks/views
+ * as a percentage (1 decimal), null when the window has no views.
+ */
+export interface DevAppAnalytics {
+  appId: number;
+  slug: string;
+  nameFa: string;
+  nameEn: string;
+  username: string;
+  views7d: number;
+  views30d: number;
+  clicks7d: number;
+  clicks30d: number;
+  conversion7d: number | null;
+  conversion30d: number | null;
+}
+
+/** Admin KPI summary (GET /api/admin/kpis). Real numbers only. */
+export interface AdminKpis {
+  views7d: number;
+  views30d: number;
+  clicks7d: number;
+  clicks30d: number;
+  /** View→click conversion % (1 decimal); null when views = 0. */
+  conversion7d: number | null;
+  conversion30d: number | null;
+  /** Distinct owners with at least one claimed (owner-linked) app. */
+  activeDevelopers: number;
+  totalApps: number;
+  /** Submissions still awaiting review. */
+  pendingSubmissions: number;
+  /** Pending submissions older than 48h (review-queue SLA breach). */
+  pendingOver48h: number;
+  /** Age of the oldest pending submission in hours (1 decimal); null when none pending. */
+  oldestPendingAgeHours: number | null;
+  generatedAt: string;
 }
 
 /** Content fields a developer may edit on their own listing. */

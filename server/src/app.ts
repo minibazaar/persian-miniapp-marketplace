@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { CATEGORIES } from './categories.js';
 import { stripeEnabled, type Config } from './config.js';
@@ -306,6 +306,7 @@ export function createApp(
   const submissionRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 3 });
   const paymentRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 10 });
   const upvoteRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 30 });
+  const clickRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 120 });
   const scamCheckRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 60 });
   // Reads (stored checks, stats, developer pages) get a lighter limit.
   const scamCheckReadRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 300 });
@@ -376,6 +377,47 @@ export function createApp(
       return null;
     }
     return resolved.userId;
+  }
+
+  /**
+   * Privacy-light visitor identity for event tracking: an HMAC of
+   * IP+User-Agent keyed by the server analytics salt. The raw IP is
+   * used only transiently here and never stored or logged.
+   */
+  function visitorHash(req: Request): string {
+    return createHmac('sha256', config.analyticsSalt)
+      .update(`${req.ip ?? ''}|${req.header('user-agent') ?? ''}`)
+      .digest('hex');
+  }
+
+  /**
+   * Guard for developer analytics: accepts either a verified Telegram
+   * caller (Mini App initData, the /my-apps flow) or a signed-in
+   * session whose account has a linked Telegram id. Returns the
+   * Telegram user id that owns the claimed apps, or null after
+   * responding.
+   */
+  async function requireDeveloperTgId(req: Request, res: Response): Promise<number | null> {
+    const resolved = resolveTelegramUser(req);
+    if (resolved.kind === 'invalid') {
+      res.status(403).json(INVALID_INIT_DATA);
+      return null;
+    }
+    if (resolved.kind === 'ok' && resolved.userId !== null) return resolved.userId;
+    const user = await sessionUser(req);
+    if (user?.telegramId) return user.telegramId;
+    if (user) {
+      res.status(403).json({
+        error: 'telegram_not_linked',
+        messageFa: 'برای دیدن آمار اپ‌ها، حساب تلگرامتان را به حساب کاربری متصل کنید یا مینی‌بازار را از داخل تلگرام باز کنید.',
+      });
+      return null;
+    }
+    res.status(401).json({
+      error: 'telegram_auth_required',
+      messageFa: 'برای دیدن آمار اپ‌هایتان، مینی‌بازار را از داخل تلگرام (ربات @minibazaar_bot) باز کنید.',
+    });
+    return null;
   }
 
   interface ResolvedPaymentTarget {
@@ -913,12 +955,53 @@ export function createApp(
   app.get(
     '/api/apps/:slug',
     asyncHandler(async (req, res) => {
-      const appDetail = await store.getApp(routeParam(req.params.slug));
+      const slug = routeParam(req.params.slug);
+      const appId = await store.appIdBySlug(slug);
+      if (appId === null) {
+        res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
+        return;
+      }
+      // Record the app-page view (deduped per visitor for 30 min).
+      // Analytics must never break the page: failures are swallowed
+      // and the detail response proceeds without the event.
+      try {
+        const user = await sessionUser(req);
+        await store.recordAppView({
+          appId,
+          visitorHash: visitorHash(req),
+          userId: user?.id ?? null,
+        });
+      } catch {
+        /* view recording is best-effort */
+      }
+      const appDetail = await store.getApp(slug);
       if (!appDetail) {
         res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
         return;
       }
       res.json({ app: appDetail });
+    }),
+  );
+
+  // "Open in Telegram" outbound click. The client fires this
+  // fire-and-forget alongside opening the t.me link; the response is
+  // intentionally minimal. Same dedupe + privacy rules as views.
+  app.post(
+    '/api/apps/:slug/click',
+    clickRateLimit,
+    asyncHandler(async (req, res) => {
+      const appId = await store.appIdBySlug(routeParam(req.params.slug));
+      if (appId === null) {
+        res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
+        return;
+      }
+      const user = await sessionUser(req);
+      const recorded = await store.recordAppClick({
+        appId,
+        visitorHash: visitorHash(req),
+        userId: user?.id ?? null,
+      });
+      res.json({ ok: true, recorded });
     }),
   );
 
@@ -2529,6 +2612,18 @@ export function createApp(
     }),
   );
 
+  // Per-app views/clicks (7d + 30d) for the signed-in developer's
+  // claimed apps only. Ownership is proven by Telegram initData or
+  // by a session with a linked Telegram id (requireDeveloperTgId).
+  app.get(
+    '/api/dev/analytics',
+    asyncHandler(async (req, res) => {
+      const tgUserId = await requireDeveloperTgId(req, res);
+      if (tgUserId === null) return;
+      res.json({ apps: await store.devAnalytics(tgUserId) });
+    }),
+  );
+
   app.patch(
     '/api/dev/apps/:slug',
     asyncHandler(async (req, res) => {
@@ -2677,6 +2772,16 @@ export function createApp(
       const rawLimit = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 100;
       const orders = await store.listAuditOrders(Number.isFinite(rawLimit) ? rawLimit : 100);
       res.json({ orders });
+    }),
+  );
+
+  // Marketplace KPI summary: real recorded views/clicks, conversion,
+  // active developers, catalog size, and review-queue SLA stats.
+  app.get(
+    '/api/admin/kpis',
+    adminGuard,
+    asyncHandler(async (_req, res) => {
+      res.json(await store.adminKpis());
     }),
   );
 

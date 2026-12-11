@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/fa';
-import { fetchPendingScamReports, reviewScamReport } from '../lib/api';
-import { formatDateLocale } from '../lib/format';
-import type { ScamReportSubmission } from '../types';
+import { fetchAdminKpis, fetchPendingScamReports, reviewScamReport } from '../lib/api';
+import { formatDateLocale, formatDecimal, formatNumber } from '../lib/format';
+import type { AdminKpis, ScamReportSubmission } from '../types';
 
 const CATEGORY_LABEL_KEYS: Record<string, MessageKey> = {
   drainer: 'scam.cat.drainer',
@@ -20,9 +20,48 @@ const CATEGORY_LABEL_KEYS: Record<string, MessageKey> = {
  * wall); rejecting discards it. The token lives only in component
  * state — never persisted.
  */
+/** Marketplace KPI summary: real recorded traffic + review-queue SLA. */
+function KpiBlock({ kpis }: { kpis: AdminKpis }) {
+  const { t, locale } = useI18n();
+  const pct = (value: number | null) =>
+    value === null ? '—' : `${formatDecimal(locale, value)}%`;
+  const cards: Array<{ label: string; value: string }> = [
+    { label: t('admin.kpiViews7'), value: formatNumber(locale, kpis.views7d) },
+    { label: t('admin.kpiViews30'), value: formatNumber(locale, kpis.views30d) },
+    { label: t('admin.kpiClicks7'), value: formatNumber(locale, kpis.clicks7d) },
+    { label: t('admin.kpiClicks30'), value: formatNumber(locale, kpis.clicks30d) },
+    { label: t('admin.kpiConversion7'), value: pct(kpis.conversion7d) },
+    { label: t('admin.kpiConversion30'), value: pct(kpis.conversion30d) },
+    { label: t('admin.kpiDevelopers'), value: formatNumber(locale, kpis.activeDevelopers) },
+    { label: t('admin.kpiApps'), value: formatNumber(locale, kpis.totalApps) },
+    { label: t('admin.kpiPending'), value: formatNumber(locale, kpis.pendingSubmissions) },
+    { label: t('admin.kpiPendingOver48'), value: formatNumber(locale, kpis.pendingOver48h) },
+  ];
+  return (
+    <section className="kpi-block" aria-label={t('admin.kpiTitle')}>
+      <h2>{t('admin.kpiTitle')}</h2>
+      <div className="kpi-grid">
+        {cards.map((card) => (
+          <div className="kpi-card" key={card.label}>
+            <span className="kpi-value">{card.value}</span>
+            <span className="kpi-label">{card.label}</span>
+          </div>
+        ))}
+      </div>
+      <p className="kpi-sla">
+        {kpis.oldestPendingAgeHours === null
+          ? t('admin.kpiNoPending')
+          : t('admin.kpiOldestPending', { hours: formatDecimal(locale, kpis.oldestPendingAgeHours) })}
+      </p>
+    </section>
+  );
+}
+
 export function AdminPage() {
   const { t, locale } = useI18n();
   const [token, setToken] = useState('');
+  const [kpis, setKpis] = useState<AdminKpis | null>(null);
+  const [kpiError, setKpiError] = useState('');
   const [reports, setReports] = useState<ScamReportSubmission[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -33,11 +72,19 @@ export function AdminPage() {
     event?.preventDefault();
     setLoading(true);
     setError('');
+    setKpiError('');
     try {
       setReports(await fetchPendingScamReports(token.trim()));
     } catch {
       setError(t('admin.errLoad'));
       setReports(null);
+    }
+    // KPIs load alongside the queue; a KPI failure never hides the queue.
+    try {
+      setKpis(await fetchAdminKpis(token.trim()));
+    } catch {
+      setKpis(null);
+      setKpiError(t('admin.kpiErr'));
     } finally {
       setLoading(false);
     }
@@ -92,6 +139,13 @@ export function AdminPage() {
             {t('admin.done')}
           </div>
         )}
+
+        {kpiError && (
+          <div className="notice error" role="alert">
+            {kpiError}
+          </div>
+        )}
+        {kpis && <KpiBlock kpis={kpis} />}
 
         {reports !== null && (
           <>

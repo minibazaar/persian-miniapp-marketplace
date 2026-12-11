@@ -6,7 +6,7 @@ import { ScamMiniWidget } from '../components/ScamMiniWidget';
 import { ErrorState, LoadingState } from '../components/States';
 import { WishlistButton } from '../components/WishlistButton';
 import { useI18n } from '../i18n';
-import { fetchApp, fetchDeveloper, fetchReviews, postReview, postReviewHelpful, upvoteApp } from '../lib/api';
+import { fetchApp, fetchDeveloper, fetchReviews, postReview, postReviewHelpful, recordAppClick, upvoteApp } from '../lib/api';
 import { getPrerenderData } from '../lib/prerender';
 import { formatDateLocale, formatMonthlyUsersLocale, formatNumber, formatRatingLocale, languageLabelLocale } from '../lib/format';
 import { appSupportsLang, localizedDescription, localizedFeatures, localizedName, localizedShort } from '../lib/lang';
@@ -471,6 +471,16 @@ export function AppDetailPage() {
             <ReviewSummary app={app} />
             <span>👥 {formatMonthlyUsersLocale(locale, app.monthlyUsers, { million: t('common.monthlyUsersMillion'), thousand: t('common.monthlyUsersThousand'), plain: t('common.monthlyUsers') })}</span>
             <span>{t('detail.votes', { count: formatNumber(locale, app.upvotes) })}</span>
+            {/* Real MiniBazaar-measured view/click counts. Hidden while
+                zero (or absent from a prerender snapshot): a new listing
+                shows nothing rather than a fake-looking "0 views" —
+                absence means "no data yet", never an invented number. */}
+            {(app.viewCount ?? 0) > 0 && (
+              <span>{t('detail.viewsCount', { count: formatNumber(locale, app.viewCount ?? 0) })}</span>
+            )}
+            {(app.clickCount ?? 0) > 0 && (
+              <span>{t('detail.clicksCount', { count: formatNumber(locale, app.clickCount ?? 0) })}</span>
+            )}
           </div>
           <div className="detail-hero-actions">
             <WishlistButton slug={app.slug} className="detail-wishlist" />
@@ -707,7 +717,13 @@ export function AppDetailPage() {
 
         <aside className="detail-actions">
           <BeforeYouOpen app={app} />
-          <a className="button button-primary button-block" href={app.link} target="_blank" rel="noreferrer">
+          <a
+            className="button button-primary button-block"
+            href={app.link}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => recordAppClick(app.slug)}
+          >
             {t('detail.openTelegram')}
           </a>
           <button
@@ -813,7 +829,13 @@ export function AppDetailPage() {
               : t('trust.noReviewsYet')}
           </small>
         </span>
-        <a className="button button-primary" href={app.link} target="_blank" rel="noreferrer">
+        <a
+          className="button button-primary"
+          href={app.link}
+          target="_blank"
+          rel="noreferrer"
+          onClick={() => recordAppClick(app.slug)}
+        >
           {t('detail.openTelegram')}
         </a>
       </div>

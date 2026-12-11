@@ -2,11 +2,11 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { AppIcon } from '../components/AppCard';
 import { ErrorState, LoadingState } from '../components/States';
-import { ApiError, fetchCategories, fetchDevApps, patchDevApp } from '../lib/api';
+import { ApiError, fetchCategories, fetchDevAnalytics, fetchDevApps, patchDevApp } from '../lib/api';
 import { useI18n } from '../i18n';
-import { formatDateLocale } from '../lib/format';
+import { formatDateLocale, formatDecimal, formatNumber } from '../lib/format';
 import { isTelegramMiniApp } from '../lib/telegram';
-import type { CategorySummary, DevApp } from '../types';
+import type { CategorySummary, DevApp, DevAppAnalytics } from '../types';
 
 interface EditFormState {
   descriptionFa: string;
@@ -26,13 +26,50 @@ function formFromApp(app: DevApp): EditFormState {
   };
 }
 
+/**
+ * Compact per-app traffic stats (real recorded views/clicks only).
+ * Two short rows — 7d and 30d — sized for a 390px phone screen.
+ */
+function DevAppStats({ stats }: { stats: DevAppAnalytics }) {
+  const { locale, t } = useI18n();
+  const row = (label: string, views: number, clicks: number, conversion: number | null) => (
+    <div className="dev-stats-row">
+      <span className="dev-stats-period">{label}</span>
+      <span>{t('myapps.statsViews', { count: formatNumber(locale, views) })}</span>
+      <span>{t('myapps.statsClicks', { count: formatNumber(locale, clicks) })}</span>
+      <span>
+        {conversion === null
+          ? t('myapps.statsConversionNone')
+          : t('myapps.statsConversion', { pct: formatDecimal(locale, conversion) })}
+      </span>
+    </div>
+  );
+  const hasData = stats.views30d > 0 || stats.clicks30d > 0;
+  return (
+    <div className="dev-stats" aria-label={t('myapps.statsTitle')}>
+      <p className="dev-stats-title">{t('myapps.statsTitle')}</p>
+      {hasData ? (
+        <>
+          {row(t('myapps.stats7d'), stats.views7d, stats.clicks7d, stats.conversion7d)}
+          {row(t('myapps.stats30d'), stats.views30d, stats.clicks30d, stats.conversion30d)}
+        </>
+      ) : (
+        <p className="dev-stats-empty">{t('myapps.statsEmpty')}</p>
+      )}
+      <p className="dev-stats-note">{t('myapps.statsNote')}</p>
+    </div>
+  );
+}
+
 function DevAppEditor({
   app,
   categories,
+  stats,
   onSaved,
 }: {
   app: DevApp;
   categories: CategorySummary[];
+  stats?: DevAppAnalytics;
   onSaved: (updated: DevApp) => void;
 }) {
   const { locale, t, lp, categoryName, categorySlugByFa, serverMessage, errorMessage } = useI18n();
@@ -91,6 +128,8 @@ function DevAppEditor({
           {t('myapps.pendingEdit', { date: formatDateLocale(locale, app.pendingEdit.submittedAt) })}
         </div>
       )}
+
+      {stats && <DevAppStats stats={stats} />}
 
       <form className="market-form dev-edit-form" onSubmit={handleSave}>
         {error && <div className="notice error" role="alert">{error}</div>}
@@ -162,6 +201,7 @@ export function MyAppsPage() {
   const { t, lp, errorMessage } = useI18n();
   const inTelegram = isTelegramMiniApp();
   const [apps, setApps] = useState<DevApp[]>([]);
+  const [analytics, setAnalytics] = useState<Map<string, DevAppAnalytics>>(new Map());
   const [categories, setCategories] = useState<CategorySummary[]>([]);
   const [loading, setLoading] = useState(inTelegram);
   const [error, setError] = useState('');
@@ -172,11 +212,17 @@ export function MyAppsPage() {
     let cancelled = false;
     setLoading(true);
     setError('');
-    Promise.all([fetchDevApps(), fetchCategories().catch(() => [] as CategorySummary[])])
-      .then(([devApps, cats]) => {
+    Promise.all([
+      fetchDevApps(),
+      fetchCategories().catch(() => [] as CategorySummary[]),
+      // Stats are additive: if analytics fails, editing still works.
+      fetchDevAnalytics().catch(() => [] as DevAppAnalytics[]),
+    ])
+      .then(([devApps, cats, stats]) => {
         if (cancelled) return;
         setApps(devApps);
         setCategories(cats);
+        setAnalytics(new Map(stats.map((row) => [row.slug, row])));
       })
       .catch((err: unknown) => {
         if (!cancelled) {

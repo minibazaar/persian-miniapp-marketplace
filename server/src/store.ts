@@ -20,6 +20,7 @@ import { computeDataSafety, developerSlugFor, GENERIC_DEVELOPER_NAMES } from './
 import { computeSecurityBadge } from './green-check.js';
 import { DEMO_SCAM_USERNAMES, scoreScamRisk } from './scam-risk.js';
 import type {
+  AdminKpis,
   AppDetail,
   AppOwnerView,
   AppRow,
@@ -28,6 +29,7 @@ import type {
   CreateAuditOrderInput,
   CreatePaymentInput,
   CreateReviewInput,
+  DevAppAnalytics,
   DeveloperProfile,
   MarketplaceStats,
   PackageId,
@@ -655,7 +657,174 @@ export class MiniBazaarStore {
     const similar = (await this.listApps({ category: app.category, sort: 'top' }))
       .filter((candidate) => candidate.slug !== app.slug)
       .slice(0, 4);
-    return { ...app, similar };
+    const counts = await this.appEventCounts(app.id);
+    return { ...app, similar, viewCount: counts.views, clickCount: counts.clicks };
+  }
+
+  // -------------------------------------------------------------------
+  // Event tracking + analytics (app_views / app_clicks).
+  //
+  // Aggregation choice: exact COUNT(*) over the raw event tables,
+  // served by the (app_id, created_at) and (created_at) indexes.
+  // At catalog scale (~50 apps) this is cheaper and simpler than a
+  // daily rollup table; revisit a rollup if events reach millions.
+  // Timestamps are ISO-8601 UTC text in both dialects, so window
+  // filters are plain string comparisons.
+  // -------------------------------------------------------------------
+
+  /** Lightweight slug → id lookup for event recording (no joins). */
+  async appIdBySlug(slug: string): Promise<number | null> {
+    const row = await this.db.get('SELECT id FROM apps WHERE slug = ?', [slug]) as SqlRow | undefined;
+    return row ? number(row.id) : null;
+  }
+
+  /**
+   * Records one event unless the same visitor already produced the
+   * same event for this app within the 30-minute dedupe window
+   * (refreshes and double-taps count once). Returns true when a row
+   * was inserted. Clicks share the view dedupe window so view→click
+   * conversion stays meaningful (≤100% per visitor window).
+   */
+  private async recordAppEvent(
+    table: 'app_views' | 'app_clicks',
+    input: { appId: number; visitorHash: string; userId: number | null; at?: Date },
+  ): Promise<boolean> {
+    const at = input.at ?? new Date();
+    const dedupeCutoff = new Date(at.getTime() - 30 * 60 * 1000).toISOString();
+    const recent = await this.db.get(
+      `SELECT id FROM ${table} WHERE app_id = ? AND visitor_hash = ? AND created_at >= ? LIMIT 1`,
+      [input.appId, input.visitorHash, dedupeCutoff],
+    );
+    if (recent) return false;
+    await this.db.run(
+      `INSERT INTO ${table} (app_id, visitor_hash, user_id, created_at) VALUES (?, ?, ?, ?)`,
+      [input.appId, input.visitorHash, input.userId, at.toISOString()],
+    );
+    return true;
+  }
+
+  /** Records an app-page view (app-detail API fetch). See recordAppEvent. */
+  async recordAppView(input: {
+    appId: number;
+    visitorHash: string;
+    userId: number | null;
+    at?: Date;
+  }): Promise<boolean> {
+    return this.recordAppEvent('app_views', input);
+  }
+
+  /** Records an "Open in Telegram" outbound click. See recordAppEvent. */
+  async recordAppClick(input: {
+    appId: number;
+    visitorHash: string;
+    userId: number | null;
+    at?: Date;
+  }): Promise<boolean> {
+    return this.recordAppEvent('app_clicks', input);
+  }
+
+  /** All-time recorded view/click totals for one app. */
+  async appEventCounts(appId: number): Promise<{ views: number; clicks: number }> {
+    const row = await this.db.get(
+      `SELECT
+         (SELECT COUNT(*) FROM app_views WHERE app_id = ?) AS views,
+         (SELECT COUNT(*) FROM app_clicks WHERE app_id = ?) AS clicks`,
+      [appId, appId],
+    ) as SqlRow;
+    return { views: number(row.views), clicks: number(row.clicks) };
+  }
+
+  /**
+   * Per-app 7/30-day analytics for apps claimed by one developer
+   * (apps.owner_tg_id). Only the owner's apps are returned — the
+   * caller (route) is responsible for proving the Telegram identity.
+   */
+  async devAnalytics(tgUserId: number, now: Date = new Date()): Promise<DevAppAnalytics[]> {
+    const since7d = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const since30d = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const rows = await this.db.query(
+      `SELECT a.id AS app_id, a.slug, a.name_fa, a.name_en, a.username,
+         (SELECT COUNT(*) FROM app_views v WHERE v.app_id = a.id AND v.created_at >= ?) AS views_7d,
+         (SELECT COUNT(*) FROM app_views v WHERE v.app_id = a.id AND v.created_at >= ?) AS views_30d,
+         (SELECT COUNT(*) FROM app_clicks c WHERE c.app_id = a.id AND c.created_at >= ?) AS clicks_7d,
+         (SELECT COUNT(*) FROM app_clicks c WHERE c.app_id = a.id AND c.created_at >= ?) AS clicks_30d
+       FROM apps a
+       WHERE a.owner_tg_id = ?
+       ORDER BY a.created_at DESC`,
+      [since7d, since30d, since7d, since30d, tgUserId],
+    ) as SqlRow[];
+    const conversion = (clicks: number, views: number): number | null =>
+      views > 0 ? round1((clicks / views) * 100) : null;
+    return rows.map((row) => {
+      const views7d = number(row.views_7d);
+      const views30d = number(row.views_30d);
+      const clicks7d = number(row.clicks_7d);
+      const clicks30d = number(row.clicks_30d);
+      return {
+        appId: number(row.app_id),
+        slug: text(row.slug),
+        nameFa: text(row.name_fa),
+        nameEn: text(row.name_en),
+        username: text(row.username),
+        views7d,
+        views30d,
+        clicks7d,
+        clicks30d,
+        conversion7d: conversion(clicks7d, views7d),
+        conversion30d: conversion(clicks30d, views30d),
+      };
+    });
+  }
+
+  /** Marketplace-wide KPI summary for the admin page. Real numbers only. */
+  async adminKpis(now: Date = new Date()): Promise<AdminKpis> {
+    const since7d = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const since30d = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const slaCutoff = new Date(now.getTime() - 48 * 60 * 60 * 1000).toISOString();
+
+    const events = await this.db.get(
+      `SELECT
+         (SELECT COUNT(*) FROM app_views WHERE created_at >= ?) AS views_7d,
+         (SELECT COUNT(*) FROM app_views WHERE created_at >= ?) AS views_30d,
+         (SELECT COUNT(*) FROM app_clicks WHERE created_at >= ?) AS clicks_7d,
+         (SELECT COUNT(*) FROM app_clicks WHERE created_at >= ?) AS clicks_30d`,
+      [since7d, since30d, since7d, since30d],
+    ) as SqlRow;
+    const catalog = await this.db.get(
+      `SELECT COUNT(*) AS total_apps,
+         COUNT(DISTINCT CASE WHEN owner_tg_id IS NOT NULL AND owner_tg_id > 0 THEN owner_tg_id END) AS active_developers
+       FROM apps`,
+    ) as SqlRow;
+    const queue = await this.db.get(
+      `SELECT COUNT(*) AS pending_total,
+         COALESCE(SUM(CASE WHEN created_at < ? THEN 1 ELSE 0 END), 0) AS pending_over_48h,
+         MIN(created_at) AS oldest_pending
+       FROM submissions WHERE status = 'pending'`,
+      [slaCutoff],
+    ) as SqlRow;
+
+    const views7d = number(events.views_7d);
+    const views30d = number(events.views_30d);
+    const clicks7d = number(events.clicks_7d);
+    const clicks30d = number(events.clicks_30d);
+    const oldestPending = text(queue.oldest_pending);
+    const oldestMs = oldestPending ? Date.parse(oldestPending) : NaN;
+    return {
+      views7d,
+      views30d,
+      clicks7d,
+      clicks30d,
+      conversion7d: views7d > 0 ? round1((clicks7d / views7d) * 100) : null,
+      conversion30d: views30d > 0 ? round1((clicks30d / views30d) * 100) : null,
+      activeDevelopers: number(catalog.active_developers),
+      totalApps: number(catalog.total_apps),
+      pendingSubmissions: number(queue.pending_total),
+      pendingOver48h: number(queue.pending_over_48h),
+      oldestPendingAgeHours: Number.isFinite(oldestMs)
+        ? round1(Math.max(0, now.getTime() - oldestMs) / 3_600_000)
+        : null,
+      generatedAt: now.toISOString(),
+    };
   }
 
   async upvoteApp(slug: string): Promise<AppRow | null> {

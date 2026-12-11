@@ -6,10 +6,12 @@ import type {
   AuthConfig,
   AuthUser,
   MyActivity,
+  AdminKpis,
   AppDetail,
   AppOrigin,
   CategorySummary,
   DevApp,
+  DevAppAnalytics,
   DevEditPayload,
   DevEditResult,
   FastTrackPricing,
@@ -232,6 +234,17 @@ export async function fetchApp(slug: string): Promise<AppDetail> {
   return data.app;
 }
 
+/**
+ * Records an "Open in Telegram" outbound click. Fire-and-forget:
+ * the t.me link opens in a new tab regardless, and a failed count
+ * must never block or delay navigation.
+ */
+export function recordAppClick(slug: string): void {
+  void request<{ ok: boolean }>(`/api/apps/${encodeURIComponent(slug)}/click`, {
+    method: 'POST',
+  }).catch(() => undefined);
+}
+
 export async function upvoteApp(slug: string): Promise<number> {
   const data = await request<{ upvotes: number }>(`/api/apps/${encodeURIComponent(slug)}/upvote`, {
     method: 'POST',
@@ -348,6 +361,12 @@ export async function submitScamReport(payload: ScamReportPayload): Promise<{ ok
 }
 
 // Admin review queue (x-admin-token guarded on the server).
+export async function fetchAdminKpis(token: string): Promise<AdminKpis> {
+  return request<AdminKpis>('/api/admin/kpis', {
+    headers: { 'x-admin-token': token },
+  });
+}
+
 export async function fetchPendingScamReports(token: string): Promise<ScamReportSubmission[]> {
   const data = await request<{ reports: ScamReportSubmission[] }>('/api/admin/scam-reports?status=pending', {
     headers: { 'x-admin-token': token },
@@ -500,6 +519,12 @@ export async function postReview(slug: string, payload: ReviewPayload): Promise<
 
 export async function fetchDevApps(): Promise<DevApp[]> {
   const data = await request<{ apps: DevApp[] }>('/api/dev/apps');
+  return data.apps;
+}
+
+/** Views/clicks (7d + 30d) for the signed-in developer's claimed apps. */
+export async function fetchDevAnalytics(): Promise<DevAppAnalytics[]> {
+  const data = await request<{ apps: DevAppAnalytics[] }>('/api/dev/analytics');
   return data.apps;
 }
 

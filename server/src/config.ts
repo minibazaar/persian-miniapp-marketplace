@@ -73,6 +73,13 @@ export interface Config {
   telegramBotUsername: string;
   /** Sentry DSN (SENTRY_DSN). Empty = error monitoring disabled. */
   sentryDsn: string;
+  /**
+   * Salt for analytics visitor hashing (ANALYTICS_SALT): the key for
+   * the HMAC of IP+User-Agent stored on app_views/app_clicks rows.
+   * Falls back to a value derived from ADMIN_TOKEN/BOT_TOKEN so raw
+   * IPs are never stored even when unset. Never log this value.
+   */
+  analyticsSalt: string;
 }
 
 /** True when card payments can be created (Stripe secret key present). */
@@ -95,6 +102,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const webhookSecret =
     explicitSecret ||
     (botToken ? createHash('sha256').update(botToken).digest('hex').slice(0, 32) : '');
+  const adminToken = (env.ADMIN_TOKEN ?? '').trim();
+  const analyticsSalt =
+    (env.ANALYTICS_SALT ?? '').trim() ||
+    createHash('sha256')
+      .update(`minibazaar-analytics:${adminToken || botToken || 'minibazaar'}`)
+      .digest('hex');
 
   return {
     port: envInt('PORT', 3000),
@@ -106,7 +119,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     tonWalletAddress: (env.TON_WALLET_ADDRESS ?? '').trim(),
     publicUrl: (env.PUBLIC_URL ?? '').trim().replace(/\/+$/, ''),
     webhookSecret,
-    adminToken: (env.ADMIN_TOKEN ?? '').trim(),
+    adminToken,
+    analyticsSalt,
     googleSafeBrowsingKey: (env.GOOGLE_SAFE_BROWSING_KEY ?? '').trim(),
     stripeSecretKey: (env.STRIPE_SECRET_KEY ?? '').trim(),
     stripeWebhookSecret: (env.STRIPE_WEBHOOK_SECRET ?? '').trim(),

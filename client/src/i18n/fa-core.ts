@@ -179,6 +179,8 @@ export const faCore = {
   'detail.botTelegram': 'ربات تلگرام',
   'detail.reviewsCount': '({count} نظر)',
   'detail.votes': '♥ {count} رأی',
+  'detail.viewsCount': '👁 {count} بازدید',
+  'detail.clicksCount': '↗ {count} بار باز شدن در تلگرام',
   'detail.screenshotsAria': 'تصاویر اپ',
   'detail.screenshotAria': 'تصویر {index} از اپ {name}',
   'detail.screenshotAlt': 'اسکرین‌شات {name}',
