@@ -482,6 +482,26 @@ test('admin localization PATCH round-trips shortEn and leaves other fields untou
     assert.equal(partial?.nameAr, 'كلمة');
     assert.equal(partial?.shortEn, 'Daily word-guessing game in five languages');
     assert.equal(await store.updateAppLocalization('no-such-app', { shortEn: 'x' }), null);
+
+    // Feature lists round-trip in all three languages.
+    const featRes = await fetch(`${baseUrl}/api/admin/apps/kalameh/localization`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', 'x-admin-token': ADMIN_TOKEN },
+      body: JSON.stringify({
+        featuresEn: ['A fresh word every day', 'Six guesses with color hints'],
+        featuresFa: ['کلمه تازه در هر روز'],
+        featuresAr: ['كلمة جديدة كل يوم'],
+      }),
+    });
+    assert.equal(featRes.status, 200);
+    const featPatched = (await featRes.json()) as { app: AppRow };
+    assert.deepEqual(featPatched.app.featuresEn, ['A fresh word every day', 'Six guesses with color hints']);
+    assert.deepEqual(featPatched.app.featuresFa, ['کلمه تازه در هر روز']);
+    assert.deepEqual(featPatched.app.featuresAr, ['كلمة جديدة كل يوم']);
+    // Text fields stay untouched by a features-only patch.
+    assert.equal(featPatched.app.shortEn, 'Daily word-guessing game in five languages');
+    const featReread = await store.getApp('kalameh');
+    assert.deepEqual(featReread?.featuresEn, ['A fresh word every day', 'Six guesses with color hints']);
   } finally {
     await close();
     await store.close();

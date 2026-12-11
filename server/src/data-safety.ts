@@ -22,6 +22,7 @@ export interface DataSafetyInput {
   descriptionFa: string;
   descriptionEn: string;
   featuresFa: string[];
+  featuresEn?: string[];
   screenshots: string[];
   isMiniApp: boolean;
 }
@@ -42,6 +43,7 @@ export function computeDataSafety(
     app.descriptionFa,
     app.descriptionEn,
     ...app.featuresFa,
+    ...(app.featuresEn ?? []),
   ];
   const combined = texts.join('\n');
   const scan = scanSubmissionText(...texts);

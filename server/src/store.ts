@@ -262,6 +262,7 @@ function rowToApp(row: SqlRow, security: SecurityContext): AppRow {
       shortAr: text(row.short_ar),
       descriptionAr: text(row.description_ar),
       featuresAr: parseStringArray(row.features_ar),
+      featuresEn: parseStringArray(row.features_en),
       featuresFa: parseStringArray(row.features_fa),
       screenshots,
       botVerified: bool(row.bot_verified),
@@ -297,6 +298,7 @@ function rowToApp(row: SqlRow, security: SecurityContext): AppRow {
     shortAr: text(row.short_ar),
     descriptionAr: text(row.description_ar),
     featuresAr: parseStringArray(row.features_ar),
+    featuresEn: parseStringArray(row.features_en),
     featuresFa: parseStringArray(row.features_fa),
     iconEmoji: text(row.icon_emoji),
     iconColor: text(row.icon_color),
@@ -327,6 +329,7 @@ function rowToApp(row: SqlRow, security: SecurityContext): AppRow {
       descriptionEn: text(row.description_en),
       featuresFa: parseStringArray(row.features_fa),
       featuresAr: parseStringArray(row.features_ar),
+      featuresEn: parseStringArray(row.features_en),
     }),
     views7d: totals.views7d,
     clicks7d: totals.clicks7d,
@@ -366,6 +369,7 @@ function rowToApp(row: SqlRow, security: SecurityContext): AppRow {
         descriptionFa: text(row.description_fa),
         descriptionEn: text(row.description_en),
         featuresFa: parseStringArray(row.features_fa),
+        featuresEn: parseStringArray(row.features_en),
         screenshots,
         isMiniApp: bool(row.is_miniapp),
       },
@@ -800,11 +804,11 @@ export class MiniBazaarStore {
         INSERT INTO apps (
           slug, name_fa, name_en, username, link, category, short_fa, short_en,
           description_fa, description_en, features_fa, name_ar, short_ar,
-          description_ar, features_ar, icon_emoji, icon_color,
+          description_ar, features_ar, features_en, icon_emoji, icon_color,
           monthly_users, rating, upvotes, verified, is_miniapp, featured, editor_choice, useful_pick, priority_review, featured_until,
           supports_persian, origin, languages, developer, screenshots, created_at, updated_at,
           release_date, last_updated_at, developer_name, official_website, intro_video_url, app_short_name
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
             [
               app.slug,
@@ -822,6 +826,7 @@ export class MiniBazaarStore {
               app.shortAr,
               app.descriptionAr,
               JSON.stringify(app.featuresAr),
+              JSON.stringify(app.featuresEn ?? []),
               app.iconEmoji,
               app.iconColor,
               app.monthlyUsers,
@@ -1588,12 +1593,12 @@ export class MiniBazaarStore {
           INSERT INTO apps (
             slug, name_fa, name_en, username, link, category, short_fa,
             description_fa, features_fa, name_ar, short_ar, description_ar,
-            features_ar, icon_emoji, icon_color,
+            features_ar, features_en, icon_emoji, icon_color,
             monthly_users, rating, upvotes, verified, is_miniapp, featured,
             featured_until, supports_persian, origin, languages, developer,
             screenshots, owner_tg_id, bot_verified, created_at, updated_at,
             last_updated_at, app_short_name
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `, [slug,
           submission.name,
           submission.nameEn || submission.name,
@@ -1606,6 +1611,7 @@ export class MiniBazaarStore {
           submission.nameAr || (supportsArabic ? submission.name : ''),
           submission.descriptionAr.slice(0, 160),
           submission.descriptionAr,
+          '[]',
           '[]',
           '🤖',
           '#64748b',
@@ -2605,6 +2611,7 @@ export class MiniBazaarStore {
       shortAr?: string;
       descriptionAr?: string;
       featuresAr?: string[];
+      featuresEn?: string[];
       nameEn?: string;
       shortEn?: string;
       descriptionEn?: string;
@@ -2624,7 +2631,7 @@ export class MiniBazaarStore {
     await this.db.run(`
         UPDATE apps
         SET name_ar = ?, short_ar = ?, description_ar = ?, features_ar = ?,
-            name_en = ?, short_en = ?, description_en = ?, features_fa = ?,
+            name_en = ?, short_en = ?, description_en = ?, features_fa = ?, features_en = ?,
             languages = ?, supports_persian = ?, icon_emoji = ?,
             icon_color = ?, developer = ?, featured = ?, editor_choice = ?, useful_pick = ?,
             updated_at = ?, last_updated_at = ?
@@ -2637,6 +2644,7 @@ export class MiniBazaarStore {
         fields.shortEn ?? current.shortEn,
         fields.descriptionEn ?? current.descriptionEn,
         JSON.stringify(fields.featuresFa ?? current.featuresFa),
+        JSON.stringify(fields.featuresEn ?? current.featuresEn),
         languages,
         appLanguages(languages).includes('fa') ? 1 : 0,
         fields.iconEmoji ?? current.iconEmoji,
@@ -2665,6 +2673,9 @@ export class MiniBazaarStore {
       descriptionAr?: string;
       nameEn?: string;
       nameAr?: string;
+      featuresFa?: string[];
+      featuresAr?: string[];
+      featuresEn?: string[];
     },
   ): Promise<AppRow | null> {
     const current = await this.getApp(slug);
@@ -2676,6 +2687,9 @@ export class MiniBazaarStore {
     if (fields.descriptionAr !== undefined) columns.push(['description_ar', fields.descriptionAr]);
     if (fields.nameEn !== undefined) columns.push(['name_en', fields.nameEn]);
     if (fields.nameAr !== undefined) columns.push(['name_ar', fields.nameAr]);
+    if (fields.featuresFa !== undefined) columns.push(['features_fa', JSON.stringify(fields.featuresFa)]);
+    if (fields.featuresAr !== undefined) columns.push(['features_ar', JSON.stringify(fields.featuresAr)]);
+    if (fields.featuresEn !== undefined) columns.push(['features_en', JSON.stringify(fields.featuresEn)]);
     if (columns.length === 0) return current;
     const now = new Date().toISOString();
     const assignments = columns.map(([column]) => `${column} = ?`).join(', ');

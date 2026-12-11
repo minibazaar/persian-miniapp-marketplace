@@ -656,14 +656,16 @@ export function AppDetailPage() {
             )}
           </section>
 
-          <section>
-            <h2>{t('detail.features')}</h2>
-            <ul className="feature-list">
-              {localizedFeatures(app, locale).map((feature) => (
-                <li key={feature}><span aria-hidden="true">✓</span>{feature}</li>
-              ))}
-            </ul>
-          </section>
+          {localizedFeatures(app, locale).length > 0 && (
+            <section>
+              <h2>{t('detail.features')}</h2>
+              <ul className="feature-list">
+                {localizedFeatures(app, locale).map((feature) => (
+                  <li key={feature}><span aria-hidden="true">✓</span>{feature}</li>
+                ))}
+              </ul>
+            </section>
+          )}
 
                       <DataSafetySection app={app} />
 

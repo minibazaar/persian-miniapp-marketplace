@@ -46,6 +46,7 @@ export interface GreenCheckInput {
   shortAr: string;
   descriptionAr: string;
   featuresAr: string[];
+  featuresEn: string[];
   featuresFa: string[];
   screenshots: string[];
   /** Stored Bot-API verification flag. */
@@ -85,6 +86,7 @@ export function computeSecurityBadge(
     app.descriptionAr,
     ...app.featuresFa,
     ...app.featuresAr,
+    ...app.featuresEn,
   );
 
   const passed: Record<SecurityStepKey, boolean> = {

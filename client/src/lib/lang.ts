@@ -76,6 +76,10 @@ export function localizedDescription(app: MarketplaceApp, locale: Locale): strin
 }
 
 export function localizedFeatures(app: MarketplaceApp, locale: Locale): string[] {
-  if (locale === 'ar' && (app.featuresAr ?? []).length > 0) return app.featuresAr ?? [];
-  return app.featuresFa;
+  const fa = app.featuresFa ?? [];
+  const ar = app.featuresAr ?? [];
+  const en = app.featuresEn ?? [];
+  if (locale === 'en') return en.length > 0 ? en : fa;
+  if (locale === 'ar') return ar.length > 0 ? ar : en.length > 0 ? en : fa;
+  return fa.length > 0 ? fa : en;
 }

@@ -111,6 +111,8 @@ export interface AppRow {
   descriptionAr: string;
   /** Arabic feature bullets; [] when unset. */
   featuresAr: string[];
+  /** English feature bullets; [] when unset. */
+  featuresEn: string[];
   featuresFa: string[];
   iconEmoji: string;
   iconColor: string;

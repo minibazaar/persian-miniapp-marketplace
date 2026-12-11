@@ -7,6 +7,7 @@ const CLEAN_APP: GreenCheckInput = {
   shortAr: '',
   descriptionAr: '',
   featuresAr: [],
+  featuresEn: [],
   username: 'kalameh_game_bot',
   link: 'https://t.me/kalameh_game_bot/kalameh',
   nameFa: 'کلمه',

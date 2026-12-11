@@ -19,6 +19,7 @@ export interface NetworkTextInput {
   descriptionEn?: string;
   featuresFa?: string[];
   featuresAr?: string[];
+  featuresEn?: string[];
 }
 
 // Word-boundary-ish Latin matching: "TON" must not fire inside
@@ -46,6 +47,7 @@ export function deriveAppNetwork(input: NetworkTextInput): AppNetwork {
     input.descriptionEn ?? '',
     ...(input.featuresFa ?? []),
     ...(input.featuresAr ?? []),
+    ...(input.featuresEn ?? []),
   ].join(' ');
   if (TON_PATTERN.test(text)) return 'ton';
   if (CRYPTO_PATTERN.test(text)) return 'crypto';

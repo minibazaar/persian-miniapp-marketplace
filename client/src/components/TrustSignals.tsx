@@ -27,7 +27,7 @@ function profileCompleteness(app: MarketplaceApp): { done: number; total: number
     // developer name
     Boolean(app.developerName || app.developerInfo?.name || app.developer),
     // feature list
-    app.featuresFa.length > 0 || (app.featuresAr?.length ?? 0) > 0,
+    app.featuresFa.length > 0 || (app.featuresAr?.length ?? 0) > 0 || (app.featuresEn?.length ?? 0) > 0,
     // Mini App short name (deep-link identity)
     Boolean(app.appShortName),
   ];

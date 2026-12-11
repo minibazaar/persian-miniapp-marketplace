@@ -84,6 +84,7 @@ export interface MarketplaceApp {
   shortAr?: string;
   descriptionAr?: string;
   featuresAr?: string[];
+  featuresEn?: string[];
   featuresFa: string[];
   iconEmoji: string;
   iconColor: string;

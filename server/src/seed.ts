@@ -22,6 +22,7 @@ export type SeedApp = Omit<
   | 'shortAr'
   | 'descriptionAr'
   | 'featuresAr'
+  | 'featuresEn'
   | 'security'
   | 'dataSafety'
   | 'greenCheckSteps'
@@ -69,6 +70,7 @@ export type SeedApp = Omit<
       | 'shortAr'
       | 'descriptionAr'
       | 'featuresAr'
+  | 'featuresEn'
       | 'releaseDate'
       | 'lastUpdatedAt'
       | 'developerName'
@@ -690,6 +692,7 @@ export const SEED_APPS: Array<
     shortAr: app.shortAr ?? '',
     descriptionAr: app.descriptionAr ?? '',
     featuresAr: app.featuresAr ?? [],
+    featuresEn: app.featuresEn ?? [],
     screenshots: app.screenshots ?? [],
     updatedAt: app.updatedAt ?? app.createdAt,
     ...seedProfile(app),
@@ -720,6 +723,7 @@ export const SEED_APPS: Array<
     shortAr: app.shortAr ?? '',
     descriptionAr: app.descriptionAr ?? '',
     featuresAr: app.featuresAr ?? [],
+    featuresEn: app.featuresEn ?? [],
     screenshots: app.screenshots ?? [],
     updatedAt: app.updatedAt ?? app.createdAt,
     ...seedProfile(app),
