@@ -111,7 +111,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     stripeSecretKey: (env.STRIPE_SECRET_KEY ?? '').trim(),
     stripeWebhookSecret: (env.STRIPE_WEBHOOK_SECRET ?? '').trim(),
     siteUrl: (env.SITE_URL ?? 'https://minibazaar.app').trim().replace(/\/+$/, ''),
-    webacyApiKey: (env.WEBACY_API_KEY ?? '').trim(),
+    webacyApiKey: (env.WEBACY_API_KEY ?? env.Webacy_api_key ?? '').trim(),
     webacyApiBaseUrl: (env.WEBACY_API_BASE_URL ?? 'https://api.webacy.com').trim().replace(/\/+$/, ''),
     dbMode: (env.DB_MODE ?? '').trim().toLowerCase() === 'pg' ? 'pg' : 'sqlite',
     databaseUrl: (env.DATABASE_URL ?? '').trim(),
