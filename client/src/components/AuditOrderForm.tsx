@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/fa';
+import { PayPalCheckout } from './PayPalCheckout';
 import { ApiError, createAuditOrder, fetchAuditOrder, fetchAuditPricing, verifyAuditTon } from '../lib/api';
 import { formatEurLocale, formatNumber } from '../lib/format';
+import { isTelegramMiniApp } from '../lib/telegram';
 import type { AuditCurrency, AuditOrder, AuditOrderResult, AuditPricing } from '../types';
 
 /** EUR fallback while the order API is not deployed / Stripe Checkout
@@ -18,7 +20,7 @@ const FALLBACK_PRICING: AuditPricing = {
   starsAmount: 2500,
   tonAmount: 15,
   basis: '',
-  paymentModes: { starsDemo: false, tonDemo: false, stripeEnabled: false },
+  paymentModes: { starsDemo: false, tonDemo: false, stripeEnabled: false, paypalEnabled: false },
 };
 
 const ORDER_STORAGE_KEY = 'mb_audit_order';
@@ -80,6 +82,7 @@ export function AuditOrderForm() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [eurFallback, setEurFallback] = useState(false);
+  const [paypalPaid, setPaypalPaid] = useState(false);
   const [result, setResult] = useState<AuditOrderResult | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [statusId, setStatusId] = useState(() => savedOrder().id);
@@ -107,8 +110,14 @@ export function AuditOrderForm() {
   }, []);
 
   const eur = (cents: number) => formatEurLocale(locale, cents, '€49');
+  // PayPal is a web checkout surface: inside Telegram, Stars stays primary.
+  const paypalAvailable = pricing.paymentModes.paypalEnabled === true && !isTelegramMiniApp();
+  const currencyOptions: AuditCurrency[] = paypalAvailable
+    ? ['stars', 'ton', 'eur', 'paypal']
+    : ['stars', 'ton', 'eur'];
   const priceLabel: Record<AuditCurrency, string> = {
     eur: eur(pricing.eurAmount),
+    paypal: eur(pricing.eurAmount),
     stars: `${formatNumber(locale, pricing.starsAmount)} ⭐`,
     ton: `${formatNumber(locale, pricing.tonAmount)} TON`,
   };
@@ -116,6 +125,7 @@ export function AuditOrderForm() {
     stars: 'audit.payStars',
     ton: 'audit.payTon',
     eur: 'audit.payEur',
+    paypal: 'audit.payPayPal',
   };
 
   async function handleSubmit(event: FormEvent) {
@@ -127,6 +137,7 @@ export function AuditOrderForm() {
     setSubmitting(true);
     setError('');
     setEurFallback(false);
+    setPaypalPaid(false);
     try {
       const created = await createAuditOrder({
         currency,
@@ -156,6 +167,8 @@ export function AuditOrderForm() {
         setError(t('audit.errTarget'));
       } else if (err instanceof ApiError && err.code === 'stripe_not_configured') {
         setEurFallback(true);
+      } else if (err instanceof ApiError && err.code === 'paypal_not_configured') {
+        setError(t('audit.paypalUnavailable'));
       } else {
         setError(t('audit.errGeneric'));
       }
@@ -203,7 +216,7 @@ export function AuditOrderForm() {
       <p>{t('audit.orderText')}</p>
 
       <div className="audit-price-options" role="radiogroup" aria-label={t('audit.orderTitle')}>
-        {(['stars', 'ton', 'eur'] as AuditCurrency[]).map((option) => (
+        {currencyOptions.map((option) => (
           <label key={option} className={currency === option ? 'audit-price-option selected' : 'audit-price-option'}>
             <input
               type="radio"
@@ -300,6 +313,40 @@ export function AuditOrderForm() {
             </div>
           )}
           {result.order.currency === 'eur' && result.checkoutUrl && <p>{t('audit.eurRedirect')}</p>}
+          {result.order.currency === 'paypal' && result.paypal && (
+            paypalPaid ? (
+              <p className="notice success" role="status">
+                {t('audit.paypalSuccess')}
+              </p>
+            ) : (
+              <div className="audit-paypal">
+                <p>{t('audit.paypalComplete')}</p>
+                <PayPalCheckout
+                  createOrder={async () => ({
+                    orderId: result.paypal?.orderId ?? '',
+                    paymentId: result.order.paymentId,
+                  })}
+                  onSuccess={(capture) => {
+                    setPaypalPaid(true);
+                    setError('');
+                    if (capture.order) {
+                      setStatusOrder(capture.order);
+                      setResult({ ...result, order: capture.order });
+                    } else {
+                      void fetchAuditOrder(result.order.id, result.order.memo)
+                        .then((order) => {
+                          setStatusOrder(order);
+                          setResult({ ...result, order });
+                        })
+                        .catch(() => undefined);
+                    }
+                  }}
+                  onCancel={() => setError(t('submit.paypalCancelled'))}
+                  onError={() => setError(t('audit.paypalError'))}
+                />
+              </div>
+            )
+          )}
           <p className="audit-status-note">{t('audit.statusSaveNote')}</p>
         </div>
       )}

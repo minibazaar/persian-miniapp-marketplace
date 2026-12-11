@@ -627,7 +627,7 @@ export type PackageId =
   | 'category-top'
   | 'fast-track'
   | 'audit';
-export type PaymentMethod = 'stars' | 'ton' | 'stripe';
+export type PaymentMethod = 'stars' | 'ton' | 'stripe' | 'paypal';
 export type PaymentStatus = 'pending' | 'paid' | 'failed';
 
 export interface PromotionPackage {
@@ -712,8 +712,12 @@ export interface CreatePaymentInput {
   providerRef?: string;
 }
 
-/** Currencies a security-audit order can be paid in. */
-export type AuditCurrency = 'stars' | 'ton' | 'eur';
+/**
+ * Ways a security-audit order can be paid. 'eur' = Stripe card
+ * checkout; 'paypal' = PayPal checkout (also EUR-denominated, kept
+ * distinct so the order records which rail settled it).
+ */
+export type AuditCurrency = 'stars' | 'ton' | 'eur' | 'paypal';
 
 export type AuditOrderStatus = 'pending' | 'paid' | 'failed';
 

@@ -470,7 +470,14 @@ function rowToPayment(row: SqlRow): PaymentRow {
       pkg === 'audit'
         ? pkg
         : 'featured',
-    method: method === 'ton' ? 'ton' : method === 'stripe' ? 'stripe' : 'stars',
+    method:
+      method === 'ton'
+        ? 'ton'
+        : method === 'stripe'
+          ? 'stripe'
+          : method === 'paypal'
+            ? 'paypal'
+            : 'stars',
     billing: text(row.billing) === 'subscription' ? 'subscription' : 'one_off',
     amount: number(row.amount),
     currency:
@@ -491,7 +498,14 @@ function rowToAuditOrder(row: SqlRow): AuditOrderRow {
   return {
     id: number(row.id),
     paymentId: number(row.payment_id),
-    currency: currency === 'ton' ? 'ton' : currency === 'eur' ? 'eur' : 'stars',
+    currency:
+      currency === 'ton'
+        ? 'ton'
+        : currency === 'eur'
+          ? 'eur'
+          : currency === 'paypal'
+            ? 'paypal'
+            : 'stars',
     amount: number(row.amount),
     target: text(row.target),
     contact: text(row.contact),
@@ -1587,6 +1601,16 @@ export class MiniBazaarStore {
     return row ? rowToPayment(row) : null;
   }
 
+  /**
+   * Finds a payment by its provider reference (e.g. a PayPal order ID
+   * while pending, or the capture ID once paid). Empty refs never match.
+   */
+  async getPaymentByProviderRef(providerRef: string): Promise<PaymentRow | null> {
+    if (!providerRef) return null;
+    const row = await this.db.get('SELECT * FROM payments WHERE provider_ref = ? ORDER BY id DESC LIMIT 1', [providerRef]) as SqlRow | undefined;
+    return row ? rowToPayment(row) : null;
+  }
+
   async updatePayment(
     id: number,
     patch: Partial<Pick<PaymentRow, 'status' | 'providerRef' | 'claimedAt' | 'paidAt'>>,
@@ -1784,8 +1808,15 @@ export class MiniBazaarStore {
    * transaction (app promotion, premium slot, or submission priority).
    * Idempotent: an already-paid payment returns its current state
    * without re-applying. Returns null for missing or failed payments.
-   * Used by demo confirmation, the Telegram Stars webhook, and TON
-   * on-chain verification.
+   * Used by demo confirmation, the Telegram Stars webhook, TON
+   * on-chain verification, and Stripe/PayPal settlement.
+   *
+   * The pending→paid flip is a check-and-set (conditional UPDATE …
+   * WHERE status = 'pending' inside the transaction): when two
+   * settlers race — e.g. a PayPal capture response and its
+   * PAYMENT.CAPTURE.COMPLETED webhook — exactly one wins the
+   * transition and applies the package; the loser observes the paid
+   * row and returns it without re-applying.
    */
   async confirmPaidPayment(
     id: number,
@@ -1804,11 +1835,26 @@ export class MiniBazaarStore {
     }
 
     return this.transaction(async () => {
-      const paid = await this.updatePayment(id, {
-        status: 'paid' as PaymentStatus,
-        paidAt: new Date().toISOString(),
-        ...(providerRef ? { providerRef } : {}),
-      });
+      const transition = await this.db.run(
+        `UPDATE payments
+         SET status = 'paid', paid_at = ?, provider_ref = ?
+         WHERE id = ? AND status = 'pending'`,
+        [new Date().toISOString(), providerRef ?? payment.providerRef, id],
+      );
+      if (Number(transition.changes) === 0) {
+        // Lost the race (or the payment failed meanwhile): never
+        // re-apply. A paid row is returned as-is; anything else is
+        // not confirmable.
+        const current = await this.getPayment(id);
+        if (!current || current.status !== 'paid') return null;
+        return {
+          payment: current,
+          app: current.appSlug ? await this.getApp(current.appSlug) : null,
+          submission:
+            current.submissionId !== null ? await this.getSubmission(current.submissionId) : null,
+        };
+      }
+      const paid = await this.getPayment(id);
       if (!paid) throw new Error('Payment disappeared during confirmation');
       const applied = await this.applyPaidPackage(paid, options?.durationDays);
       if (paid.submissionId !== null && !applied.submission) {

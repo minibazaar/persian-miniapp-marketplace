@@ -20,7 +20,10 @@ import type {
   Payment,
   PaymentConfirmResult,
   PaymentModes,
+  PaymentsConfig,
   PaymentTarget,
+  PayPalCaptureResult,
+  PayPalCreateOrderResult,
   PromotionPackage,
   ReviewPayload,
   ReviewsResult,
@@ -458,6 +461,28 @@ export async function createStripeSubscriptionCheckout(
   return request<StripeCheckoutResult>('/api/payments/stripe-subscription-checkout', {
     method: 'POST',
     body: JSON.stringify(target),
+  });
+}
+
+/** Public payment config (PayPal client ID for the JS SDK). */
+export async function fetchPaymentsConfig(): Promise<PaymentsConfig> {
+  return request<PaymentsConfig>('/api/payments/config');
+}
+
+export async function createPayPalOrder(target: PaymentTarget): Promise<PayPalCreateOrderResult> {
+  return request<PayPalCreateOrderResult>('/api/payments/paypal/create-order', {
+    method: 'POST',
+    body: JSON.stringify(target),
+  });
+}
+
+export async function capturePayPalOrder(input: {
+  orderId: string;
+  paymentId?: number;
+}): Promise<PayPalCaptureResult> {
+  return request<PayPalCaptureResult>('/api/payments/paypal/capture', {
+    method: 'POST',
+    body: JSON.stringify(input),
   });
 }
 

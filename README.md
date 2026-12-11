@@ -147,6 +147,8 @@ npm run build --workspace=server
   - `CORS_ORIGINS=https://minibazaar.pages.dev` (اختیاری)
   - `BOT_TOKEN` برای فاکتور واقعی استارز (اختیاری؛ بدون آن دمو)
   - `TON_WALLET_ADDRESS` برای دریافت واقعی TON (اختیاری؛ بدون آن دمو)
+  - `STRIPE_SECRET_KEY` و `STRIPE_WEBHOOK_SECRET` برای پرداخت کارتی یورویی (اختیاری؛ بدون آن‌ها غیرفعال)
+  - `PAYPAL_CLIENT_ID`، `PAYPAL_CLIENT_SECRET`، `PAYPAL_WEBHOOK_ID` و `PAYPAL_ENV` برای پرداخت PayPal (اختیاری؛ بدون آن‌ها غیرفعال) — راهنمای کامل: `docs/PAYMENTS.md`
 
 نکته مهم: دیسک رایگان Render موقتی است و با ری‌استارت یا دیپلوی دوباره ممکن است SQLite پاک شود. برای MVP قابل قبول است، اما برای نسخه عمومی بهتر است از دیسک پایدار Render یا پایگاه داده مدیریت‌شده استفاده شود.
 

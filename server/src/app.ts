@@ -1,7 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { CATEGORIES } from './categories.js';
-import { stripeEnabled, type Config } from './config.js';
+import { paypalEnabled, stripeEnabled, type Config } from './config.js';
 import {
   AUDIT_PACKAGE,
   AUDIT_PRICE_BASIS,
@@ -38,6 +38,14 @@ import {
   validateScreenshots,
   verifyBotExists,
 } from './security.js';
+import {
+  isPayPalEnabled,
+  payPalValueToCents,
+  PayPalError,
+  paypalClientForConfig,
+  type PayPalFetchFn,
+  type PayPalOrderDetails,
+} from './paypal.js';
 import { HeuristicProvider, parseCheckInput, type RiskProvider } from './check-v2.js';
 import { WebacyClient, WebacyProvider } from './webacy.js';
 import {
@@ -270,6 +278,8 @@ export interface AppDeps {
     text: string,
     replyToMessageId?: number,
   ) => Promise<void>;
+  /** Mock PayPal HTTP transport for tests; production uses fetch. */
+  paypalFetch?: PayPalFetchFn;
 }
 
 export function createApp(
@@ -285,6 +295,10 @@ export function createApp(
   // Stripe webhook signatures are computed over the exact raw body, so
   // that route must bypass the JSON parser below.
   app.use('/api/payments/stripe-webhook', express.raw({ type: 'application/json', limit: '256kb' }));
+  // PayPal webhook verification posts the parsed event back to PayPal;
+  // the raw body is preserved so the event reaches verification (and
+  // settlement) exactly as delivered.
+  app.use('/api/payments/paypal/webhook', express.raw({ type: 'application/json', limit: '256kb' }));
   app.use(express.json({ limit: '256kb' }));
 
   // Baseline security headers for the JSON API. Payment, webhook and
@@ -508,6 +522,117 @@ export function createApp(
     if (!result.verified) return payment;
     const confirmed = await store.confirmPaidPayment(payment.id, result.txHash);
     return confirmed?.payment ?? await store.getPayment(payment.id) ?? payment;
+  }
+
+  // -------------------------------------------------------------------
+  // PayPal settlement. Capture-on-return and the
+  // PAYMENT.CAPTURE.COMPLETED webhook funnel into settlePayPalCapture,
+  // which verifies the capture against the local payment row (memo,
+  // EUR amount, capture not reused by another payment) and then calls
+  // confirmPaidPayment — the same fulfillment Stripe uses. The
+  // pending→paid check-and-set inside confirmPaidPayment makes the
+  // capture/webhook race fulfill exactly once.
+  // -------------------------------------------------------------------
+
+  const paypal = paypalClientForConfig(config, deps.paypalFetch);
+
+  interface PayPalCaptureFacts {
+    captureId: string;
+    amountCents: number | null;
+    currency: string;
+    customId: string;
+  }
+
+  type PayPalSettleResult =
+    | { ok: true; confirmed: NonNullable<Awaited<ReturnType<MiniBazaarStore['confirmPaidPayment']>>> }
+    | { ok: false; error: 'paypal_amount_mismatch' | 'paypal_verification_failed' };
+
+  async function settlePayPalCapture(
+    payment: PaymentRow,
+    facts: PayPalCaptureFacts,
+  ): Promise<PayPalSettleResult> {
+    if (payment.method !== 'paypal' || payment.status === 'failed') {
+      return { ok: false, error: 'paypal_verification_failed' };
+    }
+    if (facts.customId && facts.customId !== payment.memo) {
+      return { ok: false, error: 'paypal_verification_failed' };
+    }
+    if (
+      facts.currency !== 'EUR' ||
+      payment.currency !== 'EUR' ||
+      facts.amountCents === null ||
+      facts.amountCents !== payment.amount
+    ) {
+      return { ok: false, error: 'paypal_amount_mismatch' };
+    }
+    if (!facts.captureId) {
+      return { ok: false, error: 'paypal_verification_failed' };
+    }
+    // A capture settles exactly one payment: refuse a capture ID that
+    // already paid a different row.
+    const captureOwner = await store.getPaymentByProviderRef(facts.captureId);
+    if (captureOwner && captureOwner.id !== payment.id) {
+      return { ok: false, error: 'paypal_verification_failed' };
+    }
+    const confirmed = await store.confirmPaidPayment(payment.id, facts.captureId);
+    if (!confirmed) return { ok: false, error: 'paypal_verification_failed' };
+    return { ok: true, confirmed };
+  }
+
+  /** The completed capture of an order, or null when none completed. */
+  function completedCaptureOf(details: PayPalOrderDetails): PayPalCaptureFacts | null {
+    const capture = details.captures.find((item) => item.status === 'COMPLETED');
+    if (!capture) return null;
+    return {
+      captureId: capture.captureId,
+      amountCents: capture.amountCents,
+      currency: capture.currency,
+      customId: capture.customId || details.customId,
+    };
+  }
+
+  /**
+   * Finds the local PayPal payment for an order ID. While pending the
+   * payment's providerRef is the order ID; once paid it becomes the
+   * capture ID, so an already-settled order is reconciled through the
+   * order's custom_id (the payment memo).
+   */
+  async function findPayPalPayment(
+    orderId: string,
+    paymentId: number | null,
+  ): Promise<{ payment: PaymentRow; details: PayPalOrderDetails | null } | null> {
+    if (paymentId !== null) {
+      const byId = await store.getPayment(paymentId);
+      if (byId && byId.method === 'paypal') return { payment: byId, details: null };
+    }
+    const byRef = await store.getPaymentByProviderRef(orderId);
+    if (byRef && byRef.method === 'paypal') return { payment: byRef, details: null };
+    let details: PayPalOrderDetails;
+    try {
+      details = await paypal.getOrder(orderId);
+    } catch (error) {
+      // An order PayPal has never heard of is simply not found; other
+      // failures stay retryable 502s at the route.
+      if (error instanceof PayPalError && error.status === 404) return null;
+      throw error;
+    }
+    if (details.customId) {
+      const byMemo = await store.getPaymentByMemo(details.customId);
+      if (byMemo && byMemo.method === 'paypal') return { payment: byMemo, details };
+    }
+    return null;
+  }
+
+  /** True when the PayPal order demonstrably belongs to this payment. */
+  function paypalOrderBelongsToPayment(
+    payment: PaymentRow,
+    orderId: string,
+    details: PayPalOrderDetails | null,
+  ): boolean {
+    if (payment.providerRef === orderId) return true;
+    if (!details) return false;
+    if (details.customId && details.customId === payment.memo) return true;
+    return details.captures.some((capture) => capture.captureId === payment.providerRef);
   }
 
   app.get('/api/health', (_req, res) => {
@@ -1593,6 +1718,22 @@ export function createApp(
         // Older clients ignore this; newer clients gate the monthly
         // billing toggle on it so a not-yet-deployed server hides it.
         stripeSubscriptions: stripeEnabled(config),
+        paypalEnabled: isPayPalEnabled(config),
+      },
+    });
+  });
+
+  // Public payment configuration for web checkout surfaces. The
+  // PayPal client ID is public-safe (the JS SDK needs it in the
+  // browser); the secret never leaves the server. Registered before
+  // GET /api/payments/:id so 'config' is never read as a payment ID.
+  app.get('/api/payments/config', (_req, res) => {
+    const enabled = isPayPalEnabled(config);
+    res.json({
+      paypal: {
+        enabled,
+        env: config.paypalEnv,
+        clientId: enabled ? config.paypalClientId : null,
       },
     });
   });
@@ -1772,6 +1913,217 @@ export function createApp(
           error: 'stripe_checkout_failed',
           payment,
           messageFa: 'ساخت صفحه پرداخت کارت انجام نشد. لطفاً کمی بعد دوباره تلاش کنید.',
+        });
+      }
+    }),
+  );
+
+  // PayPal one-off checkout (EUR). Mirrors stripe-checkout's request
+  // shape ({appSlug, packageId} or {submissionId, packageId:
+  // 'fast-track'}); the amount always comes from the server-side
+  // package price. Returns the PayPal order ID for the JS SDK flow
+  // plus the approve URL as a redirect fallback. Subscriptions stay
+  // Stripe-only: PayPal here is one-off (intent CAPTURE).
+  app.post(
+    '/api/payments/paypal/create-order',
+    paymentRateLimit,
+    asyncHandler(async (req, res) => {
+      if (!isPayPalEnabled(config)) {
+        res.status(503).json({
+          error: 'paypal_not_configured',
+          messageFa: 'پرداخت PayPal هنوز فعال نشده است. با استارز یا TON پرداخت کنید.',
+        });
+        return;
+      }
+      const parsed = parsePaymentBody((req.body ?? {}) as Record<string, unknown>);
+      if (!parsed) {
+        res.status(400).json({ error: 'invalid_payment', messageFa: 'اپ و پکیج معتبر را انتخاب کنید.' });
+        return;
+      }
+      const resolution = await resolvePaymentTarget(parsed);
+      if (!resolution.ok) {
+        res.status(resolution.status).json({ error: resolution.error, messageFa: resolution.messageFa });
+        return;
+      }
+      const { pkg, appSlug, submissionId, memoSubject, displayName } = resolution.resolved;
+      if (pkg.eurAmount <= 0) {
+        res.status(400).json({ error: 'paypal_not_available', messageFa: 'این پکیج قیمت یورویی ندارد.' });
+        return;
+      }
+
+      const memo = makePaymentMemo(memoSubject, pkg.id, 'paypal');
+      let payment = await store.createPayment({
+        appSlug,
+        submissionId,
+        packageId: pkg.id,
+        method: 'paypal',
+        amount: pkg.eurAmount,
+        currency: 'EUR',
+        memo,
+        demo: false,
+      });
+
+      try {
+        const returnBase = submissionId !== null ? '/submit' : '/promote';
+        const order = await paypal.createOrder({
+          amountCents: pkg.eurAmount,
+          customId: memo,
+          description: `MiniBazaar ${pkg.id} for ${displayName}`,
+          returnUrl: `${config.siteUrl}${returnBase}?paypal=return`,
+          cancelUrl: `${config.siteUrl}${returnBase}?paypal=cancel`,
+        });
+        payment = await store.updatePayment(payment.id, { providerRef: order.id }) ?? payment;
+        res.status(201).json({
+          ok: true,
+          demo: false,
+          payment,
+          orderId: order.id,
+          approveUrl: order.approveUrl,
+          messageFa: 'سفارش PayPal ساخته شد. پرداخت را در پنجره PayPal کامل کنید.',
+        });
+      } catch (error) {
+        payment = await store.updatePayment(payment.id, { status: 'failed' }) ?? payment;
+        console.error('[minibazaar] PayPal order creation failed:', error instanceof Error ? error.message : error);
+        res.status(502).json({
+          error: 'paypal_checkout_failed',
+          payment,
+          messageFa: 'ساخت سفارش PayPal انجام نشد. لطفاً کمی بعد دوباره تلاش کنید.',
+        });
+      }
+    }),
+  );
+
+  // Captures an approved PayPal order and fulfills it. Idempotent:
+  // an already-paid payment returns ok without re-fulfilling, so the
+  // webhook and the browser return can race safely.
+  app.post(
+    '/api/payments/paypal/capture',
+    paymentRateLimit,
+    asyncHandler(async (req, res) => {
+      if (!isPayPalEnabled(config)) {
+        res.status(503).json({
+          error: 'paypal_not_configured',
+          messageFa: 'پرداخت PayPal هنوز فعال نشده است.',
+        });
+        return;
+      }
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const orderId = cleanText(body.orderId, 128);
+      const paymentIdRaw = Number(body.paymentId);
+      const paymentId = Number.isInteger(paymentIdRaw) && paymentIdRaw > 0 ? paymentIdRaw : null;
+      if (!orderId) {
+        res.status(400).json({ error: 'invalid_order', messageFa: 'شناسه سفارش PayPal معتبر نیست.' });
+        return;
+      }
+
+      let found: Awaited<ReturnType<typeof findPayPalPayment>>;
+      try {
+        found = await findPayPalPayment(orderId, paymentId);
+      } catch (error) {
+        console.error('[minibazaar] PayPal order lookup failed:', error instanceof Error ? error.message : error);
+        res.status(502).json({ error: 'paypal_capture_failed', messageFa: 'بررسی سفارش PayPal در حال حاضر ممکن نیست. لطفاً کمی بعد دوباره تلاش کنید.' });
+        return;
+      }
+      if (!found) {
+        res.status(404).json({ error: 'payment_not_found', messageFa: 'این پرداخت پیدا نشد.' });
+        return;
+      }
+      const { payment } = found;
+      let details = found.details;
+
+      if (payment.status === 'failed') {
+        res.status(409).json({ error: 'payment_failed', messageFa: 'این پرداخت ناموفق ثبت شده و قابل تکمیل نیست.' });
+        return;
+      }
+
+      try {
+        if (!paypalOrderBelongsToPayment(payment, orderId, details)) {
+          details = await paypal.getOrder(orderId);
+          if (!paypalOrderBelongsToPayment(payment, orderId, details)) {
+            res.status(400).json({ error: 'paypal_verification_failed', messageFa: 'این سفارش PayPal با پرداخت شما مطابقت ندارد.' });
+            return;
+          }
+        }
+
+        if (payment.status === 'paid') {
+          res.json({
+            ok: true,
+            alreadyPaid: true,
+            payment,
+            app: payment.appSlug ? await store.getApp(payment.appSlug) : null,
+            submission:
+              payment.submissionId !== null ? await store.getSubmission(payment.submissionId) : null,
+            ...(payment.packageId === 'audit'
+              ? { order: await auditOrderViewForPayment(payment) }
+              : {}),
+            messageFa: 'این پرداخت قبلاً تأیید شده است.',
+          });
+          return;
+        }
+
+        if (!details || details.status !== 'COMPLETED') {
+          try {
+            details = await paypal.captureOrder(orderId);
+          } catch (error) {
+            // The webhook (or a double-click) may have captured first;
+            // reconcile from the order instead of failing the buyer.
+            if (error instanceof PayPalError && error.hasIssue('ORDER_ALREADY_CAPTURED')) {
+              details = await paypal.getOrder(orderId);
+            } else {
+              throw error;
+            }
+          }
+        }
+
+        if (details.status !== 'COMPLETED') {
+          res.status(422).json({
+            error: 'paypal_capture_incomplete',
+            messageFa: 'پرداخت PayPal هنوز کامل نشده است. اگر مبلغی کسر شده، چند دقیقه بعد وضعیت پرداخت را بررسی کنید.',
+          });
+          return;
+        }
+        const facts = completedCaptureOf(details);
+        if (!facts) {
+          res.status(422).json({
+            error: 'paypal_capture_incomplete',
+            messageFa: 'پرداخت PayPal هنوز کامل نشده است. اگر مبلغی کسر شده، چند دقیقه بعد وضعیت پرداخت را بررسی کنید.',
+          });
+          return;
+        }
+
+        const settled = await settlePayPalCapture(payment, facts);
+        if (!settled.ok) {
+          res.status(422).json({
+            error: settled.error,
+            messageFa:
+              settled.error === 'paypal_amount_mismatch'
+                ? 'مبلغ پرداخت PayPal با مبلغ سفارش مطابقت ندارد و پرداخت اعمال نشد.'
+                : 'تأیید پرداخت PayPal انجام نشد و پرداخت اعمال نشد.',
+          });
+          return;
+        }
+
+        res.json({
+          ok: true,
+          payment: settled.confirmed.payment,
+          app: settled.confirmed.app,
+          submission: settled.confirmed.submission,
+          captureId: facts.captureId,
+          ...(payment.packageId === 'audit'
+            ? { order: await auditOrderViewForPayment(settled.confirmed.payment) }
+            : {}),
+          messageFa:
+            payment.packageId === 'audit'
+              ? 'پرداخت PayPal تأیید شد؛ ممیزی شما در صف انجام قرار گرفت.'
+              : payment.submissionId !== null
+                ? 'پرداخت PayPal تأیید شد؛ درخواست شما در ابتدای صف بررسی قرار گرفت.'
+                : 'پرداخت PayPal تأیید شد و اثر پکیج روی اپ اعمال شد.',
+        });
+      } catch (error) {
+        console.error('[minibazaar] PayPal capture failed:', error instanceof Error ? error.message : error);
+        res.status(502).json({
+          error: 'paypal_capture_failed',
+          messageFa: 'تکمیل پرداخت PayPal در حال حاضر ممکن نیست. اگر مبلغی کسر شده، چند دقیقه بعد وضعیت پرداخت را بررسی کنید.',
         });
       }
     }),
@@ -2084,9 +2436,16 @@ export function createApp(
       paidAt: order.paidAt,
       paymentId: payment.id,
       paymentStatus: payment.status,
+      method: payment.method,
       memo: payment.memo,
       demo: payment.demo,
     };
+  }
+
+  /** Audit-order view for a payment row, or null when it has no order. */
+  async function auditOrderViewForPayment(payment: PaymentRow) {
+    const order = await store.getAuditOrderByPaymentId(payment.id);
+    return order ? auditOrderView(order, payment) : null;
   }
 
   app.get('/api/audit/pricing', (_req, res) => {
@@ -2100,6 +2459,7 @@ export function createApp(
         starsDemo: !config.botToken,
         tonDemo: !config.tonWalletAddress,
         stripeEnabled: stripeEnabled(config),
+        paypalEnabled: isPayPalEnabled(config),
       },
     });
   });
@@ -2110,10 +2470,10 @@ export function createApp(
     asyncHandler(async (req, res) => {
       const body = (req.body ?? {}) as Record<string, unknown>;
       const currency = cleanText(body.currency, 20).toLowerCase();
-      if (currency !== 'stars' && currency !== 'ton' && currency !== 'eur') {
+      if (currency !== 'stars' && currency !== 'ton' && currency !== 'eur' && currency !== 'paypal') {
         res.status(400).json({
           error: 'invalid_currency',
-          messageFa: 'واحد پرداخت را انتخاب کنید: استارز، TON یا یورو.',
+          messageFa: 'واحد پرداخت را انتخاب کنید: استارز، TON، یورو یا PayPal.',
         });
         return;
       }
@@ -2137,6 +2497,14 @@ export function createApp(
         res.status(503).json({
           error: 'stripe_not_configured',
           messageFa: 'پرداخت یورویی با کارت هنوز روی سرور فعال نشده است. با استارز یا TON پرداخت کنید.',
+        });
+        return;
+      }
+
+      if (currency === 'paypal' && !isPayPalEnabled(config)) {
+        res.status(503).json({
+          error: 'paypal_not_configured',
+          messageFa: 'پرداخت PayPal هنوز روی سرور فعال نشده است. با استارز یا TON پرداخت کنید.',
         });
         return;
       }
@@ -2228,6 +2596,38 @@ export function createApp(
             ? 'سفارش ممیزی با درخواست پرداخت نمایشی TON ساخته شد. آدرس نمایشی است و نباید پول واقعی به آن ارسال شود.'
             : 'سفارش ممیزی ساخته شد. مبلغ دقیق TON را با همین یادداشت پرداخت کنید؛ پس از تأیید روی شبکه، ممیزی در صف انجام قرار می‌گیرد.',
         });
+        return;
+      }
+
+      // EUR via PayPal: create the order now; the client approves it
+      // with the PayPal JS SDK and settles through
+      // POST /api/payments/paypal/capture (the webhook is the backstop).
+      if (currency === 'paypal') {
+        try {
+          const paypalOrder = await paypal.createOrder({
+            amountCents: AUDIT_PACKAGE.eurAmount,
+            customId: memo,
+            description: `MiniBazaar security audit for ${target}`,
+            returnUrl: `${config.siteUrl}/audit/thanks?paypal=return`,
+            cancelUrl: `${config.siteUrl}/audit?paypal=cancel`,
+          });
+          payment = (await store.updatePayment(payment.id, { providerRef: paypalOrder.id })) ?? payment;
+          res.status(201).json({
+            ok: true,
+            demo: false,
+            order: auditOrderView(order, payment),
+            paypal: { orderId: paypalOrder.id, approveUrl: paypalOrder.approveUrl },
+            messageFa: 'سفارش ممیزی ساخته شد. پرداخت را با PayPal کامل کنید تا ممیزی در صف انجام قرار بگیرد.',
+          });
+        } catch (error) {
+          await failOrder();
+          console.error('[minibazaar] Audit PayPal order creation failed:', error instanceof Error ? error.message : error);
+          res.status(502).json({
+            error: 'paypal_checkout_failed',
+            order: auditOrderView(order, payment),
+            messageFa: 'ساخت سفارش PayPal انجام نشد. لطفاً کمی بعد دوباره تلاش کنید.',
+          });
+        }
         return;
       }
 
@@ -2656,6 +3056,87 @@ export function createApp(
       // matching the Telegram webhook behavior above.
       console.error(
         '[minibazaar] stripe webhook handling failed:',
+        error instanceof Error ? error.message : error,
+      );
+    }
+
+    res.json({ received: true });
+  });
+
+  // PayPal settlement webhook. The raw body was preserved by the
+  // express.raw parser registered for this path; the delivery is
+  // verified through PayPal's verify-webhook-signature API before any
+  // state change. PAYMENT.CAPTURE.COMPLETED settles through
+  // settlePayPalCapture (same fulfillment as capture-on-return);
+  // every other event is acknowledged and ignored. Mismatched
+  // captures are logged and acknowledged without fulfilling, matching
+  // the Stripe webhook's behavior.
+  app.post('/api/payments/paypal/webhook', async (req, res) => {
+    if (!isPayPalEnabled(config) || !config.paypalWebhookId) {
+      res.status(503).json({ error: 'paypal_not_configured' });
+      return;
+    }
+    const rawBody = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    let event: Record<string, unknown>;
+    try {
+      event = JSON.parse(rawBody.toString('utf8')) as Record<string, unknown>;
+    } catch {
+      res.status(400).json({ error: 'invalid_payload' });
+      return;
+    }
+
+    const verified = await paypal.verifyWebhookSignature(
+      {
+        authAlgo: req.header('paypal-auth-algo') ?? '',
+        certUrl: req.header('paypal-cert-url') ?? '',
+        transmissionId: req.header('paypal-transmission-id') ?? '',
+        transmissionSig: req.header('paypal-transmission-sig') ?? '',
+        transmissionTime: req.header('paypal-transmission-time') ?? '',
+      },
+      event,
+    );
+    if (!verified) {
+      console.error('[minibazaar] paypal webhook signature verification failed');
+      res.status(400).json({ error: 'invalid_signature' });
+      return;
+    }
+
+    try {
+      if (event.event_type === 'PAYMENT.CAPTURE.COMPLETED') {
+        const resource = (event.resource ?? {}) as {
+          id?: string;
+          status?: string;
+          custom_id?: string;
+          amount?: { currency_code?: string; value?: string };
+          supplementary_data?: { related_ids?: { order_id?: string } };
+        };
+        const captureId = resource.id ?? '';
+        const orderId = resource.supplementary_data?.related_ids?.order_id ?? '';
+        const customId = resource.custom_id ?? '';
+        let payment = customId ? await store.getPaymentByMemo(customId) : null;
+        if (!payment && orderId) payment = await store.getPaymentByProviderRef(orderId);
+        if (!payment && captureId) payment = await store.getPaymentByProviderRef(captureId);
+
+        if (payment && payment.method === 'paypal' && resource.status === 'COMPLETED') {
+          const settled = await settlePayPalCapture(payment, {
+            captureId,
+            amountCents: payPalValueToCents(resource.amount?.value),
+            currency: resource.amount?.currency_code ?? '',
+            customId,
+          });
+          if (!settled.ok) {
+            console.error(
+              `[minibazaar] paypal webhook capture not settled (${settled.error}) for payment ${payment.id}`,
+            );
+          }
+        }
+      }
+    } catch (error) {
+      // PayPal retries non-200 responses; settlement problems are
+      // logged and the event is still acknowledged to avoid retry
+      // loops, matching the Stripe/Telegram webhook behavior.
+      console.error(
+        '[minibazaar] paypal webhook handling failed:',
         error instanceof Error ? error.message : error,
       );
     }

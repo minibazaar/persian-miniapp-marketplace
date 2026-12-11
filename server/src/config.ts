@@ -12,6 +12,10 @@ import { createHash } from 'node:crypto';
  * - Without STRIPE_SECRET_KEY, card payments are disabled entirely:
  *   the Stripe endpoints return 503 and the client hides the card option.
  *   STRIPE_WEBHOOK_SECRET is additionally required for webhook settlement.
+ * - Without PAYPAL_CLIENT_ID + PAYPAL_CLIENT_SECRET, PayPal checkout is
+ *   disabled entirely: the PayPal endpoints return 503 and the client
+ *   hides the PayPal option. PAYPAL_WEBHOOK_ID is additionally required
+ *   for webhook settlement; PAYPAL_ENV selects sandbox (default) or live.
  */
 export interface Config {
   port: number;
@@ -40,6 +44,24 @@ export interface Config {
    * /api/payments/stripe-webhook. Empty = webhook settlement disabled.
    */
   stripeWebhookSecret: string;
+  /**
+   * PayPal REST app client ID (PAYPAL_CLIENT_ID). Public-safe: it is
+   * sent to browsers for the JS SDK. Empty = PayPal disabled.
+   */
+  paypalClientId: string;
+  /**
+   * PayPal REST app secret (PAYPAL_CLIENT_SECRET). Server-side only;
+   * never sent to clients, never logged. Empty = PayPal disabled.
+   */
+  paypalClientSecret: string;
+  /**
+   * PayPal webhook ID (PAYPAL_WEBHOOK_ID) for
+   * /api/payments/paypal/webhook signature verification. Empty =
+   * webhook settlement disabled (capture-on-return still works).
+   */
+  paypalWebhookId: string;
+  /** PayPal environment (PAYPAL_ENV): 'sandbox' (default) or 'live'. */
+  paypalEnv: 'sandbox' | 'live';
   /**
    * Public website base URL (no trailing slash) used for Stripe Checkout
    * success/cancel redirects. Defaults to the production site.
@@ -87,6 +109,11 @@ export function stripeEnabled(config: Config): boolean {
   return config.stripeSecretKey.length > 0;
 }
 
+/** True when PayPal checkout can be created (client ID + secret present). */
+export function paypalEnabled(config: Config): boolean {
+  return config.paypalClientId.length > 0 && config.paypalClientSecret.length > 0;
+}
+
 function envInt(name: string, fallback: number): number {
   const raw = process.env[name];
   if (!raw) return fallback;
@@ -124,6 +151,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     googleSafeBrowsingKey: (env.GOOGLE_SAFE_BROWSING_KEY ?? '').trim(),
     stripeSecretKey: (env.STRIPE_SECRET_KEY ?? '').trim(),
     stripeWebhookSecret: (env.STRIPE_WEBHOOK_SECRET ?? '').trim(),
+    paypalClientId: (env.PAYPAL_CLIENT_ID ?? '').trim(),
+    paypalClientSecret: (env.PAYPAL_CLIENT_SECRET ?? '').trim(),
+    paypalWebhookId: (env.PAYPAL_WEBHOOK_ID ?? '').trim(),
+    paypalEnv: (env.PAYPAL_ENV ?? '').trim().toLowerCase() === 'live' ? 'live' : 'sandbox',
     siteUrl: (env.SITE_URL ?? 'https://minibazaar.app').trim().replace(/\/+$/, ''),
     webacyApiKey: (env.WEBACY_API_KEY ?? env.Webacy_api_key ?? '').trim(),
     webacyApiBaseUrl: (env.WEBACY_API_BASE_URL ?? 'https://api.webacy.com').trim().replace(/\/+$/, ''),

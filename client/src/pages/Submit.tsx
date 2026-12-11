@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { PayPalCheckout } from '../components/PayPalCheckout';
 import { PricingCards } from '../components/PricingCards';
 import {
+  createPayPalOrder,
   createStarsInvoice,
   createStripeCheckout,
   createTonIntent,
@@ -23,6 +25,7 @@ import type {
   Payment,
   PaymentMethod,
   PaymentModes,
+  PayPalCreateOrderResult,
   PromotionPackage,
   StarsInvoiceResult,
   StripeCheckoutResult,
@@ -78,6 +81,7 @@ export function SubmitPage() {
   const [ftStarsResult, setFtStarsResult] = useState<StarsInvoiceResult | null>(null);
   const [ftTonResult, setFtTonResult] = useState<TonIntentResult | null>(null);
   const [ftStripeResult, setFtStripeResult] = useState<StripeCheckoutResult | null>(null);
+  const [ftPaypalResult, setFtPaypalResult] = useState<PayPalCreateOrderResult | null>(null);
   const [ftPayment, setFtPayment] = useState<Payment | null>(null);
   const [copied, setCopied] = useState('');
 
@@ -99,6 +103,8 @@ export function SubmitPage() {
   }
 
   const selectedLanguages = (form.languages ?? 'fa').split(',').filter(Boolean);
+  // PayPal is a web checkout surface: inside Telegram, Stars stays primary.
+  const paypalAvailable = paymentModes?.paypalEnabled === true && !isTelegramMiniApp();
 
   function toggleLanguage(code: string, checked: boolean) {
     const next = checked
@@ -155,6 +161,7 @@ export function SubmitPage() {
       setFtStarsResult(null);
       setFtTonResult(null);
       setFtStripeResult(null);
+      setFtPaypalResult(null);
       setFtPayment(null);
       setFtError('');
       setFtMessage('');
@@ -414,7 +421,7 @@ export function SubmitPage() {
             />
             <span>
               {t('submit.fastTrackCheck')}
-              {formatStarsLocale(locale, fastTrackPricing.starsAmount, t('common.free'))}{t('submit.fastTrackOr')}<span dir="ltr">{formatTonLocale(locale, fastTrackPricing.tonAmount, t('common.free'))}</span>{paymentModes?.stripeEnabled && fastTrackPricing.eurAmount > 0 && <>{t('submit.fastTrackOr')}<span dir="ltr">{formatEurLocale(locale, fastTrackPricing.eurAmount, t('common.free'))}</span></>})
+              {formatStarsLocale(locale, fastTrackPricing.starsAmount, t('common.free'))}{t('submit.fastTrackOr')}<span dir="ltr">{formatTonLocale(locale, fastTrackPricing.tonAmount, t('common.free'))}</span>{(paymentModes?.stripeEnabled || paypalAvailable) && fastTrackPricing.eurAmount > 0 && <>{t('submit.fastTrackOr')}<span dir="ltr">{formatEurLocale(locale, fastTrackPricing.eurAmount, t('common.free'))}</span></>})
             </span>
           </label>
 
@@ -448,7 +455,7 @@ export function SubmitPage() {
           <p className="checkout-summary">
             {t('submit.ftSummary')} <strong>{formatStarsLocale(locale, fastTrackOffer.starsAmount, t('common.free'))}</strong>{t('submit.fastTrackOr')}
             <strong dir="ltr">{formatTonLocale(locale, fastTrackOffer.tonAmount, t('common.free'))}</strong>
-            {paymentModes?.stripeEnabled && (
+            {(paymentModes?.stripeEnabled || paypalAvailable) && (
               <>{t('submit.fastTrackOr')}<strong dir="ltr">{formatEurLocale(locale, fastTrackOffer.eurAmount, t('common.free'))}</strong></>
             )}
             {' '}— {t('submit.ftRequestNo')} {formatNumber(locale, fastTrackOffer.submissionId)}
@@ -471,6 +478,11 @@ export function SubmitPage() {
                 {paymentModes?.stripeEnabled && (
                   <button type="button" className={ftMethod === 'stripe' ? 'active' : ''} onClick={() => setFtMethod('stripe')}>
                     {t('submit.payCardTab')}
+                  </button>
+                )}
+                {paypalAvailable && (
+                  <button type="button" className={ftMethod === 'paypal' ? 'active' : ''} onClick={() => setFtMethod('paypal')}>
+                    {t('submit.payPayPalTab')}
                   </button>
                 )}
               </div>
@@ -526,6 +538,42 @@ export function SubmitPage() {
                       <a className="button button-primary" href={ftStripeResult.checkoutUrl} target="_blank" rel="noreferrer">
                         {t('submit.cardOpenCheckout')}
                       </a>
+                      <button className="button button-secondary" type="button" onClick={handleFastTrackRefresh} disabled={ftWorking}>
+                        {t('submit.checkStatus')}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {ftMethod === 'paypal' && paypalAvailable && (
+                <div className="payment-box">
+                  <h3>{t('submit.paypalTitle')}</h3>
+                  <p>
+                    {t('promote.amount')} <strong dir="ltr">{formatEurLocale(locale, fastTrackOffer.eurAmount, t('common.free'))}</strong>
+                    {t('submit.paypalNote')}
+                  </p>
+                  <PayPalCheckout
+                    createOrder={async () => {
+                      const result = await createPayPalOrder({
+                        submissionId: fastTrackOffer.submissionId,
+                        packageId: 'fast-track',
+                      });
+                      setFtPaypalResult(result);
+                      setFtPayment(result.payment);
+                      return { orderId: result.orderId, paymentId: result.payment.id };
+                    }}
+                    onSuccess={(result) => {
+                      setFtPayment(result.payment);
+                      setFtMessage(t('submit.paypalFtSuccess'));
+                      setFtError('');
+                    }}
+                    onCancel={() => setFtError(t('submit.paypalCancelled'))}
+                    onError={() => setFtError(t('submit.paypalError'))}
+                  />
+                  {ftPaypalResult && (
+                    <div className="payment-result">
+                      <p>{t('submit.paymentNo')} <strong>{formatNumber(locale, ftPaypalResult.payment.id)}</strong></p>
                       <button className="button button-secondary" type="button" onClick={handleFastTrackRefresh} disabled={ftWorking}>
                         {t('submit.checkStatus')}
                       </button>

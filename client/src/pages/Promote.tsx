@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AppCard } from '../components/AppCard';
+import { PayPalCheckout } from '../components/PayPalCheckout';
 import { PricingCards } from '../components/PricingCards';
 import { ErrorState, LoadingState } from '../components/States';
 import {
   claimPayment,
+  createPayPalOrder,
   createStarsInvoice,
   createStripeCheckout,
   createStripePortal,
@@ -19,13 +21,14 @@ import {
 } from '../lib/api';
 import { useI18n } from '../i18n';
 import { formatDateLocale, formatEurLocale, formatNumber, formatStarsLocale, formatTonLocale } from '../lib/format';
-import { openExternalCheckout } from '../lib/telegram';
+import { isTelegramMiniApp, openExternalCheckout } from '../lib/telegram';
 import type {
   MarketplaceApp,
   PackageId,
   Payment,
   PaymentMethod,
   PaymentModes,
+  PayPalCreateOrderResult,
   PromotionPackage,
   SlotsInfo,
   StarsInvoiceResult,
@@ -71,6 +74,7 @@ export function PromotePage() {
   const [starsResult, setStarsResult] = useState<StarsInvoiceResult | null>(null);
   const [tonResult, setTonResult] = useState<TonIntentResult | null>(null);
   const [stripeResult, setStripeResult] = useState<StripeCheckoutResult | null>(null);
+  const [paypalResult, setPaypalResult] = useState<PayPalCreateOrderResult | null>(null);
   const [payment, setPayment] = useState<Payment | null>(null);
   const [walletConnected, setWalletConnected] = useState(false);
   const [copied, setCopied] = useState('');
@@ -108,6 +112,9 @@ export function PromotePage() {
   const selectedPkg = useMemo(() => packages.find((pkg) => pkg.id === selectedPackage), [packages, selectedPackage]);
   const isPaidPackage = selectedPackage !== 'free';
   const subscriptionsAvailable = paymentModes.stripeSubscriptions === true;
+  // PayPal is a web checkout surface: inside Telegram, Stars stays the
+  // primary rail and the PayPal tab is not shown.
+  const paypalAvailable = paymentModes.paypalEnabled === true && !isTelegramMiniApp();
   const monthlyAvailable =
     subscriptionsAvailable && (selectedPkg?.monthlyEurAmount ?? 0) > 0;
   const effectiveBilling: Billing = billing === 'monthly' && monthlyAvailable ? 'monthly' : 'one_off';
@@ -172,6 +179,7 @@ export function PromotePage() {
     setStarsResult(null);
     setTonResult(null);
     setStripeResult(null);
+    setPaypalResult(null);
     setPayment(null);
     setWalletConnected(false);
     setMessage('');
@@ -435,7 +443,7 @@ export function PromotePage() {
             ) : (
               <>
                 {' '}<strong>{formatStarsLocale(locale, selectedPkg.starsAmount, t('common.free'))}</strong>{t('submit.fastTrackOr')}<strong dir="ltr">{formatTonLocale(locale, selectedPkg.tonAmount, t('common.free'))}</strong>
-                {paymentModes.stripeEnabled && selectedPkg.eurAmount > 0 && (
+                {(paymentModes.stripeEnabled || paypalAvailable) && selectedPkg.eurAmount > 0 && (
                   <>{t('submit.fastTrackOr')}<strong dir="ltr">{formatEurLocale(locale, selectedPkg.eurAmount, t('common.free'))}</strong></>
                 )}
               </>
@@ -492,6 +500,11 @@ export function PromotePage() {
                 {paymentModes.stripeEnabled && (
                   <button type="button" className={method === 'stripe' ? 'active' : ''} onClick={() => chooseMethod('stripe')}>
                     {t('submit.payCardTab')}
+                  </button>
+                )}
+                {paypalAvailable && (
+                  <button type="button" className={method === 'paypal' ? 'active' : ''} onClick={() => chooseMethod('paypal')}>
+                    {t('submit.payPayPalTab')}
                   </button>
                 )}
               </div>
@@ -630,6 +643,55 @@ export function PromotePage() {
                     <a className="button button-primary" href={stripeResult.checkoutUrl} target="_blank" rel="noreferrer">
                       {t('submit.cardOpenCheckout')}
                     </a>
+                    <button className="button button-secondary" type="button" onClick={refreshPayment} disabled={working}>
+                      {t('submit.checkStatus')}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {effectiveMethod === 'paypal' && paypalAvailable && (
+              <div className="payment-box">
+                <h3>{t('submit.paypalTitle')}</h3>
+                <p>
+                  {t('promote.amount')}{' '}
+                  <strong dir="ltr">
+                    {selectedPkg ? formatEurLocale(locale, selectedPkg.eurAmount, t('common.free')) : ''}
+                  </strong>
+                  {t('submit.paypalNote')}
+                </p>
+                {payment?.status !== 'paid' && (
+                  <PayPalCheckout
+                    createOrder={async () => {
+                      if (!selectedApp) throw new Error('no app selected');
+                      const result = await createPayPalOrder({
+                        appSlug: selectedApp.slug,
+                        packageId: selectedPackage,
+                      });
+                      setPaypalResult(result);
+                      setPayment(result.payment);
+                      return { orderId: result.orderId, paymentId: result.payment.id };
+                    }}
+                    onSuccess={(result) => {
+                      setPayment(result.payment);
+                      setMessage(t('submit.paypalSuccess'));
+                      setError('');
+                      if (result.app) {
+                        setApps((rows) => rows.map((row) => (row.slug === result.app?.slug ? result.app : row)));
+                      }
+                      fetchSlots().then(setSlots).catch(() => undefined);
+                    }}
+                    onCancel={() => setError(t('submit.paypalCancelled'))}
+                    onError={() => setError(t('submit.paypalError'))}
+                  />
+                )}
+                {paypalResult && (
+                  <div className="payment-result">
+                    <p>{t('submit.paymentNo')} <strong>{formatNumber(locale, paypalResult.payment.id)}</strong></p>
+                    <p className="payment-status">
+                      {t('promote.statusLabel')} {payment?.status === 'paid' ? t('promote.statusPaid') : t('promote.cardStatusPending')}
+                    </p>
                     <button className="button button-secondary" type="button" onClick={refreshPayment} disabled={working}>
                       {t('submit.checkStatus')}
                     </button>

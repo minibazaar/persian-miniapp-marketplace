@@ -70,7 +70,7 @@ export function PricingCards({
                   <strong>{formatStarsLocale(locale, pkg.starsAmount, t('common.free'))}</strong>
                   <span>{t('common.or')}</span>
                   <strong dir="ltr">{formatTonLocale(locale, pkg.tonAmount, t('common.free'))}</strong>
-                  {paymentModes?.stripeEnabled && pkg.eurAmount > 0 && (
+                  {(paymentModes?.stripeEnabled || paymentModes?.paypalEnabled) && pkg.eurAmount > 0 && (
                     <>
                       <span>{t('common.or')}</span>
                       <strong dir="ltr">{formatEurLocale(locale, pkg.eurAmount, t('common.free'))}</strong>

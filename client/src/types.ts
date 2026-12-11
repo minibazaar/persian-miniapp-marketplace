@@ -567,7 +567,7 @@ export interface ScamReportSubmission {
 
 /* ---------------- security-audit orders (B+G server) ---------------- */
 
-export type AuditCurrency = 'stars' | 'ton' | 'eur';
+export type AuditCurrency = 'stars' | 'ton' | 'eur' | 'paypal';
 export type AuditOrderStatus = 'pending' | 'paid' | 'failed';
 
 /** Response of GET /api/audit/pricing. Amounts: EUR in cents. */
@@ -581,6 +581,8 @@ export interface AuditPricing {
     starsDemo: boolean;
     tonDemo: boolean;
     stripeEnabled: boolean;
+    /** Server supports PayPal checkout (absent on old builds). */
+    paypalEnabled?: boolean;
   };
 }
 
@@ -595,6 +597,8 @@ export interface AuditOrder {
   paidAt: string | null;
   paymentId: number;
   paymentStatus: PaymentStatus;
+  /** Settlement rail of the linked payment (absent on old builds). */
+  method?: PaymentMethod;
   /** Buyer's proof of purchase — required to read order status. */
   memo: string;
   demo: boolean;
@@ -615,11 +619,13 @@ export interface AuditOrderResult {
   memo?: string;
   /** EUR: Stripe Checkout URL. */
   checkoutUrl?: string;
+  /** PayPal: pre-created order for the JS SDK button. */
+  paypal?: { orderId: string; approveUrl: string | null };
   messageFa?: string;
 }
 
 export type PackageId = 'free' | 'featured' | 'verified' | 'hero' | 'category-top' | 'fast-track';
-export type PaymentMethod = 'stars' | 'ton' | 'stripe';
+export type PaymentMethod = 'stars' | 'ton' | 'stripe' | 'paypal';
 export type PaymentStatus = 'pending' | 'paid' | 'failed';
 
 export interface PromotionPackage {
@@ -642,6 +648,8 @@ export interface PaymentModes {
   stripeEnabled: boolean;
   /** Server supports Stripe subscription promotions (absent on old builds). */
   stripeSubscriptions?: boolean;
+  /** Server supports PayPal checkout (absent on old builds). */
+  paypalEnabled?: boolean;
 }
 
 export type SubscriptionStatus = 'active' | 'past_due' | 'canceled' | 'incomplete';
@@ -690,6 +698,38 @@ export interface StripeCheckoutResult {
   demo: boolean;
   payment: Payment;
   checkoutUrl: string;
+  messageFa: string;
+}
+
+/** Response of GET /api/payments/config (public-safe values only). */
+export interface PaymentsConfig {
+  paypal: {
+    enabled: boolean;
+    env: 'sandbox' | 'live';
+    clientId: string | null;
+  };
+}
+
+/** Response of POST /api/payments/paypal/create-order (201). */
+export interface PayPalCreateOrderResult {
+  ok: boolean;
+  demo: boolean;
+  payment: Payment;
+  orderId: string;
+  approveUrl: string | null;
+  messageFa: string;
+}
+
+/** Response of POST /api/payments/paypal/capture. */
+export interface PayPalCaptureResult {
+  ok: boolean;
+  alreadyPaid?: boolean;
+  payment: Payment;
+  app?: MarketplaceApp | null;
+  submission?: { id: number; priority: boolean; status: string } | null;
+  /** Present for audit payments. */
+  order?: AuditOrder | null;
+  captureId?: string;
   messageFa: string;
 }
 
