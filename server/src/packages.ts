@@ -126,7 +126,7 @@ export const AUDIT_PACKAGE: PromotionPackage = {
 export const AUDIT_PRICE_BASIS =
   '€49 base. Stars/TON equivalents use the house ratios of the promotion packages ' +
   '(€19 = 1000 Stars = 6 TON): €1 ≈ 52.6 Stars, €1 ≈ 0.316 TON (≈€3.17/TON), ' +
-  'rounded to 2500 Stars / 15 TON. Set 11 Dec 2026; pending owner review.';
+  'rounded to 2500 Stars / 15 TON. Set 11 Dec 2026; approved by the owner 11 Dec 2026.';
 
 export function packageById(id: string): PromotionPackage | undefined {
   if (id === FAST_TRACK_PACKAGE.id) return FAST_TRACK_PACKAGE;
