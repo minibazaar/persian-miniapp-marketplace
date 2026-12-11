@@ -1784,17 +1784,19 @@ button.pricing-card { cursor: pointer; }
 .signin-terms { margin-top: 18px; color: var(--muted); font-size: 0.85rem; text-align: center; }
 .signin-terms a { color: var(--teal-dark); font-weight: 800; }
 .provider-buttons { display: grid; gap: 12px; }
-.telegram-primary { display: grid; gap: 10px; padding: 14px; border: 1px solid rgba(42, 171, 238, 0.45); border-radius: var(--radius-md); background: rgba(42, 171, 238, 0.08); }
+.provider-buttons > * { min-width: 0; }
+.telegram-primary { display: grid; gap: 10px; padding: 14px; border: 1px solid rgba(42, 171, 238, 0.45); border-radius: var(--radius-md); background: rgba(42, 171, 238, 0.08); overflow: hidden; }
 .telegram-primary-title { margin: 0; color: #14719f; font-weight: 900; text-align: center; }
 .button-telegram { color: #fff; background: linear-gradient(135deg, #2aabee, #229ed9); box-shadow: 0 12px 28px rgba(34, 158, 217, 0.28); }
-.telegram-widget-slot, .google-button-slot { display: grid; place-items: center; min-height: 44px; }
+.telegram-widget-slot, .google-button-slot { display: grid; place-items: center; min-height: 44px; max-width: 100%; overflow: hidden; }
+.telegram-widget-slot iframe, .google-button-slot iframe { max-width: 100% !important; }
 .provider-note { margin: 0; color: var(--muted); font-size: 0.88rem; text-align: center; }
 .button-apple { color: #fff; background: #111; }
 .signin-divider { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 0.85rem; font-weight: 700; }
 .signin-divider::before, .signin-divider::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 .email-auth-form { display: grid; gap: 12px; }
 .email-auth-form label { display: grid; gap: 5px; font-weight: 700; }
-.email-auth-form input { padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); }
+.email-auth-form input { width: 100%; padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font-size: 16px; }
 .email-auth-form input:focus { outline: 2px solid rgba(15,118,110,0.35); border-color: var(--teal); }
 .email-auth-links { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .link-button { padding: 0; border: 0; background: transparent; color: var(--teal-dark); font: inherit; font-weight: 800; cursor: pointer; }
@@ -1821,7 +1823,10 @@ button.pricing-card { cursor: pointer; }
 .account-empty { color: var(--muted); }
 .settings-title { margin: 0 0 8px; font-size: 1.6rem; font-weight: 900; }
 @media (max-width: 560px) {
-  .signin-card { padding: 24px 18px; }
+  .signin-card { padding: 24px 18px; width: 100%; }
+  /* 16px inputs stop mobile browsers zooming on focus, which
+     otherwise breaks the layout mid-tap. */
+  input, select, textarea { font-size: 16px; }
   .account-head { flex-direction: column; text-align: center; }
   .header-signin { padding: 8px 12px; font-size: 0.88rem; }
 }
