@@ -1651,7 +1651,13 @@ export class MiniBazaarStore {
         input.note,
         new Date().toISOString(),]);
     const order = await this.getAuditOrder(Number(result.lastInsertRowid));
-    if (!order) throw new Error('Audit order could not be created');
+    if (!order) {
+      console.error(
+        `[minibazaar] createAuditOrder: insert returned rowid ${result.lastInsertRowid} ` +
+          `for payment ${input.paymentId} but the row was not readable`,
+      );
+      throw new Error('Audit order could not be created');
+    }
     return order;
   }
 

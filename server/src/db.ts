@@ -40,6 +40,8 @@ const ID_TABLES = new Set([
   'scam_reports',
   'scam_report_submissions',
   'payments',
+  'audit_orders',
+  'app_reports',
   'subscriptions',
   'scam_checks',
   'security_scans',
