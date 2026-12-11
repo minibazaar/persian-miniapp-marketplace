@@ -41,6 +41,7 @@ export const ar: Record<MessageKey, string> = {
   'footer.startSubmit': 'ابدأ بإضافة تطبيقك ←',
   'footer.madeFor': 'صُنع لمستخدمي تيليغرام العرب والإيرانيين',
   'footer.safety': 'تحقّق دائمًا من الرابط الرسمي وشارة التوثيق قبل الدفع.',
+  'footer.enzonic': 'قاعدة البيانات عبر Enzonic',
   'social.follow': 'تابعونا',
   'social.followText': 'تابعوا تعريف التطبيقات والأدلة ونصائح الأمان من ميني بازار بالعربية والفارسية على X.',
   'social.x': 'إكس ميني بازار (@minibazaarapp)',

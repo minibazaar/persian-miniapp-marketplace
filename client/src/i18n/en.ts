@@ -44,6 +44,7 @@ export const en = {
   'footer.startSubmit': 'Start your submission →',
   'footer.madeFor': 'Made for Persian & Arabic Telegram users',
   'footer.safety': 'Always check the official link and the verified badge before paying.',
+  'footer.enzonic': 'Database by Enzonic',
   'social.follow': 'Follow us',
   'social.followText': 'Follow MiniBazaar on X for app picks, guides and safety tips in Persian and Arabic.',
   'social.x': 'MiniBazaar on X (@minibazaarapp)',

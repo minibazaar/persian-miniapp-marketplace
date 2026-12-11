@@ -38,6 +38,7 @@ export const faCore = {
   'footer.startSubmit': 'شروع ثبت اپ ←',
   'footer.madeFor': 'ساخته‌شده برای کاربران ایرانی و عربی تلگرام',
   'footer.safety': 'همیشه پیش از پرداخت، لینک رسمی و نشان تأیید را بررسی کنید.',
+  'footer.enzonic': 'پایگاه داده با Enzonic',
   'social.follow': 'ما را دنبال کنید',
   'social.followText': 'معرفی اپ‌ها، راهنماها و نکته‌های امنیتی مینی‌بازار را به فارسی و عربی در X دنبال کنید.',
   'social.x': 'ایکس مینی‌بازار (@minibazaarapp)',
