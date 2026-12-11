@@ -1,4 +1,5 @@
 import type { AppRow } from './types.js';
+import { deriveAppNetwork } from './network.js';
 import { appShortNameFromLink, buildTelegramDeepLink } from './app-profile.js';
 import { GENERIC_DEVELOPER_NAMES } from './data-safety.js';
 
@@ -29,6 +30,14 @@ export type SeedApp = Omit<
   | 'openReportCount'
   | 'securityCheckedAt'
   | 'securityScanCount'
+  | 'editorChoice'
+  | 'network'
+  | 'views7d'
+  | 'clicks7d'
+  | 'views30d'
+  | 'clicks30d'
+  | 'viewCount'
+  | 'clickCount'
   | 'releaseDate'
   | 'lastUpdatedAt'
   | 'developerName'
@@ -46,6 +55,7 @@ export type SeedApp = Omit<
       | 'heroUntil'
       | 'categoryTopUntil'
       | 'verifiedUntil'
+      | 'editorChoice'
       | 'screenshots'
       | 'updatedAt'
       | 'descriptionEn'
@@ -90,6 +100,7 @@ const PERSIAN_MADE_SEED_APPS: SeedApp[] = [
     verified: true,
     isMiniApp: true,
     featured: true,
+    editorChoice: true,
     languages: 'fa,en,ar,tr,es',
     developer: 'نیما مدرس',
     screenshots: ['/screenshots/kalameh-1.png', '/screenshots/kalameh-2.png'],
@@ -117,6 +128,7 @@ const PERSIAN_MADE_SEED_APPS: SeedApp[] = [
     verified: true,
     isMiniApp: true,
     featured: true,
+    editorChoice: true,
     languages: 'fa,en,ar,tr,es,ru,zh,hi',
     developer: 'نیما مدرس',
     screenshots: [
@@ -492,7 +504,7 @@ const GLOBAL_PERSIAN_SEED_APPS: SeedApp[] = [
     nameEn: 'Telegram Wallet',
     username: 'wallet',
     link: 'https://t.me/wallet',
-    category: 'مالی',
+    category: 'وب۳ و دیفای',
     shortFa: 'کیف پول رسمی داخل تلگرام برای نگهداری و انتقال دارایی‌های دیجیتال، با پشتیبانی فارسی.',
     descriptionFa: 'کیف پول تلگرام یکی از شناخته‌شده‌ترین مینی‌اپ‌های جهانی تلگرام است و برای کاربران ایرانی به دلیل پشتیبانی فارسی در کاتالوگ مینی‌بازار آمده است. پیش از هر تراکنش، کارمزد، شبکه انتقال و ریسک دارایی دیجیتال را با دقت بررسی کنید و هرگز اطلاعات محرمانه کیف پول خود را با کسی به اشتراک نگذارید.',
     featuresFa: ['رابط فارسی برای کاربران ایرانی', 'مدیریت دارایی دیجیتال داخل تلگرام', 'انتقال و دریافت در محیط تلگرام', 'دسترسی سریع بدون نصب برنامه جدا'],
@@ -572,7 +584,7 @@ const GLOBAL_PERSIAN_SEED_APPS: SeedApp[] = [
     nameEn: 'Blum',
     username: 'BlumCryptoBot',
     link: 'https://t.me/BlumCryptoBot',
-    category: 'مالی',
+    category: 'وب۳ و دیفای',
     shortFa: 'مینی‌اپ جهانی بازی و ابزار کریپتو با پشتیبانی فارسی در کاتالوگ مینی‌بازار.',
     descriptionFa: 'بلوم یک مینی‌اپ جهانی تلگرام با بخش‌های بازی و ابزارهای کریپتو است و برای کاربران ایرانی به دلیل پشتیبانی فارسی فهرست شده است. پیش از هر خرید، اتصال کیف پول یا شرکت در فعالیت‌های مالی، ریسک و شرایط را مستقل بررسی کنید؛ مینی‌بازار هیچ سود یا پاداشی را تضمین نمی‌کند.',
     featuresFa: ['پشتیبانی فارسی در کاتالوگ مینی‌بازار', 'بازی و فعالیت روزانه', 'ابزارهای کریپتو داخل تلگرام', 'رابط موبایل‌محور و سریع'],
@@ -674,6 +686,14 @@ export const SEED_APPS: Array<
     screenshots: app.screenshots ?? [],
     updatedAt: app.updatedAt ?? app.createdAt,
     ...seedProfile(app),
+    editorChoice: app.editorChoice ?? false,
+    network: deriveAppNetwork(app),
+    views7d: 0,
+    clicks7d: 0,
+    views30d: 0,
+    clicks30d: 0,
+    viewCount: 0,
+    clickCount: 0,
     reviewCount: 0,
     reviewAverage: null,
   })),
@@ -693,6 +713,14 @@ export const SEED_APPS: Array<
     screenshots: app.screenshots ?? [],
     updatedAt: app.updatedAt ?? app.createdAt,
     ...seedProfile(app),
+    editorChoice: app.editorChoice ?? false,
+    network: deriveAppNetwork(app),
+    views7d: 0,
+    clicks7d: 0,
+    views30d: 0,
+    clicks30d: 0,
+    viewCount: 0,
+    clickCount: 0,
     reviewCount: 0,
     reviewAverage: null,
   })),

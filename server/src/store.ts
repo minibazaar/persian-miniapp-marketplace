@@ -31,9 +31,14 @@ import {
   type RecommendableApp,
 } from './recommend.js';
 import { DEMO_SCAM_USERNAMES, scoreScamRisk } from './scam-risk.js';
+import { deriveAppNetwork } from './network.js';
 import type {
+  AccountReport,
   AdminKpis,
   AppDetail,
+  AppReportReasonCategory,
+  AppReportRow,
+  AppReportStatus,
   AppOwnerView,
   AppRow,
   AuditOrderRow,
@@ -164,15 +169,74 @@ function rowToScamReportSubmission(row: SqlRow): ScamReportSubmission {
   };
 }
 
+/** Reason categories accepted by POST /api/apps/:slug/report. */
+export const APP_REPORT_REASON_CATEGORIES: readonly AppReportReasonCategory[] = [
+  'scam',
+  'impersonation',
+  'malware',
+  'spam',
+  'misleading',
+  'other',
+];
+
+/** Reporter points awarded when an admin confirms an app report. */
+export const APP_REPORT_CONFIRM_POINTS = 10;
+
+function rowToAppReport(row: SqlRow): AppReportRow {
+  const status = text(row.status);
+  const reasonCategory = text(row.reason_category);
+  const userId = row.user_id == null ? null : number(row.user_id);
+  return {
+    id: number(row.id),
+    appSlug: text(row.app_slug),
+    username: text(row.username),
+    userId: userId !== null && userId > 0 ? userId : null,
+    reasonCategory: (APP_REPORT_REASON_CATEGORIES as readonly string[]).includes(reasonCategory)
+      ? (reasonCategory as AppReportReasonCategory)
+      : 'other',
+    details: text(row.details),
+    status: status === 'confirmed' || status === 'dismissed' ? status : 'pending',
+    createdAt: text(row.created_at),
+    reviewedAt: text(row.reviewed_at) || null,
+    appNameFa: text(row.app_name_fa),
+    appNameEn: text(row.app_name_en),
+  };
+}
+
+/** Recorded view/click totals for one app (real events only). */
+interface AppEventTotals {
+  views7d: number;
+  clicks7d: number;
+  views30d: number;
+  clicks30d: number;
+  viewCount: number;
+  clickCount: number;
+}
+
+const ZERO_EVENT_TOTALS: AppEventTotals = {
+  views7d: 0,
+  clicks7d: 0,
+  views30d: 0,
+  clicks30d: 0,
+  viewCount: 0,
+  clickCount: 0,
+};
+
 /** Live facts the green-check computation needs beyond the app row. */
 interface SecurityContext {
   /** Confirmed scam-report counts keyed by lowercase username. */
   reportCounts: Map<string, number>;
-  /** Open (pending) user-report counts keyed by lowercase username. */
+  /**
+   * Open user-report counts keyed by lowercase username: pending
+   * scam-report submissions plus pending/confirmed app reports
+   * (a confirmed app report stays flagged until dismissed).
+   */
   openReportCounts: Map<string, number>;
   /** Recorded scan history per app id: count + latest scan time. */
   scanStats: Map<number, { count: number; lastAt: string | null }>;
   catalogUsernames: string[];
+  /** Grouped app_views/app_clicks totals per app id (payload counts). */
+  eventTotals: Map<number, AppEventTotals>;
 }
 
 function rowToApp(row: SqlRow, security: SecurityContext): AppRow {
@@ -213,6 +277,7 @@ function rowToApp(row: SqlRow, security: SecurityContext): AppRow {
     checkedAt: scans?.lastAt ?? null,
     scanCount: scans?.count ?? 0,
   };
+  const totals = security.eventTotals.get(appId) ?? ZERO_EVENT_TOTALS;
   return {
     id: number(row.id),
     slug: text(row.slug),
@@ -246,6 +311,22 @@ function rowToApp(row: SqlRow, security: SecurityContext): AppRow {
     verifiedUntil: text(row.verified_until) || null,
     isMiniApp: bool(row.is_miniapp),
     featured: bool(row.featured),
+    editorChoice: bool(row.editor_choice),
+    network: deriveAppNetwork({
+      nameFa: text(row.name_fa),
+      nameEn: text(row.name_en),
+      shortFa: text(row.short_fa),
+      descriptionFa: text(row.description_fa),
+      descriptionEn: text(row.description_en),
+      featuresFa: parseStringArray(row.features_fa),
+      featuresAr: parseStringArray(row.features_ar),
+    }),
+    views7d: totals.views7d,
+    clicks7d: totals.clicks7d,
+    views30d: totals.views30d,
+    clicks30d: totals.clicks30d,
+    viewCount: totals.viewCount,
+    clickCount: totals.clickCount,
     featuredUntil: text(row.featured_until) || null,
     heroUntil: text(row.hero_until) || null,
     categoryTopUntil: text(row.category_top_until) || null,
@@ -554,6 +635,7 @@ export class MiniBazaarStore {
     await this.ensureColumns();
     await this.bootSeedFromSnapshot(options);
     await this.seedIfEmpty();
+    await this.applyBootCatalogPatches();
     await this.backfillSecurityScans();
     // Intake-reject counters start when this schema first lands;
     // earlier intake rejects left no stored record.
@@ -668,10 +750,10 @@ export class MiniBazaarStore {
           slug, name_fa, name_en, username, link, category, short_fa,
           description_fa, description_en, features_fa, name_ar, short_ar,
           description_ar, features_ar, icon_emoji, icon_color,
-          monthly_users, rating, upvotes, verified, is_miniapp, featured, featured_until,
+          monthly_users, rating, upvotes, verified, is_miniapp, featured, editor_choice, featured_until,
           supports_persian, origin, languages, developer, screenshots, created_at, updated_at,
           release_date, last_updated_at, developer_name, official_website, intro_video_url, app_short_name
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
             [
               app.slug,
@@ -696,6 +778,7 @@ export class MiniBazaarStore {
               app.verified ? 1 : 0,
               app.isMiniApp ? 1 : 0,
               app.featured ? 1 : 0,
+              app.editorChoice ? 1 : 0,
               app.featuredUntil,
               app.supportsPersian ? 1 : 0,
               app.origin,
@@ -729,6 +812,62 @@ export class MiniBazaarStore {
   }
 
   /**
+   * Improvement-pass-2 catalog boot patches, run after seeding so a
+   * fresh database is patched too. Both run exactly once, guarded by
+   * store_meta markers, so later admin decisions (recategorizing an
+   * app, un-picking an Editor's Choice) survive reboots:
+   * - Category moves for the new AI / Web3 & DeFi categories.
+   * - Initial Editor's Choice picks.
+   */
+  private async applyBootCatalogPatches(): Promise<void> {
+    const categoryMovesDone = await this.db.get(
+      "SELECT value FROM store_meta WHERE key = 'category_moves_pass2_v1'",
+    );
+    if (!categoryMovesDone) {
+      const categoryMoves: Array<[slug: string, category: string]> = [
+        ['quizzy-chatbot', 'هوش مصنوعی'],
+        ['telegram-wallet', 'وب۳ و دیفای'],
+        ['blum', 'وب۳ و دیفای'],
+        ['cryptobot', 'وب۳ و دیفای'],
+        ['tonkeeper-bot', 'وب۳ و دیفای'],
+      ];
+      for (const [slug, category] of categoryMoves) {
+        await this.db.run('UPDATE apps SET category = ? WHERE slug = ? AND category <> ?', [
+          category,
+          slug,
+          category,
+        ]);
+      }
+      await this.db.run(
+        "INSERT OR IGNORE INTO store_meta (key, value) VALUES ('category_moves_pass2_v1', ?)",
+        [new Date().toISOString()],
+      );
+    }
+
+    const seeded = await this.db.get(
+      "SELECT value FROM store_meta WHERE key = 'editor_choice_seeded_v1'",
+    );
+    if (seeded) return;
+    const editorChoiceSlugs = [
+      'admin-tools',
+      'kalameh',
+      'tonkeeper-bot',
+      'limzorobot',
+      'quizzy-chatbot',
+    ];
+    for (const slug of editorChoiceSlugs) {
+      await this.db.run(
+        'UPDATE apps SET editor_choice = 1 WHERE slug = ? AND editor_choice = 0',
+        [slug],
+      );
+    }
+    await this.db.run(
+      "INSERT OR IGNORE INTO store_meta (key, value) VALUES ('editor_choice_seeded_v1', ?)",
+      [new Date().toISOString()],
+    );
+  }
+
+  /**
    * App rows joined with their approved-review aggregate, so rowToApp can
    * derive the displayed rating (review average when reviews exist, the
    * curated seed rating otherwise).
@@ -756,6 +895,16 @@ export class MiniBazaarStore {
     ) as SqlRow[];
     const openReportCounts = new Map<string, number>();
     for (const row of openRows) openReportCounts.set(text(row.username), number(row.count));
+    // App reports count toward the 'reported' display state while
+    // pending AND after confirmation (a confirmed report stays
+    // flagged until an admin dismisses it).
+    const appReportRows = await this.db.query(
+      "SELECT lower(username) AS username, COUNT(*) AS count FROM app_reports WHERE status IN ('pending', 'confirmed') GROUP BY lower(username)",
+    ) as SqlRow[];
+    for (const row of appReportRows) {
+      const key = text(row.username);
+      openReportCounts.set(key, (openReportCounts.get(key) ?? 0) + number(row.count));
+    }
     const scanRows = await this.db.query(
       'SELECT app_id, COUNT(*) AS count, MAX(scanned_at) AS last_at FROM security_scans GROUP BY app_id',
     ) as SqlRow[];
@@ -764,7 +913,53 @@ export class MiniBazaarStore {
       scanStats.set(number(row.app_id), { count: number(row.count), lastAt: text(row.last_at) || null });
     }
     const catalogRows = await this.db.query('SELECT username FROM apps') as SqlRow[];
-    return { reportCounts, openReportCounts, scanStats, catalogUsernames: catalogRows.map((row) => text(row.username)) };
+    return {
+      reportCounts,
+      openReportCounts,
+      scanStats,
+      catalogUsernames: catalogRows.map((row) => text(row.username)),
+      eventTotals: await this.eventTotals(),
+    };
+  }
+
+  /**
+   * Grouped view/click totals per app for payload counts: one
+   * grouped query per event table, windows as ISO string compares
+   * (timestamps are ISO-8601 UTC text in both dialects).
+   */
+  private async eventTotals(now: Date = new Date()): Promise<Map<number, AppEventTotals>> {
+    const since7d = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    const since30d = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const grouped = async (table: 'app_views' | 'app_clicks') =>
+      (await this.db.query(
+        `SELECT app_id, COUNT(*) AS total,
+           COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) AS c7,
+           COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) AS c30
+         FROM ${table} GROUP BY app_id`,
+        [since7d, since30d],
+      )) as SqlRow[];
+    const totals = new Map<number, AppEventTotals>();
+    const ensure = (appId: number): AppEventTotals => {
+      let entry = totals.get(appId);
+      if (!entry) {
+        entry = { ...ZERO_EVENT_TOTALS };
+        totals.set(appId, entry);
+      }
+      return entry;
+    };
+    for (const row of await grouped('app_views')) {
+      const entry = ensure(number(row.app_id));
+      entry.viewCount = number(row.total);
+      entry.views7d = number(row.c7);
+      entry.views30d = number(row.c30);
+    }
+    for (const row of await grouped('app_clicks')) {
+      const entry = ensure(number(row.app_id));
+      entry.clickCount = number(row.total);
+      entry.clicks7d = number(row.c7);
+      entry.clicks30d = number(row.c30);
+    }
+    return totals;
   }
 
   /**
@@ -925,8 +1120,9 @@ export class MiniBazaarStore {
     // fa is the baseline locale here; GET /similar re-ranks per
     // UI language.
     const similar = await this.similarApps(app, 'fa');
-    const counts = await this.appEventCounts(app.id);
-    return { ...app, similar, viewCount: counts.views, clickCount: counts.clicks };
+    // viewCount/clickCount ride on the app payload itself (grouped
+    // event totals in the mapping context).
+    return { ...app, similar };
   }
 
   /** Similar apps for a payload already in hand (cap 6, paid excluded). */
@@ -1972,6 +2168,146 @@ export class MiniBazaarStore {
     return await this.getScamReportSubmission(id);
   }
 
+  // -------------------------------------------------------------------
+  // App reports (against listed apps) + reporter points
+  // -------------------------------------------------------------------
+
+  private static APP_REPORT_SELECT = `
+    SELECT r.*, a.name_fa AS app_name_fa, a.name_en AS app_name_en
+    FROM app_reports r
+    LEFT JOIN apps a ON a.slug = r.app_slug
+  `;
+
+  async getAppReport(id: number): Promise<AppReportRow | null> {
+    const row = await this.db.get(`${MiniBazaarStore.APP_REPORT_SELECT} WHERE r.id = ?`, [id]) as SqlRow | undefined;
+    return row ? rowToAppReport(row) : null;
+  }
+
+  /**
+   * Files a report against a listed app. A signed-in reporter with
+   * an already-pending report on the same app gets that report back
+   * with deduped=true instead of a duplicate row. Null when the app
+   * slug is unknown.
+   */
+  async createAppReport(input: {
+    appSlug: string;
+    userId: number | null;
+    reasonCategory: AppReportReasonCategory;
+    details: string;
+  }): Promise<{ report: AppReportRow; deduped: boolean } | null> {
+    const app = await this.db.get('SELECT slug, username FROM apps WHERE slug = ?', [input.appSlug]) as SqlRow | undefined;
+    if (!app) return null;
+    if (input.userId !== null) {
+      const existing = await this.db.get(
+        `${MiniBazaarStore.APP_REPORT_SELECT} WHERE r.user_id = ? AND r.app_slug = ? AND r.status = 'pending' ORDER BY r.id ASC LIMIT 1`,
+        [input.userId, input.appSlug],
+      ) as SqlRow | undefined;
+      if (existing) return { report: rowToAppReport(existing), deduped: true };
+    }
+    const result = await this.db.run(
+      `INSERT INTO app_reports (app_slug, username, user_id, reason_category, details, status, created_at)
+       VALUES (?, ?, ?, ?, ?, 'pending', ?)`,
+      [
+        text(app.slug),
+        text(app.username),
+        input.userId,
+        input.reasonCategory,
+        input.details,
+        new Date().toISOString(),
+      ],
+    );
+    const created = await this.getAppReport(Number(result.lastInsertRowid));
+    if (!created) throw new Error('App report could not be created');
+    return { report: created, deduped: false };
+  }
+
+  async listAppReports(status: AppReportStatus | 'all'): Promise<AppReportRow[]> {
+    const rows = (
+      status === 'all'
+        ? await this.db.query(
+            `${MiniBazaarStore.APP_REPORT_SELECT} ORDER BY r.created_at DESC, r.id DESC LIMIT 200`,
+          )
+        : await this.db.query(
+            `${MiniBazaarStore.APP_REPORT_SELECT} WHERE r.status = ? ORDER BY r.created_at DESC, r.id DESC LIMIT 200`,
+            [status],
+          )
+    ) as SqlRow[];
+    return rows.map(rowToAppReport);
+  }
+
+  /**
+   * Confirms a pending app report: publishes it to the scam_reports
+   * registry (so the green check and warnings wall reflect it) and
+   * awards the reporter APP_REPORT_CONFIRM_POINTS points when the
+   * report came from a signed-in account. Null when the report is
+   * missing or no longer pending.
+   */
+  async confirmAppReport(id: number): Promise<AppReportRow | null> {
+    const report = await this.getAppReport(id);
+    if (!report || report.status !== 'pending') return null;
+    const now = new Date().toISOString();
+    await this.transaction(async () => {
+      await this.db.run(
+        'INSERT INTO scam_reports (username, reason, category, created_at) VALUES (?, ?, ?, ?)',
+        [
+          normalizeUsername(report.username),
+          (report.details || report.reasonCategory).slice(0, 300),
+          report.reasonCategory,
+          now,
+        ],
+      );
+      await this.db.run("UPDATE app_reports SET status = 'confirmed', reviewed_at = ? WHERE id = ?", [now, id]);
+      if (report.userId !== null) {
+        await this.db.run('UPDATE users SET reporter_points = reporter_points + ? WHERE id = ?', [
+          APP_REPORT_CONFIRM_POINTS,
+          report.userId,
+        ]);
+      }
+    });
+    return await this.getAppReport(id);
+  }
+
+  /**
+   * Dismisses a pending or confirmed app report (dismissing a
+   * confirmed report clears its 'reported' flag; the scam_reports
+   * registry row from confirmation stays, like an approved scam
+   * report). Null when missing or already dismissed.
+   */
+  async dismissAppReport(id: number): Promise<AppReportRow | null> {
+    const report = await this.getAppReport(id);
+    if (!report || report.status === 'dismissed') return null;
+    await this.db.run("UPDATE app_reports SET status = 'dismissed', reviewed_at = ? WHERE id = ?", [
+      new Date().toISOString(),
+      id,
+    ]);
+    return await this.getAppReport(id);
+  }
+
+  /** A reporter's own reports (newest first) plus their points balance. */
+  async accountReports(userId: number): Promise<{ points: number; reports: AccountReport[] }> {
+    const userRow = await this.db.get('SELECT reporter_points FROM users WHERE id = ?', [userId]) as SqlRow | undefined;
+    const rows = await this.db.query(
+      `${MiniBazaarStore.APP_REPORT_SELECT} WHERE r.user_id = ? ORDER BY r.created_at DESC, r.id DESC LIMIT 200`,
+      [userId],
+    ) as SqlRow[];
+    return {
+      points: userRow ? number(userRow.reporter_points) : 0,
+      reports: rows.map((row) => {
+        const report = rowToAppReport(row);
+        return {
+          id: report.id,
+          appSlug: report.appSlug,
+          appNameFa: report.appNameFa,
+          appNameEn: report.appNameEn,
+          reasonCategory: report.reasonCategory,
+          status: report.status,
+          createdAt: report.createdAt,
+          reviewedAt: report.reviewedAt,
+        };
+      }),
+    };
+  }
+
   /**
    * Confirmed blocklist entries for the public warnings wall, newest
    * first, one row per username with its total report count. Seeded
@@ -2143,6 +2479,7 @@ export class MiniBazaarStore {
       iconColor?: string;
       developer?: string;
       featured?: boolean;
+      editorChoice?: boolean;
     },
   ): Promise<AppRow | null> {
     const current = await this.getApp(slug);
@@ -2153,7 +2490,8 @@ export class MiniBazaarStore {
         SET name_ar = ?, short_ar = ?, description_ar = ?, features_ar = ?,
             name_en = ?, description_en = ?, features_fa = ?,
             languages = ?, supports_persian = ?, icon_emoji = ?,
-            icon_color = ?, developer = ?, featured = ?, updated_at = ?, last_updated_at = ?
+            icon_color = ?, developer = ?, featured = ?, editor_choice = ?,
+            updated_at = ?, last_updated_at = ?
         WHERE slug = ?
       `, [fields.nameAr ?? current.nameAr,
         fields.shortAr ?? current.shortAr,
@@ -2168,6 +2506,7 @@ export class MiniBazaarStore {
         fields.iconColor ?? current.iconColor,
         fields.developer ?? current.developer,
         (fields.featured ?? current.featured) ? 1 : 0,
+        (fields.editorChoice ?? current.editorChoice) ? 1 : 0,
         new Date().toISOString(),
         new Date().toISOString(),
         slug,]);
@@ -2615,6 +2954,7 @@ export class MiniBazaarStore {
       // A generic placeholder page is never "verified": claiming one
       // app must not verify every stranger sharing the placeholder.
       verified: !isGeneric && apps.some((app) => app.developerVerified),
+      followerCount: await this.developerFollowerCount(slug),
       apps: sorted.map((app) => ({
         slug: app.slug,
         nameFa: app.nameFa,
@@ -2626,9 +2966,59 @@ export class MiniBazaarStore {
         rating: app.rating,
         monthlyUsers: app.monthlyUsers,
         createdAt: app.createdAt,
+        editorChoice: app.editorChoice,
+        network: app.network,
+        views7d: app.views7d,
+        clicks7d: app.clicks7d,
+        views30d: app.views30d,
+        clicks30d: app.clicks30d,
+        viewCount: app.viewCount,
+        clickCount: app.clickCount,
       })),
       joinedAt: sorted[0].createdAt,
     };
+  }
+
+  /** Real follower count for a developer slug. */
+  async developerFollowerCount(developerSlug: string): Promise<number> {
+    const row = await this.db.get(
+      'SELECT COUNT(*) AS count FROM user_developer_follows WHERE developer_slug = ?',
+      [developerSlug],
+    ) as SqlRow;
+    return number(row.count);
+  }
+
+  /**
+   * Follows a developer (idempotent). Returns the real follower
+   * count after the change, or null when no catalog app carries
+   * this developer slug.
+   */
+  async followDeveloper(userId: number, developerSlug: string): Promise<number | null> {
+    if (!(await this.getDeveloper(developerSlug))) return null;
+    await this.db.run(
+      'INSERT OR IGNORE INTO user_developer_follows (user_id, developer_slug, created_at) VALUES (?, ?, ?)',
+      [userId, developerSlug, new Date().toISOString()],
+    );
+    return this.developerFollowerCount(developerSlug);
+  }
+
+  /** Unfollows a developer (idempotent). Null for unknown slugs. */
+  async unfollowDeveloper(userId: number, developerSlug: string): Promise<number | null> {
+    if (!(await this.getDeveloper(developerSlug))) return null;
+    await this.db.run(
+      'DELETE FROM user_developer_follows WHERE user_id = ? AND developer_slug = ?',
+      [userId, developerSlug],
+    );
+    return this.developerFollowerCount(developerSlug);
+  }
+
+  /** Developer slugs one account follows, newest follow first. */
+  async listDeveloperFollows(userId: number): Promise<string[]> {
+    const rows = await this.db.query(
+      'SELECT developer_slug FROM user_developer_follows WHERE user_id = ? ORDER BY created_at DESC, developer_slug ASC',
+      [userId],
+    ) as SqlRow[];
+    return rows.map((row) => text(row.developer_slug));
   }
 
   async stats(): Promise<MarketplaceStats> {

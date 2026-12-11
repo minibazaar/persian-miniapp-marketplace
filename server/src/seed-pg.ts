@@ -32,6 +32,8 @@ export interface SnapshotApp {
   verifiedUntil: string | null;
   isMiniApp: boolean;
   featured: boolean;
+  /** Editor's Choice pick (absent in older snapshots). */
+  editorChoice?: boolean;
   featuredUntil: string | null;
   heroUntil: string | null;
   categoryTopUntil: string | null;
@@ -90,7 +92,7 @@ const APP_COLUMNS = [
   'slug', 'name_fa', 'name_en', 'username', 'link', 'category', 'short_fa',
   'description_fa', 'description_en', 'features_fa', 'icon_emoji', 'icon_color',
   'monthly_users', 'rating', 'upvotes', 'verified', 'verified_until', 'bot_verified',
-  'is_miniapp', 'featured', 'featured_until', 'hero_until', 'category_top_until',
+  'is_miniapp', 'featured', 'editor_choice', 'featured_until', 'hero_until', 'category_top_until',
   'supports_persian', 'origin', 'languages', 'developer', 'screenshots',
   'created_at', 'updated_at', 'release_date', 'last_updated_at',
   'developer_name', 'official_website', 'intro_video_url', 'app_short_name',
@@ -118,6 +120,7 @@ function appValues(app: SnapshotApp): Array<string | number | null> {
     botVerifiedOf(app),
     app.isMiniApp ? 1 : 0,
     app.featured ? 1 : 0,
+    app.editorChoice ? 1 : 0,
     app.featuredUntil,
     app.heroUntil,
     app.categoryTopUntil,

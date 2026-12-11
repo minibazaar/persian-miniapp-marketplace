@@ -58,11 +58,13 @@ import {
   type AuthUser,
   type ProviderIdentity,
 } from './auth.js';
-import { normalizeUsername, type MiniBazaarStore } from './store.js';
+import { APP_REPORT_REASON_CATEGORIES, normalizeUsername, type MiniBazaarStore } from './store.js';
 import { touchesProfileFields, validateProfileEdit } from './app-profile.js';
 import { parseTelegramUsername, SCAM_REPORT_CATEGORIES } from './scam-risk.js';
 import type {
   AppOrigin,
+  AppReportReasonCategory,
+  AppReportStatus,
   PackageId,
   PaymentRow,
   PendingEdit,
@@ -313,6 +315,7 @@ export function createApp(
   const scamCheckReadRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 300 });
   const helpfulRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 60 });
   const scamReportRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 5 });
+  const appReportRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 5 });
   const reviewRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 5 });
 
   app.use((req, res, next) => {
@@ -1001,6 +1004,27 @@ export function createApp(
     }),
   );
 
+  // The reporter's own app reports + reporter-points balance
+  // (points are awarded when an admin confirms a report).
+  app.get(
+    '/api/account/reports',
+    asyncHandler(async (req, res) => {
+      const user = await requireSessionUser(req, res);
+      if (!user) return;
+      res.json(await store.accountReports(user.id));
+    }),
+  );
+
+  // Developer slugs this account follows.
+  app.get(
+    '/api/account/follows',
+    asyncHandler(async (req, res) => {
+      const user = await requireSessionUser(req, res);
+      if (!user) return;
+      res.json({ follows: await store.listDeveloperFollows(user.id) });
+    }),
+  );
+
   app.get(
     '/api/apps',
     asyncHandler(async (req, res) => {
@@ -1165,6 +1189,58 @@ export function createApp(
     }),
   );
 
+  // Report a listed app. Auth is optional: a valid session links
+  // the report to the account (dedupe + reporter points on
+  // confirmation); anonymous reports are allowed under the rate
+  // limit. The details text is pattern-scanned exactly like public
+  // scam reports so the form can't spread drainer phrasing.
+  app.post(
+    '/api/apps/:slug/report',
+    appReportRateLimit,
+    asyncHandler(async (req, res) => {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const reasonCategory = cleanText(body.reasonCategory, 40);
+      if (!(APP_REPORT_REASON_CATEGORIES as readonly string[]).includes(reasonCategory)) {
+        res.status(400).json({ error: 'invalid_reason_category', messageFa: 'دسته گزارش را انتخاب کنید.' });
+        return;
+      }
+      const slug = routeParam(req.params.slug);
+      if ((await store.appIdBySlug(slug)) === null) {
+        res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
+        return;
+      }
+      const details = cleanText(body.details, 1000);
+      const scan = scanSubmissionText(details);
+      if (scan.hard.length > 0) {
+        res.status(422).json({
+          error: 'report_blocked_security',
+          reasons: scan.hard,
+          messageFa: 'متن گزارش حاوی عبارت‌های خطرناک است؛ لطفاً بدون بازنشر متن کلاهبرداری، رفتار را توصیف کنید.',
+        });
+        return;
+      }
+      const user = await sessionUser(req);
+      const result = await store.createAppReport({
+        appSlug: slug,
+        userId: user?.id ?? null,
+        reasonCategory: reasonCategory as AppReportReasonCategory,
+        details,
+      });
+      if (!result) {
+        res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
+        return;
+      }
+      res.status(result.deduped ? 200 : 201).json({
+        ok: true,
+        report: result.report,
+        ...(result.deduped ? { deduped: true } : {}),
+        messageFa: result.deduped
+          ? 'گزارش قبلی شما برای این اپ هنوز در حال بررسی است.'
+          : 'گزارش شما ثبت شد و پس از بررسی مدیریت نتیجه آن مشخص می‌شود.',
+      });
+    }),
+  );
+
   app.get('/api/categories', asyncHandler(async (req, res) => {
     res.json({
       categories: await store.listCategories(
@@ -1292,6 +1368,36 @@ export function createApp(
         return;
       }
       res.json(developer);
+    }),
+  );
+
+  // Follow/unfollow a developer (signed-in accounts only). Both
+  // are idempotent and return the real follower count.
+  app.post(
+    '/api/developers/:slug/follow',
+    asyncHandler(async (req, res) => {
+      const user = await requireSessionUser(req, res);
+      if (!user) return;
+      const followerCount = await store.followDeveloper(user.id, routeParam(req.params.slug));
+      if (followerCount === null) {
+        res.status(404).json({ error: 'developer_not_found', messageFa: 'این توسعه‌دهنده پیدا نشد.' });
+        return;
+      }
+      res.json({ ok: true, following: true, followerCount });
+    }),
+  );
+
+  app.delete(
+    '/api/developers/:slug/follow',
+    asyncHandler(async (req, res) => {
+      const user = await requireSessionUser(req, res);
+      if (!user) return;
+      const followerCount = await store.unfollowDeveloper(user.id, routeParam(req.params.slug));
+      if (followerCount === null) {
+        res.status(404).json({ error: 'developer_not_found', messageFa: 'این توسعه‌دهنده پیدا نشد.' });
+        return;
+      }
+      res.json({ ok: true, following: false, followerCount });
     }),
   );
 
@@ -3180,6 +3286,75 @@ export function createApp(
     }),
   );
 
+  // App reports (against listed apps). Confirming publishes the
+  // report to the scam_reports registry and awards the reporter
+  // points; dismissing clears the app's 'reported' flag.
+  app.get(
+    '/api/admin/app-reports',
+    adminGuard,
+    asyncHandler(async (req, res) => {
+      const rawStatus = typeof req.query.status === 'string' ? req.query.status : 'pending';
+      const status: AppReportStatus | 'all' =
+        rawStatus === 'confirmed' || rawStatus === 'dismissed' || rawStatus === 'all'
+          ? rawStatus
+          : 'pending';
+      res.json({ reports: await store.listAppReports(status) });
+    }),
+  );
+
+  app.post(
+    '/api/admin/app-reports/:id/confirm',
+    adminGuard,
+    asyncHandler(async (req, res) => {
+      const id = parsePaymentId(req.params.id);
+      const existing = id ? await store.getAppReport(id) : null;
+      if (!existing) {
+        res.status(404).json({ error: 'app_report_not_found', messageFa: 'این گزارش پیدا نشد.' });
+        return;
+      }
+      if (existing.status !== 'pending') {
+        res.status(409).json({ error: 'app_report_not_pending', messageFa: 'این گزارش قبلاً بررسی شده است.' });
+        return;
+      }
+      const scan = scanSubmissionText(existing.details);
+      if (scan.hard.length > 0) {
+        res.status(422).json({
+          error: 'approve_blocked_security',
+          reasons: scan.hard,
+          messageFa: 'این گزارش به دلیل نشانه‌های امنیتی قابل تأیید نیست.',
+        });
+        return;
+      }
+      res.json({
+        ok: true,
+        report: await store.confirmAppReport(existing.id),
+        messageFa: 'گزارش تأیید و به فهرست هشدارها اضافه شد.',
+      });
+    }),
+  );
+
+  app.post(
+    '/api/admin/app-reports/:id/dismiss',
+    adminGuard,
+    asyncHandler(async (req, res) => {
+      const id = parsePaymentId(req.params.id);
+      const existing = id ? await store.getAppReport(id) : null;
+      if (!existing) {
+        res.status(404).json({ error: 'app_report_not_found', messageFa: 'این گزارش پیدا نشد.' });
+        return;
+      }
+      if (existing.status === 'dismissed') {
+        res.status(409).json({ error: 'app_report_already_dismissed', messageFa: 'این گزارش قبلاً رد شده است.' });
+        return;
+      }
+      res.json({
+        ok: true,
+        report: await store.dismissAppReport(existing.id),
+        messageFa: 'گزارش رد شد.',
+      });
+    }),
+  );
+
   app.get(
     '/api/admin/apps/pending-edits',
     adminGuard,
@@ -3307,6 +3482,7 @@ export function createApp(
         iconColor: textField(body.iconColor, 16),
         developer: textField(body.developer, 120),
         featured: typeof body.featured === 'boolean' ? body.featured : undefined,
+        editorChoice: typeof body.editorChoice === 'boolean' ? body.editorChoice : undefined,
       };
 
       // An editorial un-feature must not cancel a paid featured window.

@@ -1,6 +1,13 @@
 export type SortMode = 'top' | 'new' | 'users';
 export type AppOrigin = 'iran' | 'global';
 
+/**
+ * Blockchain network the listing text advertises (see network.ts).
+ * A display label derived from the app's own text; it never affects
+ * ranking or the security green check.
+ */
+export type AppNetwork = 'ton' | 'crypto' | 'none';
+
 /** One step of the green-check security pipeline. `key` is localized
  * by the client (`security.step.<key>`). */
 export type SecurityStepKey =
@@ -124,6 +131,25 @@ export interface AppRow {
   verifiedUntil: string | null;
   isMiniApp: boolean;
   featured: boolean;
+  /**
+   * Editor's Choice: an unpaid editorial pick set by the admin.
+   * Never bought and never affects the security green check.
+   */
+  editorChoice: boolean;
+  /** Network advertised by the listing text (see network.ts). */
+  network: AppNetwork;
+  /** Recorded app-page views in the last 7 days (real events only). */
+  views7d: number;
+  /** Recorded "Open in Telegram" clicks in the last 7 days. */
+  clicks7d: number;
+  /** Recorded app-page views in the last 30 days. */
+  views30d: number;
+  /** Recorded "Open in Telegram" clicks in the last 30 days. */
+  clicks30d: number;
+  /** All-time recorded app-page views (deduped per visitor, 30 min). */
+  viewCount: number;
+  /** All-time recorded "Open in Telegram" clicks (deduped per visitor, 30 min). */
+  clickCount: number;
   featuredUntil: string | null;
   /** Premium home-page slot expiry (hero package). Null = never bought. */
   heroUntil: string | null;
@@ -199,6 +225,16 @@ export interface DeveloperAppSummary {
   rating: number;
   monthlyUsers: number;
   createdAt: string;
+  /** Editor's Choice editorial pick (see AppRow.editorChoice). */
+  editorChoice: boolean;
+  /** Network advertised by the listing text (see network.ts). */
+  network: AppNetwork;
+  views7d: number;
+  clicks7d: number;
+  views30d: number;
+  clicks30d: number;
+  viewCount: number;
+  clickCount: number;
 }
 
 /** GET /api/developers/:slug payload. */
@@ -207,6 +243,8 @@ export interface DeveloperProfile {
   name: string;
   /** True when at least one app is claimed via Telegram /my-apps. */
   verified: boolean;
+  /** Real count of accounts following this developer. */
+  followerCount: number;
   apps: DeveloperAppSummary[];
   /** Earliest listing date among the developer's apps (ISO), if any. */
   joinedAt: string | null;
@@ -214,10 +252,56 @@ export interface DeveloperProfile {
 
 export interface AppDetail extends AppRow {
   similar: AppRow[];
-  /** All-time recorded app-page views (deduped per visitor, 30 min). */
-  viewCount: number;
-  /** All-time recorded "Open in Telegram" clicks (deduped per visitor, 30 min). */
-  clickCount: number;
+  // viewCount/clickCount (all-time totals) are inherited from AppRow.
+}
+
+// ---------------------------------------------------------------------------
+// App reports (POST /api/apps/:slug/report) + reporter points
+// ---------------------------------------------------------------------------
+
+export type AppReportReasonCategory =
+  | 'scam'
+  | 'impersonation'
+  | 'malware'
+  | 'spam'
+  | 'misleading'
+  | 'other';
+
+export type AppReportStatus = 'pending' | 'confirmed' | 'dismissed';
+
+/**
+ * A user report against a listed app. `username` is a snapshot of
+ * the app's username at report time (the green-check registry keys
+ * on usernames). Confirming a report publishes it to scam_reports
+ * and awards the reporter 10 points; a confirmed report keeps the
+ * app flagged as 'reported' until an admin dismisses it.
+ */
+export interface AppReportRow {
+  id: number;
+  appSlug: string;
+  username: string;
+  /** Reporting account id; null for anonymous reports. */
+  userId: number | null;
+  reasonCategory: AppReportReasonCategory;
+  details: string;
+  status: AppReportStatus;
+  createdAt: string;
+  reviewedAt: string | null;
+  /** Display names of the reported app (joined at read time). */
+  appNameFa: string;
+  appNameEn: string;
+}
+
+/** One report inside GET /api/account/reports. */
+export interface AccountReport {
+  id: number;
+  appSlug: string;
+  appNameFa: string;
+  appNameEn: string;
+  reasonCategory: AppReportReasonCategory;
+  status: AppReportStatus;
+  createdAt: string;
+  reviewedAt: string | null;
 }
 
 /**
