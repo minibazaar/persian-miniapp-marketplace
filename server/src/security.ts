@@ -409,6 +409,14 @@ const INIT_DATA_FUTURE_SKEW_SECONDS = 5 * 60;
  * must equal HMAC_SHA256(secret, data-check-string), where the check
  * string is the remaining fields sorted as `key=value` lines. auth_date
  * must be fresh (≤ 24h, small future skew allowed).
+ *
+ * Bot API 8.0 added a `signature` field (Ed25519, for third-party
+ * validation). Telegram's HMAC section says the check string covers
+ * "all received fields", while its third-party section excludes both
+ * `hash` and `signature` — and clients in the wild differ on which
+ * string the `hash` was computed over. Both variants require the bot
+ * token to produce, so accepting either is safe; `signature` itself is
+ * never trusted here.
  */
 export function validateInitData(
   initData: string,
@@ -426,22 +434,31 @@ export function validateInitData(
   const hash = params.get('hash');
   if (!hash) return { valid: false, reason: 'missing_hash' };
 
-  const pairs: string[] = [];
-  params.forEach((value, key) => {
-    if (key !== 'hash') pairs.push(`${key}=${value}`);
-  });
-  pairs.sort();
-  const dataCheckString = pairs.join('\n');
+  const buildCheckString = (excludeSignature: boolean): string => {
+    const pairs: string[] = [];
+    params.forEach((value, key) => {
+      if (key === 'hash') return;
+      if (excludeSignature && key === 'signature') return;
+      pairs.push(`${key}=${value}`);
+    });
+    pairs.sort();
+    return pairs.join('\n');
+  };
 
   const secret = createHmac('sha256', 'WebAppData').update(botToken).digest();
-  const expected = createHmac('sha256', secret).update(dataCheckString).digest('hex');
-
   const providedBuffer = Buffer.from(hash.toLowerCase());
-  const expectedBuffer = Buffer.from(expected);
-  if (
-    providedBuffer.length !== expectedBuffer.length ||
-    !timingSafeEqual(providedBuffer, expectedBuffer)
-  ) {
+  const hashMatches = (dataCheckString: string): boolean => {
+    const expected = createHmac('sha256', secret).update(dataCheckString).digest('hex');
+    const expectedBuffer = Buffer.from(expected);
+    return (
+      providedBuffer.length === expectedBuffer.length &&
+      timingSafeEqual(providedBuffer, expectedBuffer)
+    );
+  };
+  const matched =
+    hashMatches(buildCheckString(false)) ||
+    (params.has('signature') && hashMatches(buildCheckString(true)));
+  if (!matched) {
     return { valid: false, reason: 'hash_mismatch' };
   }
 

@@ -205,6 +205,9 @@ export function telegramProfileFromWidget(
   }
   const authDate = Number(fields.auth_date);
   if (!Number.isFinite(authDate) || nowSeconds - authDate > 24 * 60 * 60) return null;
+  // Telegram stamps auth_date server-side; a stamp far in the future
+  // cannot be a genuine fresh login (mirrors the initData skew rule).
+  if (authDate - nowSeconds > 5 * 60) return null;
   return profileFromUserJson(fields);
 }
 

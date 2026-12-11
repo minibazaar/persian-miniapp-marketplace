@@ -1783,6 +1783,9 @@ button.pricing-card { cursor: pointer; }
 .signin-terms { margin-top: 18px; color: var(--muted); font-size: 0.85rem; text-align: center; }
 .signin-terms a { color: var(--teal-dark); font-weight: 800; }
 .provider-buttons { display: grid; gap: 12px; }
+.telegram-primary { display: grid; gap: 10px; padding: 14px; border: 1px solid rgba(42, 171, 238, 0.45); border-radius: var(--radius-md); background: rgba(42, 171, 238, 0.08); }
+.telegram-primary-title { margin: 0; color: #14719f; font-weight: 900; text-align: center; }
+.button-telegram { color: #fff; background: linear-gradient(135deg, #2aabee, #229ed9); box-shadow: 0 12px 28px rgba(34, 158, 217, 0.28); }
 .telegram-widget-slot, .google-button-slot { display: grid; place-items: center; min-height: 44px; }
 .provider-note { margin: 0; color: var(--muted); font-size: 0.88rem; text-align: center; }
 .button-apple { color: #fff; background: #111; }

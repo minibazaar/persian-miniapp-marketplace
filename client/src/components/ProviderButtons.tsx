@@ -60,7 +60,7 @@ function loadScript(src: string): Promise<void> {
  */
 export function ProviderButtons({ onDone }: { onDone: () => void }) {
   const { t, locale } = useI18n();
-  const { config, applySession } = useAuth();
+  const { config, loading, applySession } = useAuth();
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -100,6 +100,7 @@ export function ProviderButtons({ onDone }: { onDone: () => void }) {
     script.setAttribute('data-telegram-login', config.telegramBotUsername);
     script.setAttribute('data-size', 'large');
     script.setAttribute('data-radius', '12');
+    script.setAttribute('data-lang', locale);
     script.setAttribute('data-onauth', 'onTelegramAuth(user)');
     script.setAttribute('data-request-access', 'write');
     telegramRef.current.replaceChildren(script);
@@ -107,7 +108,7 @@ export function ProviderButtons({ onDone }: { onDone: () => void }) {
       window.onTelegramAuth = undefined;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [config, inTelegram]);
+  }, [config, inTelegram, locale]);
 
   // Google Identity Services button (lazy: the script loads only here).
   useEffect(() => {
@@ -128,7 +129,9 @@ export function ProviderButtons({ onDone }: { onDone: () => void }) {
           theme: 'outline',
           size: 'large',
           shape: 'pill',
-          width: 320,
+          // Never wider than the slot (a fixed 320px clips inside the
+          // sign-in card on narrow phones).
+          width: Math.min(320, googleRef.current.clientWidth || 320),
           locale: locale === 'fa' ? 'fa' : locale,
         });
       })
@@ -191,23 +194,42 @@ export function ProviderButtons({ onDone }: { onDone: () => void }) {
     }
   };
 
+  const telegramUnavailable = !inTelegram && !loading && !config?.telegramLoginEnabled;
+
   return (
     <div className="provider-buttons">
-      {inTelegram ? (
-        <button
-          type="button"
-          className="button button-primary button-block"
-          disabled={busy}
-          onClick={() => {
-            const initData = getTelegramInitData();
-            if (initData) void finish(() => loginWithTelegramInitData(initData));
-          }}
-        >
-          {t('account.withTelegram')}
-        </button>
-      ) : (
-        <div className="telegram-widget-slot" ref={telegramRef} aria-label={t('account.withTelegram')} />
-      )}
+      {/* Errors surface at the top, next to the provider buttons that
+          produced them — not below the email form. */}
+      {notice ? <p className="form-notice" role="status">{notice}</p> : null}
+      {error ? <p className="form-error" role="alert">{error}</p> : null}
+
+      {/* Telegram is the primary sign-in path: first, framed, and
+          labelled as the fastest option. */}
+      <div className="telegram-primary">
+        <p className="telegram-primary-title">{t('account.telegramFastest')}</p>
+        {inTelegram ? (
+          <button
+            type="button"
+            className="button button-telegram button-block"
+            disabled={busy}
+            onClick={() => {
+              const initData = getTelegramInitData();
+              if (initData) void finish(() => loginWithTelegramInitData(initData));
+            }}
+          >
+            {t('account.withTelegram')}
+          </button>
+        ) : telegramUnavailable ? (
+          <p className="provider-note">{t('account.telegramUnavailable')}</p>
+        ) : (
+          <div
+            className="telegram-widget-slot"
+            ref={telegramRef}
+            aria-label={t('account.withTelegram')}
+            aria-busy={!config}
+          />
+        )}
+      </div>
 
       {config?.googleClientId ? (
         <div className="google-button-slot" ref={googleRef} />
@@ -261,7 +283,7 @@ export function ProviderButtons({ onDone }: { onDone: () => void }) {
             dir="ltr"
           />
         </label>
-        <button type="submit" className="button button-primary button-block" disabled={busy}>
+        <button type="submit" className="button button-secondary button-block" disabled={busy}>
           {emailMode === 'register' ? t('account.register') : t('account.signIn')}
         </button>
         <div className="email-auth-links">
@@ -279,9 +301,6 @@ export function ProviderButtons({ onDone }: { onDone: () => void }) {
           ) : null}
         </div>
       </form>
-
-      {notice ? <p className="form-notice" role="status">{notice}</p> : null}
-      {error ? <p className="form-error" role="alert">{error}</p> : null}
     </div>
   );
 }

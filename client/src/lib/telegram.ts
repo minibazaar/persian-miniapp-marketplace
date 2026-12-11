@@ -33,7 +33,18 @@ function webApp(): TelegramWebApp | undefined {
 /** Signed initData string, or null outside Telegram. */
 export function getTelegramInitData(): string | null {
   const initData = webApp()?.initData;
-  return initData ? initData : null;
+  if (initData) return initData;
+  // Fallback before telegram-web-app.js loads (main.tsx gives it up to
+  // 1200ms, then renders anyway): the Mini App launch hash carries the
+  // same signed initData as tgWebAppData. This is the raw signed
+  // string — the server verifies its HMAC before trusting it — so it
+  // is safe for identity, unlike initDataUnsafe.
+  try {
+    const hash = window.location.hash.replace(/^#/, '');
+    return new URLSearchParams(hash).get('tgWebAppData') || null;
+  } catch {
+    return null;
+  }
 }
 
 /** True when the page is running as a Telegram Mini App. */
