@@ -1,6 +1,10 @@
 {
   "faqs": [
     {
+      "a": "بازار مینی اپ تلگرام جایی است که مینی‌اپ‌ها و ربات‌های تلگرام یکجا فهرست، مقایسه و بررسی می‌شوند تا پیش از باز کردن یا پرداخت، انتخاب امن‌تری داشته باشید. مینی‌بازار همین بازار مینی‌اپ‌های تلگرام است: هر اپ صفحه اختصاصی با توضیح فارسی، اسکرین‌شات، نظر واقعی کاربران و نتیجه بررسی امنیتی دارد و با یک کلیک در تلگرام باز می‌شود.",
+      "q": "بازار مینی اپ تلگرام چیست و مینی‌بازار چه کاری می‌کند؟"
+    },
+    {
       "a": "مینی‌اپ تلگرام یک برنامه کوچک است که داخل خود تلگرام اجرا می‌شود؛ بدون نصب جداگانه، از طریق یک ربات باز می‌شود و می‌تواند بازی، ابزار، فروشگاه یا دستیار باشد. در مینی‌بازار می‌توانید مینی‌اپ‌های فارسی تلگرام را بر اساس دسته‌بندی پیدا کنید و با یک کلیک در تلگرام بازشان کنید.",
       "q": "مینی‌اپ تلگرام چیست و چطور کار می‌کند؟"
     },
@@ -31,6 +35,10 @@
   ],
   "faqsAr": [
     {
+      "q": "ما هو سوق تطبيقات تيليجرام المصغرة وماذا يفعل ميني بازار؟",
+      "a": "سوق تطبيقات تيليجرام المصغرة مكان تُدرج فيه تطبيقات تيليغرام المصغّرة والبوتات وتُقارن وتُفحص في مكان واحد، لتختار بأمان قبل الفتح أو الدفع. ميني بازار هو هذا السوق — ويُسمّى أيضًا سوق تطبيقات تلغرام المصغرة أو متجر تطبيقات تيليجرام المصغرة — إذ يحصل كل تطبيق على صفحة مخصّصة بوصف بالعربية ولقطات شاشة وآراء حقيقية من المستخدمين ونتيجة فحص أمني، ويفتح في تيليغرام بنقرة واحدة."
+    },
+    {
       "q": "ما هو تطبيق تيليغرام المصغّر وكيف يعمل؟",
       "a": "تطبيق تيليغرام المصغّر تطبيق صغير يعمل داخل تيليغرام نفسه؛ يفتح عبر بوت دون تثبيت منفصل، ويمكن أن يكون لعبة أو أداة أو متجرًا أو مساعدًا. في ميني بازار تجد تطبيقات تيليغرام المصغّرة بالعربية مصنّفة وتفتحها في تيليغرام بنقرة واحدة."
     },
@@ -60,6 +68,10 @@
     }
   ],
   "faqsEn": [
+    {
+      "q": "What is a Telegram mini app marketplace?",
+      "a": "A Telegram mini app marketplace is a single place where Telegram Mini Apps and bots are listed, compared and safety-checked, so you can choose with confidence before opening or paying. MiniBazaar is that Telegram marketplace: every app has its own page with a description, screenshots, real user reviews and a step-by-step security result, and opens in Telegram with one tap. If you are comparing telegram mini apps marketplace options, the security green check and the free scam-check tool are what set MiniBazaar apart."
+    },
     {
       "q": "What is a Telegram Mini App and how does it work?",
       "a": "A Telegram Mini App is a small app that runs inside Telegram itself; it opens through a bot with no separate installation, and it can be a game, a tool, a shop or an assistant. On MiniBazaar you can find Persian Telegram Mini Apps by category and open them in Telegram with one tap."

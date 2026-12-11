@@ -507,6 +507,13 @@ export function HomeSections({ apps, categories, scamStats, recentApps, wishlist
                 </div>
               </div>
               <p>{t('home.seoP1')}</p>
+              <p>
+                <Link to={lp('/browse')}>{t('home.seoExploreLink')}</Link>
+                {' · '}
+                <Link to={lp('/trending')}>{t('home.seoTrendingLink')}</Link>
+                {' · '}
+                <Link to={lp('/developers')}>{t('home.seoDevelopersLink')}</Link>
+              </p>
               <p>{t('home.seoP2')}</p>
               <p>{t('home.seoP4')}</p>
               <ul className="seo-category-links">

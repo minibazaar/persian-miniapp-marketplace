@@ -284,7 +284,9 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     // No persistence here: only explicit switches (setLocale / ?lang=)
     // write storage, so auto-detection stays free to re-detect and a
     // shared prefixed link never overwrites the visitor's own choice.
-  }, [locale]);
+    // dictVersion: re-run once the locale dictionary arrives, or the
+    // title/meta stay in the fa fallback on /ar/ and /en/.
+  }, [locale, dictVersion]);
 
   const setLocale = useCallback(
     (next: Locale) => {
