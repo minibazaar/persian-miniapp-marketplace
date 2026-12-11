@@ -212,6 +212,9 @@ export interface StripeCheckoutInput {
   paymentId: number;
   appSlug: string | null;
   submissionId: number | null;
+  /** Site-relative redirect paths; default to the /promote flow. */
+  successPath?: string;
+  cancelPath?: string;
 }
 
 /**
@@ -239,8 +242,8 @@ export async function createStripeCheckoutSession(
         },
       },
     ],
-    success_url: `${config.siteUrl}/promote?stripe=success`,
-    cancel_url: `${config.siteUrl}/promote?stripe=cancel`,
+    success_url: `${config.siteUrl}${input.successPath ?? '/promote?stripe=success'}`,
+    cancel_url: `${config.siteUrl}${input.cancelPath ?? '/promote?stripe=cancel'}`,
     client_reference_id: input.memo,
     metadata: {
       paymentId: String(input.paymentId),

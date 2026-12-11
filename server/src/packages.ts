@@ -79,8 +79,43 @@ export const FAST_TRACK_PACKAGE: PromotionPackage = {
   featuresFa: ['اولویت در صف بررسی', 'بدون تأیید خودکار؛ بررسی امنیتی همچنان انجام می‌شود'],
 };
 
+/**
+ * Security audit (the €49 audit sold on /audit), as a package so the
+ * existing Stars/TON/Stripe settlement machinery can price and settle
+ * it. It is deliberately NOT part of PROMOTION_PACKAGES and NOT
+ * accepted by isPackageId: promotion endpoints must never sell it.
+ * Audit orders go through POST /api/audit/orders instead.
+ *
+ * Pricing basis (11 Dec 2026, flagged for owner review): the EUR
+ * price is the established €49. Stars/TON equivalents follow the
+ * house ratios already used by the promotion packages above
+ * (hero €19 = 1000 Stars = 6 TON; verified €9 = 500 Stars = 3 TON;
+ * featured €5 = 250 Stars = 1.5 TON), i.e. €1 ≈ 52.6 Stars and
+ * €1 ≈ 0.316 TON (≈ €3.17 per TON). €49 × 52.6 ≈ 2,579 Stars →
+ * rounded to 2,500 Stars; €49 × 0.316 ≈ 15.5 TON → rounded to
+ * 15 TON. Revisit if the TON market price moves far from €3.17.
+ */
+export const AUDIT_PACKAGE: PromotionPackage = {
+  id: 'audit',
+  nameFa: 'ممیزی امنیتی',
+  descriptionFa: 'ممیزی امنیتی کامل ربات یا مینی‌اپ تلگرام با گزارش مکتوب.',
+  starsAmount: 2500,
+  tonAmount: 15,
+  eurAmount: 4900,
+  monthlyEurAmount: 0,
+  durationDays: null,
+  featuresFa: ['بررسی امنیتی لینک، هویت و رفتار ربات', 'گزارش مکتوب با سطح ریسک و اقدام‌های اصلاحی'],
+};
+
+/** Conversion basis for the audit Stars/TON prices, for API display. */
+export const AUDIT_PRICE_BASIS =
+  '€49 base. Stars/TON equivalents use the house ratios of the promotion packages ' +
+  '(€19 = 1000 Stars = 6 TON): €1 ≈ 52.6 Stars, €1 ≈ 0.316 TON (≈€3.17/TON), ' +
+  'rounded to 2500 Stars / 15 TON. Set 11 Dec 2026; pending owner review.';
+
 export function packageById(id: string): PromotionPackage | undefined {
   if (id === FAST_TRACK_PACKAGE.id) return FAST_TRACK_PACKAGE;
+  if (id === AUDIT_PACKAGE.id) return AUDIT_PACKAGE;
   return PROMOTION_PACKAGES.find((item) => item.id === id);
 }
 

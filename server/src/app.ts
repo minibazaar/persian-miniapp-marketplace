@@ -3,6 +3,8 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { CATEGORIES } from './categories.js';
 import { stripeEnabled, type Config } from './config.js';
 import {
+  AUDIT_PACKAGE,
+  AUDIT_PRICE_BASIS,
   FAST_TRACK_PACKAGE,
   isPackageId,
   isSlotPackage,
@@ -36,7 +38,13 @@ import {
   validateScreenshots,
   verifyBotExists,
 } from './security.js';
-import { DdXyzProvider, HeuristicProvider, type RiskProvider } from './check-v2.js';
+import { DdXyzProvider, HeuristicProvider, parseCheckInput, type RiskProvider } from './check-v2.js';
+import {
+  BotRateLimiter,
+  handleBotMessage,
+  sendTelegramMessage,
+  type TelegramBotUpdate,
+} from './bot-check.js';
 import { captureError } from './sentry.js';
 import {
   AuthStore,
@@ -251,7 +259,20 @@ function unixToIso(value: unknown): string | null {
   return typeof value === 'number' && value > 0 ? new Date(value * 1000).toISOString() : null;
 }
 
-export function createApp(config: Config, store: MiniBazaarStore): express.Express {
+/** Optional seams for tests (e.g. capturing bot replies without Telegram). */
+export interface AppDeps {
+  telegramSendMessage?: (
+    chatId: number,
+    text: string,
+    replyToMessageId?: number,
+  ) => Promise<void>;
+}
+
+export function createApp(
+  config: Config,
+  store: MiniBazaarStore,
+  deps: AppDeps = {},
+): express.Express {
   const app = express();
   app.disable('x-powered-by');
   // Behind Render/Netlify-style proxies the first X-Forwarded-For hop is
@@ -1720,6 +1741,314 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
     }),
   );
 
+  // -------------------------------------------------------------------
+  // Security-audit orders (€49 audit on /audit). The order row carries
+  // the audit target + buyer contact; the money side is a regular
+  // payments row (package 'audit') settled by the same Stars webhook,
+  // TON verification, and Stripe webhook as promotions. EUR via
+  // Stripe Checkout needs STRIPE_SECRET_KEY; until then the client's
+  // Stripe Payment Link remains the EUR path and this endpoint 503s.
+  // -------------------------------------------------------------------
+
+  function auditOrderView(
+    order: NonNullable<Awaited<ReturnType<MiniBazaarStore['getAuditOrder']>>>,
+    payment: PaymentRow,
+  ) {
+    return {
+      id: order.id,
+      currency: order.currency,
+      amount: order.amount,
+      target: order.target,
+      status: order.status,
+      createdAt: order.createdAt,
+      paidAt: order.paidAt,
+      paymentId: payment.id,
+      paymentStatus: payment.status,
+      memo: payment.memo,
+      demo: payment.demo,
+    };
+  }
+
+  app.get('/api/audit/pricing', (_req, res) => {
+    res.json({
+      ok: true,
+      eurAmount: AUDIT_PACKAGE.eurAmount,
+      starsAmount: AUDIT_PACKAGE.starsAmount,
+      tonAmount: AUDIT_PACKAGE.tonAmount,
+      basis: AUDIT_PRICE_BASIS,
+      paymentModes: {
+        starsDemo: !config.botToken,
+        tonDemo: !config.tonWalletAddress,
+        stripeEnabled: stripeEnabled(config),
+      },
+    });
+  });
+
+  app.post(
+    '/api/audit/orders',
+    paymentRateLimit,
+    asyncHandler(async (req, res) => {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const currency = cleanText(body.currency, 20).toLowerCase();
+      if (currency !== 'stars' && currency !== 'ton' && currency !== 'eur') {
+        res.status(400).json({
+          error: 'invalid_currency',
+          messageFa: 'واحد پرداخت را انتخاب کنید: استارز، TON یا یورو.',
+        });
+        return;
+      }
+      const targetRaw = cleanText(body.target, 300);
+      const parsedTarget = parseCheckInput(targetRaw);
+      if (parsedTarget.inputType !== 'telegram' && parsedTarget.inputType !== 'url') {
+        res.status(400).json({
+          error: 'invalid_target',
+          messageFa: 'نام کاربری یا لینک ربات/اپی را که باید ممیزی شود وارد کنید.',
+        });
+        return;
+      }
+      const target =
+        parsedTarget.inputType === 'telegram'
+          ? `@${parsedTarget.normalized}`
+          : parsedTarget.normalized;
+      const contact = cleanText(body.contact, 200);
+      const note = cleanText(body.note, 1000);
+
+      if (currency === 'eur' && !stripeEnabled(config)) {
+        res.status(503).json({
+          error: 'stripe_not_configured',
+          messageFa: 'پرداخت یورویی با کارت هنوز روی سرور فعال نشده است. با استارز یا TON پرداخت کنید.',
+        });
+        return;
+      }
+
+      const method = currency === 'eur' ? 'stripe' : currency;
+      const amount =
+        currency === 'stars'
+          ? AUDIT_PACKAGE.starsAmount
+          : currency === 'ton'
+            ? AUDIT_PACKAGE.tonAmount
+            : AUDIT_PACKAGE.eurAmount;
+      const wallet = tonWalletForConfig(config);
+      const demo = currency === 'stars' ? !config.botToken : currency === 'ton' ? wallet.demo : false;
+      const memo = makePaymentMemo('audit', AUDIT_PACKAGE.id, method);
+      let payment = await store.createPayment({
+        appSlug: null,
+        submissionId: null,
+        packageId: AUDIT_PACKAGE.id,
+        method,
+        amount,
+        currency: currency === 'stars' ? 'XTR' : currency === 'ton' ? 'TON' : 'EUR',
+        memo,
+        demo,
+        ...(currency === 'ton' ? { providerRef: wallet.address } : {}),
+      });
+      let order = await store.createAuditOrder({
+        paymentId: payment.id,
+        currency,
+        amount,
+        target,
+        contact,
+        note,
+      });
+
+      const failOrder = async () => {
+        payment = (await store.updatePayment(payment.id, { status: 'failed' })) ?? payment;
+        order = (await store.markAuditOrderFailed(payment.id)) ?? order;
+      };
+
+      if (currency === 'stars') {
+        const invoicePayload = buildStarsInvoicePayloadFor(target, AUDIT_PACKAGE, memo);
+        if (demo) {
+          payment =
+            (await store.updatePayment(payment.id, { providerRef: `DEMO-STARS-${payment.id}` })) ??
+            payment;
+          res.status(201).json({
+            ok: true,
+            demo: true,
+            order: auditOrderView(order, payment),
+            invoiceRef: payment.providerRef,
+            invoicePayload,
+            messageFa: 'سفارش ممیزی با فاکتور نمایشی استارز ساخته شد. در حالت دمو مبلغ واقعی پرداخت نمی‌شود.',
+          });
+          return;
+        }
+        try {
+          const invoiceLink = await createRealStarsInvoiceLink(config, invoicePayload);
+          payment = (await store.updatePayment(payment.id, { providerRef: invoiceLink })) ?? payment;
+          res.status(201).json({
+            ok: true,
+            demo: false,
+            order: auditOrderView(order, payment),
+            invoiceLink,
+            invoicePayload,
+            messageFa: 'سفارش ممیزی ساخته شد. پس از پرداخت استارز، ممیزی در صف انجام قرار می‌گیرد.',
+          });
+        } catch (error) {
+          await failOrder();
+          console.error('[minibazaar] Audit Stars invoice creation failed:', error instanceof Error ? error.message : error);
+          res.status(502).json({
+            error: 'stars_invoice_failed',
+            order: auditOrderView(order, payment),
+            messageFa: 'ساخت لینک پرداخت استارز انجام نشد. لطفاً کمی بعد دوباره تلاش کنید.',
+          });
+        }
+        return;
+      }
+
+      if (currency === 'ton') {
+        res.status(201).json({
+          ok: true,
+          demo: wallet.demo,
+          order: auditOrderView(order, payment),
+          walletAddress: wallet.address,
+          amountTon: AUDIT_PACKAGE.tonAmount,
+          amountNano: tonAmountNano(AUDIT_PACKAGE.tonAmount),
+          memo,
+          messageFa: wallet.demo
+            ? 'سفارش ممیزی با درخواست پرداخت نمایشی TON ساخته شد. آدرس نمایشی است و نباید پول واقعی به آن ارسال شود.'
+            : 'سفارش ممیزی ساخته شد. مبلغ دقیق TON را با همین یادداشت پرداخت کنید؛ پس از تأیید روی شبکه، ممیزی در صف انجام قرار می‌گیرد.',
+        });
+        return;
+      }
+
+      // EUR via Stripe Checkout.
+      try {
+        const session = await createStripeCheckoutSession(config, {
+          pkg: AUDIT_PACKAGE,
+          displayName: target,
+          memo,
+          paymentId: payment.id,
+          appSlug: null,
+          submissionId: null,
+          successPath: '/audit/thanks?stripe=success',
+          cancelPath: '/audit?stripe=cancel',
+        });
+        if (!session.url) throw new Error('Stripe Checkout session has no URL');
+        payment = (await store.updatePayment(payment.id, { providerRef: session.id })) ?? payment;
+        res.status(201).json({
+          ok: true,
+          demo: false,
+          order: auditOrderView(order, payment),
+          checkoutUrl: session.url,
+          messageFa: 'سفارش ممیزی ساخته شد. پرداخت را در صفحه امن Stripe کامل کنید.',
+        });
+      } catch (error) {
+        await failOrder();
+        console.error('[minibazaar] Audit Stripe checkout creation failed:', error instanceof Error ? error.message : error);
+        res.status(502).json({
+          error: 'stripe_checkout_failed',
+          order: auditOrderView(order, payment),
+          messageFa: 'ساخت صفحه پرداخت کارت انجام نشد. لطفاً کمی بعد دوباره تلاش کنید.',
+        });
+      }
+    }),
+  );
+
+  async function loadAuditOrderForBuyer(
+    req: Request,
+    res: Response,
+    memo: string,
+  ): Promise<{ order: NonNullable<Awaited<ReturnType<MiniBazaarStore['getAuditOrder']>>>; payment: PaymentRow } | null> {
+    const id = parsePaymentId(req.params.id);
+    const order = id ? await store.getAuditOrder(id) : null;
+    if (!order) {
+      res.status(404).json({ error: 'audit_order_not_found', messageFa: 'این سفارش ممیزی پیدا نشد.' });
+      return null;
+    }
+    const payment = await store.getPayment(order.paymentId);
+    if (!payment) {
+      res.status(404).json({ error: 'audit_order_not_found', messageFa: 'این سفارش ممیزی پیدا نشد.' });
+      return null;
+    }
+    // The memo is the buyer's proof of purchase (handed back at order
+    // creation); order status is never exposed without it.
+    if (!memo || payment.memo !== memo) {
+      res.status(403).json({ error: 'memo_mismatch', messageFa: 'اطلاعات پرداخت این سفارش مطابقت ندارد.' });
+      return null;
+    }
+    return { order, payment };
+  }
+
+  app.get(
+    '/api/audit/orders/:id',
+    asyncHandler(async (req, res) => {
+      const memo = typeof req.query.memo === 'string' ? req.query.memo.slice(0, 200) : '';
+      const loaded = await loadAuditOrderForBuyer(req, res, memo);
+      if (!loaded) return;
+      let { order, payment } = loaded;
+      // Passive TON settlement, mirroring GET /api/payments/:id.
+      try {
+        payment = await verifyPendingTonPayment(payment);
+        if (payment.status === 'paid') {
+          order = (await store.getAuditOrder(order.id)) ?? order;
+        }
+      } catch {
+        // Keep the stored state; the explicit verify endpoint reports errors.
+      }
+      res.json({ ok: true, order: auditOrderView(order, payment) });
+    }),
+  );
+
+  app.post(
+    '/api/audit/orders/:id/verify-ton',
+    asyncHandler(async (req, res) => {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const loaded = await loadAuditOrderForBuyer(req, res, cleanText(body.memo, 200));
+      if (!loaded) return;
+      const { order, payment } = loaded;
+      if (payment.method !== 'ton') {
+        res.status(400).json({ error: 'verify_not_supported', messageFa: 'بررسی روی شبکه فقط برای سفارش‌های TON است.' });
+        return;
+      }
+      if (payment.demo) {
+        res.status(403).json({ error: 'verify_unavailable_demo', messageFa: 'بررسی واقعی TON فقط برای پرداخت‌های غیردمو فعال است.' });
+        return;
+      }
+      if (payment.status === 'paid') {
+        res.json({
+          ok: true,
+          verified: true,
+          order: auditOrderView(order, payment),
+          messageFa: 'پرداخت این سفارش قبلاً تأیید شده و ممیزی در صف انجام است.',
+        });
+        return;
+      }
+      if (payment.status === 'failed') {
+        res.status(409).json({ error: 'payment_failed', messageFa: 'این پرداخت ناموفق ثبت شده و قابل بررسی نیست.' });
+        return;
+      }
+      try {
+        const updated = await verifyPendingTonPayment(payment);
+        const freshOrder = (await store.getAuditOrder(order.id)) ?? order;
+        if (updated.status === 'paid') {
+          res.json({
+            ok: true,
+            verified: true,
+            order: auditOrderView(freshOrder, updated),
+            messageFa: 'پرداخت TON تأیید شد؛ ممیزی شما در صف انجام قرار گرفت.',
+          });
+          return;
+        }
+        res.json({
+          ok: true,
+          verified: false,
+          order: auditOrderView(freshOrder, updated),
+          messageFa:
+            'پرداخت TON هنوز روی شبکه پیدا نشد. اگر پرداخت را انجام داده‌اید، چند دقیقه صبر کنید و دوباره بررسی کنید؛ مبلغ و یادداشت پرداخت باید دقیقاً مطابق سفارش باشد.',
+        });
+      } catch (error) {
+        console.error('[minibazaar] Audit TON verification failed:', error instanceof Error ? error.message : error);
+        res.status(502).json({
+          error: 'ton_verify_failed',
+          messageFa: 'بررسی پرداخت TON در حال حاضر ممکن نیست. لطفاً کمی بعد دوباره تلاش کنید.',
+        });
+      }
+    }),
+  );
+
+  // Per-user limiter for bot forward-check replies (see bot-check.ts).
+  const botRateLimiter = new BotRateLimiter();
+
   app.post(
     '/api/telegram/webhook',
     asyncHandler(async (req, res) => {
@@ -1768,6 +2097,27 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
             await store.confirmPaidPayment(
               payment.id,
               successfulPayment.telegram_payment_charge_id,
+            );
+          }
+        } else if (message) {
+          // Forward-check bot: forwards and username/link messages get
+          // a scam-check verdict reply (see bot-check.ts). Runs only
+          // when a real sender exists (bot token or injected test
+          // sender) so demo servers never burn scam-check work.
+          if (config.botToken || deps.telegramSendMessage) {
+            await handleBotMessage(
+              update as TelegramBotUpdate,
+              {
+                runScamCheck: (input) =>
+                  store.runScamCheck(input, { providers: scamCheckProviders }),
+                sendMessage:
+                  deps.telegramSendMessage ??
+                  ((chatId, text, replyToMessageId) =>
+                    sendTelegramMessage(config, chatId, text, replyToMessageId)),
+                siteUrl: config.siteUrl,
+                botUsername: config.telegramBotUsername,
+              },
+              botRateLimiter,
             );
           }
         }
@@ -2306,6 +2656,18 @@ export function createApp(config: Config, store: MiniBazaarStore): express.Expre
       const status: SubmissionStatus =
         rawStatus === 'approved' || rawStatus === 'rejected' ? rawStatus : 'pending';
       res.json({ submissions: await store.listSubmissions(status) });
+    }),
+  );
+
+  // Security-audit work queue: paid orders are audits to perform.
+  // Includes buyer contact/note, so it stays behind the admin guard.
+  app.get(
+    '/api/admin/audit-orders',
+    adminGuard,
+    asyncHandler(async (req, res) => {
+      const rawLimit = typeof req.query.limit === 'string' ? Number.parseInt(req.query.limit, 10) : 100;
+      const orders = await store.listAuditOrders(Number.isFinite(rawLimit) ? rawLimit : 100);
+      res.json({ orders });
     }),
   );
 

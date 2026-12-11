@@ -23,7 +23,9 @@ import type {
   AppDetail,
   AppOwnerView,
   AppRow,
+  AuditOrderRow,
   CategorySummary,
+  CreateAuditOrderInput,
   CreatePaymentInput,
   CreateReviewInput,
   DeveloperProfile,
@@ -270,7 +272,8 @@ function rowToPayment(row: SqlRow): PaymentRow {
       pkg === 'free' ||
       pkg === 'hero' ||
       pkg === 'category-top' ||
-      pkg === 'fast-track'
+      pkg === 'fast-track' ||
+      pkg === 'audit'
         ? pkg
         : 'featured',
     method: method === 'ton' ? 'ton' : method === 'stripe' ? 'stripe' : 'stars',
@@ -285,6 +288,23 @@ function rowToPayment(row: SqlRow): PaymentRow {
     claimedAt: text(row.claimed_at) || null,
     paidAt: text(row.paid_at) || null,
     createdAt: text(row.created_at),
+  };
+}
+
+function rowToAuditOrder(row: SqlRow): AuditOrderRow {
+  const currency = text(row.currency);
+  const status = text(row.status);
+  return {
+    id: number(row.id),
+    paymentId: number(row.payment_id),
+    currency: currency === 'ton' ? 'ton' : currency === 'eur' ? 'eur' : 'stars',
+    amount: number(row.amount),
+    target: text(row.target),
+    contact: text(row.contact),
+    note: text(row.note),
+    status: status === 'paid' || status === 'failed' ? status : 'pending',
+    createdAt: text(row.created_at),
+    paidAt: text(row.paid_at) || null,
   };
 }
 
@@ -893,6 +913,67 @@ export class MiniBazaarStore {
     return await this.updatePayment(id, { claimedAt: new Date().toISOString() });
   }
 
+  // ---------------------------------------------------------------------
+  // Security-audit orders. The money side is a payments row with
+  // package 'audit'; settlement (Stars webhook, TON verification,
+  // Stripe webhook) flips the linked order to 'paid' via
+  // applyPaidPackage below.
+  // ---------------------------------------------------------------------
+
+  async createAuditOrder(input: CreateAuditOrderInput): Promise<AuditOrderRow> {
+    const result = await this.db.run(`
+        INSERT INTO audit_orders (payment_id, currency, amount, target, contact, note, status, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)
+      `, [input.paymentId,
+        input.currency,
+        input.amount,
+        input.target,
+        input.contact,
+        input.note,
+        new Date().toISOString(),]);
+    const order = await this.getAuditOrder(Number(result.lastInsertRowid));
+    if (!order) throw new Error('Audit order could not be created');
+    return order;
+  }
+
+  async getAuditOrder(id: number): Promise<AuditOrderRow | null> {
+    const row = await this.db.get('SELECT * FROM audit_orders WHERE id = ?', [id]) as SqlRow | undefined;
+    return row ? rowToAuditOrder(row) : null;
+  }
+
+  async getAuditOrderByPaymentId(paymentId: number): Promise<AuditOrderRow | null> {
+    const row = await this.db.get(
+      'SELECT * FROM audit_orders WHERE payment_id = ? ORDER BY id DESC LIMIT 1',
+      [paymentId],
+    ) as SqlRow | undefined;
+    return row ? rowToAuditOrder(row) : null;
+  }
+
+  /** Newest first; paid orders are the auditor's work queue. */
+  async listAuditOrders(limit = 100): Promise<AuditOrderRow[]> {
+    const rows = await this.db.query(
+      'SELECT * FROM audit_orders ORDER BY id DESC LIMIT ?',
+      [Math.max(1, Math.min(limit, 500))],
+    ) as SqlRow[];
+    return rows.map(rowToAuditOrder);
+  }
+
+  async markAuditOrderPaid(paymentId: number): Promise<AuditOrderRow | null> {
+    await this.db.run(
+      "UPDATE audit_orders SET status = 'paid', paid_at = ? WHERE payment_id = ? AND status = 'pending'",
+      [new Date().toISOString(), paymentId],
+    );
+    return await this.getAuditOrderByPaymentId(paymentId);
+  }
+
+  async markAuditOrderFailed(paymentId: number): Promise<AuditOrderRow | null> {
+    await this.db.run(
+      "UPDATE audit_orders SET status = 'failed' WHERE payment_id = ? AND status = 'pending'",
+      [paymentId],
+    );
+    return await this.getAuditOrderByPaymentId(paymentId);
+  }
+
   private async applyPaidPackage(
     payment: PaymentRow,
     durationDays?: number,
@@ -900,6 +981,14 @@ export class MiniBazaarStore {
     app: AppRow | null;
     submission: SubmissionRow | null;
   }> {
+    // Audit payments settle a security-audit order: the order becomes
+    // the auditor's paid work item. No catalog effect.
+    if (payment.packageId === 'audit') {
+      const order = await this.markAuditOrderPaid(payment.id);
+      if (!order) throw new Error('Audit order disappeared during payment confirmation');
+      return { app: null, submission: null };
+    }
+
     // Fast-track payments target a submission: paid priority moves it to
     // the front of the admin queue. It never approves the submission.
     if (payment.submissionId !== null) {
@@ -1030,7 +1119,9 @@ export class MiniBazaarStore {
       if (paid.submissionId !== null && !applied.submission) {
         throw new Error('Submission disappeared during payment confirmation');
       }
-      if (paid.submissionId === null && !applied.app) {
+      // Audit payments have neither an app nor a submission target;
+      // applyPaidPackage already verified the audit order exists.
+      if (paid.submissionId === null && paid.packageId !== 'audit' && !applied.app) {
         throw new Error('App disappeared during payment confirmation');
       }
       return { payment: paid, app: applied.app, submission: applied.submission };

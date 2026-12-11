@@ -427,7 +427,14 @@ export interface MarketplaceStats {
   globalApps: number;
 }
 
-export type PackageId = 'free' | 'featured' | 'verified' | 'hero' | 'category-top' | 'fast-track';
+export type PackageId =
+  | 'free'
+  | 'featured'
+  | 'verified'
+  | 'hero'
+  | 'category-top'
+  | 'fast-track'
+  | 'audit';
 export type PaymentMethod = 'stars' | 'ton' | 'stripe';
 export type PaymentStatus = 'pending' | 'paid' | 'failed';
 
@@ -511,6 +518,45 @@ export interface CreatePaymentInput {
   memo: string;
   demo: boolean;
   providerRef?: string;
+}
+
+/** Currencies a security-audit order can be paid in. */
+export type AuditCurrency = 'stars' | 'ton' | 'eur';
+
+export type AuditOrderStatus = 'pending' | 'paid' | 'failed';
+
+/**
+ * A paid security-audit order (the €49 audit sold on /audit). The
+ * money side is a regular payments row (package 'audit'); this row
+ * carries what the auditor needs: the target to audit and how to
+ * reach the buyer. Status flips to 'paid' when the linked payment
+ * settles (Stars webhook, TON verification, or Stripe webhook).
+ */
+export interface AuditOrderRow {
+  id: number;
+  /** Linked payments row that settles this order. */
+  paymentId: number;
+  currency: AuditCurrency;
+  /** Amount in the payment's units: Stars count, TON, or EUR cents. */
+  amount: number;
+  /** Bot/app username or link the buyer wants audited (as given, cleaned). */
+  target: string;
+  /** Buyer contact (email or Telegram handle). May be empty. */
+  contact: string;
+  /** Optional buyer note for the auditor. */
+  note: string;
+  status: AuditOrderStatus;
+  createdAt: string;
+  paidAt: string | null;
+}
+
+export interface CreateAuditOrderInput {
+  paymentId: number;
+  currency: AuditCurrency;
+  amount: number;
+  target: string;
+  contact: string;
+  note: string;
 }
 
 /** Remaining premium-slot inventory, returned by GET /api/slots. */
