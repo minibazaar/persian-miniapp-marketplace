@@ -31,6 +31,16 @@ const FALLBACK_PHONE_TILES = [
   { emoji: '🎵', color: '#be185d' },
 ];
 
+/**
+ * Vision hero chips (Games, AI, Finance, Social, Tools) mapped to the
+ * catalog's existing category slugs. There is no dedicated AI or Social
+ * category yet, so AI points at Assistants and Social at Entertainment —
+ * the closest live categories — and chips are labeled with the real
+ * category name. A chip renders only when its category has at least
+ * one app in the active locale (visibleCategories already filters).
+ */
+const VISION_CHIP_SLUGS = ['games', 'assistants', 'finance', 'entertainment', 'tools'];
+
 export function HomePage() {
   const navigate = useNavigate();
   const { locale, t, lp, categoryName, categoryDesc, errorMessage } = useI18n();
@@ -61,6 +71,13 @@ export function HomePage() {
         }))
         .filter((category) => category.count > 0),
     [categories, apps],
+  );
+  const heroChips = useMemo(
+    () =>
+      VISION_CHIP_SLUGS.map((slug) => visibleCategories.find((category) => category.slug === slug)).filter(
+        (category): category is CategorySummary & { count: number } => category !== undefined,
+      ),
+    [visibleCategories],
   );
   const localeStats = useMemo(
     () => ({
@@ -155,18 +172,32 @@ export function HomePage() {
             <h1>{t('home.title')}</h1>
             <p>{t('home.subtitle')}</p>
 
-            <HeroScamCheck />
-
             <form className="hero-search" onSubmit={handleSearch} role="search">
               <label className="sr-only" htmlFor="home-search">{t('home.searchLabel')}</label>
               <input
                 id="home-search"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder={t('home.searchPlaceholder')}
+                placeholder={
+                  localeStats.apps > 0
+                    ? t('home.searchPlaceholderCount', { count: formatNumber(locale, localeStats.apps) })
+                    : t('home.searchPlaceholder')
+                }
               />
               <button type="submit">{t('common.search')}</button>
             </form>
+
+            {heroChips.length > 0 && (
+              <div className="hero-chips" aria-label={t('home.chipsAria')}>
+                {heroChips.map((category) => (
+                  <Link key={category.slug} className="hero-chip" to={lp(`/category/${category.slug}`)}>
+                    <span aria-hidden="true">{category.icon}</span> {categoryName(category.slug, category.name)}
+                  </Link>
+                ))}
+              </div>
+            )}
+
+            <HeroScamCheck />
 
             <div className="hero-actions">
               <Link className="button button-light" to={lp('/search')}>{t('home.seeAllApps')}</Link>
@@ -254,6 +285,30 @@ export function HomePage() {
             <span className="hero-orb orb-two" aria-hidden="true">🛡️</span>
             <span className="hero-orb orb-three" aria-hidden="true">📚</span>
           </div>
+        </div>
+
+        <div className="container vision-pillars">
+          <Link className="vision-pillar" to={lp('/search')}>
+            <span className="vision-pillar-icon" aria-hidden="true">🧭</span>
+            <span className="vision-pillar-for">{t('home.pillarDiscoverFor')}</span>
+            <strong>{t('home.pillarDiscoverTitle')}</strong>
+            <span className="vision-pillar-text">{t('home.pillarDiscoverText')}</span>
+            <span className="vision-pillar-cta">{t('home.pillarDiscoverCta')} <span className="cta-arrow" aria-hidden="true">→</span></span>
+          </Link>
+          <Link className="vision-pillar" to={lp('/submit')}>
+            <span className="vision-pillar-icon" aria-hidden="true">🚀</span>
+            <span className="vision-pillar-for">{t('home.pillarPublishFor')}</span>
+            <strong>{t('home.pillarPublishTitle')}</strong>
+            <span className="vision-pillar-text">{t('home.pillarPublishText')}</span>
+            <span className="vision-pillar-cta">{t('home.pillarPublishCta')} <span className="cta-arrow" aria-hidden="true">→</span></span>
+          </Link>
+          <Link className="vision-pillar" to={lp('/developers#packages')}>
+            <span className="vision-pillar-icon" aria-hidden="true">📈</span>
+            <span className="vision-pillar-for">{t('home.pillarGrowFor')}</span>
+            <strong>{t('home.pillarGrowTitle')}</strong>
+            <span className="vision-pillar-text">{t('home.pillarGrowText')}</span>
+            <span className="vision-pillar-cta">{t('home.pillarGrowCta')} <span className="cta-arrow" aria-hidden="true">→</span></span>
+          </Link>
         </div>
       </section>
 
