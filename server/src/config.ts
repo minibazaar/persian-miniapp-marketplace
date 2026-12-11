@@ -46,11 +46,13 @@ export interface Config {
    */
   siteUrl: string;
   /**
-   * Scam-check v2: enables the future DD.xyz risk provider slot.
-   * Off by default; the provider is a stub that contributes no
-   * factors until a real integration (with keys) is configured.
+   * Webacy (DD.xyz) API key (WEBACY_API_KEY) for scam-check risk
+   * enrichment. Empty = provider not registered; scam-check runs
+   * on heuristics alone. Server-side only; never sent to clients.
    */
-  ddXyzProviderEnabled: boolean;
+  webacyApiKey: string;
+  /** Webacy API base URL (WEBACY_API_BASE_URL). Defaults to production. */
+  webacyApiBaseUrl: string;
   /**
    * Database backend (DB_MODE). 'sqlite' (default) keeps the
    * historical ephemeral file; 'pg' uses DATABASE_URL (Enzonic
@@ -109,7 +111,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     stripeSecretKey: (env.STRIPE_SECRET_KEY ?? '').trim(),
     stripeWebhookSecret: (env.STRIPE_WEBHOOK_SECRET ?? '').trim(),
     siteUrl: (env.SITE_URL ?? 'https://minibazaar.app').trim().replace(/\/+$/, ''),
-    ddXyzProviderEnabled: (env.DD_XYZ_ENABLED ?? '').trim().toLowerCase() === 'true',
+    webacyApiKey: (env.WEBACY_API_KEY ?? '').trim(),
+    webacyApiBaseUrl: (env.WEBACY_API_BASE_URL ?? 'https://api.webacy.com').trim().replace(/\/+$/, ''),
     dbMode: (env.DB_MODE ?? '').trim().toLowerCase() === 'pg' ? 'pg' : 'sqlite',
     databaseUrl: (env.DATABASE_URL ?? '').trim(),
     googleClientId: (env.GOOGLE_CLIENT_ID ?? '').trim(),

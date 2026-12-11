@@ -16,3 +16,5 @@ services:
         sync: false
       - key: SENTRY_DSN
         sync: false
+      - key: WEBACY_API_KEY
+        sync: false

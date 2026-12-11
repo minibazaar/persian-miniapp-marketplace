@@ -38,7 +38,8 @@ import {
   validateScreenshots,
   verifyBotExists,
 } from './security.js';
-import { DdXyzProvider, HeuristicProvider, parseCheckInput, type RiskProvider } from './check-v2.js';
+import { HeuristicProvider, parseCheckInput, type RiskProvider } from './check-v2.js';
+import { WebacyClient, WebacyProvider } from './webacy.js';
 import {
   BotRateLimiter,
   handleBotMessage,
@@ -2343,11 +2344,19 @@ export function createApp(
     res.json({ received: true });
   });
 
-  // Scam-check v2 providers: heuristics always; the DD.xyz slot is a
-  // stub that stays off unless its config flag is enabled.
+  // Scam-check v2 providers: heuristics always; Webacy (DD.xyz)
+  // external risk signals join only when WEBACY_API_KEY is set.
+  // Without a key — or on any Webacy failure — results are exactly
+  // the heuristic-only ones.
   const scamCheckProviders: RiskProvider[] = [
     new HeuristicProvider(),
-    ...(config.ddXyzProviderEnabled ? [new DdXyzProvider()] : []),
+    ...(config.webacyApiKey
+      ? [
+          new WebacyProvider(
+            new WebacyClient({ apiKey: config.webacyApiKey, baseUrl: config.webacyApiBaseUrl }),
+          ),
+        ]
+      : []),
   ];
 
   const sessionTokenOf = (req: Request, body?: Record<string, unknown>): string => {

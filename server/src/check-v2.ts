@@ -11,9 +11,10 @@
  * gathers facts (catalog entries, confirmed reports, the legacy
  * score, wallet blocklist hits); URL inputs are redirect-resolved
  * behind strict SSRF guards; a `RiskProvider` turns facts into
- * explainable factors. `HeuristicProvider` is the only live provider;
- * `DdXyzProvider` is a stub slot for a future external risk API and
- * contributes nothing while its config flag is off.
+ * explainable factors. `HeuristicProvider` always runs;
+ * `WebacyProvider` (webacy.ts) adds external DD.xyz risk signals
+ * when WEBACY_API_KEY is configured and contributes nothing
+ * otherwise.
  *
  * Telegram scoring reuses the legacy engine (scam-risk.ts) as its
  * base so pre-v2 scores never regress, then layers v2 pattern
@@ -98,6 +99,17 @@ export const CHECK_V2_FACTOR_IDS = [
   // Unknown-input factors.
   'unrecognized_input',
   'possible_seed_phrase',
+  // Webacy (DD.xyz) external risk factors (webacy.ts).
+  'webacy_address_high_risk',
+  'webacy_address_medium_risk',
+  'webacy_address_low_risk',
+  'webacy_contract_high_risk',
+  'webacy_contract_medium_risk',
+  'webacy_contract_low_risk',
+  'webacy_url_phishing',
+  'webacy_url_lookalike',
+  'webacy_url_known_site',
+  'webacy_url_no_verdict',
 ] as const;
 
 // ---------------------------------------------------------------------------
@@ -1196,20 +1208,10 @@ export class HeuristicProvider implements RiskProvider {
   }
 }
 
-/**
- * Stub slot for a future DD.xyz risk-provider integration. It is
- * registered only when the `ddXyzProviderEnabled` config flag is on
- * (default off) and currently contributes no factors: wiring it up
- * requires a real API contract and keys, which are deliberately not
- * handled here.
- */
-export class DdXyzProvider implements RiskProvider {
-  name = 'dd.xyz';
-
-  async assess(): Promise<InternalFactor[]> {
-    return [];
-  }
-}
+// The Webacy (DD.xyz) external risk provider lives in webacy.ts
+// (WebacyProvider). It is registered by app.ts only when
+// WEBACY_API_KEY is configured; without a key the engine runs on
+// HeuristicProvider alone, exactly as before.
 
 // ---------------------------------------------------------------------------
 // Engine
