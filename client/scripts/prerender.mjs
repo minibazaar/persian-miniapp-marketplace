@@ -3195,9 +3195,9 @@ const COPY = {
     trustH1: 'اعتماد و امنیت در مینی‌بازار',
     trustDesc: 'مینی‌بازار چطور مینی‌اپ‌های تلگرام را پیش از انتشار بررسی می‌کند؟ مراحل تیک سبز امنیتی، رد خودکار کلاهبرداری و درینر، گزارش کاربران و آمار زنده بررسی‌ها.',
     developers: 'توسعه‌دهندگان',
-    developersTitle: 'توسعه‌دهندگان مینی‌اپ تلگرام در مینی‌بازار | مینی‌بازار',
-    developersH1: 'توسعه‌دهندگان مینی‌بازار',
-    developersDesc: (n) => `فهرست ${n} توسعه‌دهنده مینی‌اپ و ربات تلگرام در مینی‌بازار، با اپ‌های منتشرشده هر توسعه‌دهنده.`,
+    developersTitle: 'انتشار مینی‌اپ در مینی‌بازار؛ ثبت رایگان و پکیج‌های توسعه‌دهندگان | مینی‌بازار',
+    developersH1: 'انتشار اپ در مینی‌بازار برای توسعه‌دهندگان',
+    developersDesc: 'مینی‌اپ یا ربات تلگرامت را رایگان در مینی‌بازار منتشر کن: مراحل انتشار، بررسی امنیتی و تیک سبز، و پکیج‌های رایگان، حرفه‌ای و کسب‌وکار با قیمت‌های فعلی استارز و TON و ممیزی امنیتی ۴۹ یورویی.',
     devApps: (name) => `مینی‌اپ‌های ${name}`,
     devIntro: (name, n) => `${name} ${n} مینی‌اپ و ربات تلگرام در مینی‌بازار منتشر کرده است. همه اپ‌های زیر پیش از انتشار از بررسی امنیتی مینی‌بازار عبور کرده‌اند؛ برای هر اپ می‌توانید نتیجه بررسی امنیت و تیک سبز آن را جداگانه ببینید.`,
     scamCheck: 'بررسی کلاهبرداری',
@@ -3259,9 +3259,9 @@ const COPY = {
     trustH1: 'الثقة والأمان في ميني بازار',
     trustDesc: 'كيف يفحص ميني بازار تطبيقات تيليغرام المصغّرة قبل النشر؟ مراحل العلامة الخضراء الأمنية والرفض الآلي للاحتيال وبرمجيات السرقة وتقارير المستخدمين وإحصاءات الفحص الحيّة.',
     developers: 'المطوّرون',
-    developersTitle: 'مطوّرو تطبيقات تيليغرام المصغّرة في ميني بازار | ميني بازار',
-    developersH1: 'مطوّرو ميني بازار',
-    developersDesc: (n) => `قائمة ${n} مطوّرًا لتطبيقات تيليغرام المصغّرة والبوتات في ميني بازار، مع التطبيقات المنشورة لكل مطوّر.`,
+    developersTitle: 'نشر تطبيق مصغّر في ميني بازار؛ إدراج مجاني وباقات المطوّرين | ميني بازار',
+    developersH1: 'نشر تطبيقك في ميني بازار للمطوّرين',
+    developersDesc: 'انشر تطبيقك المصغّر أو بوت تيليغرام مجانًا في ميني بازار: خطوات النشر والفحص الأمني والعلامة الخضراء وباقات مجاني واحترافي وأعمال بأسعار النجوم وTON الحالية وتدقيق أمني بـ49 يورو.',
     devApps: (name) => `تطبيقات ${name} المصغّرة`,
     devIntro: (name, n) => `نشر ${name} ${n} تطبيقًا مصغّرًا وبوتًا في تيليغرام على ميني بازار. اجتازت جميع التطبيقات التالية مراجعة ميني بازار الأمنية قبل النشر؛ ويمكنك مشاهدة نتيجة فحص أمان كل تطبيق وعلامته الخضراء على حدة.`,
     scamCheck: 'فحص الاحتيال',
@@ -3323,9 +3323,9 @@ const COPY = {
     trustH1: 'Trust & safety on MiniBazaar',
     trustDesc: 'How MiniBazaar screens Telegram Mini Apps before listing: the security green-check steps, automatic scam and drainer rejection, user reports, and live screening statistics.',
     developers: 'Developers',
-    developersTitle: 'Telegram Mini App Developers on MiniBazaar | MiniBazaar',
-    developersH1: 'MiniBazaar developers',
-    developersDesc: (n) => `The ${n} Telegram Mini App and bot developers listed on MiniBazaar, with every app each developer has published.`,
+    developersTitle: 'Publish a Telegram Mini App on MiniBazaar — Free Listing & Developer Packages | MiniBazaar',
+    developersH1: 'Publish your app on MiniBazaar — for developers',
+    developersDesc: 'Publish your Telegram Mini App or bot on MiniBazaar for free: how publishing works, security screening and the green check, and Free, Pro and Business packages at current Stars and TON prices plus the €49 security audit.',
     devApps: (name) => `Mini Apps by ${name}`,
     devIntro: (name, n) => `${name} has published ${n} Telegram Mini Apps and bots on MiniBazaar. Every app below passed MiniBazaar’s security review before listing; you can open each app’s individual safety-check result and green-check status.`,
     scamCheck: 'Scam check',
@@ -3689,13 +3689,54 @@ ${faqBody(locale, trustFaq, c.faqHeading)}
 
   /* ---- /developers + /developer/<slug> ---- */
   const developersPath = `${prefix}/developers`;
+  const devFaq = [
+    { q: gt(locale, 'developers.freeTitle'), a: gt(locale, 'developers.freeText') },
+    { q: gt(locale, 'developers.secNotTitle'), a: gt(locale, 'developers.secNotText') },
+    { q: gt(locale, 'developers.howTitle'), a: `${gt(locale, 'developers.how1Title')}: ${gt(locale, 'developers.how1Text')} ${gt(locale, 'developers.how2Title')}: ${gt(locale, 'developers.how2Text')} ${gt(locale, 'developers.how3Title')}: ${gt(locale, 'developers.how3Text')} ${gt(locale, 'developers.how4Title')}: ${gt(locale, 'developers.how4Text')}` },
+  ];
+  const devTierLine = (nameKey, priceKey, featureKeys) =>
+    `<li><strong>${esc(gt(locale, nameKey))}</strong> — ${esc(gt(locale, priceKey))}: ${featureKeys.map((key) => esc(gt(locale, key))).join('؛ ')}</li>`;
   const developersBody = `
 ${breadcrumbNav([{ name: brand, path: homePath }, { name: c.developers, path: developersPath }], locale)}
 <h1>${esc(c.developersH1)}</h1>
-<p>${esc(c.developersDesc(num(developers.length)))}</p>
+<p>${esc(gt(locale, 'developers.heroText'))}</p>
+<p><a href="${prefix}/submit">${esc(gt(locale, 'developers.ctaSubmit'))}</a> · <a href="${prefix}/my-apps">${esc(gt(locale, 'developers.ctaPanel'))}</a></p>
+<h2>${esc(gt(locale, 'developers.howTitle'))}</h2>
+<p>${esc(gt(locale, 'developers.howText'))}</p>
+<ol>
+<li><strong>${esc(gt(locale, 'developers.how1Title'))}</strong> — ${esc(gt(locale, 'developers.how1Text'))}</li>
+<li><strong>${esc(gt(locale, 'developers.how2Title'))}</strong> — ${esc(gt(locale, 'developers.how2Text'))}</li>
+<li><strong>${esc(gt(locale, 'developers.how3Title'))}</strong> — ${esc(gt(locale, 'developers.how3Text'))}</li>
+<li><strong>${esc(gt(locale, 'developers.how4Title'))}</strong> — ${esc(gt(locale, 'developers.how4Text'))}</li>
+</ol>
+<h2>${esc(gt(locale, 'developers.freeTitle'))}</h2>
+<p>${esc(gt(locale, 'developers.freeText'))}</p>
+<h2>${esc(gt(locale, 'developers.secTitle'))}</h2>
+<p>${esc(gt(locale, 'developers.secText'))}</p>
+<h3>${esc(gt(locale, 'developers.secVerifiesTitle'))}</h3>
+<ul>
+${['link_valid', 'scan_clean', 'bot_verified', 'no_reports', 'no_impersonation', 'screenshots_valid'].map((key) => `<li><strong>${esc(gt(locale, `trust.step.${key}.title`))}</strong> — ${esc(gt(locale, `security.step.${key}`))}</li>`).join('\n')}
+</ul>
+<h3>${esc(gt(locale, 'developers.secNotTitle'))}</h3>
+<p>${esc(gt(locale, 'developers.secNotText'))}</p>
+<p><a href="${prefix}/trust">${esc(gt(locale, 'developers.secLink'))}</a></p>
+<h2>${esc(gt(locale, 'developers.analyticsTitle'))}</h2>
+<p>${esc(gt(locale, 'developers.analyticsText'))} ${esc(gt(locale, 'developers.analyticsSoon'))}.</p>
+<h2>${esc(gt(locale, 'developers.pkgTitle'))}</h2>
+<p>${esc(gt(locale, 'developers.pkgText'))}</p>
+<ul>
+${devTierLine('developers.tierFreeName', 'developers.tierFreePrice', ['developers.tierFreeF1', 'developers.tierFreeF2', 'developers.tierFreeF3', 'developers.tierFreeF4'])}
+${devTierLine('developers.tierProName', 'developers.tierProPrice', ['developers.tierProF1', 'developers.tierProF2', 'developers.tierProF3'])}
+${devTierLine('developers.tierBizName', 'developers.tierBizPrice', ['developers.tierBizF1', 'developers.tierBizF2', 'developers.tierBizF3', 'developers.tierBizF4'])}
+</ul>
+<p>${esc(gt(locale, 'developers.pkgNote'))}</p>
+<p><a href="${prefix}/promote">${esc(gt(locale, 'developers.tierProCta'))}</a> · <a href="${prefix}/audit">${esc(gt(locale, 'developers.tierBizCta'))}</a> · <a href="${prefix}/pricing">${esc(gt(locale, 'footer.pricing'))}</a></p>
+<h2>${esc(gt(locale, 'developers.dirTitle'))}</h2>
+<p>${esc(gt(locale, 'developers.subtitle').replace('{count}', num(developers.length)))}</p>
 <ul>
 ${developers.map((dev) => `<li><a href="${prefix}/developer/${dev.slug}"><strong>${esc(locale === 'en' ? dev.nameEn || dev.name : dev.name)}</strong></a> — ${num(dev.appSlugs.length)} ${locale === 'ar' ? 'تطبيقًا مصغّرًا' : locale === 'en' ? 'Mini Apps' : 'مینی‌اپ'}</li>`).join('\n')}
 </ul>
+${faqBody(locale, devFaq, c.faqHeading)}
 <p><a href="${prefix}/submit">${esc(gt(locale, 'footer.submitNew'))}</a> · <a href="${prefix}/charts">${esc(c.charts)}</a> · <a href="${homePath}">${esc(brand)}</a></p>`;
   writeShell(
     developersPath,
@@ -3703,7 +3744,7 @@ ${developers.map((dev) => `<li><a href="${prefix}/developer/${dev.slug}"><strong
       path: developersPath,
       locale,
       title: c.developersTitle,
-      description: c.developersDesc(num(developers.length)),
+      description: c.developersDesc,
       body: developersBody,
       jsonLd: [
         {
@@ -3720,6 +3761,7 @@ ${developers.map((dev) => `<li><a href="${prefix}/developer/${dev.slug}"><strong
             url: canonUrl(`${prefix}/developer/${dev.slug}`),
           })),
         },
+        faqPageLd(locale, devFaq),
         breadcrumbs([{ name: brand, path: homePath }, { name: c.developers, path: developersPath }]),
       ],
     }),
@@ -3864,7 +3906,7 @@ const sitemapEntries = [
   { path: '/browse', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.9' },
   { path: '/charts', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.8' },
   { path: '/trust', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
-  { path: '/developers', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.6' },
+  { path: '/developers', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
   ...developers.filter((dev) => dev.appSlugs.some((slug) => appBySlug.get(slug) && appSupports(appBySlug.get(slug), 'fa'))).map((dev) => ({
     path: `/developer/${dev.slug}`,
     lastmod: BUILD_DATE,

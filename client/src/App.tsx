@@ -104,7 +104,7 @@ function AppRoutes() {
       <Route path="signin" element={<DictGate><SignInPage /></DictGate>} />
       <Route path="account" element={<DictGate><AccountPage /></DictGate>} />
       <Route path="settings" element={<DictGate><SettingsPage /></DictGate>} />
-      <Route path="developers" element={<Suspense fallback={<LazyFallback />}><DevelopersPage /></Suspense>} />
+      <Route path="developers" element={<DictGate><DevelopersPage /></DictGate>} />
       <Route path="developer/:slug" element={<Suspense fallback={<LazyFallback />}><DeveloperPage /></Suspense>} />
       <Route path="trust" element={<Suspense fallback={<LazyFallback />}><TrustPage /></Suspense>} />
       <Route path="admin" element={<DictGate><AdminPage /></DictGate>} />

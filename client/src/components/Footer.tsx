@@ -111,6 +111,7 @@ export function Footer() {
         <div>
           <h3>{t('footer.forDevs')}</h3>
           <p>{t('footer.forDevsText')}</p>
+          <Link to={lp('/developers')}>{t('developers.title')}</Link>
           <Link className="footer-action" to={lp('/submit')}>{t('footer.startSubmit')}</Link>
         </div>
       </div>

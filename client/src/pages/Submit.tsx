@@ -282,6 +282,11 @@ export function SubmitPage() {
         <span className="section-kicker">{t('submit.kicker')}</span>
         <h1>{t('submit.title')}</h1>
         <p>{t('submit.subtitle')}</p>
+        <p>
+          <Link to={lp('/developers')}>{t('developers.heroTitle')}</Link>
+          {' · '}
+          <Link to={`${lp('/developers')}#packages`}>{t('developers.pkgTitle')}</Link>
+        </p>
       </div>
 
       <div className="form-layout">
