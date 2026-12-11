@@ -55,6 +55,17 @@ admin KPI view:
 | Active developers | 100+ |
 | View → click conversion | Tracked weekly; improve week over week |
 
-Current baseline at the time of writing: 50 listed apps (37 with English
-support, 29 Persian, 16 Arabic). The gap between baseline and target is
+Current baseline at the time of writing: 150 listed apps (139 with the
+security green check; English listing text for all 150). The gap between baseline and target is
 the work; the targets exist so progress can be measured honestly.
+
+## Trust principles (added 11 Dec 2026)
+
+- Payment never buys trust: the security green check and any verified
+  badge are earned by review only. Priority Review buys queue speed,
+  never an outcome.
+- Scam-check verdicts are three-state (no known reports / risk
+  indicators / confirmed scam); absence of reports is never presented
+  as "safe", and not being listed is not itself a risk signal.
+- Every public number is defined and computed from one live source.
+- The public pledge lives at minibazaar.app/trust#promise.
