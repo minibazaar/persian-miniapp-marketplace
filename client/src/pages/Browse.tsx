@@ -5,16 +5,43 @@ import { ErrorState, LoadingState } from '../components/States';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/fa';
 import { fetchApps, fetchCategories } from '../lib/api';
+import {
+  MIN_VISIBLE_CATEGORY_APPS,
+  MERGED_CATEGORY_SLUGS,
+  byTrustScore,
+  hasPurchases,
+  isPaidPlacement,
+  reviewRating,
+  walletState,
+} from '../lib/catalog';
 import { appSupportsLang, localizedName } from '../lib/lang';
 import { getPrerenderData } from '../lib/prerender';
 import { formatNumber } from '../lib/format';
 import { matchesQuery } from '../lib/search';
 import type { CategorySummary, MarketplaceApp } from '../types';
 
-type BrowseSort = 'top' | 'new' | 'users' | 'name';
+type BrowseSort = 'popular' | 'rating' | 'new' | 'name';
+type LangFilter = '' | 'any' | 'fa' | 'ar' | 'en';
+type PriceFilter = 'all' | 'free' | 'purchases';
+type WalletFilter = 'all' | 'none' | 'required';
 
 function parseSort(value: string | null): BrowseSort {
-  return value === 'new' || value === 'users' || value === 'name' ? value : 'top';
+  // Back-compat: old links used top/users.
+  if (value === 'top') return 'rating';
+  if (value === 'users') return 'popular';
+  return value === 'rating' || value === 'new' || value === 'name' ? value : 'popular';
+}
+
+function parseLang(value: string | null): LangFilter {
+  return value === 'any' || value === 'fa' || value === 'ar' || value === 'en' ? value : '';
+}
+
+function parsePrice(value: string | null): PriceFilter {
+  return value === 'free' || value === 'purchases' ? value : 'all';
+}
+
+function parseWallet(value: string | null): WalletFilter {
+  return value === 'none' || value === 'required' ? value : 'all';
 }
 
 export function BrowsePage() {
@@ -25,6 +52,9 @@ export function BrowsePage() {
   const query = searchParams.get('q') ?? '';
   const sort = parseSort(searchParams.get('sort'));
   const greenCheckOnly = searchParams.get('green') === '1';
+  const langFilter = parseLang(searchParams.get('lang'));
+  const priceFilter = parsePrice(searchParams.get('price'));
+  const walletFilter = parseWallet(searchParams.get('wallet'));
 
   const embedded = useMemo(() => getPrerenderData(), []);
   const [categories, setCategories] = useState<CategorySummary[]>(() => embedded?.categories ?? []);
@@ -54,18 +84,14 @@ export function BrowsePage() {
     [categories, slug],
   );
 
-  // Load the category pool once; text filtering is instant and
-  // client-side (Persian/Arabic-normalized), so typing never waits
-  // on the network.
+  // The whole (small) catalog is fetched once; search, filters and
+  // sorting all run client-side so counts stay exact and typing
+  // never waits on the network.
   useEffect(() => {
     let cancelled = false;
     if (!embedded?.apps?.length) setLoading(true);
     setError('');
-    // The whole (small) catalog is fetched once; language and
-    // category filters run client-side so chip counts stay exact.
-    fetchApps({
-      sort: sort === 'name' ? 'top' : sort,
-    })
+    fetchApps({ sort: 'top' })
       .then((rows) => {
         if (!cancelled) setApps(rows);
       })
@@ -79,7 +105,13 @@ export function BrowsePage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reloadKey, sort]);
+  }, [reloadKey]);
+
+  function updateParams(mutator: (next: URLSearchParams) => void) {
+    const next = new URLSearchParams(searchParams);
+    mutator(next);
+    setSearchParams(next);
+  }
 
   function syncQuery(value: string) {
     const next = new URLSearchParams(searchParams);
@@ -101,57 +133,167 @@ export function BrowsePage() {
   }
 
   function handleSort(nextSort: BrowseSort) {
-    const next = new URLSearchParams(searchParams);
-    next.set('sort', nextSort);
-    setSearchParams(next);
+    updateParams((next) => next.set('sort', nextSort));
   }
 
   function handleGreenCheckToggle() {
-    const next = new URLSearchParams(searchParams);
-    if (greenCheckOnly) next.delete('green');
-    else next.set('green', '1');
-    setSearchParams(next);
+    updateParams((next) => {
+      if (greenCheckOnly) next.delete('green');
+      else next.set('green', '1');
+    });
   }
 
-  // Per-language catalog: only apps supporting the active UI
-  // language are listed (fa → Persian apps, ar → Arabic, en → English).
-  const localeApps = useMemo(
-    () => apps.filter((app) => appSupportsLang(app, locale)),
-    [apps, locale],
+  function clearFilters() {
+    updateParams((next) => {
+      next.delete('lang');
+      next.delete('price');
+      next.delete('wallet');
+      next.delete('green');
+    });
+  }
+
+  const activeFilterCount =
+    (langFilter ? 1 : 0) + (priceFilter !== 'all' ? 1 : 0) + (walletFilter !== 'all' ? 1 : 0) + (greenCheckOnly ? 1 : 0);
+
+  // Catalog-wide category counts drive small-category handling:
+  // a category below the visibility threshold is hidden from
+  // browsing and folded into its broader merge target.
+  const catalogCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const app of apps) counts.set(app.category, (counts.get(app.category) ?? 0) + 1);
+    return counts;
+  }, [apps]);
+
+  const categoryBySlug = useMemo(() => new Map(categories.map((c) => [c.slug, c])), [categories]);
+
+  /** True when this category is currently folded into a broader one. */
+  function isMergedAway(category: CategorySummary): boolean {
+    const target = MERGED_CATEGORY_SLUGS[category.slug];
+    return !!target && (catalogCounts.get(category.name) ?? 0) < MIN_VISIBLE_CATEGORY_APPS;
+  }
+
+  /** Category names whose apps belong on this category page. */
+  const activeCategoryNames = useMemo(() => {
+    if (!activeCategory) return null;
+    const names = new Set<string>([activeCategory.name]);
+    for (const [sourceSlug, targetSlug] of Object.entries(MERGED_CATEGORY_SLUGS)) {
+      if (targetSlug !== activeCategory.slug) continue;
+      const source = categoryBySlug.get(sourceSlug);
+      if (source && (catalogCounts.get(source.name) ?? 0) < MIN_VISIBLE_CATEGORY_APPS) {
+        names.add(source.name);
+      }
+    }
+    return names;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeCategory, categoryBySlug, catalogCounts]);
+
+  const mergedTargetOfActive = useMemo(() => {
+    if (!activeCategory) return null;
+    const targetSlug = MERGED_CATEGORY_SLUGS[activeCategory.slug];
+    if (!targetSlug) return null;
+    return (catalogCounts.get(activeCategory.name) ?? 0) < MIN_VISIBLE_CATEGORY_APPS
+      ? categoryBySlug.get(targetSlug) ?? null
+      : null;
+  }, [activeCategory, categoryBySlug, catalogCounts]);
+
+  // Language pool: default is the UI language (per-language
+  // catalog); the language filter can widen or switch it.
+  const poolApps = useMemo(() => {
+    if (langFilter === 'any') return apps;
+    if (langFilter) return apps.filter((app) => appSupportsLang(app, langFilter));
+    return apps.filter((app) => appSupportsLang(app, locale));
+  }, [apps, langFilter, locale]);
+
+  const filteredApps = useMemo(
+    () =>
+      poolApps.filter(
+        (app) =>
+          (!activeCategoryNames || activeCategoryNames.has(app.category)) &&
+          matchesQuery(app, searchInput) &&
+          (!greenCheckOnly || app.security?.greenCheck) &&
+          (priceFilter === 'all' || (priceFilter === 'purchases' ? hasPurchases(app) : !hasPurchases(app))) &&
+          (walletFilter === 'all' || walletState(app) === walletFilter),
+      ),
+    [poolApps, activeCategoryNames, searchInput, greenCheckOnly, priceFilter, walletFilter],
   );
+
+  // Paid category-top placements are shown in their own labelled
+  // section on category pages and kept out of the organic grid.
+  const sponsoredApps = useMemo(
+    () =>
+      activeCategory
+        ? filteredApps.filter(
+            (app) => app.categoryTopUntil && Date.parse(app.categoryTopUntil) > Date.now(),
+          )
+        : [],
+    [activeCategory, filteredApps],
+  );
+  const sponsoredIds = useMemo(() => new Set(sponsoredApps.map((app) => app.id)), [sponsoredApps]);
 
   const visibleApps = useMemo(() => {
-    const filtered = localeApps.filter(
-      (app) =>
-        (!activeCategory || app.category === activeCategory.name) &&
-        matchesQuery(app, searchInput) &&
-        (!greenCheckOnly || app.security?.greenCheck),
-    );
-    if (sort === 'name') {
+    const organic = filteredApps.filter((app) => !sponsoredIds.has(app.id));
+    const sorted = [...organic];
+    if (sort === 'rating') {
+      sorted.sort(
+        (a, b) =>
+          (reviewRating(b) ?? -1) - (reviewRating(a) ?? -1) ||
+          b.reviewCount - a.reviewCount ||
+          byTrustScore(locale)(a, b),
+      );
+    } else if (sort === 'new') {
+      sorted.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt) || byTrustScore(locale)(a, b));
+    } else if (sort === 'name') {
       const nameOf = (app: MarketplaceApp) => localizedName(app, locale);
-      return [...filtered].sort((a, b) => nameOf(a).localeCompare(nameOf(b), locale === 'en' ? 'en' : locale));
+      sorted.sort((a, b) => nameOf(a).localeCompare(nameOf(b), locale === 'en' ? 'en' : locale));
+    } else {
+      sorted.sort(byTrustScore(locale));
     }
-    return filtered;
-  }, [localeApps, activeCategory, searchInput, greenCheckOnly, sort, locale]);
+    return sorted;
+  }, [filteredApps, sponsoredIds, sort, locale]);
 
-  const localeCategories = useMemo(
+  const visibleCategories = useMemo(
     () =>
       categories
-        .map((category) => ({
-          ...category,
-          count: localeApps.filter((app) => app.category === category.name).length,
-        }))
+        .map((category) => {
+          const own = poolApps.filter((app) => app.category === category.name).length;
+          const merged = Object.entries(MERGED_CATEGORY_SLUGS)
+            .filter(([, target]) => target === category.slug)
+            .reduce((sum, [sourceSlug]) => {
+              const source = categoryBySlug.get(sourceSlug);
+              if (!source || (catalogCounts.get(source.name) ?? 0) >= MIN_VISIBLE_CATEGORY_APPS) return sum;
+              return sum + poolApps.filter((app) => app.category === source.name).length;
+            }, 0);
+          return { ...category, count: own + merged };
+        })
+        .filter(
+          (category) =>
+            category.slug === slug ||
+            ((catalogCounts.get(category.name) ?? 0) >= MIN_VISIBLE_CATEGORY_APPS && !isMergedAway(category)),
+        )
         .filter((category) => category.count > 0 || category.slug === slug),
-    [categories, localeApps, slug],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [categories, poolApps, catalogCounts, categoryBySlug, slug],
   );
+
   const popularCategories = useMemo(
-    () => [...localeCategories].sort((a, b) => b.count - a.count).slice(0, 4),
-    [localeCategories],
+    () => [...visibleCategories].sort((a, b) => b.count - a.count).slice(0, 4),
+    [visibleCategories],
   );
   const suggestedApps = useMemo(
-    () => [...localeApps].sort((a, b) => b.rating - a.rating || b.reviewCount - a.reviewCount).slice(0, 4),
-    [localeApps],
+    () => [...poolApps].filter((app) => !isPaidPlacement(app)).sort(byTrustScore(locale)).slice(0, 4),
+    [poolApps, locale],
   );
+
+  function browseQueryString(): string {
+    const params = new URLSearchParams();
+    params.set('sort', sort);
+    if (query) params.set('q', query);
+    if (langFilter) params.set('lang', langFilter);
+    if (priceFilter !== 'all') params.set('price', priceFilter);
+    if (walletFilter !== 'all') params.set('wallet', walletFilter);
+    if (greenCheckOnly) params.set('green', '1');
+    return params.toString();
+  }
 
   function categoryGuidePath(categorySlug: string): string {
     if (categorySlug === 'games') return '/guides/best-mini-apps';
@@ -188,6 +330,16 @@ export function BrowsePage() {
         {activeCategory && (
           <>
             <p>{categoryDesc(activeCategory.slug, activeCategory.descriptionFa)}</p>
+            {mergedTargetOfActive && (
+              <p className="catalog-merged-note">
+                {t('catalog.smallCategoryNote', {
+                  category: categoryName(mergedTargetOfActive.slug, mergedTargetOfActive.name),
+                })}{' '}
+                <Link to={lp(`/category/${mergedTargetOfActive.slug}`)}>
+                  {categoryName(mergedTargetOfActive.slug, mergedTargetOfActive.name)}
+                </Link>
+              </p>
+            )}
             <p>
               {t('browse.categoryGuideText')}{' '}
               <Link to={lp(categoryGuidePath(activeCategory.slug))}>{t(categoryGuideLabel(activeCategory.slug))}</Link>
@@ -213,38 +365,106 @@ export function BrowsePage() {
         <button
           type="button"
           className={!slug ? 'category-chip active' : 'category-chip'}
-          onClick={() => navigate(lp(`/search?sort=${sort}${query ? `&q=${encodeURIComponent(query)}` : ''}`))}
+          onClick={() => navigate(lp(`/search?${browseQueryString()}`))}
         >
           {t('browse.all')}
         </button>
-        {localeCategories.map((category) => (
+        {visibleCategories.map((category) => (
           <Link
             key={category.slug}
             className={category.slug === slug ? 'category-chip active' : 'category-chip'}
-            to={lp(`/category/${category.slug}?sort=${sort}${query ? `&q=${encodeURIComponent(query)}` : ''}`)}
+            to={lp(`/category/${category.slug}?${browseQueryString()}`)}
           >
             <span aria-hidden="true">{category.icon}</span> {categoryName(category.slug, category.name)}
           </Link>
         ))}
       </div>
+      <p className="catalog-merged-note">{t('catalog.mergedNote')}</p>
+
+      <div className="browse-filters" aria-label={t('filter.title')}>
+        <label>
+          {t('filter.language')}
+          <select
+            value={langFilter}
+            onChange={(event) =>
+              updateParams((next) => {
+                const value = event.target.value;
+                if (value) next.set('lang', value);
+                else next.delete('lang');
+              })
+            }
+          >
+            <option value="">{t(`lang.${locale}` as MessageKey)}</option>
+            <option value="any">{t('filter.langAny')}</option>
+            <option value="fa">{t('lang.fa')}</option>
+            <option value="ar">{t('lang.ar')}</option>
+            <option value="en">{t('lang.en')}</option>
+          </select>
+        </label>
+        <label>
+          {t('filter.price')}
+          <select
+            value={priceFilter}
+            onChange={(event) =>
+              updateParams((next) => {
+                const value = event.target.value;
+                if (value === 'all') next.delete('price');
+                else next.set('price', value);
+              })
+            }
+          >
+            <option value="all">{t('filter.priceAll')}</option>
+            <option value="free">{t('filter.priceFree')}</option>
+            <option value="purchases">{t('filter.pricePurchases')}</option>
+          </select>
+        </label>
+        <label>
+          {t('filter.wallet')}
+          <select
+            value={walletFilter}
+            onChange={(event) =>
+              updateParams((next) => {
+                const value = event.target.value;
+                if (value === 'all') next.delete('wallet');
+                else next.set('wallet', value);
+              })
+            }
+          >
+            <option value="all">{t('filter.walletAll')}</option>
+            <option value="none">{t('filter.walletNone')}</option>
+            <option value="required">{t('filter.walletRequired')}</option>
+          </select>
+        </label>
+        <button
+          type="button"
+          className={greenCheckOnly ? 'persian-toggle dark active' : 'persian-toggle dark'}
+          onClick={handleGreenCheckToggle}
+          aria-pressed={greenCheckOnly}
+        >
+          <span className="toggle-track" aria-hidden="true"><span /></span>
+          {t('browse.greenCheckOnly')}
+        </button>
+        {activeFilterCount > 0 && (
+          <span className="browse-filters-active">
+            {t('filter.activeCount', { count: formatNumber(locale, activeFilterCount) })}{' '}
+            <button type="button" className="button button-ghost" onClick={clearFilters}>
+              {t('filter.clear')}
+            </button>
+          </span>
+        )}
+      </div>
+      <p className="browse-filter-notes">
+        {t('filter.priceNote')} {t('filter.walletNote')}
+      </p>
 
       <div className="browse-toolbar">
-        <p>{loading ? t('browse.searching') : t('browse.results', { count: formatNumber(locale, visibleApps.length) })}</p>
+        <p>{loading ? t('browse.searching') : t('browse.results', { count: formatNumber(locale, visibleApps.length + sponsoredApps.length) })}</p>
         <div className="browse-controls">
-          <button
-            type="button"
-            className={greenCheckOnly ? 'persian-toggle dark active' : 'persian-toggle dark'}
-            onClick={handleGreenCheckToggle}
-            aria-pressed={greenCheckOnly}
-          >
-            <span className="toggle-track" aria-hidden="true"><span /></span>
-            {t('browse.greenCheckOnly')}
-          </button>
           <label>
             {t('browse.sortLabel')}
             <select value={sort} onChange={(event) => handleSort(event.target.value as BrowseSort)}>
-              <option value="top">{t('browse.sort.top')}</option>
-              <option value="users">{t('browse.sort.users')}</option>
+              <option value="popular">{t('filter.sortPopular')}</option>
+              <option value="rating">{t('filter.sortRating')}</option>
               <option value="new">{t('browse.sort.new')}</option>
               <option value="name">{t('browse.sort.name')}</option>
             </select>
@@ -254,17 +474,22 @@ export function BrowsePage() {
 
       {loading && <LoadingState message={t('browse.loading')} />}
       {!loading && error && <ErrorState message={error} onRetry={() => setReloadKey((key) => key + 1)} />}
-      {!loading && !error && visibleApps.length === 0 && (
+      {!loading && !error && visibleApps.length === 0 && sponsoredApps.length === 0 && (
         <div className="browse-empty">
           <h2>{t('browse.emptyTitle')}</h2>
           <p>{t('browse.empty')}</p>
-          {searchInput.trim() && (
-            <p>
+          <p>
+            {searchInput.trim() && (
               <button type="button" className="button button-ghost" onClick={() => handleSearchInput('')}>
                 {t('browse.clearSearch')}
               </button>
-            </p>
-          )}
+            )}{' '}
+            {activeFilterCount > 0 && (
+              <button type="button" className="button button-ghost" onClick={clearFilters}>
+                {t('filter.clear')}
+              </button>
+            )}
+          </p>
           <h3>{t('browse.popularCategories')}</h3>
           <div className="category-chips">
             {popularCategories.map((category) => (
@@ -284,6 +509,15 @@ export function BrowsePage() {
             </>
           )}
         </div>
+      )}
+      {!loading && !error && sponsoredApps.length > 0 && (
+        <section className="sponsored-section" aria-labelledby="sponsored-category-title">
+          <h2 id="sponsored-category-title">{t('sponsored.sectionTitle')}</h2>
+          <p>{t('sponsored.sectionNote')}</p>
+          <div className="app-grid">
+            {sponsoredApps.map((app) => <AppCard key={app.id} app={app} featured />)}
+          </div>
+        </section>
       )}
       {!loading && !error && visibleApps.length > 0 && (
         <div className="app-grid">

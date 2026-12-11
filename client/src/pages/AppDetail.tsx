@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { AppCard, AppIcon, DeveloperBadge, GreenCheckBadge, LanguageBadges, OriginBadge, Stars, VerifiedBadge } from '../components/AppCard';
+import { AppCard, AppIcon, DeveloperBadge, GreenCheckBadge, GreenCheckTrustLine, LanguageBadges, OriginBadge, ReviewSummary, SlotBadge, Stars, VerifiedBadge } from '../components/AppCard';
 import { BeforeYouOpen, DataSafetySection } from '../components/DataSafety';
 import { ScamMiniWidget } from '../components/ScamMiniWidget';
 import { ErrorState, LoadingState } from '../components/States';
@@ -452,8 +452,14 @@ export function AppDetailPage() {
             <OriginBadge origin={app.origin} />
             {app.security?.greenCheck && <GreenCheckBadge />}
             {app.verified && <VerifiedBadge />}
+            <SlotBadge app={app} />
             <DeveloperBadge app={app} />
           </div>
+          {app.security?.greenCheck && (
+            <p className="detail-trust-line">
+              <GreenCheckTrustLine app={app} />
+            </p>
+          )}
           <h1>{appName}</h1>
           <p className="detail-english" dir="ltr">{app.nameEn || app.nameFa} · @{app.username}</p>
           <p className="detail-developer-line">
@@ -462,8 +468,7 @@ export function AppDetailPage() {
           </p>
           <p className="detail-short">{localizedShort(app, locale)}</p>
           <div className="detail-metrics">
-            <Stars rating={reviewAverage ?? app.rating} />
-            {app.reviewCount > 0 && <span>{t('detail.reviewsCount', { count: formatNumber(locale, app.reviewCount) })}</span>}
+            <ReviewSummary app={app} />
             <span>👥 {formatMonthlyUsersLocale(locale, app.monthlyUsers, { million: t('common.monthlyUsersMillion'), thousand: t('common.monthlyUsersThousand'), plain: t('common.monthlyUsers') })}</span>
             <span>{t('detail.votes', { count: formatNumber(locale, app.upvotes) })}</span>
           </div>
@@ -595,9 +600,14 @@ export function AppDetailPage() {
                 ))}
               </ul>
               {app.security?.greenCheck ? (
-                <p className="security-status earned">
-                  <GreenCheckBadge /> {t('security.earnedText')}
-                </p>
+                <>
+                  <p className="security-status earned">
+                    <GreenCheckBadge /> {t('security.earnedText')}
+                  </p>
+                  <p className="detail-trust-line">
+                    <GreenCheckTrustLine app={app} />
+                  </p>
+                </>
               ) : (
                 <p className="security-status">{t('security.notEarnedText')}</p>
               )}
@@ -797,7 +807,10 @@ export function AppDetailPage() {
         <span className="sticky-install-meta">
           <strong>{appName}</strong>
           <small>
-            {app.security?.greenCheck ? t('security.greenCheck') : t('detail.beforeTitle')} · ★ {formatRatingLocale(locale, app.rating)}
+            {app.security?.greenCheck ? t('security.greenCheck') : t('detail.beforeTitle')} ·{' '}
+            {reviewAverage !== null && reviews.length > 0
+              ? `★ ${formatRatingLocale(locale, reviewAverage)} (${formatNumber(locale, reviews.length)})`
+              : t('trust.noReviewsYet')}
           </small>
         </span>
         <a className="button button-primary" href={app.link} target="_blank" rel="noreferrer">

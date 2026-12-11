@@ -4,13 +4,10 @@ import { LazyMount } from '../components/LazyMount';
 import { EmptyState, ErrorState, LoadingState } from '../components/States';
 import { useI18n } from '../i18n';
 import { fetchApps } from '../lib/api';
+import { byTrustScore, isPaidPlacement } from '../lib/catalog';
 import { filterAppsByLang } from '../lib/lang';
 import { getPrerenderData } from '../lib/prerender';
 import type { MarketplaceApp } from '../types';
-
-function byRating(a: MarketplaceApp, b: MarketplaceApp): number {
-  return b.rating - a.rating || b.reviewCount - a.reviewCount || b.upvotes - a.upvotes;
-}
 
 export function ChartsPage() {
   const { t, locale, errorMessage } = useI18n();
@@ -41,21 +38,31 @@ export function ChartsPage() {
   }, [reloadKey]);
 
   // Charts rank only apps that support the active UI language.
-  const apps = useMemo(() => filterAppsByLang(allApps, locale), [allApps, locale]);
-  const topRated = useMemo(() => [...apps].sort(byRating).slice(0, 10), [apps]);
+  // Organic ranking is trust-weighted (green check + real
+  // engagement + real reviews) and paid placements are excluded:
+  // sponsored apps never buy a chart position.
+  const apps = useMemo(
+    () => filterAppsByLang(allApps, locale).filter((app) => !isPaidPlacement(app)),
+    [allApps, locale],
+  );
+  const topTrusted = useMemo(() => [...apps].sort(byTrustScore(locale)).slice(0, 10), [apps, locale]);
   const mostReviewed = useMemo(
-    () => [...apps].sort((a, b) => b.reviewCount - a.reviewCount || byRating(a, b)).slice(0, 10),
-    [apps],
+    () =>
+      apps
+        .filter((app) => app.reviewCount > 0)
+        .sort((a, b) => b.reviewCount - a.reviewCount || byTrustScore(locale)(a, b))
+        .slice(0, 10),
+    [apps, locale],
   );
   const verified = useMemo(
-    () => apps.filter((app) => app.security?.greenCheck).sort(byRating).slice(0, 10),
-    [apps],
+    () => apps.filter((app) => app.security?.greenCheck).sort(byTrustScore(locale)).slice(0, 10),
+    [apps, locale],
   );
 
   const lists = [
-    { id: 'top-rated', title: t('charts.topRated'), text: t('charts.topRatedText'), rows: topRated },
-    { id: 'most-reviewed', title: t('charts.mostReviewed'), text: t('charts.mostReviewedText'), rows: mostReviewed },
-    { id: 'verified', title: t('charts.verified'), text: t('charts.verifiedText'), rows: verified },
+    { id: 'top-trusted', title: t('catalog.topTrusted'), text: t('catalog.topTrustedText'), rows: topTrusted, emptyText: t('charts.empty') },
+    { id: 'most-reviewed', title: t('charts.mostReviewed'), text: t('charts.mostReviewedText'), rows: mostReviewed, emptyText: t('catalog.mostReviewedEmpty') },
+    { id: 'verified', title: t('charts.verified'), text: t('charts.verifiedText'), rows: verified, emptyText: t('charts.empty') },
   ];
 
   return (
@@ -65,6 +72,12 @@ export function ChartsPage() {
         <h1>{t('charts.title')}</h1>
         <p>{t('charts.subtitle')}</p>
         <p className="charts-transparency">{t('charts.transparencyNote')}</p>
+        <div className="catalog-methodology">
+          <strong>{t('trust.scoreTitle')}</strong>
+          <p>{t('trust.scoreText')}</p>
+          <p>{t('trust.sponsoredExcluded')}</p>
+          <p>{t('catalog.mergedNote')}</p>
+        </div>
       </div>
 
       {loading && <LoadingState message={t('charts.loading')} />}
@@ -83,7 +96,7 @@ export function ChartsPage() {
               </div>
             </div>
             {list.rows.length === 0 ? (
-              <p>{t('charts.empty')}</p>
+              <p>{list.emptyText}</p>
             ) : (
               <div className="app-row-list">
                 {list.rows.map((app, index) => (

@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom';
 import { useI18n } from '../i18n';
 import { formatCompactUsersLocale, formatNumber, formatRatingLocale } from '../lib/format';
 import { localizedName } from '../lib/lang';
+import { isPaidPlacement, reviewRating, trustScore } from '../lib/catalog';
 import { resolveDeveloper } from '../lib/safety';
 import type { MarketplaceApp } from '../types';
-import { AppIcon, DeveloperBadge, GreenCheckBadge, Stars } from './AppCard';
+import { AppIcon, DeveloperBadge, GreenCheckBadge, ReviewSummary, SlotBadge } from './AppCard';
 import { WishlistButton } from './WishlistButton';
 
 /**
@@ -18,11 +19,16 @@ export function AppRow({ app, rank }: { app: MarketplaceApp; rank?: number }) {
   const [whyOpen, setWhyOpen] = useState(false);
   const name = localizedName(app, locale);
   const developer = resolveDeveloper(app);
+  const rating = reviewRating(app);
   const whyParts = [
-    t('charts.whyRating', { rating: formatRatingLocale(locale, app.rating) }),
+    t('trust.whyScore', { score: formatRatingLocale(locale, trustScore(app, locale)) }),
+    rating !== null
+      ? t('charts.whyRating', { rating: formatRatingLocale(locale, rating) })
+      : t('trust.whyNoReviews'),
     t('charts.whyReviews', { count: formatNumber(locale, app.reviewCount) }),
     app.security?.greenCheck ? t('charts.whyGreenCheck') : t('charts.whyNoGreenCheck'),
     developer.verified ? t('charts.whyVerifiedDev') : t('charts.whyCommunityDev'),
+    ...(isPaidPlacement(app) ? [t('catalog.sponsoredRow')] : []),
   ];
   return (
     <div className="app-row-wrap">
@@ -39,17 +45,13 @@ export function AppRow({ app, rank }: { app: MarketplaceApp; rank?: number }) {
               {name}
               {app.security?.greenCheck && <GreenCheckBadge compact />}
               <DeveloperBadge app={app} compact />
+              <SlotBadge app={app} />
             </span>
             <span className="app-row-meta">
               {categoryNameByFa(app.category)} · 👥 {formatCompactUsersLocale(locale, app.monthlyUsers)}
             </span>
             <span className="app-row-rating">
-              <Stars rating={app.rating} />
-              {app.reviewCount > 0 && (
-                <span className="app-row-reviews">
-                  ({t('detail.reviewsCount', { count: formatNumber(locale, app.reviewCount) })})
-                </span>
-              )}
+              <ReviewSummary app={app} />
             </span>
           </span>
         </Link>

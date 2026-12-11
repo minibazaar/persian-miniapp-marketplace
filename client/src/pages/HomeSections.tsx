@@ -4,6 +4,7 @@ import { AppCard } from '../components/AppCard';
 import { AppRow } from '../components/AppRow';
 import { ScamMiniWidget } from '../components/ScamMiniWidget';
 import { useI18n } from '../i18n';
+import { byTrustScore, isPaidPlacement } from '../lib/catalog';
 import { formatNumber } from '../lib/format';
 import seoFaq from '../lib/seo-faq.json';
 import type { CategorySummary, MarketplaceApp, ScamStats } from '../types';
@@ -17,8 +18,9 @@ const CHART_TABS: Array<{ id: ChartTab; labelKey: 'home.tabTopRated' | 'home.tab
   { id: 'verified', labelKey: 'home.tabVerified' },
 ];
 
-function byRating(a: MarketplaceApp, b: MarketplaceApp): number {
-  return b.rating - a.rating || b.reviewCount - a.reviewCount || b.upvotes - a.upvotes;
+/** Organic home charts: trust-weighted, paid placements excluded. */
+function organicByTrust(apps: MarketplaceApp[], locale: 'fa' | 'ar' | 'en'): MarketplaceApp[] {
+  return apps.filter((app) => !isPaidPlacement(app)).sort(byTrustScore(locale));
 }
 
 export interface HomeSectionsProps {
@@ -51,25 +53,25 @@ export function HomeSections({ apps, categories, scamStats, recentApps, wishlist
   const chartRows = useMemo(() => {
     switch (chartTab) {
       case 'reviewed':
-        return [...apps].sort((a, b) => b.reviewCount - a.reviewCount || byRating(a, b)).slice(0, 5);
+        return organicByTrust(apps, locale)
+          .filter((app) => app.reviewCount > 0)
+          .sort((a, b) => b.reviewCount - a.reviewCount || byTrustScore(locale)(a, b))
+          .slice(0, 5);
       case 'newest':
         return [...apps].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id).slice(0, 5);
       case 'verified':
-        return [...greenChecked].sort(byRating).slice(0, 5);
+        return organicByTrust(greenChecked, locale).slice(0, 5);
       default:
-        return [...apps].sort(byRating).slice(0, 5);
+        return organicByTrust(apps, locale).slice(0, 5);
     }
   }, [apps, chartTab, greenChecked]);
   const editorsPicks = useMemo(
-    () =>
-      [...greenChecked]
-        .sort((a, b) => b.rating * Math.log10(b.reviewCount + 10) - a.rating * Math.log10(a.reviewCount + 10))
-        .slice(0, 6),
-    [greenChecked],
+    () => organicByTrust(greenChecked, locale).slice(0, 6),
+    [greenChecked, locale],
   );
   const safePicks = useMemo(
-    () => [...greenChecked].sort((a, b) => b.monthlyUsers - a.monthlyUsers || byRating(a, b)).slice(0, 6),
-    [greenChecked],
+    () => organicByTrust(greenChecked, locale).sort((a, b) => b.monthlyUsers - a.monthlyUsers || byTrustScore(locale)(a, b)).slice(0, 6),
+    [greenChecked, locale],
   );
   const newVerified = useMemo(
     () =>
@@ -196,8 +198,15 @@ export function HomeSections({ apps, categories, scamStats, recentApps, wishlist
             )}
 
             {topCategories.map((category) => {
-              const rows = apps.filter((app) => app.category === category.name).sort(byRating).slice(0, 5);
-              if (rows.length === 0) return null;
+              const inCategory = apps.filter((app) => app.category === category.name);
+              const sponsoredRows = inCategory.filter(
+                (app) => app.categoryTopUntil && Date.parse(app.categoryTopUntil) > Date.now(),
+              );
+              const rows = organicByTrust(
+                inCategory.filter((app) => !sponsoredRows.some((s) => s.id === app.id)),
+                locale,
+              ).slice(0, 5);
+              if (rows.length === 0 && sponsoredRows.length === 0) return null;
               return (
                 <section key={category.slug} className="section-block" aria-labelledby={`cat-top-${category.slug}`}>
                   <div className="section-heading">
@@ -209,6 +218,14 @@ export function HomeSections({ apps, categories, scamStats, recentApps, wishlist
                     </div>
                     <Link to={lp(`/category/${category.slug}`)}>{t('common.viewAll')}</Link>
                   </div>
+                  {sponsoredRows.length > 0 && (
+                    <div className="app-row-list sponsored-rows">
+                      <p className="sponsored-rows-label">{t('sponsored.sectionTitle')}</p>
+                      {sponsoredRows.map((app) => (
+                        <AppRow key={app.id} app={app} />
+                      ))}
+                    </div>
+                  )}
                   <div className="app-row-list">
                     {rows.map((app, index) => (
                       <AppRow key={app.id} app={app} rank={index + 1} />

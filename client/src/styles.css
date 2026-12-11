@@ -1645,3 +1645,35 @@ button.pricing-card { cursor: pointer; }
   .mobile-nav-link.active { color: var(--teal-dark); background: #e6f4f1; }
   .footer-bottom { padding-bottom: calc(24px + 86px + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* --- Trust transparency, sponsored labels, catalog filters (C+D+E) --- */
+.green-check-trust { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.green-check-date { color: var(--teal-dark); font-weight: 800; font-size: 0.85rem; }
+.green-check-method { font-weight: 800; font-size: 0.85rem; color: var(--teal-dark); text-decoration: underline; text-underline-offset: 3px; }
+.green-check-note { color: var(--muted); font-size: 0.85rem; }
+.detail-trust-line { margin: 10px 0 0; }
+.app-card-trust { margin: 10px 0 0; color: var(--muted); font-size: 0.78rem; line-height: 1.5; }
+.no-reviews { color: var(--muted); font-weight: 700; font-size: 0.88rem; }
+.review-summary { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.review-count { color: var(--muted); font-weight: 700; font-size: 0.85rem; }
+.slot-badge.featured-slot { color: #713f12; background: #fef3c7; border: 1px solid #fcd34d; }
+.editorial-label { background: #e0e7ff; color: #3730a3; }
+.catalog-methodology { margin-top: 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-2); }
+.catalog-methodology p { margin: 6px 0 0; color: #3f4a5d; }
+.catalog-merged-note { color: var(--muted); font-size: 0.88rem; margin: 8px 0 0; }
+.browse-filters { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; margin: 16px 0 6px; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+.browse-filters label { display: grid; gap: 6px; font-weight: 800; font-size: 0.9rem; }
+.browse-filters select { min-height: 42px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg-soft); font: inherit; font-weight: 700; }
+.browse-filters-active { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-weight: 700; }
+.browse-filter-notes { color: var(--muted); font-size: 0.85rem; margin: 6px 0 0; line-height: 1.6; }
+.sponsored-section { margin: 18px 0 26px; padding: 16px; border: 1px dashed #d97706; border-radius: var(--radius-md); background: #fffbeb; }
+.sponsored-section h2 { margin: 0 0 6px; font-size: 1.15rem; }
+.sponsored-section p { margin: 0 0 14px; color: #713f12; }
+.sponsored-rows { margin-bottom: 10px; }
+.sponsored-rows-label { margin: 0 0 8px; font-weight: 900; color: #713f12; }
+@media (max-width: 560px) {
+  .browse-filters { align-items: stretch; flex-direction: column; }
+  .browse-filters label, .browse-filters select { width: 100%; }
+  .browse-filters .persian-toggle { justify-content: center; }
+  .app-card-trust { font-size: 0.75rem; }
+}

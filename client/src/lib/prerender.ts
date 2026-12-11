@@ -17,6 +17,8 @@ import type {
 } from '../types';
 
 export interface PrerenderData {
+  /** Catalog snapshot timestamp (global verification-run date). */
+  refreshedAt?: string;
   apps?: MarketplaceApp[];
   categories?: CategorySummary[];
   stats?: MarketplaceStats;

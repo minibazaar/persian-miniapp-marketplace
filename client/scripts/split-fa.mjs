@@ -32,7 +32,7 @@ const CORE_PREFIXES = [
   'brand.', 'nav.', 'common.', 'meta.', 'cat.', 'home.', 'footer.',
   'state.', 'lang.', 'social.', 'security.', 'wishlist.', 'charts.',
   'developer.', 'developers.', 'detail.', 'scam.', 'browse.',
-  'trust.', 'check.',
+  'trust.', 'check.', 'filter.', 'catalog.', 'sponsored.',
 ];
 
 // Eager modules: literal t('...') keys found here join the core set.

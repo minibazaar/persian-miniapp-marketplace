@@ -18,6 +18,8 @@ export interface SecurityStep {
 export interface SecurityBadge {
   greenCheck: boolean;
   steps: SecurityStep[];
+  /** Per-app verification timestamp when the server provides one. */
+  checkedAt?: string;
 }
 
 /** Tri-state safety signal: true/false when verified, 'unknown' when not. */
@@ -104,6 +106,8 @@ export interface MarketplaceApp {
   externalLinks?: SafetySignal;
   dataCollected?: string[];
   greenCheckSteps?: SecurityStep[];
+  /** Per-app security-verification timestamp, when provided. */
+  securityCheckedAt?: string;
   pricing?: AppPricing;
   priceStars?: number;
   priceTon?: number;

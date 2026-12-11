@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
 import { useI18n } from '../i18n';
 import type { MarketplaceApp } from '../types';
-import { formatCompactUsersLocale, formatDateLocale, formatRatingLocale } from '../lib/format';
+import { formatCompactUsersLocale, formatDateLocale, formatNumber, formatRatingLocale } from '../lib/format';
+import { isEditorialPick, isPaidPlacement, reviewRating, verificationDate } from '../lib/catalog';
 import { LANGUAGE_AUTONYMS, localizedName, localizedShort, siteLanguagesOf } from '../lib/lang';
 import { resolveDeveloper } from '../lib/safety';
 import { WishlistButton } from './WishlistButton';
@@ -112,7 +113,59 @@ export function SlotBadge({ app }: { app: MarketplaceApp }) {
       </span>
     );
   }
+  if (app.featured && isSlotActive(app.featuredUntil)) {
+    return (
+      <span className="slot-badge featured-slot">
+        {t('common.sponsored')} · {t('common.featured')}
+      </span>
+    );
+  }
   return null;
+}
+
+/**
+ * Trust line shown next to the green check: when the checks last
+ * ran, a link to the methodology, and the not-a-guarantee note.
+ * The date is per-app when the server sends one; otherwise it is
+ * the catalog-wide verification run and labelled as such.
+ */
+export function GreenCheckTrustLine({ app }: { app: MarketplaceApp }) {
+  const { locale, t, lp } = useI18n();
+  if (!app.security?.greenCheck) return null;
+  const { date, perApp } = verificationDate(app);
+  return (
+    <span className="green-check-trust">
+      <GreenCheckBadge />
+      <span className="green-check-date">
+        {t(perApp ? 'trust.checkedOn' : 'trust.checkedCatalog', { date: formatDateLocale(locale, date) })}
+      </span>
+      <Link className="green-check-method" to={lp('/trust')}>
+        {t('trust.methodology')}
+      </Link>
+      <span className="green-check-note">{t('trust.notGuarantee')}</span>
+    </span>
+  );
+}
+
+/**
+ * Honest review summary: real average + real count, or an explicit
+ * "no reviews yet". The curated display rating is never shown as
+ * if it came from user reviews.
+ */
+export function ReviewSummary({ app, compact = false }: { app: MarketplaceApp; compact?: boolean }) {
+  const { locale, t } = useI18n();
+  const rating = reviewRating(app);
+  if (rating === null) {
+    return <span className="no-reviews">{t('trust.noReviewsYet')}</span>;
+  }
+  return (
+    <span className="review-summary">
+      <Stars rating={rating} />
+      <span className="review-count">
+        ({compact ? formatNumber(locale, app.reviewCount) : t('detail.reviewsCount', { count: formatNumber(locale, app.reviewCount) })})
+      </span>
+    </span>
+  );
 }
 
 /** Verified developer, or a subtle community-submitted label. */
@@ -143,6 +196,8 @@ export function AppIcon({ app, size = 'md' }: { app: MarketplaceApp; size?: 'md'
 
 export function AppCard({ app, featured = false }: { app: MarketplaceApp; featured?: boolean }) {
   const { locale, t, lp, categoryNameByFa } = useI18n();
+  const paid = isPaidPlacement(app);
+  const editorial = featured && isEditorialPick(app);
   return (
     <Link className={featured ? 'app-card featured-card' : 'app-card'} to={lp(`/app/${app.slug}`)}>
       <div className="app-card-top">
@@ -155,11 +210,12 @@ export function AppCard({ app, featured = false }: { app: MarketplaceApp; featur
           </div>
           <span className="app-username" dir="ltr">@{app.username}</span>
         </div>
-        {featured && (
+        {featured && paid && (
           <span className="featured-label">
             {t('common.sponsored')} · {t('common.featured')}
           </span>
         )}
+        {editorial && <span className="featured-label editorial-label">{t('sponsored.editorialPick')}</span>}
         <WishlistButton slug={app.slug} className="app-card-wishlist" />
       </div>
 
@@ -175,8 +231,18 @@ export function AppCard({ app, featured = false }: { app: MarketplaceApp; featur
         <OriginBadge origin={app.origin} />
       </div>
 
+      {app.security?.greenCheck && (
+        <p className="app-card-trust">
+          {t(
+            verificationDate(app).perApp ? 'trust.checkedOn' : 'trust.checkedCatalog',
+            { date: formatDateLocale(locale, verificationDate(app).date) },
+          )}{' '}
+          · {t('trust.notGuarantee')}
+        </p>
+      )}
+
       <div className="app-card-footer">
-        <Stars rating={app.rating} />
+        <ReviewSummary app={app} compact />
         <span className="users-count">👥 {formatCompactUsersLocale(locale, app.monthlyUsers)}</span>
         <span className="app-updated" title={t('common.lastUpdated')}>↻ {formatDateLocale(locale, app.updatedAt)}</span>
       </div>
