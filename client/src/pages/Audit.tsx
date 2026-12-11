@@ -1,5 +1,7 @@
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AuditOrderForm } from '../components/AuditOrderForm';
+import { capturePayPalOrder } from '../lib/api';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/fa';
 
@@ -104,12 +106,40 @@ export function AuditPage() {
 
 export function AuditThanksPage() {
   const { t, lp } = useI18n();
+  const [params] = useSearchParams();
+  // PayPal redirect-return flow: the buyer approved on PayPal's site,
+  // but the money only moves when the server captures the order. Run
+  // that capture here (idempotent server-side) instead of claiming
+  // payment before it settles. The webhook is the backstop.
+  const paypalToken =
+    params.get('paypal') === 'return' ? params.get('token') : null;
+  const [captureState, setCaptureState] = useState<
+    'idle' | 'confirming' | 'paid' | 'failed'
+  >(paypalToken ? 'confirming' : 'idle');
+  const captureStarted = useRef(false);
+
+  useEffect(() => {
+    if (!paypalToken || captureStarted.current) return;
+    captureStarted.current = true;
+    capturePayPalOrder({ orderId: paypalToken })
+      .then((result) => {
+        setCaptureState(result.payment?.status === 'paid' ? 'paid' : 'failed');
+      })
+      .catch(() => setCaptureState('failed'));
+  }, [paypalToken]);
+
   return (
     <main className="container page-main audit-page">
       <div className="page-heading narrow">
         <span className="section-kicker">{t('audit.kicker')}</span>
         <h1>{t('audit.thanksTitle')}</h1>
-        <p>{t('audit.thanksText')}</p>
+        {captureState === 'confirming' ? (
+          <p role="status">{t('audit.confirmingPayment')}</p>
+        ) : captureState === 'failed' ? (
+          <p role="alert">{t('audit.confirmFailed')}</p>
+        ) : (
+          <p>{t('audit.thanksText')}</p>
+        )}
       </div>
 
       <section className="audit-hero-card">

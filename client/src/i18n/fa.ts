@@ -795,6 +795,8 @@ export const fa = {
   'audit.thanksNext3': 'اگر ممیزی تمیز باشد، نشان «ممیزی‌شده» روی صفحه اپ شما در مینی‌بازار نمایش داده می‌شود.',
   'audit.thanksContact': 'سؤالی دارید یا لینک اپ اشتباه ثبت شده؟ به founder@minibazaar.app ایمیل بزنید.',
   'audit.thanksBack': 'بازگشت به صفحه اصلی',
+  'audit.confirmingPayment': 'در حال تأیید پرداخت PayPal… چند ثانیه صبر کنید.',
+  'audit.confirmFailed': 'تأیید پرداخت هنوز کامل نشده است. اگر مبلغ از حساب شما کم شده، پرداخت به‌صورت خودکار ثبت می‌شود؛ در غیر این صورت به founder@minibazaar.app ایمیل بزنید تا بررسی کنیم.',
   'audit.footerLink': 'ممیزی مینی‌اپ — €49',
   'audit.homeLink': 'ممیزی امنیتی اپ ←',
   'audit.scamTitle': 'توسعه‌دهنده‌اید؟ ممیزی کامل بگیرید',

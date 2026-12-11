@@ -800,6 +800,8 @@ export const en = {
   'audit.thanksNext3': 'If the audit is clean, the “Audited” badge will appear on your MiniBazaar app page.',
   'audit.thanksContact': 'Questions, or did you enter the wrong app link? Email founder@minibazaar.app.',
   'audit.thanksBack': 'Back to the home page',
+  'audit.confirmingPayment': 'Confirming your PayPal payment… please wait a few seconds.',
+  'audit.confirmFailed': 'Payment confirmation has not completed yet. If the amount left your account, it will be recorded automatically; otherwise email founder@minibazaar.app and we will check.',
   'audit.footerLink': 'Mini App audit — €49',
   'audit.homeLink': 'Security audit for your app →',
   'audit.scamTitle': 'Developer? Get a full audit',

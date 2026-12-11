@@ -797,6 +797,8 @@ export const ar: Record<MessageKey, string> = {
   'audit.thanksNext3': 'وإن كان التدقيق نظيفًا، تظهر علامة «مدقّق» على صفحة تطبيقك في ميني بازار.',
   'audit.thanksContact': 'عندك سؤال أو سُجّل رابط التطبيق خطأً؟ راسل founder@minibazaar.app.',
   'audit.thanksBack': 'عودة إلى الصفحة الرئيسية',
+  'audit.confirmingPayment': 'جارٍ تأكيد دفع PayPal… انتظر بضع ثوانٍ.',
+  'audit.confirmFailed': 'لم يكتمل تأكيد الدفع بعد. إذا خُصم المبلغ من حسابك فسيُسجَّل تلقائيًا؛ وإلا راسل founder@minibazaar.app للتحقق.',
   'audit.footerLink': 'تدقيق التطبيق المصغّر — €49',
   'audit.homeLink': 'تدقيق أمان التطبيق ←',
   'audit.scamTitle': 'هل أنت مطوّر؟ احصل على تدقيق كامل',
