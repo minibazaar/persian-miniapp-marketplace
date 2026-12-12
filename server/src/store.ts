@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,6 +12,7 @@ import { seedPgFromSnapshot, type LiveSnapshot, type SeedReport } from './seed-p
 import {
   assessScamCheck,
   parseCheckInput,
+  urlCacheKey,
   type CatalogEntryFacts,
   type RiskProvider,
   type UrlResolution,
@@ -236,6 +237,8 @@ interface SecurityContext {
    * (a confirmed app report stays flagged until dismissed).
    */
   openReportCounts: Map<string, number>;
+  /** Confirmed app-report counts keyed by lowercase username. */
+  confirmedReportCounts: Map<string, number>;
   /** Recorded scan history per app id: count + latest scan time. */
   scanStats: Map<number, { count: number; lastAt: string | null }>;
   catalogUsernames: string[];
@@ -384,9 +387,14 @@ function rowToApp(row: SqlRow, security: SecurityContext): AppRow {
     ),
     greenCheckSteps: securityBadge.steps,
     developerSlug: developerSlugFor(developer),
-    // Claimed via the Telegram /my-apps flow = an owner is linked.
-    developerVerified: number(row.owner_tg_id) > 0,
-    securityStatus: deriveSecurityStatus(badge.greenCheck, openReportCount),
+    // Verified only after the bot-ownership challenge (code placed in
+    // the bot description) — mere submission linkage proves nothing.
+    developerVerified: bool(row.owner_verified),
+    securityStatus: deriveSecurityStatus(
+      badge.greenCheck,
+      openReportCount,
+      security.confirmedReportCounts.get(username.toLowerCase()) ?? 0,
+    ),
     openReportCount,
     securityCheckedAt: badge.checkedAt,
     securityScanCount: badge.scanCount,
@@ -767,6 +775,20 @@ export class MiniBazaarStore {
       "UPDATE apps SET last_updated_at = CASE WHEN updated_at <> '' THEN updated_at ELSE created_at END WHERE last_updated_at = ''",
     );
     await this.backfillAppProfile();
+    // Grandfather owners linked before the ownership challenge
+    // existed (one-time, flag-guarded): they keep their badge and
+    // self-management; every new owner must pass the challenge.
+    const grandfathered = await this.db.get(
+      "SELECT value FROM store_meta WHERE key = 'owner_verified_grandfather_v1'",
+    ).catch(() => undefined);
+    if (!grandfathered) {
+      await this.db.exec(
+        'UPDATE apps SET owner_verified = 1 WHERE owner_tg_id IS NOT NULL AND owner_tg_id > 0',
+      );
+      await this.db.run(
+        "INSERT OR IGNORE INTO store_meta (key, value) VALUES ('owner_verified_grandfather_v1', '1')",
+      ).catch(() => undefined);
+    }
     // Indexes on columns that may have just been added by the migration
     // above (or created by the schema on a fresh DB) — safe to run last.
     await this.db.exec(POST_MIGRATION_INDEXES);
@@ -1123,11 +1145,15 @@ export class MiniBazaarStore {
     // pending AND after confirmation (a confirmed report stays
     // flagged until an admin dismisses it).
     const appReportRows = await this.db.query(
-      "SELECT lower(username) AS username, COUNT(*) AS count FROM app_reports WHERE status IN ('pending', 'confirmed') GROUP BY lower(username)",
+      "SELECT lower(username) AS username, status, COUNT(*) AS count FROM app_reports WHERE status IN ('pending', 'confirmed') GROUP BY lower(username), status",
     ) as SqlRow[];
+    const confirmedReportCounts = new Map<string, number>();
     for (const row of appReportRows) {
       const key = text(row.username);
       openReportCounts.set(key, (openReportCounts.get(key) ?? 0) + number(row.count));
+      if (text(row.status) === 'confirmed') {
+        confirmedReportCounts.set(key, (confirmedReportCounts.get(key) ?? 0) + number(row.count));
+      }
     }
     const scanRows = await this.db.query(
       'SELECT app_id, COUNT(*) AS count, MAX(scanned_at) AS last_at FROM security_scans GROUP BY app_id',
@@ -1140,6 +1166,7 @@ export class MiniBazaarStore {
     return {
       reportCounts,
       openReportCounts,
+      confirmedReportCounts,
       scanStats,
       catalogUsernames: catalogRows.map((row) => text(row.username)),
       eventTotals: await this.eventTotals(),
@@ -1561,9 +1588,21 @@ export class MiniBazaarStore {
     };
   }
 
-  async upvoteApp(slug: string): Promise<AppRow | null> {
-    const result = await this.db.run('UPDATE apps SET upvotes = upvotes + 1 WHERE slug = ?', [slug]);
-    if (Number(result.changes) === 0) return null;
+  async upvoteApp(slug: string, voterHash = ''): Promise<AppRow | null> {
+    const existing = await this.appRowBySlug(slug);
+    if (!existing) return null;
+    if (voterHash) {
+      // One vote per voter (HMAC of IP+UA, or TG id when known):
+      // repeat votes are idempotent, Sybil inflation is bounded.
+      const inserted = await this.db.run(
+        'INSERT OR IGNORE INTO app_upvotes (app_slug, voter_hash, created_at) VALUES (?, ?, ?)',
+        [slug, voterHash, new Date().toISOString()],
+      );
+      if (Number(inserted.changes) === 0) {
+        return rowToApp(existing, await this.securityContext());
+      }
+    }
+    await this.db.run('UPDATE apps SET upvotes = upvotes + 1 WHERE slug = ?', [slug]);
     const row = await this.appRowBySlug(slug);
     return row ? rowToApp(row, await this.securityContext()) : null;
   }
@@ -1761,7 +1800,10 @@ export class MiniBazaarStore {
           languages,
           'توسعه‌دهنده مستقل',
           JSON.stringify(submission.screenshots),
-          submission.submitterTgId,
+          // Ownership is NOT assigned from the submitter: anyone can
+          // submit someone else's bot. The real owner claims the
+          // listing via the description-code challenge.
+          null,
           submission.botVerified ? 1 : 0,
           now,
           now,
@@ -1780,6 +1822,61 @@ export class MiniBazaarStore {
     const app = await this.getApp(slug);
     if (!app) throw new Error('Approved submission could not be reloaded');
     return { submission: approved, app };
+  }
+
+  /**
+   * Starts a bot-ownership claim: issues a short-lived code the
+   * claimant must place in the bot's public description (BotFather
+   * /setdescription). Only a verified owner can self-manage or carry
+   * the developer-verified badge. Null when the app is unknown or
+   * already has a verified owner (other than the claimant).
+   */
+  async startOwnerClaim(
+    slug: string,
+    tgUserId: number,
+  ): Promise<{ code: string; username: string; expiresAt: string } | null> {
+    const row = await this.db.get(
+      'SELECT username, owner_tg_id, owner_verified FROM apps WHERE slug = ?',
+      [slug],
+    ) as SqlRow | undefined;
+    if (!row) return null;
+    const ownerTgId = number(row.owner_tg_id);
+    if (bool(row.owner_verified) && ownerTgId > 0 && ownerTgId !== tgUserId) return null;
+    const code = `MB-VERIFY-${randomBytes(4).toString('hex').toUpperCase()}`;
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    await this.db.run(
+      'UPDATE apps SET owner_claim_tg_id = ?, owner_claim_code = ?, owner_claim_expires = ? WHERE slug = ?',
+      [tgUserId, code, expiresAt, slug],
+    );
+    return { code, username: text(row.username), expiresAt };
+  }
+
+  /** Pending claim for verification, or null when none/expired/mismatched. */
+  async pendingOwnerClaim(
+    slug: string,
+    tgUserId: number,
+  ): Promise<{ code: string; username: string } | null> {
+    const row = await this.db.get(
+      'SELECT username, owner_claim_tg_id, owner_claim_code, owner_claim_expires FROM apps WHERE slug = ?',
+      [slug],
+    ) as SqlRow | undefined;
+    if (!row) return null;
+    const code = text(row.owner_claim_code);
+    if (!code || number(row.owner_claim_tg_id) !== tgUserId) return null;
+    if (Date.parse(text(row.owner_claim_expires)) <= Date.now()) return null;
+    return { code, username: text(row.username) };
+  }
+
+  /** Completes a claim after the code was seen in the bot description. */
+  async completeOwnerClaim(slug: string, tgUserId: number): Promise<boolean> {
+    const result = await this.db.run(
+      `UPDATE apps
+       SET owner_tg_id = ?, owner_verified = 1,
+           owner_claim_tg_id = NULL, owner_claim_code = NULL, owner_claim_expires = NULL
+       WHERE slug = ? AND owner_claim_tg_id = ? AND owner_claim_code IS NOT NULL`,
+      [tgUserId, slug, tgUserId],
+    );
+    return Number(result.changes) > 0;
   }
 
   async createPayment(input: CreatePaymentInput): Promise<PaymentRow> {
@@ -1838,9 +1935,14 @@ export class MiniBazaarStore {
   }
 
   async claimPayment(id: number): Promise<PaymentRow | null> {
-    const payment = await this.getPayment(id);
-    if (!payment || payment.status !== 'pending') return payment;
-    return await this.updatePayment(id, { claimedAt: new Date().toISOString() });
+    // Conditional update: a claim can never resurrect or mutate a
+    // payment that already settled (the old read-modify-write via
+    // updatePayment could write status='pending' back over 'paid').
+    await this.db.run(
+      "UPDATE payments SET claimed_at = ? WHERE id = ? AND status = 'pending'",
+      [new Date().toISOString(), id],
+    );
+    return await this.getPayment(id);
   }
 
   // ---------------------------------------------------------------------
@@ -1972,8 +2074,19 @@ export class MiniBazaarStore {
   /** Current premium-slot inventory (active placements vs limits). */
   async slotAvailability(): Promise<SlotAvailability> {
     const nowIso = new Date().toISOString();
+    // Pending payment intents reserve their slot for 60 minutes, so
+    // concurrent checkouts cannot oversell hero/category-top; stale
+    // intents expire and stop counting (no permanent squatting).
+    const reserveSince = new Date(Date.now() - 60 * 60 * 1000).toISOString();
     const heroRow = await this.db.get('SELECT COUNT(*) AS count FROM apps WHERE hero_until > ?', [nowIso]) as SqlRow;
-    const heroActive = number(heroRow.count);
+    const heroReservedRow = await this.db.get(
+      `SELECT COUNT(DISTINCT p.app_slug) AS count FROM payments p
+       JOIN apps a ON a.slug = p.app_slug
+       WHERE p.package = 'hero' AND p.status = 'pending' AND p.created_at > ?
+         AND (a.hero_until IS NULL OR a.hero_until <= ?)`,
+      [reserveSince, nowIso],
+    ) as SqlRow;
+    const heroActive = number(heroRow.count) + number(heroReservedRow.count);
 
     const categoryRows = await this.db.query(
         'SELECT category, COUNT(*) AS count FROM apps WHERE category_top_until > ? GROUP BY category',
@@ -1981,6 +2094,18 @@ export class MiniBazaarStore {
     const activeByCategory = new Map(
       categoryRows.map((row) => [text(row.category), number(row.count)]),
     );
+    const categoryReservedRows = await this.db.query(
+      `SELECT a.category AS category, COUNT(DISTINCT p.app_slug) AS count
+       FROM payments p JOIN apps a ON a.slug = p.app_slug
+       WHERE p.package = 'category-top' AND p.status = 'pending' AND p.created_at > ?
+         AND (a.category_top_until IS NULL OR a.category_top_until <= ?)
+       GROUP BY a.category`,
+      [reserveSince, nowIso],
+    ) as SqlRow[];
+    for (const row of categoryReservedRows) {
+      const key = text(row.category);
+      activeByCategory.set(key, (activeByCategory.get(key) ?? 0) + number(row.count));
+    }
 
     return {
       hero: {
@@ -2094,6 +2219,53 @@ export class MiniBazaarStore {
       }
       return { payment: paid, app: applied.app, submission: applied.submission };
     });
+  }
+
+  /**
+   * Refund/dispute reversal: marks a paid payment failed and revokes
+   * the grant it bought (placement window ends now, DevPro pass ends
+   * now, audit order fails). Idempotent; null for unknown payments.
+   * Only the exact payment's package is revoked — a later separate
+   * purchase of the same slot is a different payment row, but its
+   * window may still be clamped if it overlaps; that rare overlap is
+   * an admin-reconciliation case, noted in the audit report.
+   */
+  async refundPayment(id: number): Promise<PaymentRow | null> {
+    const payment = await this.getPayment(id);
+    if (!payment) return null;
+    if (payment.status !== 'paid') return payment;
+    const nowIso = new Date().toISOString();
+    await this.transaction(async () => {
+      const transition = await this.db.run(
+        "UPDATE payments SET status = 'failed' WHERE id = ? AND status = 'paid'",
+        [id],
+      );
+      if (Number(transition.changes) === 0) return;
+      if (payment.packageId === 'audit' || payment.packageId === 'audit-advanced') {
+        await this.markAuditOrderFailed(id);
+      } else if (payment.packageId === 'dev-pro') {
+        await this.db.run(
+          "UPDATE dev_subscriptions SET status = 'canceled', current_period_end = ? WHERE payment_id = ?",
+          [nowIso, id],
+        );
+      } else if (payment.appSlug) {
+        const column =
+          payment.packageId === 'hero'
+            ? 'hero_until'
+            : payment.packageId === 'category-top'
+              ? 'category_top_until'
+              : payment.packageId === 'featured'
+                ? 'featured_until'
+                : null;
+        if (column) {
+          await this.db.run(`UPDATE apps SET ${column} = ? WHERE slug = ?`, [nowIso, payment.appSlug]);
+          if (payment.packageId === 'featured') {
+            await this.db.run('UPDATE apps SET featured = 0 WHERE slug = ?', [payment.appSlug]);
+          }
+        }
+      }
+    });
+    return await this.getPayment(id);
   }
 
   async demoConfirmPayment(
@@ -3254,9 +3426,14 @@ export class MiniBazaarStore {
     // genuine account's cache entry.
     const inputHash = createHash('sha256')
       .update(
-        `${preliminary.inputType}:${preliminary.normalized}${preliminary.homoglyph ? ':homoglyph' : ''}`,
+        `${preliminary.inputType}:${preliminary.url ? urlCacheKey(preliminary.url) : preliminary.normalized}${preliminary.homoglyph ? ':homoglyph' : ''}`,
       )
       .digest('hex');
+    // Retention: check log rows older than 90 days are purged so
+    // pasted inputs never accumulate indefinitely.
+    await this.db.run('DELETE FROM scam_checks WHERE created_at < ?', [
+      new Date(now - 90 * 24 * 60 * 60 * 1000).toISOString(),
+    ]).catch(() => undefined);
 
     const telegramUsername =
       preliminary.inputType === 'telegram' ? preliminary.normalized : null;
@@ -3405,9 +3582,11 @@ export class MiniBazaarStore {
     }
     if (!row) return null;
     const response = normalizeStoredVerdict(JSON.parse(text(row.result_json)) as ScamCheckResponse);
+    // Never surface the original checker's co-checked inputs to a
+    // slug visitor: related checks here are category-based only.
     response.relatedChecks = await this.relatedChecksFor(
       response.slug,
-      text(row.session_hash),
+      '',
       response.catalogMatch?.slug ?? null,
     );
     return response;

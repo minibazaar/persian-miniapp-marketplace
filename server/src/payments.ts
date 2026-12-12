@@ -160,15 +160,25 @@ export async function verifyTonPayment(
   pkg: PromotionPackage,
 ): Promise<TonVerificationResult> {
   const expectedNano = BigInt(tonAmountNano(pkg.tonAmount));
-  const url =
-    `https://toncenter.com/api/v3/transactions?account=${encodeURIComponent(config.tonWalletAddress)}` +
-    '&limit=50&sort=desc';
-  const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
-  if (!response.ok) {
-    throw new Error(`Toncenter request failed with status ${response.status}`);
+  // Scan up to 3 pages of 200 (was latest-50 only): a dust flood or a
+  // busy wallet must not push a real payment out of the window.
+  const transactions: ToncenterTransaction[] = [];
+  for (let page = 0; page < 3; page += 1) {
+    const url =
+      `https://toncenter.com/api/v3/transactions?account=${encodeURIComponent(config.tonWalletAddress)}` +
+      `&limit=200&offset=${page * 200}&sort=desc`;
+    const response = await fetch(url, { signal: AbortSignal.timeout(12000) });
+    if (!response.ok) {
+      throw new Error(`Toncenter request failed with status ${response.status}`);
+    }
+    const data = (await response.json()) as { transactions?: ToncenterTransaction[] };
+    const batch = data.transactions ?? [];
+    transactions.push(...batch);
+    if (batch.length < 200) break;
+    // Stop early once the memo is in hand.
+    if (batch.some((tx) => tx.in_msg && tonInMsgComment(tx.in_msg) === payment.memo)) break;
   }
-  const data = (await response.json()) as { transactions?: ToncenterTransaction[] };
-  for (const tx of data.transactions ?? []) {
+  for (const tx of transactions) {
     const inMsg = tx.in_msg;
     if (!inMsg) continue;
     if (tonInMsgComment(inMsg) !== payment.memo) continue;

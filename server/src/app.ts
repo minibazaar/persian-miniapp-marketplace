@@ -541,6 +541,12 @@ export function createApp(
     if (!pkg) return payment;
     const result = await verifyTonPayment(config, payment, pkg);
     if (!result.verified) return payment;
+    // A tx hash settles exactly one payment (memo reuse/replay guard).
+    const txOwner = result.txHash ? await store.getPaymentByProviderRef(result.txHash) : null;
+    if (txOwner && txOwner.id !== payment.id && txOwner.status === 'paid') {
+      console.error(`[minibazaar] TON tx already settled payment ${txOwner.id}; refusing reuse for ${payment.id}`);
+      return payment;
+    }
     const confirmed = await store.confirmPaidPayment(payment.id, result.txHash);
     return confirmed?.payment ?? await store.getPayment(payment.id) ?? payment;
   }
@@ -666,6 +672,21 @@ export function createApp(
 
   const auth = new AuthStore(store.authDb());
   const authRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 30 });
+  // Per-account login lockout (in-memory): 10 failures / 15 min per
+  // email, independent of source IP (credential-stuffing bound).
+  const loginFailures = new Map<string, number[]>();
+  const loginLocked = (email: string): boolean => {
+    const now = Date.now();
+    const recent = (loginFailures.get(email) ?? []).filter((ts) => now - ts < 15 * 60 * 1000);
+    loginFailures.set(email, recent);
+    return recent.length >= 10;
+  };
+  const recordLoginFailure = (email: string): void => {
+    const recent = loginFailures.get(email) ?? [];
+    recent.push(Date.now());
+    loginFailures.set(email, recent.slice(-20));
+    if (loginFailures.size > 5000) loginFailures.clear();
+  };
   const authStrictRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 10 });
   const SESSION_COOKIE = 'mb_session';
 
@@ -920,11 +941,17 @@ export function createApp(
       const body = (req.body ?? {}) as Record<string, unknown>;
       const email = normalizeEmail(body.email);
       const password = typeof body.password === 'string' ? body.password : '';
+      if (email && loginLocked(email)) {
+        res.status(429).json({ error: 'login_locked', messageFa: 'تلاش‌های ورود بیش از حد است؛ ۱۵ دقیقه بعد دوباره تلاش کنید.' });
+        return;
+      }
       const user = email && password ? await auth.loginWithEmail(email, password) : null;
       if (!user) {
+        if (email) recordLoginFailure(email);
         res.status(401).json({ error: 'invalid_credentials', messageFa: 'ایمیل یا رمز عبور نادرست است.' });
         return;
       }
+      if (email) loginFailures.delete(email);
       await respondWithSession(req, res, user);
     }),
   );
@@ -1326,7 +1353,12 @@ export function createApp(
           return;
         }
       }
-      const appRow = await store.upvoteApp(routeParam(req.params.slug));
+      const tg = resolveTelegramUser(req);
+      const voterHash =
+        tg.kind === 'ok' && tg.userId !== null
+          ? `tg:${tg.userId}`
+          : `v:${visitorHash(req)}`;
+      const appRow = await store.upvoteApp(routeParam(req.params.slug), voterHash);
       if (!appRow) {
         res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
         return;
@@ -1459,7 +1491,12 @@ export function createApp(
         return;
       }
 
-      const status: ReviewStatus = scan.soft.length > 0 ? 'pending' : 'approved';
+      // Anonymous reviews (no Telegram identity, no signed-in
+      // account) wait for moderation: auto-approved anonymous reviews
+      // were a Sybil rating-manipulation vector.
+      const session = await sessionUser(req);
+      const status: ReviewStatus =
+        scan.soft.length > 0 || (tgUserId === null && !session) ? 'pending' : 'approved';
       const review = await store.createReview({ appSlug: slug, tgUserId, authorName, rating, text, status });
       res.status(201).json({
         ok: true,
@@ -1592,6 +1629,9 @@ export function createApp(
       submission.nameAr,
       submission.descriptionAr,
       submission.nameEn,
+      submission.contact,
+      submission.category,
+      ...submission.screenshots,
     );
     if (scan.hard.length > 0) {
       await store.bumpIntakeCounter('intake_scam_rejected');
@@ -1634,7 +1674,10 @@ export function createApp(
     // when no API key is configured or the API errors.
     const urlsToCheck = [
       submission.link,
-      ...extractUrls(submission.description),
+      ...extractUrls(
+        `${submission.description}\n${submission.descriptionAr}\n${submission.contact}`,
+        10,
+      ),
       ...submission.screenshots.filter((url) => url.startsWith('https://')),
     ];
     const urlSafety = await checkUrlsSafety(config, urlsToCheck);
@@ -1654,6 +1697,11 @@ export function createApp(
     // "not a bot" rejects; an API outage only flags for review so
     // legitimate submissions are never blocked by our downtime.
     const reviewReasons = [...scan.soft];
+    // Safe Browsing configured but unreachable = unchecked, not safe:
+    // flag for manual review instead of failing open silently.
+    if (config.googleSafeBrowsingKey && urlSafety === 'skipped') {
+      reviewReasons.push('url_safety_unchecked');
+    }
     let botVerified = false;
     if (config.botToken) {
       const botCheck = await verifyBotExists(config, submission.username);
@@ -2886,8 +2934,18 @@ export function createApp(
         }
 
         const message = update.message as
-          | { successful_payment?: TelegramSuccessfulPayment }
+          | {
+              successful_payment?: TelegramSuccessfulPayment;
+              refunded_payment?: { invoice_payload?: string };
+            }
           | undefined;
+        // Stars refund: revoke the grant the payment bought.
+        if (message?.refunded_payment?.invoice_payload) {
+          const refunded = await store.getPaymentByMemo(message.refunded_payment.invoice_payload);
+          if (refunded && refunded.method === 'stars') {
+            await store.refundPayment(refunded.id);
+          }
+        }
         const successfulPayment = message?.successful_payment;
         if (successfulPayment?.invoice_payload) {
           const payment = await store.getPaymentByMemo(successfulPayment.invoice_payload);
@@ -2926,12 +2984,26 @@ export function createApp(
           }
         }
       } catch (error) {
-        // Telegram retries non-200 responses; settlement problems are
-        // logged and the update is still acknowledged to avoid retry loops.
         console.error(
           '[minibazaar] telegram webhook handling failed:',
           error instanceof Error ? error.message : error,
         );
+        // Settlement updates must be retried by Telegram (5xx), never
+        // acked-and-lost; bot-message failures stay acked to avoid
+        // reply loops.
+        const isSettlement =
+          Boolean((update as { pre_checkout_query?: unknown }).pre_checkout_query) ||
+          Boolean(
+            (update.message as { successful_payment?: unknown; refunded_payment?: unknown } | undefined)
+              ?.successful_payment,
+          ) ||
+          Boolean(
+            (update.message as { refunded_payment?: unknown } | undefined)?.refunded_payment,
+          );
+        if (isSettlement) {
+          res.status(500).json({ ok: false });
+          return;
+        }
       }
 
       res.json({ ok: true });
@@ -2949,10 +3021,24 @@ export function createApp(
    * (payment status, last-invoice guard, processed-event table).
    */
   async function handleStripeEvent(event: { type: string; data: { object: unknown } }): Promise<void> {
-    if (event.type === 'checkout.session.completed') {
+    if (event.type === 'charge.refunded' || event.type === 'charge.dispute.created') {
+      const charge = event.data.object as { payment_intent?: unknown };
+      const paymentIntent = stripeIdOf(charge.payment_intent);
+      const payment = paymentIntent ? await store.getPaymentByProviderRef(paymentIntent) : null;
+      if (payment && payment.method === 'stripe') {
+        await store.refundPayment(payment.id);
+      }
+      return;
+    }
+
+    if (
+      event.type === 'checkout.session.completed' ||
+      event.type === 'checkout.session.async_payment_succeeded'
+    ) {
       const session = event.data.object as {
         id: string;
         mode?: string;
+        payment_status?: string;
         client_reference_id?: string | null;
         currency?: string;
         amount_total?: number;
@@ -2960,6 +3046,11 @@ export function createApp(
         subscription?: unknown;
         customer?: unknown;
       };
+      // Delayed payment methods complete checkout before money moves:
+      // settle only when Stripe says the session is actually paid.
+      if (session.payment_status && session.payment_status !== 'paid' && session.payment_status !== 'no_payment_required') {
+        return;
+      }
       const memo = session.client_reference_id ?? '';
       const payment = memo ? await store.getPaymentByMemo(memo) : null;
       if (
@@ -3234,13 +3325,14 @@ export function createApp(
         await store.markStripeEventProcessed(event.id, event.type);
       }
     } catch (error) {
-      // Stripe retries non-200 responses; settlement problems are
-      // logged and the event is still acknowledged to avoid retry loops,
-      // matching the Telegram webhook behavior above.
+      // Never ack a failed settlement: 5xx makes Stripe retry, and
+      // the event is not marked processed, so the retry re-applies.
       console.error(
         '[minibazaar] stripe webhook handling failed:',
         error instanceof Error ? error.message : error,
       );
+      res.status(500).json({ error: 'settlement_failed' });
+      return;
     }
 
     res.json({ received: true });
@@ -3285,6 +3377,23 @@ export function createApp(
     }
 
     try {
+      if (
+        event.event_type === 'PAYMENT.CAPTURE.REFUNDED' ||
+        event.event_type === 'PAYMENT.CAPTURE.REVERSED'
+      ) {
+        const resource = (event.resource ?? {}) as {
+          id?: string;
+          custom_id?: string;
+          supplementary_data?: { related_ids?: { order_id?: string } };
+        };
+        let payment = resource.custom_id
+          ? await store.getPaymentByMemo(resource.custom_id)
+          : null;
+        if (!payment && resource.id) payment = await store.getPaymentByProviderRef(resource.id);
+        if (payment && payment.method === 'paypal') {
+          await store.refundPayment(payment.id);
+        }
+      }
       if (event.event_type === 'PAYMENT.CAPTURE.COMPLETED') {
         const resource = (event.resource ?? {}) as {
           id?: string;
@@ -3315,13 +3424,12 @@ export function createApp(
         }
       }
     } catch (error) {
-      // PayPal retries non-200 responses; settlement problems are
-      // logged and the event is still acknowledged to avoid retry
-      // loops, matching the Stripe/Telegram webhook behavior.
       console.error(
         '[minibazaar] paypal webhook handling failed:',
         error instanceof Error ? error.message : error,
       );
+      res.status(500).json({ error: 'settlement_failed' });
+      return;
     }
 
     res.json({ received: true });
@@ -3822,6 +3930,93 @@ export function createApp(
     }),
   );
 
+  // Bot-ownership claim: the claimant places a one-time code in the
+  // bot's public description (BotFather /setdescription); only then
+  // does the listing gain an owner + developer-verified badge.
+  app.post(
+    '/api/dev/apps/:slug/claim',
+    asyncHandler(async (req, res) => {
+      const userId = requireTelegramUser(req, res);
+      if (userId === null) return;
+      const slug = routeParam(req.params.slug);
+      const claim = await store.startOwnerClaim(slug, userId);
+      if (!claim) {
+        res.status(409).json({
+          error: 'claim_unavailable',
+          messageFa: 'این اپ پیدا نشد یا قبلاً مالک تأییدشده دارد.',
+        });
+        return;
+      }
+      res.json({
+        ok: true,
+        code: claim.code,
+        username: claim.username,
+        expiresAt: claim.expiresAt,
+        messageFa: `کد ${claim.code} را در توضیحات ربات @${claim.username} در BotFather (دستور /setdescription) قرار دهید و سپس تأیید را بزنید. کد ۲۴ ساعت معتبر است و بعد از تأیید می‌توانید آن را حذف کنید.`,
+      });
+    }),
+  );
+
+  app.post(
+    '/api/dev/apps/:slug/claim/verify',
+    asyncHandler(async (req, res) => {
+      const userId = requireTelegramUser(req, res);
+      if (userId === null) return;
+      const slug = routeParam(req.params.slug);
+      const pending = await store.pendingOwnerClaim(slug, userId);
+      if (!pending) {
+        res.status(409).json({
+          error: 'no_pending_claim',
+          messageFa: 'درخواست مالکیت فعالی برای شما ثبت نشده یا منقضی شده است؛ دوباره شروع کنید.',
+        });
+        return;
+      }
+      let description = '';
+      if (config.botToken) {
+        try {
+          const response = await fetch(
+            `https://api.telegram.org/bot${config.botToken}/getChat?chat_id=${encodeURIComponent('@' + pending.username)}`,
+            { signal: AbortSignal.timeout(8000) },
+          );
+          const data = (await response.json().catch(() => ({}))) as {
+            result?: { description?: string; bio?: string };
+          };
+          description = `${data.result?.description ?? ''} ${data.result?.bio ?? ''}`;
+        } catch {
+          description = '';
+        }
+      }
+      if (!description.includes(pending.code)) {
+        try {
+          const page = await fetch(`https://t.me/${encodeURIComponent(pending.username)}`, {
+            headers: { 'user-agent': 'Mozilla/5.0 (compatible; MiniBazaarBotCheck/1.0)' },
+            signal: AbortSignal.timeout(8000),
+          });
+          if (page.ok) description = await page.text();
+        } catch {
+          description = '';
+        }
+      }
+      if (!description.includes(pending.code)) {
+        res.status(422).json({
+          error: 'claim_code_not_found',
+          messageFa: 'کد در توضیحات ربات پیدا نشد. مطمئن شوید کد دقیقاً در توضیحات @' + pending.username + ' قرار گرفته و چند لحظه بعد دوباره تلاش کنید.',
+        });
+        return;
+      }
+      const completed = await store.completeOwnerClaim(slug, userId);
+      if (!completed) {
+        res.status(409).json({ error: 'claim_unavailable', messageFa: 'تأیید مالکیت انجام نشد؛ دوباره تلاش کنید.' });
+        return;
+      }
+      res.json({
+        ok: true,
+        app: await store.getApp(slug),
+        messageFa: 'مالکیت شما تأیید شد. حالا می‌توانید اپ را مدیریت کنید و کد را از توضیحات ربات حذف کنید.',
+      });
+    }),
+  );
+
   app.patch(
     '/api/dev/apps/:slug',
     asyncHandler(async (req, res) => {
@@ -3921,6 +4116,12 @@ export function createApp(
       const reviewReasons = [
         ...scan.soft,
         ...(touchesProfileFields(edit) ? ['profile_fields'] : []),
+        // Screenshot swaps and external links in descriptions are
+        // classic bait-and-switch vectors: always moderated.
+        ...(edit.screenshots !== undefined ? ['screenshots'] : []),
+        ...(extractUrls(`${edit.descriptionFa ?? ''}\n${edit.descriptionEn ?? ''}`, 5).length > 0
+          ? ['external_links']
+          : []),
       ];
       if (reviewReasons.length > 0) {
         const pending = await store.setPendingEdit(slug, {
@@ -3953,7 +4154,15 @@ export function createApp(
   // is not configured the whole surface is disabled (503) rather than
   // accidentally open.
   // ---------------------------------------------------------------------
+  const adminFailures = new Map<string, number[]>();
   const adminGuard = (req: Request, res: Response, next: NextFunction): void => {
+    const adminKey = req.ip ?? 'unknown';
+    const nowMs = Date.now();
+    const recentFails = (adminFailures.get(adminKey) ?? []).filter((ts) => nowMs - ts < HOUR_MS);
+    if (recentFails.length >= 30) {
+      res.status(429).json({ error: 'rate_limited', messageFa: 'درخواست‌های شما بیش از حد مجاز است.' });
+      return;
+    }
     if (!config.adminToken) {
       res.status(503).json({
         error: 'admin_disabled',
@@ -3963,6 +4172,8 @@ export function createApp(
     }
     const provided = req.header('x-admin-token') ?? '';
     if (!secretMatches(provided, config.adminToken)) {
+      recentFails.push(nowMs);
+      adminFailures.set(adminKey, recentFails);
       res.status(401).json({
         error: 'unauthorized',
         messageFa: 'دسترسی مدیریت معتبر نیست.',

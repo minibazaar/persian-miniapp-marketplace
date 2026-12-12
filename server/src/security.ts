@@ -238,7 +238,14 @@ function matchCodes(patterns: ScamPattern[], text: string): string[] {
 
 /** Scans submission name + description text for scam phrasing. */
 export function scanSubmissionText(...texts: string[]): ScamScanResult {
-  const combined = texts.join('\n');
+  // Normalize evasion tricks before matching: zero-width chars,
+  // tatweel/diacritics, repeated separators inside words
+  // ("s e e d phrase", "seed-phrase", "seed_phrase").
+  const combined = texts
+    .join('\n')
+    .replace(/[\u200B-\u200F\uFEFF\u0640\u064B-\u0652]/g, '')
+    .replace(/([a-zA-Z])[-_.*]([a-zA-Z])/g, '$1$2')
+    .replace(/\b(?:[a-zA-Z] ){3,}[a-zA-Z]\b/g, (m) => m.replace(/ /g, ''));
   return {
     hard: matchCodes(HARD_PATTERNS, combined),
     soft: matchCodes(SOFT_PATTERNS, combined),
@@ -502,6 +509,14 @@ export interface RateLimitOptions {
 export function createRateLimiter(options: RateLimitOptions) {
   const hits = new Map<string, number[]>();
   return (req: Request, res: Response, next: NextFunction): void => {
+    // Bound memory: evict stale keys when the map grows large.
+    if (hits.size > 10000) {
+      const cutoff = Date.now() - options.windowMs;
+      for (const [key, stamps] of hits) {
+        if (stamps.every((ts) => ts <= cutoff)) hits.delete(key);
+      }
+      if (hits.size > 20000) hits.clear();
+    }
     const key = req.ip ?? req.socket.remoteAddress ?? 'unknown';
     const now = Date.now();
     const windowStart = now - options.windowMs;

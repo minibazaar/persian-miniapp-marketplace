@@ -716,9 +716,19 @@ export const MIGRATED_COLUMNS: Array<{ table: string; column: string; definition
   { table: 'audit_orders', column: 'tier', definition: "TEXT NOT NULL DEFAULT 'standard'" },
   { table: 'review_helpful', column: 'user_id', definition: 'INTEGER' },
   { table: 'users', column: 'reporter_points', definition: 'INTEGER NOT NULL DEFAULT 0' },
+  { table: 'apps', column: 'owner_verified', definition: 'INTEGER NOT NULL DEFAULT 0' },
+  { table: 'apps', column: 'owner_claim_tg_id', definition: 'BIGINT' },
+  { table: 'apps', column: 'owner_claim_code', definition: 'TEXT' },
+  { table: 'apps', column: 'owner_claim_expires', definition: 'TEXT' },
 ];
 
 export const POST_MIGRATION_INDEXES = `
+  CREATE TABLE IF NOT EXISTS app_upvotes (
+    app_slug TEXT NOT NULL,
+    voter_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (app_slug, voter_hash)
+  );
   CREATE INDEX IF NOT EXISTS idx_security_scans_app ON security_scans(app_id, scanned_at);
   CREATE INDEX IF NOT EXISTS idx_apps_owner ON apps(owner_tg_id);
   CREATE INDEX IF NOT EXISTS idx_reviews_app ON reviews(app_slug, status, created_at);

@@ -397,14 +397,62 @@ const HOSTISH_RE = /^[^\s/]+\.[a-z]{2,}(\/\S*)?$/i;
 const TELEGRAM_HOSTS = new Set(['t.me', 'telegram.me', 'telegram.dog']);
 
 function looksLikeSeedPhrase(raw: string): boolean {
-  const words = raw.trim().split(/\s+/);
+  // Case-insensitive, tolerant of numbering ("1. abandon 2. ability"),
+  // commas and extra whitespace — a capitalized or numbered mnemonic
+  // is still a mnemonic and must never be persisted.
+  const cleaned = raw
+    .toLowerCase()
+    .replace(/\b\d{1,2}\s*[.)\-:]/g, ' ')
+    .replace(/[,;|]/g, ' ');
+  const words = cleaned.trim().split(/\s+/).filter(Boolean);
   if (![12, 15, 18, 21, 24].includes(words.length)) return false;
   return words.every((word) => /^[a-z]{3,8}$/.test(word));
 }
 
+/**
+ * True when the input looks like a raw secret (private key / extended
+ * private key / PEM / WIF / Solana secret key) rather than a public
+ * identifier. Such inputs are redacted before any persistence and
+ * never echoed back in stored results.
+ */
+export function looksLikeSecret(raw: string): boolean {
+  const value = raw.trim();
+  if (/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(value)) return true;
+  if (/^(xprv|yprv|zprv|tprv)[1-9A-HJ-NP-Za-km-z]{100,}$/.test(value)) return true;
+  // 64-hex (with or without 0x) is an EVM private key shape; it is
+  // also a tx-hash shape, but MiniBazaar has no tx-hash check, so
+  // redacting is the safe side.
+  if (/^(0x)?[0-9a-fA-F]{64}$/.test(value)) return true;
+  // WIF private key (51-52 base58 chars, 5/K/L prefix).
+  if (/^[5KL][1-9A-HJ-NP-Za-km-z]{50,51}$/.test(value)) return true;
+  // Solana secret key: 64 bytes base58-encoded (~87-88 chars). Public
+  // Solana addresses decode to 32 bytes (<=44 chars), so no overlap.
+  if (/^[1-9A-HJ-NP-Za-km-z]{86,88}$/.test(value)) return true;
+  // Embedded secret anywhere in free text (e.g. pasted with a label).
+  if (/(0x)?[0-9a-fA-F]{64}/.test(value) && value.length > 66) return true;
+  return false;
+}
+
 function normalizeUrlForCheck(url: URL): string {
-  const path = url.pathname === '/' ? '' : url.pathname.replace(/\/+$/, '');
+  const rawPath = url.pathname === '/' ? '' : url.pathname.replace(/\/+$/, '');
+  // Redact long token-like path segments (reset links, API keys in
+  // paths) so stored checks never persist embedded credentials.
+  const path = rawPath
+    .split('/')
+    .map((segment) =>
+      segment.length >= 24 && /^[A-Za-z0-9._~+\-=]+$/.test(segment) ? 'redacted' : segment,
+    )
+    .join('/');
   return `${url.hostname.toLowerCase()}${path}`;
+}
+
+/**
+ * Full cache identity for a URL check: scheme, host, port, path and
+ * query all matter — two URLs differing only by port/query must never
+ * share a cached verdict. Query values are hashed, never stored.
+ */
+export function urlCacheKey(url: URL): string {
+  return `${url.protocol}//${url.hostname.toLowerCase()}${url.port ? `:${url.port}` : ''}${url.pathname}?${sha256Hex(url.search).slice(0, 16)}`;
 }
 
 /** Classifies raw user input into a v2 check input. Pure. */
@@ -412,8 +460,8 @@ export function parseCheckInput(rawInput: string): ParsedCheckInput {
   const raw = rawInput.trim().slice(0, 500);
   if (!raw) return { inputType: 'unknown', normalized: '' };
 
-  if (looksLikeSeedPhrase(raw)) {
-    return { inputType: 'unknown', normalized: 'redacted-seed-phrase', seedPhraseLike: true };
+  if (looksLikeSeedPhrase(raw) || looksLikeSecret(raw)) {
+    return { inputType: 'unknown', normalized: 'redacted-secret', seedPhraseLike: true };
   }
 
   // EVM (also catches malformed 0x… so it can be flagged, not lost).
@@ -479,7 +527,10 @@ export function parseCheckInput(rawInput: string): ParsedCheckInput {
     }
   }
 
-  return { inputType: 'unknown', normalized: raw.toLowerCase().slice(0, 200) };
+  // Unknown free text is never stored verbatim: it may embed a secret
+  // the patterns above missed. The normalized form is an opaque hash
+  // label, so the check log and shareable slug carry no user content.
+  return { inputType: 'unknown', normalized: `unknown-${sha256Hex(raw.toLowerCase()).slice(0, 16)}` };
 }
 
 function sha256Hex(value: string): string {
@@ -705,6 +756,14 @@ export async function resolveRedirects(
 
   for (let hop = 0; hop <= maxRedirects; hop++) {
     if (current.protocol !== 'http:' && current.protocol !== 'https:') {
+      return { ok: false, finalUrl: current.href, chain, status: null, error: 'bad_url' };
+    }
+    // Port allowlist: only the default web ports may be fetched, so a
+    // checked URL can never probe internal/non-web services.
+    if (current.port && current.port !== '80' && current.port !== '443') {
+      return { ok: false, finalUrl: current.href, chain, status: null, error: 'bad_url' };
+    }
+    if (current.username || current.password) {
       return { ok: false, finalUrl: current.href, chain, status: null, error: 'bad_url' };
     }
     const guard = await assertPublicHost(current.hostname, lookupFn);
@@ -1448,8 +1507,24 @@ export async function assessScamCheck(
   const slug = slugForCheck(
     { ...parsed, normalized },
     catalogMatch?.slug,
-    urlResolution?.finalUrl ?? parsed.url?.href,
+    // Cache/slug identity includes scheme+port+query (hashed), so
+    // URLs differing only there never share a verdict or slug.
+    parsed.url ? urlCacheKey(parsed.url) : undefined,
   );
+  const safeResolvedUrl = urlResolution
+    ? (() => {
+        try {
+          const u = new URL(urlResolution.finalUrl);
+          u.search = '';
+          u.hash = '';
+          u.username = '';
+          u.password = '';
+          return u.href;
+        } catch {
+          return undefined;
+        }
+      })()
+    : undefined;
 
   return {
     parsed,
@@ -1464,6 +1539,6 @@ export async function assessScamCheck(
     impersonation,
     checkedAt,
     reportCount,
-    ...(urlResolution ? { resolvedUrl: urlResolution.finalUrl } : {}),
+    ...(safeResolvedUrl ? { resolvedUrl: safeResolvedUrl } : {}),
   };
 }

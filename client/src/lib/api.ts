@@ -119,20 +119,23 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// Cookie-only sessions: the HttpOnly mb_session cookie is the sole
+// credential. The bearer token is never stored in localStorage
+// (XSS-exfiltrable); any legacy stored token is purged on load.
 export const SESSION_TOKEN_KEY = 'mb_session_token';
-
-export function getSessionToken(): string | null {
-  try {
-    return window.localStorage.getItem(SESSION_TOKEN_KEY);
-  } catch {
-    return null;
-  }
+try {
+  window.localStorage.removeItem(SESSION_TOKEN_KEY);
+} catch {
+  /* storage unavailable */
 }
 
-export function setSessionToken(token: string | null): void {
+export function getSessionToken(): string | null {
+  return null;
+}
+
+export function setSessionToken(_token: string | null): void {
   try {
-    if (token) window.localStorage.setItem(SESSION_TOKEN_KEY, token);
-    else window.localStorage.removeItem(SESSION_TOKEN_KEY);
+    window.localStorage.removeItem(SESSION_TOKEN_KEY);
   } catch {
     /* storage unavailable — cookie session still applies */
   }
@@ -141,7 +144,6 @@ export function setSessionToken(token: string | null): void {
 async function fetchOnce(path: string, init: RequestInit | undefined, initData: string | null): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ATTEMPT_TIMEOUT_MS);
-  const sessionToken = getSessionToken();
   try {
     return await fetch(`${API_BASE}${path}`, {
       ...init,
@@ -151,7 +153,6 @@ async function fetchOnce(path: string, init: RequestInit | undefined, initData: 
         'Content-Type': 'application/json',
         'x-minibazaar-csrf': '1',
         ...(initData ? { 'x-telegram-init-data': initData } : {}),
-        ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}),
         ...(init?.headers ?? {}),
       },
     });
@@ -289,7 +290,8 @@ export async function checkScam(username: string): Promise<ScamCheckResult> {
 
 /** v2 scam check: accepts a username, t.me link, URL or wallet address. */
 function sessionToken(): string {
-  const KEY = 'mb_session_token';
+  // Dedicated anonymous check-session id — never the auth credential.
+  const KEY = 'mb_check_session';
   let token = localStorage.getItem(KEY);
   if (!token) {
     token = `s-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;

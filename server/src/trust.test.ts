@@ -141,7 +141,8 @@ test('freshness tiers follow the latest of security re-check and update', () => 
 test('tri-state derivation: reported overrides verified and unverified', () => {
   assert.equal(deriveSecurityStatus(true, 0), 'verified');
   assert.equal(deriveSecurityStatus(false, 0), 'unverified');
-  assert.equal(deriveSecurityStatus(true, 1), 'reported');
+  assert.equal(deriveSecurityStatus(true, 1), 'verified'); // one pending report cannot flip status
+  assert.equal(deriveSecurityStatus(true, 1, 1), 'reported'); // confirmed report flips
   assert.equal(deriveSecurityStatus(false, 3), 'reported');
 });
 
@@ -186,7 +187,7 @@ test('store: backfill seeds one scan per app; re-check appends, never overwrites
   }
 });
 
-test('store: open reports flip the payload to reported until resolved', async () => {
+test('store: two open reports flip the payload to reported until resolved', async () => {
   const store = await createStore(':memory:');
   try {
     await store.setBotVerified('kalameh_game_bot', true);
@@ -203,15 +204,26 @@ test('store: open reports flip the payload to reported until resolved', async ()
       evidenceUrl: '',
       reporterContact: '',
     });
+    // One pending report alone cannot flip the public status
+    // (anti-griefing threshold); a second independent report can.
+    const single = await store.getApp('kalameh');
+    assert.equal(single?.securityStatus, 'verified');
+    assert.equal(single?.openReportCount, 1);
+    const report2 = await store.createScamReportSubmission({
+      username: 'kalameh_game_bot',
+      category: 'other',
+      description: 'Second independent report.',
+      evidenceUrl: '',
+      reporterContact: '',
+    });
     const reported = await store.getApp('kalameh');
     assert.ok(reported);
-    // Green check itself is untouched (only confirmed reports affect
-    // it), but the display tri-state is overridden while open.
     assert.equal(reported.security.greenCheck, true);
     assert.equal(reported.securityStatus, 'reported');
-    assert.equal(reported.openReportCount, 1);
+    assert.equal(reported.openReportCount, 2);
 
     await store.rejectScamReportSubmission(report.id);
+    await store.rejectScamReportSubmission(report2.id);
     const resolved = await store.getApp('kalameh');
     assert.ok(resolved);
     assert.equal(resolved.securityStatus, 'verified');

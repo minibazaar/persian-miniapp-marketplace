@@ -96,7 +96,7 @@ test('parseCheckInput classifies urls, wallets and unknowns', () => {
   );
   assert.equal(seed.inputType, 'unknown');
   assert.equal(seed.seedPhraseLike, true);
-  assert.equal(seed.normalized, 'redacted-seed-phrase');
+  assert.equal(seed.normalized, 'redacted-secret');
 });
 
 test('slugForCheck follows the slug contract', () => {
@@ -483,7 +483,7 @@ test('runScamCheck: unknown and seed-phrase inputs', async () => {
       'alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima',
     );
     assert.equal(seed.verdict, 'risk-indicators');
-    assert.equal(seed.normalized, 'redacted-seed-phrase');
+    assert.equal(seed.normalized, 'redacted-secret');
     assert.ok(seed.factors.some((f) => f.id === 'possible_seed_phrase'));
     // The raw phrase never lands in the check log.
     const stats = await store.scamStats();

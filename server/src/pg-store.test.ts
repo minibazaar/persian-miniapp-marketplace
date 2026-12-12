@@ -98,7 +98,7 @@ test('pg: submission lifecycle, approval transaction, bot verification', async (
     assert.ok(approved);
     assert.equal(approved.submission.status, 'approved');
     assert.equal(approved.app.slug, 'new-pg-bot');
-    assert.equal(approved.app.developerVerified, true);
+    assert.equal(approved.app.developerVerified, false); // ownership needs challenge
     assert.equal(approved.app.languages, 'fa,ar');
     assert.equal(approved.app.nameAr, 'بوت اختبار');
     assert.equal(approved.app.descriptionAr, 'تطبيق مصغر للاختبار.');
@@ -114,7 +114,13 @@ test('pg: submission lifecycle, approval transaction, bot verification', async (
     assert.equal(curated?.supportsPersian, false);
 
     const ownerView = await store.getAppOwnerView('new-pg-bot');
-    assert.equal(ownerView?.ownerTgId, 1234567890123);
+    assert.equal(ownerView?.ownerTgId, null); // submitter is not auto-owner
+    const claim = await store.startOwnerClaim('new-pg-bot', 1234567890123);
+    assert.ok(claim?.code.startsWith('MB-VERIFY-'));
+    assert.equal(await store.completeOwnerClaim('new-pg-bot', 999), false);
+    assert.equal(await store.completeOwnerClaim('new-pg-bot', 1234567890123), true);
+    assert.equal((await store.getAppOwnerView('new-pg-bot'))?.ownerTgId, 1234567890123);
+    assert.equal((await store.getApp('new-pg-bot'))?.developerVerified, true);
 
     await store.setBotVerified('new_pg_bot', true);
     const usernames = await store.listAppUsernames();

@@ -49,8 +49,15 @@ export type SecurityStatus = 'verified' | 'unverified' | 'reported';
  * established. Otherwise a passing green check is "verified" and
  * anything else (checks not passed or not yet run) is "unverified".
  */
-export function deriveSecurityStatus(greenCheck: boolean, openReportCount: number): SecurityStatus {
-  if (openReportCount > 0) return 'reported';
+export function deriveSecurityStatus(
+  greenCheck: boolean,
+  openReportCount: number,
+  confirmedReportCount = 0,
+): SecurityStatus {
+  // One anonymous pending report must not publicly flip an app to
+  // "reported" (griefing): it takes a confirmed report or at least
+  // two independent open reports.
+  if (confirmedReportCount > 0 || openReportCount >= 2) return 'reported';
   return greenCheck ? 'verified' : 'unverified';
 }
 
