@@ -884,7 +884,6 @@ export function AppDetailPage() {
             <div><dt>{t('detail.infoUsername')}</dt><dd dir="ltr">@{app.username}</dd></div>
             <div><dt>{t('detail.infoType')}</dt><dd>{app.isMiniApp ? t('common.miniApp') : t('common.bot')}</dd></div>
             <div><dt>{t('detail.infoPersian')}</dt><dd>{app.supportsPersian ? t('detail.yes') : t('detail.no')}</dd></div>
-            <div><dt>{t('detail.infoOrigin')}</dt><dd>{t(app.origin === 'iran' ? 'common.originIran' : 'common.originGlobal')}</dd></div>
             <div><dt>{t('detail.infoLanguages')}</dt><dd>{languageLabelLocale(locale, app.languages)}</dd></div>
             <div><dt>{t('detail.infoCategory')}</dt><dd>{categorySlugByFa(app.category) ? <Link to={lp(`/category/${categorySlugByFa(app.category)}`)}>{categoryNameByFa(app.category)}</Link> : categoryNameByFa(app.category)}</dd></div>
             <div>

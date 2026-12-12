@@ -69,7 +69,8 @@ export function formatEurLocale(locale: Locale, cents: number, freeLabel: string
 }
 
 export function originLabel(origin: 'iran' | 'global'): string {
-  return origin === 'iran' ? 'ساخته‌شده در ایران' : 'جهانی با پشتیبانی فارسی';
+  void origin;
+  return 'جهانی با پشتیبانی فارسی';
 }
 
 export function formatMonthlyUsers(value: number): string {

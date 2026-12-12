@@ -399,7 +399,7 @@ export function PromotePage() {
           <select value={selectedAppSlug} onChange={(event) => chooseApp(event.target.value)}>
             {apps.map((app) => (
               <option key={app.id} value={app.slug}>
-                {app.nameFa} — @{app.username} ({app.origin === 'iran' ? t('common.originIran') : t('home.statGlobal')})
+                {app.nameFa} — @{app.username}
               </option>
             ))}
           </select>

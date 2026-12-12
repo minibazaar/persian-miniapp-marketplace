@@ -105,11 +105,8 @@ export function LanguageBadges({ app }: { app: MarketplaceApp }) {
 
 export function OriginBadge({ origin }: { origin: MarketplaceApp['origin'] }) {
   const { t } = useI18n();
-  return origin === 'iran' ? (
-    <span className="origin-badge iran">{t('common.originIran')}</span>
-  ) : (
-    <span className="origin-badge global">{t('common.originGlobalShort')}</span>
-  );
+  void origin;
+  return <span className="origin-badge global">{t('common.originGlobalShort')}</span>;
 }
 
 function isSlotActive(until: string | null): boolean {

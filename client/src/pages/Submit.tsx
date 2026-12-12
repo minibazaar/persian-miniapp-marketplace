@@ -18,7 +18,6 @@ import { useI18n } from '../i18n';
 import { formatEurLocale, formatNumber, formatStarsLocale, formatTonLocale } from '../lib/format';
 import { isTelegramMiniApp, openExternalCheckout, openTelegramInvoice } from '../lib/telegram';
 import type {
-  AppOrigin,
   CategorySummary,
   FastTrackOffer,
   FastTrackPricing,
@@ -40,7 +39,7 @@ const initialForm: SubmitPayload = {
   category: 'بازی',
   description: '',
   contact: '',
-  origin: 'iran',
+  origin: 'global',
   supportsPersian: true,
   languages: 'fa',
   nameAr: '',
@@ -322,13 +321,6 @@ export function SubmitPage() {
           </div>
 
           <div className="form-row">
-            <label>
-              {t('submit.origin')}
-              <select value={form.origin} onChange={(e) => update('origin', e.target.value as AppOrigin)} required>
-                <option value="iran">{t('common.originIran')}</option>
-                <option value="global">{t('common.originGlobal')}</option>
-              </select>
-            </label>
             <fieldset className="language-fields">
               <legend>{t('submit.languagesLegend')}</legend>
               {(['fa', 'ar', 'en'] as const).map((code) => (

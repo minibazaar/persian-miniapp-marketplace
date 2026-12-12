@@ -84,8 +84,7 @@ export function HomePage() {
     () => ({
       apps: apps.length,
       greenChecked: apps.filter((app) => app.security?.greenCheck).length,
-      iranApps: apps.filter((app) => app.origin === 'iran').length,
-      globalApps: apps.filter((app) => app.origin === 'global').length,
+      persianApps: apps.filter((app) => app.supportsPersian).length,
       totalUsers: apps.reduce((sum, app) => sum + app.monthlyUsers, 0),
     }),
     [apps],
@@ -210,8 +209,7 @@ export function HomePage() {
               <div className="hero-stats" aria-label={t('home.statsAria')}>
                 <span><strong>{formatNumber(locale, localeStats.apps)}</strong> {t('home.statApps')}</span>
                 <span><strong>{formatNumber(locale, localeStats.greenChecked)}</strong> {t('security.greenCheck')}</span>
-                <span><strong>{formatNumber(locale, localeStats.iranApps)}</strong> {t('home.statIran')}</span>
-                <span><strong>{formatNumber(locale, localeStats.globalApps)}</strong> {t('home.statGlobal')}</span>
+                <span><strong>{formatNumber(locale, localeStats.persianApps)}</strong> {t('home.statIran')}</span>
                 <span><strong>{formatMonthlyUsersLocale(locale, localeStats.totalUsers, { million: t('common.monthlyUsersMillion'), thousand: t('common.monthlyUsersThousand'), plain: t('common.monthlyUsers') })}</strong></span>
               </div>
             )}
