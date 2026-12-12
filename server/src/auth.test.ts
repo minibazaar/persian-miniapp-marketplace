@@ -295,7 +295,7 @@ test('email register/login + session lifecycle', async () => {
   assert.equal(await auth.userForSession(token), null);
 });
 
-test('same-email provider identities merge into one account', async () => {
+test('verified same-email provider merges; email registration cannot take over', async () => {
   const auth = await freshAuth();
   const viaGoogle = await auth.findOrCreateUser({
     provider: 'google',
@@ -304,26 +304,41 @@ test('same-email provider identities merge into one account', async () => {
     emailVerified: true,
     displayName: 'Same',
   });
-  const viaEmail = await auth.registerWithEmail('same@example.com', 'password-123', '');
-  assert.ok('user' in viaEmail);
-  if ('user' in viaEmail) assert.equal(viaEmail.user.id, viaGoogle.id);
+  // Unauthenticated registration with the victim's email must not
+  // set a password on (or return a session for) the Google account.
+  const viaEmail = await auth.registerWithEmail('same@example.com', 'attacker-pass-1', '');
+  assert.ok('error' in viaEmail);
+  assert.equal(await auth.loginWithEmail('same@example.com', 'attacker-pass-1'), null);
+  // Unverified email assertion does not identify the account either.
   const viaTelegram = await auth.findOrCreateUser({
     provider: 'telegram',
     telegramId: 555,
     email: 'same@example.com',
   });
-  assert.equal(viaTelegram.id, viaGoogle.id);
-  assert.equal(viaTelegram.telegramLinked, true);
-  assert.equal(viaTelegram.googleLinked, true);
+  assert.notEqual(viaTelegram.id, viaGoogle.id);
+  // Verified provider email still merges into the same account.
+  const viaApple = await auth.findOrCreateUser({
+    provider: 'apple',
+    providerId: 'apple-sub-1',
+    email: 'same@example.com',
+    emailVerified: true,
+  });
+  assert.equal(viaApple.id, viaGoogle.id);
 });
 
-test('linking merges a second account and moves its wishlist', async () => {
+test('unverified email linking cannot merge/delete another account; verified can', async () => {
   const auth = await freshAuth();
   const main = await auth.findOrCreateUser({ provider: 'telegram', telegramId: 111 });
   const other = await auth.registerWithEmail('other@example.com', 'password-123', 'Other');
   assert.ok('user' in other);
   if (!('user' in other)) return;
   await auth.addWishlist(other.user.id, 'kalameh');
+  const attack = await auth.linkIdentity(main.id, {
+    provider: 'email',
+    email: 'other@example.com',
+  });
+  assert.ok('error' in attack);
+  assert.ok(await auth.getUser(other.user.id));
   const linked = await auth.linkIdentity(main.id, {
     provider: 'email',
     email: 'other@example.com',

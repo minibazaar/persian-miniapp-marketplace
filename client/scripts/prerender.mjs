@@ -114,7 +114,7 @@ function setTag(html, pattern, replacement) {
 }
 
 function jsonLdScript(obj) {
-  return `<script type="application/ld+json">${JSON.stringify(obj)}</script>`;
+  return `<script type="application/ld+json">${JSON.stringify(obj).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026')}</script>`;
 }
 
 function breadcrumbs(items) {
@@ -299,7 +299,7 @@ function buildShell({ path, title, description, body, jsonLd = [], robots = 'ind
   html = setTag(html, /<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`);
   html = setTag(html, /<meta\s+name="description"[\s\S]*?\/>/, `<meta name="description" content="${esc(description)}" />`);
   html = setTag(html, /<meta\s+name="robots"[^>]*\/>/, `<meta name="robots" content="${robots}" />`);
-  html = setTag(html, /<link rel="canonical"[^>]*\/>/, `<link rel="canonical" href="${url}" />`);
+  html = setTag(html, /<link rel="canonical"[^>]*\/>/, `<link rel="canonical" href="${esc(url)}" />`);
   /* hreflang: by default all three locales are equivalent. App/check
    * shells pass hreflangLocales = the locales the app actually
    * supports, so alternates never point at fallback-language copies
@@ -318,8 +318,8 @@ function buildShell({ path, title, description, body, jsonLd = [], robots = 'ind
   html = setTag(html, /<meta property="og:type"[^>]*\/>/, `<meta property="og:type" content="${ogType}" />`);
   html = setTag(html, /<meta property="og:title"[^>]*\/>/, `<meta property="og:title" content="${esc(title)}" />`);
   html = setTag(html, /<meta property="og:description"[^>]*\/>/, `<meta property="og:description" content="${esc(description)}" />`);
-  html = setTag(html, /<meta property="og:url"[^>]*\/>/, `<meta property="og:url" content="${url}" />`);
-  html = setTag(html, /<meta property="og:image"[^>]*\/>/, `<meta property="og:image" content="${ogImage}" />`);
+  html = setTag(html, /<meta property="og:url"[^>]*\/>/, `<meta property="og:url" content="${esc(url)}" />`);
+  html = setTag(html, /<meta property="og:image"[^>]*\/>/, `<meta property="og:image" content="${esc(ogImage)}" />`);
   html = setTag(html, /<meta property="og:image:alt"[^>]*\/>/, `<meta property="og:image:alt" content="${esc(title)}" />`);
   /* Dimensions only for the site's own OG card (1280×640); app
    * screenshot sizes vary, so they are not claimed. */
@@ -340,7 +340,7 @@ function buildShell({ path, title, description, body, jsonLd = [], robots = 'ind
   html = setTag(html, /<meta name="twitter:site"[^>]*\/>/, '<meta name="twitter:site" content="@minibazaarapp" />');
   html = setTag(html, /<meta name="twitter:title"[^>]*\/>/, `<meta name="twitter:title" content="${esc(title)}" />`);
   html = setTag(html, /<meta name="twitter:description"[^>]*\/>/, `<meta name="twitter:description" content="${esc(description)}" />`);
-  html = setTag(html, /<meta name="twitter:image"[^>]*\/>/, `<meta name="twitter:image" content="${ogImage}" />`);
+  html = setTag(html, /<meta name="twitter:image"[^>]*\/>/, `<meta name="twitter:image" content="${esc(ogImage)}" />`);
   html = setTag(html, /<meta name="twitter:image:alt"[^>]*\/>/, `<meta name="twitter:image:alt" content="${esc(title)}" />`);
   if (jsonLd.length) {
     html = html.replace('</head>', `    ${jsonLd.map(jsonLdScript).join('\n    ')}\n  </head>`);

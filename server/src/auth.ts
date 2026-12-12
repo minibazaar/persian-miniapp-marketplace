@@ -380,7 +380,10 @@ export class AuthStore {
       ]);
       if (row) return row;
     }
-    if (identity.email) {
+    // Email alone never identifies an account unless the provider
+    // verified ownership of that address; otherwise anyone could
+    // claim a victim's account by asserting their email.
+    if (identity.email && identity.emailVerified) {
       return this.db.get('SELECT * FROM users WHERE email = ?', [identity.email]);
     }
     return undefined;
@@ -433,7 +436,12 @@ export class AuthStore {
       set('telegram_id', identity.telegramId);
     }
     if (identity.email && !text(row.email)) set('email', identity.email);
-    if (identity.emailVerified && num(row.email_verified) === 0 && (identity.email || text(row.email))) {
+    if (
+      identity.emailVerified &&
+      num(row.email_verified) === 0 &&
+      identity.email &&
+      (!text(row.email) || text(row.email) === identity.email)
+    ) {
       set('email_verified', 1);
     }
     if (identity.displayName && !text(row.display_name)) {
@@ -457,8 +465,14 @@ export class AuthStore {
    */
   async findOrCreateUser(identity: ProviderIdentity): Promise<AuthUser> {
     const existing = await this.findByIdentity(identity);
-    const row = existing ? await this.attachIdentity(existing, identity) : await this.createUser(identity);
-    return rowToUser(row);
+    if (existing) return rowToUser(await this.attachIdentity(existing, identity));
+    // Unverified email already owned by another account: create the
+    // provider account without claiming that email.
+    if (identity.email && !identity.emailVerified) {
+      const owner = await this.db.get('SELECT id FROM users WHERE email = ?', [identity.email]);
+      if (owner) return rowToUser(await this.createUser({ ...identity, email: null }));
+    }
+    return rowToUser(await this.createUser(identity));
   }
 
   /**
@@ -475,6 +489,12 @@ export class AuthStore {
   ): Promise<{ user: AuthUser } | { error: string }> {
     const me = await this.userById(userId);
     if (!me) return { error: 'user_not_found' };
+    // An unverified email claim must never merge (and delete) the
+    // account that owns that email.
+    if (identity.provider === 'email' && identity.email && !identity.emailVerified) {
+      const owner = await this.db.get('SELECT id FROM users WHERE email = ?', [identity.email]);
+      if (owner && num(owner.id) !== userId) return { error: 'link_conflict' };
+    }
     const other = await this.findByIdentity(identity);
     if (!other || num(other.id) === userId) {
       const row = await this.attachIdentity(me, identity);
@@ -574,15 +594,12 @@ export class AuthStore {
   ): Promise<{ user: AuthUser } | { error: string }> {
     const existing = await this.db.get('SELECT * FROM users WHERE email = ?', [email]);
     if (existing) {
-      if (text(existing.password_hash)) return { error: 'email_taken' };
-      // Account exists via a provider without a password: set one.
-      await this.db.run('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?', [
-        hashPassword(password),
-        nowIso(),
-        num(existing.id),
-      ]);
-      const row = await this.userById(num(existing.id));
-      return { user: rowToUser(row ?? existing) };
+      // Never set a password on an existing (possibly password-less
+      // provider) account from an unauthenticated registration: that
+      // is account takeover by email assertion. The owner signs in
+      // with their provider / magic link and sets a password while
+      // authenticated.
+      return { error: 'email_taken' };
     }
     const row = await this.createUser({ provider: 'email', email, displayName });
     await this.db.run('UPDATE users SET password_hash = ? WHERE id = ?', [
@@ -828,7 +845,7 @@ export class AuthStore {
       conditions.push('submitter_tg_id = ?');
       params.push(user.telegramId);
     }
-    if (user.email) {
+    if (user.email && user.emailVerified) {
       conditions.push('lower(contact) = ?');
       params.push(user.email);
     }

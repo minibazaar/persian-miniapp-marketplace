@@ -145,6 +145,14 @@ function parsePaymentId(value: string | string[] | undefined): number | null {
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
+/** Payment view safe for unauthenticated status reads: memo is a
+ * proof-of-purchase credential (Stripe portal) and providerRef can
+ * identify provider objects — never expose either by payment id. */
+function publicPayment<T extends { memo?: unknown; providerRef?: unknown }>(payment: T): Omit<T, 'memo' | 'providerRef'> {
+  const { memo: _memo, providerRef: _providerRef, ...rest } = payment;
+  return rest;
+}
+
 /** Site languages a listing must support at least one of. */
 const SITE_LANGUAGES = ['fa', 'ar', 'en'];
 
@@ -2293,6 +2301,7 @@ export function createApp(
 
   app.get(
     '/api/payments/:id',
+    paymentRateLimit,
     asyncHandler(async (req, res) => {
       const id = parsePaymentId(req.params.id);
       let payment = id ? await store.getPayment(id) : null;
@@ -2308,7 +2317,7 @@ export function createApp(
       } catch {
         // Keep the stored payment state.
       }
-      res.json({ payment });
+      res.json({ payment: publicPayment(payment) });
     }),
   );
 
@@ -2328,7 +2337,7 @@ export function createApp(
       const claimed = await store.claimPayment(payment.id) ?? payment;
       res.json({
         ok: true,
-        payment: claimed,
+        payment: publicPayment(claimed),
         messageFa: 'پرداخت شما ثبت شد و در وضعیت «در انتظار بررسی» قرار گرفت.',
       });
     }),
@@ -2343,7 +2352,7 @@ export function createApp(
         res.status(404).json({ error: 'payment_not_found', messageFa: 'این پرداخت پیدا نشد.' });
         return;
       }
-      if (!payment.demo) {
+      if (!payment.demo || !config.demoMode) {
         res.status(403).json({ error: 'demo_confirm_unavailable', messageFa: 'تأیید نمایشی فقط برای پرداخت‌های دمو فعال است.' });
         return;
       }
@@ -2354,7 +2363,7 @@ export function createApp(
       }
       res.json({
         ok: true,
-        payment: confirmed.payment,
+        payment: publicPayment(confirmed.payment),
         app: confirmed.app,
         submission: confirmed.submission,
         messageFa: confirmed.submission

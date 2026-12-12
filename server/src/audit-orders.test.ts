@@ -118,7 +118,7 @@ test('audit order creation validates currency and target', async () => {
 
 test('stars audit order (demo) settles to paid via demo-confirm', async () => {
   const store = await createStore(':memory:');
-  const server = await startServer(testConfig(), store);
+  const server = await startServer(testConfig({ demoMode: true }), store);
   try {
     const res = await postJson(server.baseUrl, '/api/audit/orders', {
       currency: 'stars',
@@ -138,6 +138,13 @@ test('stars audit order (demo) settles to paid via demo-confirm', async () => {
     // Order status requires the memo proof.
     const noMemo = await fetch(`${server.baseUrl}/api/audit/orders/${created.order.id}`);
     assert.equal(noMemo.status, 403);
+
+    // Unauthenticated payment read must not leak memo/providerRef.
+    const paymentRes = await fetch(`${server.baseUrl}/api/payments/${created.order.paymentId}`);
+    assert.equal(paymentRes.status, 200);
+    const paymentBody = (await paymentRes.json()) as { payment: Record<string, unknown> };
+    assert.equal('memo' in paymentBody.payment, false);
+    assert.equal('providerRef' in paymentBody.payment, false);
 
     const confirm = await postJson(
       server.baseUrl,
@@ -161,7 +168,7 @@ test('stars audit order (demo) settles to paid via demo-confirm', async () => {
 
 test('stars audit order settles via Telegram successful_payment webhook', async () => {
   const store = await createStore(':memory:');
-  const server = await startServer(testConfig(), store);
+  const server = await startServer(testConfig({ demoMode: true }), store);
   try {
     const res = await postJson(server.baseUrl, '/api/audit/orders', {
       currency: 'stars',

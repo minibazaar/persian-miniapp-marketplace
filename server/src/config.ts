@@ -103,6 +103,12 @@ export interface Config {
   emailFrom: string;
   /** Telegram bot username for the Login Widget (TELEGRAM_BOT_USERNAME). */
   telegramBotUsername: string;
+  /**
+   * Explicit demo mode (DEMO_MODE=1). Demo payments can only be
+   * confirmed when this is set; an unconfigured rail in production
+   * must never grant real packages.
+   */
+  demoMode: boolean;
   /** Sentry DSN (SENTRY_DSN). Empty = error monitoring disabled. */
   sentryDsn: string;
   /**
@@ -179,5 +185,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     emailFrom: (env.EMAIL_FROM ?? 'MiniBazaar <login@minibazaar.app>').trim(),
     telegramBotUsername: (env.TELEGRAM_BOT_USERNAME ?? 'minibazaar_bot').trim().replace(/^@/, ''),
     sentryDsn: (env.SENTRY_DSN ?? '').trim(),
+    demoMode: ['1', 'true', 'yes'].includes((env.DEMO_MODE ?? '').trim().toLowerCase()),
   };
 }
