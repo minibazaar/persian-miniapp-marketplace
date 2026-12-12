@@ -113,7 +113,10 @@
         "checkedAt": "2026-12-12T02:37:19.096Z"
       },
       "createdAt": "2026-12-05T10:00:00.000Z",
-      "updatedAt": "2026-12-11T19:36:11.351Z"
+      "updatedAt": "2026-12-11T19:36:11.351Z",
+      "editorNoteFa": "مدیریت کامل گروه تلگرام در یک مینی‌اپ: ضداسپم، نظرسنجی و آمار.",
+      "editorNoteEn": "Full Telegram group management in one Mini App: anti-spam, polls and stats.",
+      "editorNoteAr": "إدارة كاملة لمجموعات تيليجرام في تطبيق واحد: مكافحة إزعاج واستطلاعات وإحصاءات."
     },
     {
       "slug": "kalameh",
@@ -225,7 +228,10 @@
         "checkedAt": "2026-12-12T02:37:26.671Z"
       },
       "createdAt": "2026-12-04T10:00:00.000Z",
-      "updatedAt": "2026-12-11T19:11:27.850Z"
+      "updatedAt": "2026-12-11T19:11:27.850Z",
+      "editorNoteFa": "بازی روزانه حدس کلمه فارسی؛ ساده، سریع و بدون نیاز به کیف پول.",
+      "editorNoteEn": "A daily Persian word-guessing game — simple, fast, no wallet needed.",
+      "editorNoteAr": "لعبة يومية لتخمين الكلمات الفارسية؛ بسيطة وسريعة ودون محفظة."
     },
     {
       "slug": "telegram-wallet",
@@ -334,7 +340,10 @@
         "checkedAt": "2026-12-12T02:37:34.074Z"
       },
       "createdAt": "2026-12-06T09:00:00.000Z",
-      "updatedAt": "2026-12-12T02:20:57.948Z"
+      "updatedAt": "2026-12-12T02:20:57.948Z",
+      "editorNoteFa": "کیف پول رسمی تلگرام برای نگهداری و انتقال دارایی؛ پیش از ارسال وجه، واقعی بودن ربات را بررسی کنید.",
+      "editorNoteEn": "Telegram's official wallet for holding and transferring assets — verify you opened the real bot before sending funds.",
+      "editorNoteAr": "محفظة تيليغرام الرسمية لحفظ الأصول وتحويلها — تحقق من البوت الحقيقي قبل إرسال أي مبلغ."
     },
     {
       "slug": "fale-hafez",
@@ -441,7 +450,10 @@
         "checkedAt": "2026-12-12T02:37:41.480Z"
       },
       "createdAt": "2026-10-12T09:00:00.000Z",
-      "updatedAt": "2026-12-12T02:16:02.053Z"
+      "updatedAt": "2026-12-12T02:16:02.053Z",
+      "editorNoteFa": "فال حافظ همراه غزل و تفسیر آن، همان لحظه در چت.",
+      "editorNoteEn": "A Hafez fortune with the ghazal and its interpretation, instantly in chat.",
+      "editorNoteAr": "فأل حافظ مع الغزل وتفسيره فورًا في المحادثة."
     },
     {
       "slug": "melobit",
@@ -548,7 +560,10 @@
         "checkedAt": "2026-12-12T02:37:48.770Z"
       },
       "createdAt": "2026-10-22T09:00:00.000Z",
-      "updatedAt": "2026-12-12T02:17:45.351Z"
+      "updatedAt": "2026-12-12T02:17:45.351Z",
+      "editorNoteFa": "موسیقی فارسی را داخل تلگرام پیدا کن، گوش بده و برای دوستانت بفرست.",
+      "editorNoteEn": "Find and listen to Persian music inside Telegram and forward tracks to friends.",
+      "editorNoteAr": "ابحث عن الموسيقى الفارسية واستمع إليها داخل تيليغرام وأرسلها لأصدقائك."
     },
     {
       "slug": "blur-game",
@@ -657,7 +672,10 @@
         "checkedAt": "2026-12-12T02:37:56.072Z"
       },
       "createdAt": "2026-11-24T09:00:00.000Z",
-      "updatedAt": "2026-12-12T02:14:08.551Z"
+      "updatedAt": "2026-12-12T02:14:08.551Z",
+      "editorNoteFa": "عکس تار را حدس بزن؛ جواب سریع‌تر امتیاز بیشتری دارد.",
+      "editorNoteEn": "Guess the blurred photo — faster answers earn more points.",
+      "editorNoteAr": "خمّن الصورة المموّهة — الإجابة الأسرع تكسب نقاطًا أكثر."
     },
     {
       "slug": "persian-flash",
@@ -766,7 +784,10 @@
         "checkedAt": "2026-12-12T02:38:03.789Z"
       },
       "createdAt": "2026-11-18T09:00:00.000Z",
-      "updatedAt": "2026-12-12T02:18:18.862Z"
+      "updatedAt": "2026-12-12T02:18:18.862Z",
+      "editorNoteFa": "فلش‌کارت لغت با حس دفترچه، برای مرور پیوسته.",
+      "editorNoteEn": "Vocabulary flashcards with a notebook feel, for steady review.",
+      "editorNoteAr": "بطاقات مفردات بإحساس الدفتر لمراجعة مستمرة."
     },
     {
       "slug": "currency-gold-price",
@@ -873,7 +894,10 @@
         "checkedAt": "2026-12-12T02:38:11.173Z"
       },
       "createdAt": "2026-10-28T09:00:00.000Z",
-      "updatedAt": "2026-12-12T02:14:42.055Z"
+      "updatedAt": "2026-12-12T02:14:42.055Z",
+      "editorNoteFa": "قیمت لحظه‌ای دلار، طلا و سکه به فارسی؛ یک نگاه سریع به‌جای گشتن در کانال‌ها.",
+      "editorNoteEn": "Live dollar, gold and coin prices in Persian — a quick glance instead of hunting channels.",
+      "editorNoteAr": "أسعار الدولار والذهب والعملات مباشرة بالفارسية — نظرة سريعة بدل البحث في القنوات."
     },
     {
       "slug": "emad-khan",
@@ -980,7 +1004,10 @@
         "checkedAt": "2026-12-12T02:38:18.773Z"
       },
       "createdAt": "2026-10-15T09:00:00.000Z",
-      "updatedAt": "2026-12-12T02:15:16.359Z"
+      "updatedAt": "2026-12-12T02:15:16.359Z",
+      "editorNoteFa": "دستیار روزانه فارسی: تاریخ و ساعت ایران، نرخ ارز، شعر، فال و پیشنهاد غذا.",
+      "editorNoteEn": "A Persian daily assistant: Iran date/time, exchange rates, poetry, fortunes and food ideas.",
+      "editorNoteAr": "مساعد يومي بالفارسية: تاريخ إيران ووقتها وأسعار الصرف والشعر والفأل وأفكار الطعام."
     },
     {
       "slug": "puzzle-baza",
@@ -1089,7 +1116,10 @@
         "checkedAt": "2026-12-12T02:38:26.571Z"
       },
       "createdAt": "2026-11-20T09:00:00.000Z",
-      "updatedAt": "2026-12-12T02:19:16.949Z"
+      "updatedAt": "2026-12-12T02:19:16.949Z",
+      "editorNoteFa": "پازل آنلاین رقابتی به فارسی؛ سرعت و دقت برنده را مشخص می‌کند.",
+      "editorNoteEn": "Competitive online puzzles in Persian; speed and accuracy decide the match.",
+      "editorNoteAr": "ألغاز تنافسية عبر الإنترنت بالفارسية؛ السرعة والدقة تحسمان المباراة."
     },
     {
       "slug": "notcoin",
@@ -1198,7 +1228,10 @@
         "checkedAt": "2026-12-12T02:38:34.173Z"
       },
       "createdAt": "2026-12-06T10:00:00.000Z",
-      "updatedAt": "2026-12-11T19:17:29.271Z"
+      "updatedAt": "2026-12-11T19:17:29.271Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "nabard-darya",
@@ -1307,7 +1340,10 @@
         "checkedAt": "2026-12-12T02:38:41.478Z"
       },
       "createdAt": "2026-11-21T09:00:00.000Z",
-      "updatedAt": "2026-12-12T02:17:56.561Z"
+      "updatedAt": "2026-12-12T02:17:56.561Z",
+      "editorNoteFa": "کشتی جنگی کلاسیک در تلگرام؛ ناوگانت را بچین و شلیک کن.",
+      "editorNoteEn": "Classic Battleship in Telegram: place your fleet and fire.",
+      "editorNoteAr": "لعبة السفن الحربية الكلاسيكية في تيليغرام: ضع أسطولك وأطلق النار."
     },
     {
       "slug": "persian-quote",
@@ -1414,7 +1450,10 @@
         "checkedAt": "2026-12-12T02:38:48.769Z"
       },
       "createdAt": "2026-10-20T09:00:00.000Z",
-      "updatedAt": "2026-12-12T02:18:30.753Z"
+      "updatedAt": "2026-12-12T02:18:30.753Z",
+      "editorNoteFa": "سخن بزرگان، شعر و داستان‌های کوتاه فارسی در یک آرشیو.",
+      "editorNoteEn": "Persian sayings, poetry and short stories in one archive.",
+      "editorNoteAr": "أقوال وشعر وقصص قصيرة بالفارسية في أرشيف واحد."
     },
     {
       "slug": "khabar-fori",
@@ -1521,7 +1560,10 @@
         "checkedAt": "2026-12-12T02:38:56.084Z"
       },
       "createdAt": "2026-10-25T09:00:00.000Z",
-      "updatedAt": "2026-12-11T19:11:56.050Z"
+      "updatedAt": "2026-12-11T19:11:56.050Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "catizen",
@@ -1630,7 +1672,10 @@
         "checkedAt": "2026-12-12T02:39:03.373Z"
       },
       "createdAt": "2026-12-06T13:00:00.000Z",
-      "updatedAt": "2026-12-11T19:00:29.948Z"
+      "updatedAt": "2026-12-11T19:00:29.948Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "study-yar",
@@ -1739,7 +1784,10 @@
         "checkedAt": "2026-12-12T02:39:10.680Z"
       },
       "createdAt": "2026-11-22T09:00:00.000Z",
-      "updatedAt": "2026-12-12T02:20:35.155Z"
+      "updatedAt": "2026-12-12T02:20:35.155Z",
+      "editorNoteFa": "برنامه‌ریز درسی و مدیر کارهای شخصی فارسی برای مطالعه منظم‌تر.",
+      "editorNoteEn": "A Persian study planner and personal task manager for steadier studying.",
+      "editorNoteAr": "مخطط دراسة ومدير مهام شخصي بالفارسية لدراسة أكثر انتظامًا."
     },
     {
       "slug": "hamster-kombat",
@@ -1848,7 +1896,10 @@
         "checkedAt": "2026-12-12T02:39:17.986Z"
       },
       "createdAt": "2026-12-06T11:00:00.000Z",
-      "updatedAt": "2026-12-11T19:09:31.151Z"
+      "updatedAt": "2026-12-11T19:09:31.151Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "iran-weather",
@@ -1955,7 +2006,10 @@
         "checkedAt": "2026-12-12T02:39:25.432Z"
       },
       "createdAt": "2026-11-05T09:00:00.000Z",
-      "updatedAt": "2026-12-12T02:17:00.052Z"
+      "updatedAt": "2026-12-12T02:17:00.052Z",
+      "editorNoteFa": "هوای شهرهای ایران و پیش‌بینی چند روز آینده، به فارسی.",
+      "editorNoteEn": "Weather and multi-day forecasts for Iranian cities, in Persian.",
+      "editorNoteAr": "طقس مدن إيران وتوقعات الأيام المقبلة بالفارسية."
     },
     {
       "slug": "qr-code",
@@ -2064,7 +2118,10 @@
         "checkedAt": "2026-12-12T02:39:32.679Z"
       },
       "createdAt": "2026-11-23T09:00:00.000Z",
-      "updatedAt": "2026-12-11T19:21:22.559Z"
+      "updatedAt": "2026-12-11T19:21:22.559Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "blum",
@@ -2173,7 +2230,10 @@
         "checkedAt": "2026-12-12T02:39:39.893Z"
       },
       "createdAt": "2026-12-06T12:00:00.000Z",
-      "updatedAt": "2026-12-12T02:13:57.350Z"
+      "updatedAt": "2026-12-12T02:13:57.350Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "file-tools",
@@ -2280,7 +2340,10 @@
         "checkedAt": "2026-12-12T02:39:47.514Z"
       },
       "createdAt": "2026-11-02T09:00:00.000Z",
-      "updatedAt": "2026-12-12T02:16:13.449Z"
+      "updatedAt": "2026-12-12T02:16:13.449Z",
+      "editorNoteFa": "فایل‌ها را داخل تلگرام تبدیل و فشرده کن، بعد بفرست.",
+      "editorNoteEn": "Convert and compress files inside Telegram before sending them.",
+      "editorNoteAr": "حوّل الملفات واضغطها داخل تيليغرام قبل إرسالها."
     },
     {
       "slug": "reminder",
@@ -2389,7 +2452,10 @@
         "checkedAt": "2026-12-12T02:39:54.872Z"
       },
       "createdAt": "2026-11-25T09:00:00.000Z",
-      "updatedAt": "2026-12-12T02:20:01.658Z"
+      "updatedAt": "2026-12-12T02:20:01.658Z",
+      "editorNoteFa": "یادآوری پیام‌ها و کارها با تقویم فارسی، سر وقت.",
+      "editorNoteEn": "Persian-calendar reminders for messages and tasks, on time.",
+      "editorNoteAr": "تذكيرات بالتقويم الفارسي للرسائل والمهام في وقتها."
     },
     {
       "slug": "joke-bot",
@@ -2496,7 +2562,10 @@
         "checkedAt": "2026-12-12T02:40:02.178Z"
       },
       "createdAt": "2026-10-18T09:00:00.000Z",
-      "updatedAt": "2026-12-12T02:17:11.058Z"
+      "updatedAt": "2026-12-12T02:17:11.058Z",
+      "editorNoteFa": "با هر ضربه یک جوک تازه فارسی؛ سرگرمی سبک، بدون هیچ تنظیمی.",
+      "editorNoteEn": "A fresh Persian joke on each tap — light entertainment, no setup.",
+      "editorNoteAr": "نكتة فارسية جديدة مع كل ضغطة — ترفيه خفيف دون أي إعداد."
     },
     {
       "slug": "theyescoin-bot",
@@ -2605,7 +2674,10 @@
         "checkedAt": "2026-12-12T02:40:09.592Z"
       },
       "createdAt": "2026-12-10T15:13:19.534Z",
-      "updatedAt": "2026-12-11T19:28:17.456Z"
+      "updatedAt": "2026-12-11T19:28:17.456Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "ramzjobot",
@@ -2706,7 +2778,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:25:23.171Z",
-      "updatedAt": "2026-12-11T19:23:11.749Z"
+      "updatedAt": "2026-12-11T19:23:11.749Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "savedaybot",
@@ -2815,7 +2890,10 @@
         "checkedAt": "2026-12-12T02:40:18.095Z"
       },
       "createdAt": "2026-12-11T16:01:26.498Z",
-      "updatedAt": "2026-12-11T19:24:49.050Z"
+      "updatedAt": "2026-12-11T19:24:49.050Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "chaleshjobot",
@@ -2922,14 +3000,17 @@
         "checkedAt": "2026-12-12T02:40:26.277Z"
       },
       "createdAt": "2026-12-11T16:22:46.059Z",
-      "updatedAt": "2026-12-11T19:00:44.752Z"
+      "updatedAt": "2026-12-11T19:00:44.752Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "chatgamesforgroupsbot",
       "nameFa": "بازی‌های گروهی چت",
       "nameAr": "ألعاب المجموعات",
       "shortAr": "ألعاب جماعية للمحادثات مع قوائم كلمات عربية وفارسية.",
-      "descriptionAr": "ألعاب جماعية لمحادثات تيليغرام، منها لعبة تخمين الكلمات بقوائم كلمات عربية وفارسية. تُختار لغة اللعبة من لغة تيليغرام لدى المضيف.",
+      "descriptionAr": "ألعاب المجموعات بوت ألعاب جماعية لمحادثات تيليغرام، يضيف ألعابًا اجتماعية داخل المجموعة نفسها دون تثبيت أي تطبيق، ومنها لعبة تخمين الكلمات بقوائم كلمات عربية وفارسية. تُختار لغة اللعبة تلقائيًا من لغة تيليغرام لدى مضيف اللعبة، فيبدأ اللعب بضغطة واحدة وينضم بقية الأعضاء من المحادثة. يناسب المجموعات العربية التي تريد نشاطًا خفيفًا وسريعًا بين الأعضاء.",
       "featuresAr": [
         "ألعاب جماعية داخل المحادثة",
         "قوائم كلمات عربية وفارسية",
@@ -3029,7 +3110,10 @@
         "checkedAt": "2026-12-12T02:40:33.720Z"
       },
       "createdAt": "2026-12-10T14:43:39.451Z",
-      "updatedAt": "2026-12-11T19:00:58.148Z"
+      "updatedAt": "2026-12-12T10:20:43.061Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": "لعبة كلمات عربية جاهزة لمجموعتك؛ أضف البوت وابدأ جولة تجريبية قصيرة ليتعرف الأعضاء على القواعد."
     },
     {
       "slug": "spotybot",
@@ -3136,7 +3220,10 @@
         "checkedAt": "2026-12-12T02:40:40.868Z"
       },
       "createdAt": "2026-12-11T16:06:11.327Z",
-      "updatedAt": "2026-12-11T19:25:44.559Z"
+      "updatedAt": "2026-12-11T19:25:44.559Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "cryptobot",
@@ -3245,7 +3332,10 @@
         "checkedAt": "2026-12-12T02:40:49.976Z"
       },
       "createdAt": "2026-12-10T15:14:05.807Z",
-      "updatedAt": "2026-12-12T02:14:30.857Z"
+      "updatedAt": "2026-12-12T02:14:30.857Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "taghvimbot",
@@ -3354,7 +3444,10 @@
         "checkedAt": "2026-12-12T02:40:57.215Z"
       },
       "createdAt": "2026-12-11T16:27:03.829Z",
-      "updatedAt": "2026-12-12T02:20:46.354Z"
+      "updatedAt": "2026-12-12T02:20:46.354Z",
+      "editorNoteFa": "تقویم شمسی، میلادی و قمری با اوقات شرعی بیش از هزار شهر ایران.",
+      "editorNoteEn": "Jalali, Gregorian and Hijri calendars with prayer times for 1000+ Iranian cities.",
+      "editorNoteAr": "تقاويم شمسية وميلادية وقمرية مع مواقيت صلاة لأكثر من 1000 مدينة إيرانية."
     },
     {
       "slug": "digikalabot",
@@ -3461,7 +3554,10 @@
         "checkedAt": "2026-12-12T02:41:04.717Z"
       },
       "createdAt": "2026-12-11T16:26:38.903Z",
-      "updatedAt": "2026-12-11T19:03:56.952Z"
+      "updatedAt": "2026-12-11T19:03:56.952Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "designxbot",
@@ -3570,7 +3666,10 @@
         "checkedAt": "2026-12-12T02:41:11.887Z"
       },
       "createdAt": "2026-12-11T16:30:09.824Z",
-      "updatedAt": "2026-12-11T19:03:41.349Z"
+      "updatedAt": "2026-12-11T19:03:41.349Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "findmusicpleasebot",
@@ -3675,7 +3774,10 @@
         "checkedAt": "2026-12-12T02:41:20.196Z"
       },
       "createdAt": "2026-12-11T16:07:24.741Z",
-      "updatedAt": "2026-12-12T02:16:24.460Z"
+      "updatedAt": "2026-12-12T02:16:24.460Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "gedolibrary-bot",
@@ -3782,7 +3884,10 @@
         "checkedAt": "2026-12-12T02:41:27.520Z"
       },
       "createdAt": "2026-12-11T16:31:29.574Z",
-      "updatedAt": "2026-12-11T19:07:49.460Z"
+      "updatedAt": "2026-12-11T19:07:49.460Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "earthtimelapsbot",
@@ -3889,7 +3994,10 @@
         "checkedAt": "2026-12-12T02:41:34.819Z"
       },
       "createdAt": "2026-12-11T16:20:59.490Z",
-      "updatedAt": "2026-12-11T19:04:28.759Z"
+      "updatedAt": "2026-12-11T19:04:28.759Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "gamee",
@@ -3998,7 +4106,10 @@
         "checkedAt": "2026-12-12T02:41:42.126Z"
       },
       "createdAt": "2026-12-10T15:23:57.893Z",
-      "updatedAt": "2026-12-11T19:07:34.647Z"
+      "updatedAt": "2026-12-11T19:07:34.647Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "exchangeratesbot",
@@ -4105,7 +4216,10 @@
         "checkedAt": "2026-12-12T02:41:49.769Z"
       },
       "createdAt": "2026-12-11T16:17:13.470Z",
-      "updatedAt": "2026-12-12T02:15:50.256Z"
+      "updatedAt": "2026-12-12T02:15:50.256Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "binance-moonbix-bot",
@@ -4214,7 +4328,10 @@
         "checkedAt": "2026-12-12T02:41:57.016Z"
       },
       "createdAt": "2026-12-10T15:13:46.970Z",
-      "updatedAt": "2026-12-11T18:59:06.255Z"
+      "updatedAt": "2026-12-11T18:59:06.255Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "tapswap-bot",
@@ -4321,7 +4438,10 @@
         "checkedAt": "2026-12-12T02:42:04.715Z"
       },
       "createdAt": "2026-12-10T15:13:03.449Z",
-      "updatedAt": "2026-12-11T19:26:56.356Z"
+      "updatedAt": "2026-12-11T19:26:56.356Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "global-prayer-bot",
@@ -4428,7 +4548,10 @@
         "checkedAt": "2026-12-12T02:42:12.124Z"
       },
       "createdAt": "2026-12-10T14:42:31.664Z",
-      "updatedAt": "2026-12-12T02:16:48.856Z"
+      "updatedAt": "2026-12-12T02:16:48.856Z",
+      "editorNoteFa": "اوقات نماز روزانه، قبله و تاریخ هجری برای هر شهری در جهان.",
+      "editorNoteEn": "Daily prayer times, qibla and Hijri date for any city worldwide.",
+      "editorNoteAr": "مواقيت الصلاة اليومية والقبلة والتاريخ الهجري لأي مدينة في العالم."
     },
     {
       "slug": "texifybot",
@@ -4535,7 +4658,10 @@
         "checkedAt": "2026-12-12T02:42:19.809Z"
       },
       "createdAt": "2026-12-11T16:31:55.602Z",
-      "updatedAt": "2026-12-11T19:27:36.955Z"
+      "updatedAt": "2026-12-11T19:27:36.955Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "theanibot",
@@ -4642,7 +4768,10 @@
         "checkedAt": "2026-12-12T02:42:27.792Z"
       },
       "createdAt": "2026-12-11T16:08:12.252Z",
-      "updatedAt": "2026-12-11T19:27:50.351Z"
+      "updatedAt": "2026-12-11T19:27:50.351Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "grokai",
@@ -4751,7 +4880,10 @@
         "checkedAt": "2026-12-12T02:42:35.164Z"
       },
       "createdAt": "2026-12-11T16:01:02.745Z",
-      "updatedAt": "2026-12-11T19:09:17.049Z"
+      "updatedAt": "2026-12-11T19:09:17.049Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "thefeedreaderbot",
@@ -4858,7 +4990,10 @@
         "checkedAt": "2026-12-12T02:42:42.472Z"
       },
       "createdAt": "2026-12-11T15:58:19.202Z",
-      "updatedAt": "2026-12-11T19:28:03.956Z"
+      "updatedAt": "2026-12-11T19:28:03.956Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "triviabot",
@@ -4965,7 +5100,10 @@
         "checkedAt": "2026-12-12T02:42:50.218Z"
       },
       "createdAt": "2026-12-11T16:11:24.398Z",
-      "updatedAt": "2026-12-11T19:29:41.458Z"
+      "updatedAt": "2026-12-11T19:29:41.458Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "allgamesarenabot",
@@ -5074,7 +5212,10 @@
         "checkedAt": "2026-12-12T02:42:57.490Z"
       },
       "createdAt": "2026-12-11T16:06:34.567Z",
-      "updatedAt": "2026-12-11T19:36:59.749Z"
+      "updatedAt": "2026-12-11T19:36:59.749Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "tondiamondsbot",
@@ -5181,7 +5322,10 @@
         "checkedAt": "2026-12-12T02:43:04.773Z"
       },
       "createdAt": "2026-12-11T16:16:48.563Z",
-      "updatedAt": "2026-12-11T19:28:44.453Z"
+      "updatedAt": "2026-12-11T19:28:44.453Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "tribute",
@@ -5288,7 +5432,10 @@
         "checkedAt": "2026-12-12T02:43:12.083Z"
       },
       "createdAt": "2026-12-10T15:23:28.330Z",
-      "updatedAt": "2026-12-12T02:21:10.162Z"
+      "updatedAt": "2026-12-12T02:21:10.162Z",
+      "editorNoteFa": "برای صاحبان کانال: دریافت حمایت مالی و اشتراک پولی از مخاطبان، داخل تلگرام.",
+      "editorNoteEn": "For channel owners: donations and paid subscriptions for supporters, inside Telegram.",
+      "editorNoteAr": "لأصحاب القنوات: تبرعات واشتراكات مدفوعة من الداعمين داخل تيليغرام."
     },
     {
       "slug": "trfabot",
@@ -5393,7 +5540,10 @@
         "checkedAt": "2026-12-12T02:43:19.584Z"
       },
       "createdAt": "2026-12-11T16:23:11.206Z",
-      "updatedAt": "2026-12-11T19:29:13.463Z"
+      "updatedAt": "2026-12-11T19:29:13.463Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "voicetotextrobot",
@@ -5502,7 +5652,10 @@
         "checkedAt": "2026-12-12T02:43:27.075Z"
       },
       "createdAt": "2026-12-11T16:27:28.732Z",
-      "updatedAt": "2026-12-11T19:30:21.660Z"
+      "updatedAt": "2026-12-11T19:30:21.660Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "tonkeeper-bot",
@@ -5611,7 +5764,10 @@
         "checkedAt": "2026-12-12T02:43:34.272Z"
       },
       "createdAt": "2026-12-10T15:14:14.581Z",
-      "updatedAt": "2026-12-11T19:28:57.848Z"
+      "updatedAt": "2026-12-11T19:28:57.848Z",
+      "editorNoteFa": "کیف پول رسمی TON در تلگرام؛ قبل از اتصال، هشدارهای امنیتی صفحه اپ را بخوانید.",
+      "editorNoteEn": "The official TON wallet in Telegram — read the safety notes on its app page before connecting.",
+      "editorNoteAr": "محفظة TON الرسمية في تيليجرام؛ اقرأ ملاحظات الأمان في صفحة التطبيق قبل الاتصال."
     },
     {
       "slug": "truemafiabot",
@@ -5718,7 +5874,10 @@
         "checkedAt": "2026-12-12T02:43:41.571Z"
       },
       "createdAt": "2026-12-11T16:07:48.602Z",
-      "updatedAt": "2026-12-11T19:29:55.354Z"
+      "updatedAt": "2026-12-11T19:29:55.354Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "chatgpt-tfrbot",
@@ -5825,7 +5984,10 @@
         "checkedAt": "2026-12-12T02:43:49.167Z"
       },
       "createdAt": "2026-12-11T16:04:11.613Z",
-      "updatedAt": "2026-12-11T19:01:12.358Z"
+      "updatedAt": "2026-12-11T19:01:12.358Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "whatanimebot",
@@ -5934,7 +6096,10 @@
         "checkedAt": "2026-12-12T02:43:56.766Z"
       },
       "createdAt": "2026-12-11T16:06:58.474Z",
-      "updatedAt": "2026-12-11T19:30:47.750Z"
+      "updatedAt": "2026-12-11T19:30:47.750Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "memo-card-bot",
@@ -6043,7 +6208,10 @@
         "checkedAt": "2026-12-12T02:44:04.270Z"
       },
       "createdAt": "2026-12-11T16:38:00.745Z",
-      "updatedAt": "2026-12-11T19:14:23.553Z"
+      "updatedAt": "2026-12-11T19:14:23.553Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "mal-x-bot",
@@ -6150,7 +6318,10 @@
         "checkedAt": "2026-12-12T02:44:11.775Z"
       },
       "createdAt": "2026-12-11T16:09:24.210Z",
-      "updatedAt": "2026-12-11T19:13:11.456Z"
+      "updatedAt": "2026-12-11T19:13:11.456Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "quizbot",
@@ -6257,14 +6428,17 @@
         "checkedAt": "2026-12-12T02:44:19.272Z"
       },
       "createdAt": "2026-12-10T14:43:59.024Z",
-      "updatedAt": "2026-12-12T02:19:28.548Z"
+      "updatedAt": "2026-12-12T02:19:28.548Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "world-translate-bot",
       "nameFa": "مترجم جهانی",
       "nameAr": "المترجم العالمي",
       "shortAr": "ترجمة النصوص والصور وملفات PDF إلى ٨٦ لغة منها العربية.",
-      "descriptionAr": "بوت لترجمة النصوص والصور وملفات PDF إلى ٨٦ لغة منها العربية. أرسل النص أو ارفع صورة أو مستندًا لتحصل على الترجمة.",
+      "descriptionAr": "المترجم العالمي بوت ترجمة داخل تيليغرام يترجم النصوص والصور وملفات PDF إلى ٨٦ لغة منها العربية، دون مغادرة المحادثة. أرسل النص أو ارفع صورة فيها كلام أو مستند PDF، واختر لغة الهدف لتحصل على الترجمة مباشرة في نفس المحادثة. يناسب من يقرأ محتوى بلغات أخرى يوميًا أو يحتاج ترجمة سريعة لرسالة أو صورة أو ملف أثناء العمل والسفر، ويعمل بالعربية ضمن لغاته المدعومة.",
       "featuresAr": [
         "ترجمة نصوص إلى ٨٦ لغة",
         "ترجمة الصور",
@@ -6364,7 +6538,10 @@
         "checkedAt": "2026-12-12T02:44:26.874Z"
       },
       "createdAt": "2026-12-10T14:44:18.699Z",
-      "updatedAt": "2026-12-11T19:31:27.454Z"
+      "updatedAt": "2026-12-12T10:20:06.956Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": "مفيد لمن يحتاج ترجمة نص أو صورة أو PDF بسرعة داخل تيليغرام؛ جرّبه أولًا بنص قصير للتأكد من دقة لغتك."
     },
     {
       "slug": "empirebot",
@@ -6471,7 +6648,10 @@
         "checkedAt": "2026-12-12T02:44:34.080Z"
       },
       "createdAt": "2026-12-10T15:13:28.954Z",
-      "updatedAt": "2026-12-11T19:04:59.249Z"
+      "updatedAt": "2026-12-11T19:04:59.249Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "xrocket",
@@ -6578,7 +6758,10 @@
         "checkedAt": "2026-12-12T02:44:41.175Z"
       },
       "createdAt": "2026-12-10T15:23:38.330Z",
-      "updatedAt": "2026-12-11T19:31:40.850Z"
+      "updatedAt": "2026-12-11T19:31:40.850Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "alaa-salah-bot",
@@ -6683,7 +6866,10 @@
         "checkedAt": "2026-12-12T02:44:48.271Z"
       },
       "createdAt": "2026-12-11T16:28:19.576Z",
-      "updatedAt": "2026-12-11T19:36:36.458Z"
+      "updatedAt": "2026-12-11T19:36:36.458Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "missrose-bot",
@@ -6790,7 +6976,10 @@
         "checkedAt": "2026-12-12T02:44:55.982Z"
       },
       "createdAt": "2026-12-11T15:59:05.237Z",
-      "updatedAt": "2026-12-11T19:15:06.958Z"
+      "updatedAt": "2026-12-11T19:15:06.958Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "muadzinbot",
@@ -6895,7 +7084,10 @@
         "checkedAt": "2026-12-12T02:45:03.669Z"
       },
       "createdAt": "2026-12-11T16:31:03.895Z",
-      "updatedAt": "2026-12-11T19:15:52.148Z"
+      "updatedAt": "2026-12-11T19:15:52.148Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "mrmafiabot",
@@ -7002,7 +7194,10 @@
         "checkedAt": "2026-12-12T02:45:10.879Z"
       },
       "createdAt": "2026-12-11T16:26:13.310Z",
-      "updatedAt": "2026-12-11T19:15:37.648Z"
+      "updatedAt": "2026-12-11T19:15:37.648Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "learn-lang-bot",
@@ -7109,7 +7304,10 @@
         "checkedAt": "2026-12-12T02:45:18.267Z"
       },
       "createdAt": "2026-12-10T14:43:10.222Z",
-      "updatedAt": "2026-12-11T19:12:10.550Z"
+      "updatedAt": "2026-12-11T19:12:10.550Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "farsitranslatorbot",
@@ -7214,7 +7412,10 @@
         "checkedAt": "2026-12-12T02:45:25.578Z"
       },
       "createdAt": "2026-12-11T16:27:54.270Z",
-      "updatedAt": "2026-12-11T19:06:32.656Z"
+      "updatedAt": "2026-12-11T19:06:32.656Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "clickuz",
@@ -7323,7 +7524,10 @@
         "checkedAt": "2026-12-12T02:45:33.185Z"
       },
       "createdAt": "2026-12-11T16:13:52.995Z",
-      "updatedAt": "2026-12-12T02:14:19.855Z"
+      "updatedAt": "2026-12-12T02:14:19.855Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "myinstantsbot",
@@ -7426,7 +7630,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:10:11.393Z",
-      "updatedAt": "2026-12-11T19:16:07.154Z"
+      "updatedAt": "2026-12-11T19:16:07.154Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "limzorobot",
@@ -7527,7 +7734,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-10T14:43:29.803Z",
-      "updatedAt": "2026-12-11T19:12:40.255Z"
+      "updatedAt": "2026-12-11T19:12:40.255Z",
+      "editorNoteFa": "مدیریت و آمار گروه تلگرام با رابط فارسی و عربی؛ برای مدیرانی که گزارش فعالیت می‌خواهند.",
+      "editorNoteEn": "Telegram group management and stats with Persian and Arabic interfaces — for admins who want activity reports.",
+      "editorNoteAr": "إدارة وإحصاءات مجموعات تيليجرام بواجهة فارسية وعربية؛ للمشرفين الذين يريدون تقارير النشاط."
     },
     {
       "slug": "nahwbot",
@@ -7628,7 +7838,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:37:34.952Z",
-      "updatedAt": "2026-12-11T19:16:53.158Z"
+      "updatedAt": "2026-12-11T19:16:53.158Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "voicysounds-bot",
@@ -7735,7 +7948,10 @@
         "checkedAt": "2026-12-12T02:45:47.700Z"
       },
       "createdAt": "2026-12-11T16:10:59.987Z",
-      "updatedAt": "2026-12-11T19:30:34.653Z"
+      "updatedAt": "2026-12-11T19:30:34.653Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "arabicgamesbot",
@@ -7840,7 +8056,10 @@
         "checkedAt": "2026-12-12T02:46:02.190Z"
       },
       "createdAt": "2026-12-11T16:32:21.602Z",
-      "updatedAt": "2026-12-11T18:57:30.659Z"
+      "updatedAt": "2026-12-11T18:57:30.659Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "currencyconverterbot",
@@ -7949,7 +8168,10 @@
         "checkedAt": "2026-12-12T02:46:17.588Z"
       },
       "createdAt": "2026-12-11T16:15:06.858Z",
-      "updatedAt": "2026-12-12T02:14:53.554Z"
+      "updatedAt": "2026-12-12T02:14:53.554Z",
+      "editorNoteFa": "ارزهای اصلی جهان را همان‌جا در چت تبدیل کن؛ کاربردی برای سفر.",
+      "editorNoteEn": "Convert major world currencies right in the chat — handy for travel.",
+      "editorNoteAr": "حوّل العملات العالمية الرئيسية في المحادثة مباشرة — مفيد للسفر."
     },
     {
       "slug": "gmailbot",
@@ -8058,7 +8280,10 @@
         "checkedAt": "2026-12-12T02:46:31.896Z"
       },
       "createdAt": "2026-12-11T15:58:42.201Z",
-      "updatedAt": "2026-12-11T19:08:33.456Z"
+      "updatedAt": "2026-12-11T19:08:33.456Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "hangmanbot",
@@ -8167,7 +8392,10 @@
         "checkedAt": "2026-12-12T02:46:45.699Z"
       },
       "createdAt": "2026-12-11T16:05:47.484Z",
-      "updatedAt": "2026-12-11T19:09:45.057Z"
+      "updatedAt": "2026-12-11T19:09:45.057Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "notpixel",
@@ -8268,7 +8496,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-10T15:23:18.355Z",
-      "updatedAt": "2026-12-11T19:17:44.248Z"
+      "updatedAt": "2026-12-11T19:17:44.248Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "alfurqanrobot",
@@ -8369,7 +8600,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-10T14:42:41.475Z",
-      "updatedAt": "2026-12-11T19:36:47.760Z"
+      "updatedAt": "2026-12-11T19:36:47.760Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "dedustbot",
@@ -8478,7 +8712,10 @@
         "checkedAt": "2026-12-12T02:47:00.094Z"
       },
       "createdAt": "2026-12-11T16:14:41.219Z",
-      "updatedAt": "2026-12-12T02:15:05.360Z"
+      "updatedAt": "2026-12-12T02:15:05.360Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "gptfabot",
@@ -8585,7 +8822,10 @@
         "checkedAt": "2026-12-12T02:47:13.995Z"
       },
       "createdAt": "2026-12-11T16:20:34.466Z",
-      "updatedAt": "2026-12-11T19:09:02.159Z"
+      "updatedAt": "2026-12-11T19:09:02.159Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "novlerbot",
@@ -8690,7 +8930,10 @@
         "checkedAt": "2026-12-12T02:47:27.814Z"
       },
       "createdAt": "2026-12-11T16:18:29.185Z",
-      "updatedAt": "2026-12-11T19:18:04.349Z"
+      "updatedAt": "2026-12-11T19:18:04.349Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "copilotofficialbot",
@@ -8797,7 +9040,10 @@
         "checkedAt": "2026-12-12T02:47:41.627Z"
       },
       "createdAt": "2026-12-11T15:59:28.111Z",
-      "updatedAt": "2026-12-11T19:02:10.551Z"
+      "updatedAt": "2026-12-11T19:02:10.551Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "askplexbot",
@@ -8898,7 +9144,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:02:37.870Z",
-      "updatedAt": "2026-12-11T18:58:11.050Z"
+      "updatedAt": "2026-12-11T18:58:11.050Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "persiancalendarbot",
@@ -9003,14 +9252,17 @@
         "checkedAt": "2026-12-12T02:47:56.063Z"
       },
       "createdAt": "2026-12-11T16:39:11.403Z",
-      "updatedAt": "2026-12-11T19:19:19.960Z"
+      "updatedAt": "2026-12-11T19:19:19.960Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "hisnulmuslimbot",
       "nameFa": "حصن المسلم",
       "nameAr": "حصن المسلم",
       "shortAr": "أذكار وأدعية حصن المسلم.",
-      "descriptionAr": "يُعرف هذا البوت باسم حصن المسلم. وهو مناسب للمهتمين بأذكار وأدعية حصن المسلم في تيليغرام. وتُظهر صفحته بوتًا فعّالًا.",
+      "descriptionAr": "حصن المسلم بوت تيليغرام يجمع أذكار وأدعية كتاب «حصن المسلم» المعروف، ليكون مرجعك اليومي للأذكار داخل المحادثة دون تثبيت تطبيق منفصل. يناسب من يريد الوصول السريع إلى أذكار الصباح والمساء وأدعية المناسبات اليومية من هاتفه، ومشاركتها مع الأهل والأصدقاء عبر تيليغرام. البوت فعّال ويعمل بالعربية، ويُفتح مباشرة من رابطه الرسمي في هذه الصفحة.",
       "featuresAr": [
         "أذكار حصن المسلم",
         "دعوات حصن المسلم",
@@ -9104,7 +9356,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:35:24.021Z",
-      "updatedAt": "2026-12-11T19:10:00.153Z"
+      "updatedAt": "2026-12-12T10:20:19.355Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": "مرجع بسيط لأذكار حصن المسلم داخل تيليغرام؛ تحقق دائمًا أنك تفتح البوت من رابطه الرسمي هنا لا من روابط مجهولة."
     },
     {
       "slug": "getgemsnftbot",
@@ -9213,7 +9468,10 @@
         "checkedAt": "2026-12-12T02:48:10.685Z"
       },
       "createdAt": "2026-12-11T16:15:56.941Z",
-      "updatedAt": "2026-12-12T02:16:37.159Z"
+      "updatedAt": "2026-12-12T02:16:37.159Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "drwebbot",
@@ -9320,7 +9578,10 @@
         "checkedAt": "2026-12-12T02:48:25.073Z"
       },
       "createdAt": "2026-12-11T16:03:24.903Z",
-      "updatedAt": "2026-12-11T19:04:13.050Z"
+      "updatedAt": "2026-12-11T19:04:13.050Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "iytclub-robot",
@@ -9427,7 +9688,10 @@
         "checkedAt": "2026-12-12T02:48:38.813Z"
       },
       "createdAt": "2026-12-11T16:22:19.622Z",
-      "updatedAt": "2026-12-11T19:10:58.350Z"
+      "updatedAt": "2026-12-11T19:10:58.350Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "oxapaywalletbot",
@@ -9530,7 +9794,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:13:26.003Z",
-      "updatedAt": "2026-12-12T02:18:07.648Z"
+      "updatedAt": "2026-12-12T02:18:07.648Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "pomodoro-timer-bot",
@@ -9631,7 +9898,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T15:59:51.834Z",
-      "updatedAt": "2026-12-12T02:18:41.957Z"
+      "updatedAt": "2026-12-12T02:18:41.957Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "yuzfilebot",
@@ -9732,7 +10002,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:17:38.379Z",
-      "updatedAt": "2026-12-11T19:31:54.049Z"
+      "updatedAt": "2026-12-11T19:31:54.049Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "gamebot",
@@ -9835,7 +10108,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:05:23.587Z",
-      "updatedAt": "2026-12-11T19:07:19.256Z"
+      "updatedAt": "2026-12-11T19:07:19.256Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "evocabot",
@@ -9936,7 +10212,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:15:32.544Z",
-      "updatedAt": "2026-12-12T02:15:39.162Z"
+      "updatedAt": "2026-12-12T02:15:39.162Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "quizzy-chatbot",
@@ -10037,7 +10316,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-10T14:44:08.934Z",
-      "updatedAt": "2026-12-11T19:22:11.549Z"
+      "updatedAt": "2026-12-11T19:22:11.549Z",
+      "editorNoteFa": "ساخت آزمون چهارگزینه‌ای با هوش مصنوعی از یک موضوع؛ بخشی از امکانات پولی است.",
+      "editorNoteEn": "Builds multiple-choice tests from a topic with AI; some features are paid.",
+      "editorNoteAr": "يبني اختبارات اختيار من متعدد من موضوع ما بالذكاء الاصطناعي؛ بعض الميزات مدفوعة."
     },
     {
       "slug": "arabicbookbot",
@@ -10136,7 +10418,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:33:41.000Z",
-      "updatedAt": "2026-12-11T18:57:16.248Z"
+      "updatedAt": "2026-12-11T18:57:16.248Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "kapital-bank-bot",
@@ -10237,7 +10522,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:16:24.214Z",
-      "updatedAt": "2026-12-11T19:11:41.957Z"
+      "updatedAt": "2026-12-11T19:11:41.957Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "portals",
@@ -10338,7 +10626,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-10T15:23:48.166Z",
-      "updatedAt": "2026-12-12T02:18:53.354Z"
+      "updatedAt": "2026-12-12T02:18:53.354Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "major",
@@ -10441,7 +10732,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-10T15:23:08.341Z",
-      "updatedAt": "2026-12-12T02:17:22.656Z"
+      "updatedAt": "2026-12-12T02:17:22.656Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "agahigrambot",
@@ -10542,7 +10836,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:24:32.545Z",
-      "updatedAt": "2026-12-11T19:36:23.758Z"
+      "updatedAt": "2026-12-11T19:36:23.758Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "arabicgrammarbot",
@@ -10643,7 +10940,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:37:08.730Z",
-      "updatedAt": "2026-12-11T18:57:44.548Z"
+      "updatedAt": "2026-12-11T18:57:44.548Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "ramonabot",
@@ -10744,7 +11044,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:21:24.954Z",
-      "updatedAt": "2026-12-11T19:22:57.749Z"
+      "updatedAt": "2026-12-11T19:22:57.749Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "tinabot",
@@ -10853,7 +11156,10 @@
         "checkedAt": "2026-12-12T02:48:54.376Z"
       },
       "createdAt": "2026-12-11T16:18:03.473Z",
-      "updatedAt": "2026-12-11T19:28:31.052Z"
+      "updatedAt": "2026-12-11T19:28:31.052Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "matnnegarbot",
@@ -10962,7 +11268,10 @@
         "checkedAt": "2026-12-12T02:49:09.005Z"
       },
       "createdAt": "2026-12-11T16:25:48.183Z",
-      "updatedAt": "2026-12-12T02:17:33.955Z"
+      "updatedAt": "2026-12-12T02:17:33.955Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "bukharibot",
@@ -11069,7 +11378,10 @@
         "checkedAt": "2026-12-12T02:49:22.709Z"
       },
       "createdAt": "2026-12-11T16:35:50.716Z",
-      "updatedAt": "2026-12-11T19:00:16.257Z"
+      "updatedAt": "2026-12-11T19:00:16.257Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "memefi-coin-bot",
@@ -11170,7 +11482,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-10T15:13:37.894Z",
-      "updatedAt": "2026-12-11T19:14:09.556Z"
+      "updatedAt": "2026-12-11T19:14:09.556Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "saudiweatherbot",
@@ -11275,7 +11590,10 @@
         "checkedAt": "2026-12-12T02:49:37.367Z"
       },
       "createdAt": "2026-12-11T16:34:06.591Z",
-      "updatedAt": "2026-12-11T19:24:35.058Z"
+      "updatedAt": "2026-12-11T19:24:35.058Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "mishakocholo-bot",
@@ -11376,7 +11694,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:21:50.432Z",
-      "updatedAt": "2026-12-11T19:14:51.647Z"
+      "updatedAt": "2026-12-11T19:14:51.647Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "audioquranbot",
@@ -11475,7 +11796,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:28:44.862Z",
-      "updatedAt": "2026-12-11T18:58:25.148Z"
+      "updatedAt": "2026-12-11T18:58:25.148Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "whatsurahbot",
@@ -11574,7 +11898,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:29:09.991Z",
-      "updatedAt": "2026-12-11T19:31:00.761Z"
+      "updatedAt": "2026-12-11T19:31:00.761Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "varzeshbot",
@@ -11675,7 +12002,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:20:09.410Z",
-      "updatedAt": "2026-12-12T02:21:22.757Z"
+      "updatedAt": "2026-12-12T02:21:22.757Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "mp3quranbot",
@@ -11774,7 +12104,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:34:57.767Z",
-      "updatedAt": "2026-12-11T19:15:22.453Z"
+      "updatedAt": "2026-12-11T19:15:22.453Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "esmjobot",
@@ -11877,7 +12210,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:24:04.388Z",
-      "updatedAt": "2026-12-11T19:05:30.360Z"
+      "updatedAt": "2026-12-11T19:05:30.360Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "aparatbot",
@@ -11984,7 +12320,10 @@
         "checkedAt": "2026-12-12T02:49:52.873Z"
       },
       "createdAt": "2026-12-11T16:23:39.079Z",
-      "updatedAt": "2026-12-11T18:57:01.351Z"
+      "updatedAt": "2026-12-11T18:57:01.351Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "playdeckbot",
@@ -12085,7 +12424,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:10:35.584Z",
-      "updatedAt": "2026-12-11T19:19:50.255Z"
+      "updatedAt": "2026-12-11T19:19:50.255Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "learnarabicbot",
@@ -12186,7 +12528,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:36:43.070Z",
-      "updatedAt": "2026-12-11T19:12:25.457Z"
+      "updatedAt": "2026-12-11T19:12:25.457Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "sherbot",
@@ -12293,7 +12638,10 @@
         "checkedAt": "2026-12-12T02:50:07.884Z"
       },
       "createdAt": "2026-12-11T16:24:57.960Z",
-      "updatedAt": "2026-12-11T19:25:02.857Z"
+      "updatedAt": "2026-12-11T19:25:02.857Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "whisperbellbot",
@@ -12394,7 +12742,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-10T14:43:20.021Z",
-      "updatedAt": "2026-12-12T02:21:33.760Z"
+      "updatedAt": "2026-12-12T02:21:33.760Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "arabicquizbot",
@@ -12493,14 +12844,17 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:29:38.349Z",
-      "updatedAt": "2026-12-11T18:57:57.561Z"
+      "updatedAt": "2026-12-11T18:57:57.561Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "readquran-bot",
       "nameFa": "بوت قراءة القرآن",
       "nameAr": "بوت قراءة القرآن",
       "shortAr": "قراءة القرآن سورةً بعد سورة مع تذكير يومي وتلاوة صوتية.",
-      "descriptionAr": "بوت لقراءة القرآن سورةً بعد سورة مع تذكير يومي لمتابعة القراءة. يدعم الترجمات والتلاوة الصوتية ويعمل داخل المحادثات والمجموعات.",
+      "descriptionAr": "بوت قراءة القرآن يساعدك على قراءة القرآن الكريم سورةً بعد سورة داخل تيليغرام، مع تذكير يومي لمتابعة القراءة وعدم الانقطاع عن وردك. يدعم الترجمات والتلاوة الصوتية، ويعمل في المحادثات الخاصة والمجموعات، فيناسب القراءة الفردية اليومية أو ختمة جماعية مع الأصدقاء والعائلة. افتحه من رابطه الرسمي في هذه الصفحة وابدأ من السورة التي تريدها.",
       "featuresAr": [
         "قراءة سورةً بعد سورة",
         "تذكير يومي بالقراءة",
@@ -12594,7 +12948,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-10T14:43:00.620Z",
-      "updatedAt": "2026-12-12T02:19:50.751Z"
+      "updatedAt": "2026-12-12T10:20:31.457Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": "خيار عملي لورد قرآني يومي مع تذكير وتلاوة صوتية؛ مناسب أيضًا لمجموعات القراءة الجماعية."
     },
     {
       "slug": "mytonwalletbot",
@@ -12697,7 +13054,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:12:37.566Z",
-      "updatedAt": "2026-12-11T19:16:24.654Z"
+      "updatedAt": "2026-12-11T19:16:24.654Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "qrcodebot",
@@ -12802,7 +13162,10 @@
         "checkedAt": "2026-12-12T02:50:23.265Z"
       },
       "createdAt": "2026-12-11T16:38:44.192Z",
-      "updatedAt": "2026-12-11T19:21:39.158Z"
+      "updatedAt": "2026-12-11T19:21:39.158Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "adhkar-bot",
@@ -12907,7 +13270,10 @@
         "checkedAt": "2026-12-12T02:50:37.076Z"
       },
       "createdAt": "2026-12-11T16:33:15.020Z",
-      "updatedAt": "2026-12-11T19:35:59.256Z"
+      "updatedAt": "2026-12-11T19:35:59.256Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "pdfbot",
@@ -13008,7 +13374,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:01:50.119Z",
-      "updatedAt": "2026-12-11T19:18:35.761Z"
+      "updatedAt": "2026-12-11T19:18:35.761Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "controllerbot",
@@ -13111,7 +13480,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:03:48.148Z",
-      "updatedAt": "2026-12-11T19:01:57.457Z"
+      "updatedAt": "2026-12-11T19:01:57.457Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "saudigoldbot",
@@ -13216,7 +13588,10 @@
         "checkedAt": "2026-12-12T02:50:51.501Z"
       },
       "createdAt": "2026-12-11T16:30:38.343Z",
-      "updatedAt": "2026-12-11T19:24:21.850Z"
+      "updatedAt": "2026-12-11T19:24:21.850Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "coub-bot",
@@ -13317,7 +13692,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-10T15:24:35.684Z",
-      "updatedAt": "2026-12-11T19:02:23.957Z"
+      "updatedAt": "2026-12-11T19:02:23.957Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "minigamesinchatbot",
@@ -13418,7 +13796,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-10T14:43:49.058Z",
-      "updatedAt": "2026-12-11T19:14:38.456Z"
+      "updatedAt": "2026-12-11T19:14:38.456Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "inlinegamesbot",
@@ -13519,7 +13900,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:09:00.136Z",
-      "updatedAt": "2026-12-11T19:10:28.656Z"
+      "updatedAt": "2026-12-11T19:10:28.656Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "qeasybot",
@@ -13620,7 +14004,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:19:43.717Z",
-      "updatedAt": "2026-12-11T19:21:07.660Z"
+      "updatedAt": "2026-12-11T19:21:07.660Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "translatebot",
@@ -13721,7 +14108,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:32:48.989Z",
-      "updatedAt": "2026-12-11T19:37:11.954Z"
+      "updatedAt": "2026-12-11T19:37:11.954Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "shieldy-bot",
@@ -13828,7 +14218,10 @@
         "checkedAt": "2026-12-12T02:51:06.900Z"
       },
       "createdAt": "2026-12-11T16:02:13.874Z",
-      "updatedAt": "2026-12-11T19:25:16.667Z"
+      "updatedAt": "2026-12-11T19:25:16.667Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "tasbeehbot",
@@ -13927,7 +14320,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:34:32.038Z",
-      "updatedAt": "2026-12-11T19:27:09.758Z"
+      "updatedAt": "2026-12-11T19:27:09.758Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "quran63bot",
@@ -14034,7 +14430,10 @@
         "checkedAt": "2026-12-12T02:51:21.612Z"
       },
       "createdAt": "2026-12-11T16:36:16.870Z",
-      "updatedAt": "2026-12-11T19:22:28.150Z"
+      "updatedAt": "2026-12-11T19:22:28.150Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "pixelversexyzbot",
@@ -14137,7 +14536,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-10T15:13:55.863Z",
-      "updatedAt": "2026-12-11T19:19:34.854Z"
+      "updatedAt": "2026-12-11T19:19:34.854Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "radiobot",
@@ -14244,7 +14646,10 @@
         "checkedAt": "2026-12-12T02:51:36.285Z"
       },
       "createdAt": "2026-12-11T16:08:35.975Z",
-      "updatedAt": "2026-12-12T02:19:39.461Z"
+      "updatedAt": "2026-12-12T02:19:39.461Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "skeddybot",
@@ -14345,7 +14750,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T15:57:56.842Z",
-      "updatedAt": "2026-12-11T19:25:30.953Z"
+      "updatedAt": "2026-12-11T19:25:30.953Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "english-dailybot",
@@ -14454,7 +14862,10 @@
         "checkedAt": "2026-12-12T02:51:51.107Z"
       },
       "createdAt": "2026-12-11T16:18:54.132Z",
-      "updatedAt": "2026-12-12T02:15:27.750Z"
+      "updatedAt": "2026-12-12T02:15:27.750Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "gpt4telegrambot",
@@ -14555,7 +14966,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T15:57:29.978Z",
-      "updatedAt": "2026-12-11T19:08:47.555Z"
+      "updatedAt": "2026-12-11T19:08:47.555Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "stonfi-bot",
@@ -14658,7 +15072,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:13:01.930Z",
-      "updatedAt": "2026-12-12T02:20:23.751Z"
+      "updatedAt": "2026-12-12T02:20:23.751Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "stickers",
@@ -14761,7 +15178,10 @@
       },
       "scamCheck": null,
       "createdAt": "2026-12-11T16:04:35.904Z",
-      "updatedAt": "2026-12-11T19:25:58.257Z"
+      "updatedAt": "2026-12-11T19:25:58.257Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "rathergamebot",
@@ -14868,7 +15288,10 @@
         "checkedAt": "2026-12-12T02:52:05.930Z"
       },
       "createdAt": "2026-12-11T16:11:48.801Z",
-      "updatedAt": "2026-12-11T19:23:25.652Z"
+      "updatedAt": "2026-12-11T19:23:25.652Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "premiumbot",
@@ -14975,7 +15398,10 @@
         "checkedAt": "2026-12-12T02:52:20.705Z"
       },
       "createdAt": "2026-12-11T16:12:12.822Z",
-      "updatedAt": "2026-12-12T02:19:04.347Z"
+      "updatedAt": "2026-12-12T02:19:04.347Z",
+      "editorNoteFa": "ربات رسمی تلگرام برای خرید یا هدیه دادن پریمیوم؛ پرداخت به خود تلگرام می‌رسد.",
+      "editorNoteEn": "Telegram's official bot for buying or gifting Premium — payment goes to Telegram itself.",
+      "editorNoteAr": "بوت تيليغرام الرسمي لشراء بريميوم أو إهدائه — الدفع يذهب إلى تيليغرام نفسه."
     },
     {
       "slug": "combot",
@@ -15084,7 +15510,10 @@
         "checkedAt": "2026-12-12T02:52:34.625Z"
       },
       "createdAt": "2026-12-11T16:00:38.543Z",
-      "updatedAt": "2026-12-11T19:01:44.757Z"
+      "updatedAt": "2026-12-11T19:01:44.757Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "newfileconverterbot",
@@ -15191,7 +15620,10 @@
         "checkedAt": "2026-12-12T02:52:48.220Z"
       },
       "createdAt": "2026-12-11T16:00:15.127Z",
-      "updatedAt": "2026-12-11T19:17:09.752Z"
+      "updatedAt": "2026-12-11T19:17:09.752Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "safepalminibot",
@@ -15300,7 +15732,10 @@
         "checkedAt": "2026-12-12T02:53:01.792Z"
       },
       "createdAt": "2026-12-11T16:14:17.364Z",
-      "updatedAt": "2026-12-12T02:20:12.561Z"
+      "updatedAt": "2026-12-12T02:20:12.561Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "imobilebot",
@@ -15407,7 +15842,10 @@
         "checkedAt": "2026-12-12T02:53:15.683Z"
       },
       "createdAt": "2026-12-11T16:19:18.926Z",
-      "updatedAt": "2026-12-11T19:10:14.451Z"
+      "updatedAt": "2026-12-11T19:10:14.451Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "awesomebot",
@@ -15516,7 +15954,10 @@
         "checkedAt": "2026-12-12T02:53:30.495Z"
       },
       "createdAt": "2026-12-11T16:09:48.082Z",
-      "updatedAt": "2026-12-11T18:58:39.458Z"
+      "updatedAt": "2026-12-11T18:58:39.458Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "babelgrambot",
@@ -15625,7 +16066,10 @@
         "checkedAt": "2026-12-12T02:53:43.885Z"
       },
       "createdAt": "2026-12-11T16:03:01.358Z",
-      "updatedAt": "2026-12-11T18:58:53.157Z"
+      "updatedAt": "2026-12-11T18:58:53.157Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "bismillahbot",
@@ -15732,7 +16176,10 @@
         "checkedAt": "2026-12-12T02:53:57.585Z"
       },
       "createdAt": "2026-12-10T14:42:51.044Z",
-      "updatedAt": "2026-12-11T18:59:20.458Z"
+      "updatedAt": "2026-12-11T18:59:20.458Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     },
     {
       "slug": "botfather",
@@ -15841,7 +16288,10 @@
         "checkedAt": "2026-12-12T02:54:11.457Z"
       },
       "createdAt": "2026-12-11T16:05:00.029Z",
-      "updatedAt": "2026-12-11T19:00:02.357Z"
+      "updatedAt": "2026-12-11T19:00:02.357Z",
+      "editorNoteFa": "",
+      "editorNoteEn": "",
+      "editorNoteAr": ""
     }
   ],
   "categories": [

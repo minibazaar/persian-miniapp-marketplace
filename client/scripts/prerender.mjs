@@ -1263,6 +1263,7 @@ ${breadcrumbNav([
 <p>${esc(app.shortFa)}</p>
 <h2>درباره این اپ</h2>
 <p>${esc(app.descriptionFa)}</p>
+${app.editorNoteFa ? `<h2>یادداشت سردبیر مینی‌بازار</h2>\n<p>${esc(app.editorNoteFa)}</p>` : ''}
 ${features}
 ${ratingsSummaryBody('fa', app)}
 <h2>مشخصات ${esc(app.nameFa)}</h2>
@@ -2400,6 +2401,7 @@ ${breadcrumbNav([
 <p>${esc(arShort)}</p>
 <h2>حول هذا التطبيق</h2>
 <p>${esc(arDesc)}</p>
+${app.editorNoteAr ? `<h2>ملاحظة محرّر ميني بازار</h2>\n<p>${esc(app.editorNoteAr)}</p>` : ''}
 ${features}
 ${ratingsSummaryBody('ar', app)}
 <h2>مواصفات ${esc(arAppName)}</h2>
@@ -2914,6 +2916,7 @@ ${breadcrumbNav([
 <p>${esc(app.descriptionEn ? app.descriptionEn.split(/(?<=[.!?])\s/)[0] : app.shortFa)}</p>
 <h2>About this app</h2>
 <p>${esc(app.descriptionEn || app.descriptionFa)}</p>
+${app.editorNoteEn ? `<h2>MiniBazaar editor's note</h2>\n<p>${esc(app.editorNoteEn)}</p>` : ''}
 ${features}
 ${ratingsSummaryBody('en', app)}
 <h2>${esc(enName)} details</h2>
