@@ -9,7 +9,7 @@ import { useI18n } from '../i18n';
 import { clearServerRecent, fetchApps, fetchCategories, fetchScamStats, fetchStats } from '../lib/api';
 import { isPaidPlacement } from '../lib/catalog';
 import { formatCompactUsersLocale, formatMonthlyUsersLocale, formatNumber } from '../lib/format';
-import { filterAppsByLang, localizedName, localizedShort } from '../lib/lang';
+import { filterAppsByLang, localizedName, localizedShort, nativeTier } from '../lib/lang';
 import { clearRecent, useRecent, useWishlist } from '../lib/library';
 import { getPrerenderData } from '../lib/prerender';
 import type { CategorySummary, MarketplaceApp, MarketplaceStats, ScamStats } from '../types';
@@ -151,15 +151,19 @@ export function HomePage() {
     () =>
       apps
         .filter((app) => !isPaidPlacement(app))
-        .sort((a, b) => {
-          // Native fa/ar apps first on fa/ar homepages (positioning:
-          // genuinely local apps ahead of global games), then usage.
-          const native = (app: MarketplaceApp) =>
-            locale !== 'en' && (app.languages ?? '').split(',').map((l) => l.trim()).join(',') === locale ? 0 : 1;
-          return native(a) - native(b) || b.monthlyUsers - a.monthlyUsers || b.upvotes - a.upvotes || b.reviewCount - a.reviewCount;
-        })
+        .sort(
+          (a, b) =>
+            // Language-native featured: apps built for the UI
+            // language first (fa/ar/en alike), then usage. Global
+            // multilingual apps fill only if native apps run out.
+            nativeTier(a, locale) - nativeTier(b, locale) ||
+            Number(b.editorChoice ?? false) - Number(a.editorChoice ?? false) ||
+            b.monthlyUsers - a.monthlyUsers ||
+            b.upvotes - a.upvotes ||
+            b.reviewCount - a.reviewCount,
+        )
         .slice(0, 8),
-    [apps],
+    [apps, locale],
   );
   const heroFeaturedApp = heroTopApps[0];
 

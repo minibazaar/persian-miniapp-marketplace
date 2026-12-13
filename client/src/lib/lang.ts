@@ -31,6 +31,51 @@ export function filterAppsByLang(apps: MarketplaceApp[], locale: Locale): Market
   return apps.filter((app) => appSupportsLang(app, locale));
 }
 
+/**
+ * Native (default) language of an app — the language it was built
+ * for, as opposed to languages it merely supports. Derived from
+ * the catalog `languages` metadata, documented here because the
+ * catalog has no explicit native-language flag:
+ * - single-language app → that language;
+ * - [fa, en] → fa and [ar, en] / [ar, fa, en] → ar (local app
+ *   with an English/Arabic-Persian extra interface);
+ * - [en, ru] → en (English-default global app);
+ * - curated overrides for known local multi-language apps;
+ * - anything else (wide multilingual global apps such as
+ *   Hamster Kombat or Telegram Wallet, whose `languages` list
+ *   starts with fa only because they support Persian) → null:
+ *   native to none of the site languages.
+ * Featured/popular surfaces order native apps of the UI language
+ * first and fill with supporting apps; global apps stay
+ * discoverable via catalog, search and categories.
+ */
+const NATIVE_OVERRIDES: Record<string, Locale> = {
+  kalameh: 'fa',
+  'admin-tools': 'fa',
+};
+
+export function nativeLanguageOf(app: MarketplaceApp): Locale | null {
+  const override = NATIVE_OVERRIDES[app.slug];
+  if (override) return override;
+  const codes = parseLanguages(app.languages);
+  const key = codes.join(',');
+  if (codes.length === 1 && (key === 'fa' || key === 'ar' || key === 'en')) return key;
+  if (key === 'fa,en') return 'fa';
+  if (key === 'ar,en' || key === 'ar,fa,en') return 'ar';
+  if (key === 'en,ru') return 'en';
+  return null;
+}
+
+/** True when the app is native to (built for) the given language. */
+export function isNativeTo(app: MarketplaceApp, locale: Locale): boolean {
+  return nativeLanguageOf(app) === locale;
+}
+
+/** Sort tier: native apps of the UI language (0) before others (1). */
+export function nativeTier(app: MarketplaceApp, locale: Locale): 0 | 1 {
+  return isNativeTo(app, locale) ? 0 : 1;
+}
+
 /** Autonyms for the site languages (identical in every locale). */
 export const LANGUAGE_AUTONYMS: Record<string, string> = {
   fa: 'فارسی',

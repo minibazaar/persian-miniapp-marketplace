@@ -8,6 +8,7 @@ import { useI18n } from '../i18n';
 import { fetchRecommendations } from '../lib/api';
 import {
   beginnerApps,
+  byNativeFirst,
   byTrustScore,
   editorChoiceApps,
   freeNoPaymentApps,
@@ -36,7 +37,11 @@ const CHART_TABS: Array<{ id: ChartTab; labelKey: 'home.tabTopRated' | 'home.tab
 
 /** Organic home charts: trust-weighted, paid placements excluded. */
 function organicByTrust(apps: MarketplaceApp[], locale: 'fa' | 'ar' | 'en'): MarketplaceApp[] {
-  return apps.filter((app) => !isPaidPlacement(app)).sort(byTrustScore(locale));
+  // Language-native apps first, trust order within each tier;
+  // paid placements excluded (payment = 0 ranking points).
+  return apps
+    .filter((app) => !isPaidPlacement(app))
+    .sort((a, b) => byNativeFirst(locale)(a, b) || byTrustScore(locale)(a, b));
 }
 
 export interface HomeSectionsProps {
@@ -58,8 +63,11 @@ export function HomeSections({ apps, categories, scamStats, recentApps, wishlist
   const [chartTab, setChartTab] = useState<ChartTab>('rated');
 
   const featured = useMemo(
-    () => apps.filter((app) => app.featured && (!app.featuredUntil || Date.parse(app.featuredUntil) > Date.now())),
-    [apps],
+    () =>
+      apps
+        .filter((app) => app.featured && (!app.featuredUntil || Date.parse(app.featuredUntil) > Date.now()))
+        .sort((a, b) => byNativeFirst(locale)(a, b) || b.monthlyUsers - a.monthlyUsers),
+    [apps, locale],
   );
   const heroSlotApps = useMemo(
     () => apps.filter((app) => app.heroUntil && Date.parse(app.heroUntil) > Date.now()),
@@ -71,7 +79,7 @@ export function HomeSections({ apps, categories, scamStats, recentApps, wishlist
       case 'reviewed':
         return organicByTrust(apps, locale)
           .filter((app) => app.reviewCount > 0)
-          .sort((a, b) => b.reviewCount - a.reviewCount || byTrustScore(locale)(a, b))
+          .sort((a, b) => byNativeFirst(locale)(a, b) || b.reviewCount - a.reviewCount || byTrustScore(locale)(a, b))
           .slice(0, 5);
       case 'newest':
         return [...apps].sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id).slice(0, 5);
@@ -115,9 +123,9 @@ export function HomeSections({ apps, categories, scamStats, recentApps, wishlist
   const newVerified = useMemo(
     () =>
       [...greenChecked]
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id)
+        .sort((a, b) => byNativeFirst(locale)(a, b) || b.createdAt.localeCompare(a.createdAt) || b.id - a.id)
         .slice(0, 6),
-    [greenChecked],
+    [greenChecked, locale],
   );
   const topCategories = useMemo(() => [...categories].sort((a, b) => b.count - a.count).slice(0, 3), [categories]);
 

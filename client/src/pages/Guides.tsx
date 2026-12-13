@@ -7,7 +7,7 @@ import type { MessageKey } from '../i18n/fa';
 import { fetchApps, fetchCategories } from '../lib/api';
 import { byTrustScore } from '../lib/catalog';
 import { formatDateLocale, formatNumber } from '../lib/format';
-import { appSupportsLang, filterAppsByLang, localizedShort } from '../lib/lang';
+import { appSupportsLang, filterAppsByLang, localizedShort, nativeTier } from '../lib/lang';
 import type { CategorySummary, MarketplaceApp } from '../types';
 
 type GuideSlug = 'whatis' | 'build' | 'stars' | 'safe' | 'best' | 'games' | 'adminbots' | 'utility' | 'finance' | 'ai' | 'islamic' | 'download' | 'translate' | 'earn';
@@ -1224,8 +1224,13 @@ function LanguageHubPage({ hub, lang }: { hub: 'persian' | 'arabic'; lang: 'fa' 
   }, [reloadKey]);
 
   const hubApps = useMemo(
-    () => apps.filter((app) => appSupportsLang(app, lang)).sort((a, b) => rankScore(b) - rankScore(a)),
-    [apps],
+    () =>
+      apps
+        .filter((app) => appSupportsLang(app, lang))
+        // Hub featured + category lists: apps native to the hub
+        // language first, merely-supporting/global apps after.
+        .sort((a, b) => nativeTier(a, lang) - nativeTier(b, lang) || rankScore(b) - rankScore(a)),
+    [apps, lang],
   );
   const topHub = hubApps.slice(0, 8);
   const countLabel = formatNumber(locale, hubApps.length);

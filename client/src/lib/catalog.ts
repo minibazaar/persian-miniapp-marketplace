@@ -20,7 +20,7 @@
  */
 import type { Locale } from '../i18n';
 import type { MarketplaceApp } from '../types';
-import { appSupportsLang } from './lang';
+import { appSupportsLang, nativeTier } from './lang';
 import { getPrerenderData } from './prerender';
 import { resolveDataSafety, resolveDeveloper, resolvePricing } from './safety';
 
@@ -239,11 +239,19 @@ export function activity7d(app: MarketplaceApp): number {
 }
 
 /** Trending: 7-day activity desc, trust breaks ties. */
+/** Native-first tiering for featured/popular surfaces: apps native
+ * to the UI language order before merely-supporting/global apps;
+ * the section's own metric orders within each tier. Payment
+ * never contributes (paid placements are excluded by callers). */
+export function byNativeFirst(locale: Locale) {
+  return (a: MarketplaceApp, b: MarketplaceApp): number => nativeTier(a, locale) - nativeTier(b, locale);
+}
+
 export function trendingApps(apps: MarketplaceApp[], locale: Locale): MarketplaceApp[] {
   const byTrust = byTrustScore(locale);
   return apps
     .filter((app) => !isPaidPlacement(app) && activity7d(app) > 0)
-    .sort((a, b) => activity7d(b) - activity7d(a) || byTrust(a, b));
+    .sort((a, b) => byNativeFirst(locale)(a, b) || activity7d(b) - activity7d(a) || byTrust(a, b));
 }
 
 /** Most used: all-time recorded clicks desc, trust breaks ties. */
@@ -251,7 +259,7 @@ export function mostUsedApps(apps: MarketplaceApp[], locale: Locale): Marketplac
   const byTrust = byTrustScore(locale);
   return apps
     .filter((app) => !isPaidPlacement(app) && (app.clickCount ?? 0) > 0)
-    .sort((a, b) => (b.clickCount ?? 0) - (a.clickCount ?? 0) || byTrust(a, b));
+    .sort((a, b) => byNativeFirst(locale)(a, b) || (b.clickCount ?? 0) - (a.clickCount ?? 0) || byTrust(a, b));
 }
 
 /** Top rated: real review average desc, then review count, then trust. */
@@ -261,6 +269,7 @@ export function topRatedApps(apps: MarketplaceApp[], locale: Locale): Marketplac
     .filter((app) => !isPaidPlacement(app) && app.reviewCount >= 1 && app.reviewAverage !== null)
     .sort(
       (a, b) =>
+        byNativeFirst(locale)(a, b) ||
         (b.reviewAverage ?? 0) - (a.reviewAverage ?? 0) ||
         b.reviewCount - a.reviewCount ||
         byTrust(a, b),
@@ -271,7 +280,7 @@ export function topRatedApps(apps: MarketplaceApp[], locale: Locale): Marketplac
 export function verifiedApps(apps: MarketplaceApp[], locale: Locale): MarketplaceApp[] {
   return apps
     .filter((app) => !isPaidPlacement(app) && securityStatus(app) === 'verified')
-    .sort(byTrustScore(locale));
+    .sort((a, b) => byNativeFirst(locale)(a, b) || byTrustScore(locale)(a, b));
 }
 
 /**
@@ -287,7 +296,7 @@ export function editorChoiceApps(apps: MarketplaceApp[], locale: Locale): Market
         !isPaidPlacement(app) &&
         securityStatus(app) !== 'reported',
     )
-    .sort(byTrustScore(locale));
+    .sort((a, b) => byNativeFirst(locale)(a, b) || byTrustScore(locale)(a, b));
 }
 
 /** "Useful Mini Apps" editorial collection: everyday-utility picks
@@ -301,12 +310,12 @@ export function usefulApps(apps: MarketplaceApp[], locale: Locale): MarketplaceA
         !isPaidPlacement(app) &&
         securityStatus(app) !== 'reported',
     )
-    .sort(byTrustScore(locale));
+    .sort((a, b) => byNativeFirst(locale)(a, b) || byTrustScore(locale)(a, b));
 }
 
 /** Trust ranking: every organic app in trust order. */
 export function trustRankingApps(apps: MarketplaceApp[], locale: Locale): MarketplaceApp[] {
-  return apps.filter((app) => !isPaidPlacement(app)).sort(byTrustScore(locale));
+  return apps.filter((app) => !isPaidPlacement(app)).sort((a, b) => byNativeFirst(locale)(a, b) || byTrustScore(locale)(a, b));
 }
 
 /**
@@ -323,7 +332,7 @@ export function freeNoPaymentApps(apps: MarketplaceApp[], locale: Locale): Marke
         !isPaidPlacement(app) &&
         securityStatus(app) !== 'reported',
     )
-    .sort(byTrustScore(locale));
+    .sort((a, b) => byNativeFirst(locale)(a, b) || byTrustScore(locale)(a, b));
 }
 
 /**
@@ -339,5 +348,5 @@ export function beginnerApps(apps: MarketplaceApp[], locale: Locale): Marketplac
         !isPaidPlacement(app) &&
         securityStatus(app) !== 'reported',
     )
-    .sort(byTrustScore(locale));
+    .sort((a, b) => byNativeFirst(locale)(a, b) || byTrustScore(locale)(a, b));
 }

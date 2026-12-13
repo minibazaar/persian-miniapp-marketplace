@@ -978,9 +978,34 @@ const LINK_COPY = {
   },
 };
 
+/* Native (default) language, mirroring client/src/lib/lang.ts:
+ * single-language, [fa,en]->fa, [ar,en]/[ar,fa,en]->ar,
+ * [en,ru]->en, curated overrides; wide multilingual global
+ * apps are native to none. Featured/popular lists order
+ * language-native apps first. */
+const NATIVE_OVERRIDES = { kalameh: 'fa', 'admin-tools': 'fa' };
+function nativeLanguageOf(app) {
+  if (NATIVE_OVERRIDES[app.slug]) return NATIVE_OVERRIDES[app.slug];
+  const codes = String(app.languages || '').split(',').map((c) => c.trim().toLowerCase()).filter(Boolean);
+  const key = codes.join(',');
+  if (codes.length === 1 && ['fa', 'ar', 'en'].includes(key)) return key;
+  if (key === 'fa,en') return 'fa';
+  if (key === 'ar,en' || key === 'ar,fa,en') return 'ar';
+  if (key === 'en,ru') return 'en';
+  return null;
+}
+function nativeTier(app, locale) {
+  return nativeLanguageOf(app) === locale ? 0 : 1;
+}
+
 function topAppsForLocale(locale, limit = 6) {
   return [...appsForLocale(locale)]
-    .sort((a, b) => (b.upvotes || 0) - (a.upvotes || 0) || (b.monthlyUsers || 0) - (a.monthlyUsers || 0))
+    .sort(
+      (a, b) =>
+        nativeTier(a, locale) - nativeTier(b, locale) ||
+        (b.upvotes || 0) - (a.upvotes || 0) ||
+        (b.monthlyUsers || 0) - (a.monthlyUsers || 0),
+    )
     .slice(0, limit);
 }
 
@@ -1891,7 +1916,9 @@ function indicatesAiApp(app) {
 function rankedApps(locale) {
   const score = (app) => (app.verified ? 1000 : 0) + (app.reviewAverage || 0) * 100 + (app.upvotes || 0);
   const pool = locale ? appsForLocale(locale) : apps;
-  return [...pool].sort((a, b) => score(b) - score(a));
+  return [...pool].sort(
+    (a, b) => (locale ? nativeTier(a, locale) - nativeTier(b, locale) : 0) || score(b) - score(a),
+  );
 }
 
 function bestListItem(app, locale) {
