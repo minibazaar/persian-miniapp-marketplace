@@ -20,5 +20,8 @@ export async function onRequest(context) {
   const out = new Headers(resp.headers);
   out.delete('content-encoding');
   out.delete('content-length');
+  // Dynamic status: keep browser/edge caching short so a downgrade
+  // shows up quickly (server already sends max-age=300).
+  out.set('cache-control', 'public, max-age=300, must-revalidate');
   return new Response(resp.body, { status: resp.status, headers: out });
 }
