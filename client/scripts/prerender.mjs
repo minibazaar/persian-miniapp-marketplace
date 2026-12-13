@@ -43,6 +43,16 @@ const data = JSON.parse(readFileSync(join(CLIENT_DIR, 'prerender-data.json'), 'u
 const faqData = JSON.parse(readFileSync(join(CLIENT_DIR, 'src/lib/seo-faq.json'), 'utf8'));
 const faq = faqData.faqs;
 const faqAr = faqData.faqsAr;
+// Real Telegram profile photos self-hosted per app (132 slugs); used
+// as the OG/social image fallback while most apps have no screenshots
+// yet (audit 13 Dec 2026) — never a fabricated screenshot.
+const APP_ICON_SLUGS = new Set(JSON.parse(readFileSync(join(CLIENT_DIR, 'src/lib/app-icons.json'), 'utf8')));
+const appOgImage = (app) =>
+  app.screenshots?.length
+    ? `${SITE}${app.screenshots[0]}`
+    : APP_ICON_SLUGS.has(app.slug)
+      ? `${SITE}/app-icons/${app.slug}.jpg`
+      : OG_IMAGE;
 const faqEn = faqData.faqsEn;
 const shell = readFileSync(join(DIST_DIR, 'index.html'), 'utf8');
 
@@ -1181,8 +1191,8 @@ writeShell(
   '/',
   buildShell({
     path: '/',
-    title: 'بازار مینی اپ تلگرام — کشف، مقایسه و باز کردن امن مینی‌اپ‌ها | مینی‌بازار',
-    description: `مینی‌بازار · ميني بازار — بازار مینی اپ تلگرام برای کاربران ایرانی و عربی. ${faNumber(faApps.length)} مینی‌اپ و ربات فارسی تلگرام را پیدا کنید، امتیاز و نظر کاربران و نتیجه بررسی امنیتی را ببینید و با یک کلیک در تلگرام باز کنید.`,
+    title: 'بازار مینی اپ تلگرام — کشف و باز کردن امن مینی‌اپ‌ها | مینی‌بازار',
+    description: `مینی‌بازار · ميني بازار — بازار مینی اپ تلگرام برای کاربران ایرانی و عربی. ${faNumber(faApps.length)} مینی‌اپ و ربات فارسی تلگرام را پیدا کنید، نتیجه بررسی امنیتی و تیک سبز را ببینید و با یک کلیک در تلگرام باز کنید.`,
     body: homeBody,
     jsonLd: [website, organization, faqPage, itemList('محبوب‌ترین مینی‌اپ‌های فارسی تلگرام', topApps, '/')],
   }),
@@ -1208,7 +1218,7 @@ writeShell(
   buildShell({
     path: '/browse',
     title: 'همه مینی‌اپ‌های فارسی تلگرام | مینی‌بازار',
-    description: `فهرست کامل ${faNumber(faApps.length)} مینی‌اپ و ربات فارسی‌زبان تلگرام در مینی‌بازار؛ بازی، ابزار مدیریت، آموزش، مالی و بیشتر — با توضیح فارسی و نظر کاربران.`,
+    description: `فهرست کامل ${faNumber(faApps.length)} مینی‌اپ و ربات فارسی‌زبان تلگرام در مینی‌بازار؛ بازی، ابزار مدیریت، آموزش، مالی و بیشتر — با توضیح فارسی و بررسی امنیتی.`,
     body: browseBody,
     jsonLd: [
       itemList('همه مینی‌اپ‌های فارسی تلگرام', faApps, '/browse'),
@@ -1306,7 +1316,7 @@ ${categoryFaqBody('fa', cat.slug, `پرسش‌های پرتکرار درباره
     buildShell({
       path,
       title: `مینی‌اپ‌های ${cat.name} تلگرام | مینی‌بازار`,
-      description: truncate(`${cat.descriptionFa} — بهترین مینی‌اپ‌های ${cat.name} فارسی تلگرام در مینی‌بازار، با توضیح فارسی، قابلیت‌ها و نظر کاربران.`, 160),
+      description: truncate(`${cat.descriptionFa} — بهترین مینی‌اپ‌های ${cat.name} فارسی تلگرام در مینی‌بازار، با توضیح فارسی، قابلیت‌ها و بررسی امنیتی.`, 160),
       body,
       jsonLd: [
         itemList(`مینی‌اپ‌های ${cat.name} تلگرام`, list, path),
@@ -1399,7 +1409,7 @@ ${faqBody('fa', appFaqs('fa', app), 'پرسش‌های پرتکرار')}
       description: truncate(app.shortFa || app.descriptionFa, 160),
       body,
       ogType: 'article',
-      ogImage: app.screenshots?.length ? `${SITE}${app.screenshots[0]}` : OG_IMAGE,
+      ogImage: appOgImage(app),
       jsonLd: [
         appSchema(app),
         faqPageLd('fa', appFaqs('fa', app)),
@@ -1489,7 +1499,7 @@ const STATIC_PAGES = [
   {
     path: '/about',
     title: 'مینی‌بازار · ميني بازار چیست؟ بازار مینی‌اپ برای کاربران ایرانی و عربی',
-    description: 'مینی‌بازار · ميني بازار بازار مینی‌اپ برای کاربران ایرانی و عربی است؛ کشف آسان اپ‌های فارسی و عربی، بررسی امنیتی پیش از انتشار و نظر واقعی کاربران.',
+    description: 'مینی‌بازار · ميني بازار بازار مینی‌اپ برای کاربران ایرانی و عربی است؛ کشف آسان اپ‌های فارسی و عربی و بررسی امنیتی پیش از انتشار.',
     h1: 'مینی‌بازار چیست؟',
     paragraphs: [
       'مینی‌بازار یک بازار فارسی برای مینی‌اپ‌ها و ربات‌های تلگرام است. کاربران فارسی‌زبان در آن مینی‌اپ‌های جهانیِ دارای پشتیبانی فارسی را بر اساس دسته‌بندی پیدا می‌کنند، امتیاز و نظر کاربران را می‌بینند و با یک کلیک در تلگرام بازشان می‌کنند.',
@@ -2446,7 +2456,7 @@ ${categoriesForLocale('ar').map((cat) => `<li><a href="/ar/category/${cat.slug}"
 ${arTopApps.map((app) => appListItem(app, 'ar')).join('\n')}
 </ul>
 <p><a href="/ar/browse">شاهد جميع تطبيقات تيليغرام المصغّرة بالعربية</a></p>
-<p>ميني بازار · مینی‌بازار سوق تطبيقات تيليجرام المصغرة للمستخدمين العرب والإيرانيين: تطبيقات تيليغرام المصغّرة والبوتات بالعربية والفارسية، والتطبيقات العالمية التي تدعم العربية أو الفارسية، كلّها في متجر تطبيقات تيليجرام المصغرة واحد ثلاثي اللغات. لكل تطبيق مصغّر صفحة مخصّصة بوصف بالعربية والمزايا والتقييمات وآراء المستخدمين وشارة التوثيق، لتختار بوعي أكبر قبل الفتح أو الدفع.</p>
+<p>ميني بازار · مینی‌بازار سوق تطبيقات تيليجرام المصغرة للمستخدمين العرب والإيرانيين: تطبيقات تيليغرام المصغّرة والبوتات بالعربية والفارسية، والتطبيقات العالمية التي تدعم العربية أو الفارسية، كلّها في متجر تطبيقات تيليجرام المصغرة واحد ثلاثي اللغات. لكل تطبيق مصغّر صفحة مخصّصة بوصف بالعربية والمزايا وحالة الأمان وشارة التوثيق، لتختار بوعي أكبر قبل الفتح أو الدفع.</p>
 <p>يوجد حاليًا ${arNumber(arApps.length)} تطبيقًا مصغّرًا وبوتًا بالعربية في ${arNumber(categoriesForLocale('ar').length)} تصنيفًا في ميني بازار. تجتاز جميع التطبيقات مراجعة أمنية قبل النشر كي لا تصل بوتات الاحتيال وبرمجيات السرقة إلى السوق. إن كنت تبحث عن أفضل تطبيقات تيليغرام المصغّرة بالعربية، ابدأ من التصنيفات أو شاهد القائمة الكاملة.</p>
 <h2>لماذا ميني بازار؟</h2>
 <p>تيليغرام مليء بالتطبيقات المصغّرة والبوتات، لكن العثور على النماذج العربية السليمة بين كمٍّ هائل من البوتات المزيّفة ليس سهلًا. يجمع ميني بازار التطبيقات الناطقة بالعربية في مكان واحد، ويبني لكل منها صفحة بالعربية بلقطات شاشة وآراء حقيقية من المستخدمين، وله أداة فحص احتيال لفحص اسم المستخدم المشبوه قبل الدفع. يمكن للمطوّرين أيضًا إضافة تطبيقاتهم المصغّرة أو بوتاتهم مجانًا وترقية مواضعهم بالنجوم أو TON.</p>
@@ -2472,7 +2482,7 @@ writeShell(
     path: '/ar/',
     locale: 'ar',
     title: 'سوق تطبيقات تيليجرام المصغرة — اكتشف وقارن وافتح بأمان | ميني بازار',
-    description: `ميني بازار · مینی‌بازار — سوق تطبيقات تيليجرام المصغرة للمستخدمين العرب والإيرانيين. اعثر على ${arNumber(arApps.length)} تطبيقًا مصغّرًا وبوتًا بالعربية، وشاهد تقييمات المستخدمين ونتائج الفحص الأمني، وافتحها في تيليغرام بنقرة واحدة.`,
+    description: `ميني بازار · مینی‌بازار — سوق تطبيقات تيليجرام المصغرة للمستخدمين العرب والإيرانيين. اعثر على ${arNumber(arApps.length)} تطبيقًا مصغّرًا وبوتًا بالعربية، وشاهد نتائج الفحص الأمني وعلامة الأمان الخضراء، وافتحها في تيليغرام بنقرة واحدة.`,
     body: arHomeBody,
     jsonLd: [websiteAr, organizationAr, faqPageAr, itemList('أشهر تطبيقات تيليغرام المصغّرة بالعربية', arTopApps, '/ar/', 'ar')],
   }),
@@ -2634,7 +2644,7 @@ ${faqBody('ar', appFaqs('ar', app), 'أسئلة شائعة')}
       description: truncate(arShort || arDesc, 160),
       body,
       ogType: 'article',
-      ogImage: app.screenshots?.length ? `${SITE}${app.screenshots[0]}` : OG_IMAGE,
+      ogImage: appOgImage(app),
       jsonLd: [
         appSchema(app, 'ar'),
         faqPageLd('ar', appFaqs('ar', app)),
@@ -2725,7 +2735,7 @@ const STATIC_PAGES_AR = [
     description: 'ميني بازار سوق بالفارسية لتطبيقات تيليغرام المصغّرة والبوتات؛ اكتشاف سهل للتطبيقات الناطقة بالفارسية ومراجعة أمنية قبل النشر وآراء حقيقية من المستخدمين.',
     h1: 'ما هو ميني بازار؟',
     paragraphs: [
-      'ميني بازار سوق بالفارسية لتطبيقات تيليغرام المصغّرة والبوتات. يجد فيه المستخدمون الناطقون بالفارسية التطبيقات العالمية الداعمة للفارسية حسب التصنيف، ويشاهدون تقييمات المستخدمين وآراءهم، ويفتحونها في تيليغرام بنقرة واحدة.',
+      'ميني بازار سوق بالفارسية لتطبيقات تيليغرام المصغّرة والبوتات. يجد فيه المستخدمون الناطقون بالفارسية التطبيقات العالمية الداعمة للفارسية حسب التصنيف، ويشاهدون نتائج الفحص الأمني، ويفتحونها في تيليغرام بنقرة واحدة.',
       'لماذا سوق بالفارسية؟ لأن البحث عن تطبيقات مصغّرة بالفارسية في القوائم العالمية صعب والبوتات المزيّفة كثيرة. يفحص ميني بازار كل إضافة من حيث أنماط الاحتيال قبل النشر، ويبني لكل تطبيق صفحة بالفارسية بلقطات شاشة، وينشر آراء المستخدمين بإشراف.',
       'إضافة التطبيقات للمطوّرين مجانية؛ وتتمّ ترقية المواضع بنجوم تيليغرام أو TON. ميني بازار نفسه تطبيق تيليغرام مصغّر أيضًا، وكل شيء يحدث داخل تيليغرام.',
     ],
@@ -2953,7 +2963,7 @@ const organizationEn = {
   ...organization,
   name: 'MiniBazaar',
   alternateName: ['مینی‌بازار', 'ميني بازار', 'Telegram Mini App Marketplace'],
-  description: 'MiniBazaar is a Telegram mini app marketplace with security screening and real user reviews; discover, compare and open Telegram Mini Apps and bots safely, including Persian and Arabic apps.',
+  description: 'MiniBazaar is a Telegram mini app marketplace with security screening and a free scam check; discover, compare and open Telegram Mini Apps and bots safely, including Persian and Arabic apps.',
 };
 
 const faqPageEn = {
@@ -2971,7 +2981,7 @@ const enTopApps = [...enApps].sort((a, b) => (b.reviewCount || 0) - (a.reviewCou
 
 const enHomeBody = `
 <h1>MiniBazaar — the Telegram Mini App Marketplace</h1>
-<p>MiniBazaar is a Telegram mini app marketplace where every Telegram Mini App and bot is security-screened before publication and gets its own page with screenshots, real user reviews and a step-by-step safety result. Unlike a plain Telegram marketplace listing, this telegram mini apps marketplace shows you the security green-check status before you open or pay. Start with <a href="/en/browse">all Telegram Mini Apps</a>, see what is <a href="/en/trending">trending now</a>, or list your own app free on the <a href="/en/developers">developers page</a>.</p>
+<p>MiniBazaar is a Telegram mini app marketplace where every Telegram Mini App and bot is security-screened before publication and gets its own page with a step-by-step safety result and green-check status. Unlike a plain Telegram marketplace listing, this telegram mini apps marketplace shows you the security green-check status before you open or pay. Start with <a href="/en/browse">all Telegram Mini Apps</a>, see what is <a href="/en/trending">trending now</a>, or list your own app free on the <a href="/en/developers">developers page</a>.</p>
 <h2>Telegram bot &amp; Mini App scam check</h2>
 <p>Enter any bot or Mini App username or t.me link in the <a href="/en/scam-check">MiniBazaar scam-check tool</a> to see its risk score, security green-check status and impersonation signals — check it before you pay or connect a wallet.</p>
 <h2>Telegram Mini App categories</h2>
@@ -2983,10 +2993,10 @@ ${categoriesForLocale('en').map((cat) => `<li><a href="/en/category/${cat.slug}"
 ${enTopApps.map((app) => appListItem(app, 'en')).join('\n')}
 </ul>
 <p><a href="/en/browse">See all Telegram Mini Apps</a></p>
-<p>MiniBazaar is a Telegram mini app marketplace for Telegram Mini Apps and bots: popular global Mini Apps, Persian and Arabic Mini Apps, all in one multilingual catalog. Every Mini App has its own page with a description, features, screenshots, user ratings and reviews, and a security green-check status, so you can choose with confidence before opening or paying.</p>
+<p>MiniBazaar is a Telegram mini app marketplace for Telegram Mini Apps and bots: popular global Mini Apps, Persian and Arabic Mini Apps, all in one multilingual catalog. Every Mini App has its own page with a description, features and a security green-check status, so you can choose with confidence before opening or paying.</p>
 <p>There are currently ${arNumber(enApps.length)} English-supporting Mini Apps and bots in ${arNumber(categoriesForLocale('en').length)} categories on MiniBazaar. Every app passes a security review before publication, so scam bots and drainers never reach the marketplace. If you are looking for the best Telegram Mini Apps with English support, start with the categories or see the full list.</p>
 <h2>Why MiniBazaar?</h2>
-<p>Telegram is full of Mini Apps and bots, but finding the good ones among a sea of fake bots is not easy. MiniBazaar screens every app before publication, builds a page with screenshots, real user reviews and a step-by-step safety result for each, and offers a free scam-check tool so you can verify a suspicious username before paying. Developers can list their Mini App or bot for free and promote its placement with Stars or TON.</p>
+<p>Telegram is full of Mini Apps and bots, but finding the good ones among a sea of fake bots is not easy. MiniBazaar screens every app before publication, builds a page with a step-by-step safety result for each, and offers a free scam-check tool so you can verify a suspicious username before paying. Developers can list their Mini App or bot for free and promote its placement with Stars or TON.</p>
 <p>${esc(gt('en', 'home.seoP4'))}</p>
 <h2>Frequently asked questions about Telegram Mini Apps</h2>
 ${faqEn.map((item) => `<h3>${esc(item.q)}</h3>\n<p>${esc(item.a)}</p>`).join('\n')}
@@ -3009,8 +3019,8 @@ writeShell(
   buildShell({
     path: '/en/',
     locale: 'en',
-    title: 'Telegram Mini App Marketplace — MiniBazaar | Discover & Launch Mini Apps',
-    description: `MiniBazaar is a Telegram mini app marketplace: ${arNumber(enApps.length)} security-screened Telegram Mini Apps and bots with real user ratings, reviews and a free scam check — including Persian and Arabic apps. Open any app in Telegram with one tap.`,
+    title: 'Telegram Mini App Marketplace — Discover Mini Apps | MiniBazaar',
+    description: `MiniBazaar is a Telegram mini app marketplace: ${arNumber(enApps.length)} security-screened Telegram Mini Apps and bots with a green-check status and a free scam check — including Persian and Arabic apps. Open any app in Telegram with one tap.`,
     body: enHomeBody,
     jsonLd: [websiteEn, organizationEn, faqPageEn, itemList('Most popular Telegram Mini Apps', enTopApps, '/en/', 'en')],
   }),
@@ -3035,7 +3045,7 @@ writeShell(
     path: '/en/browse',
     locale: 'en',
     title: 'All Telegram Mini Apps | MiniBazaar',
-    description: `The full list of ${arNumber(enApps.length)} English-supporting Telegram Mini Apps and bots on MiniBazaar — games, admin tools, education, finance and more, with descriptions and user reviews.`,
+    description: `The full list of ${arNumber(enApps.length)} English-supporting Telegram Mini Apps and bots on MiniBazaar — games, admin tools, education, finance and more, with descriptions and security screening.`,
     body: enBrowseBody,
     jsonLd: [
       itemList('All Telegram Mini Apps', enApps, '/en/browse', 'en'),
@@ -3085,7 +3095,7 @@ ${categoryFaqBody('en', cat.slug, `Frequently asked questions about ${enName} Mi
       path,
       locale: 'en',
       title: `${enName} Telegram Mini Apps | MiniBazaar`,
-      description: truncate(`${enDesc} — the best ${enName} Telegram Mini Apps on MiniBazaar, with descriptions, features and user reviews.`, 160),
+      description: truncate(`${enDesc} — the best ${enName} Telegram Mini Apps on MiniBazaar, with descriptions, features and security screening.`, 160),
       body,
       jsonLd: [
         itemList(`${enName} Telegram Mini Apps`, list, path, 'en'),
@@ -3169,7 +3179,7 @@ ${faqBody('en', appFaqs('en', app), 'Frequently asked questions')}
       description: truncate(app.descriptionEn || app.shortFa || app.descriptionFa, 160),
       body,
       ogType: 'article',
-      ogImage: app.screenshots?.length ? `${SITE}${app.screenshots[0]}` : OG_IMAGE,
+      ogImage: appOgImage(app),
       jsonLd: [
         appSchema(app, 'en'),
         faqPageLd('en', appFaqs('en', app)),
@@ -3257,7 +3267,7 @@ const STATIC_PAGES_EN = [
   {
     path: '/en/about',
     title: 'What is MiniBazaar? The Persian Telegram Mini App Marketplace',
-    description: 'MiniBazaar is a Persian marketplace for Telegram Mini Apps and bots; easy discovery of Persian-speaking apps, security review before publication, and real user reviews.',
+    description: 'MiniBazaar is a Persian marketplace for Telegram Mini Apps and bots; easy discovery of Persian-speaking apps and security review before publication.',
     h1: 'What is MiniBazaar?',
     paragraphs: [
       'MiniBazaar is a Persian marketplace for Telegram Mini Apps and bots. Persian-speaking users find global apps with Persian support by category, see user ratings and reviews, and open them in Telegram with one tap.',
@@ -3700,7 +3710,7 @@ const COPY = {
     trustH1: 'اعتماد و امنیت در مینی‌بازار',
     trustDesc: 'مینی‌بازار چطور مینی‌اپ‌های تلگرام را پیش از انتشار بررسی می‌کند؟ مراحل تیک سبز امنیتی، رد خودکار کلاهبرداری و درینر، گزارش کاربران و آمار زنده بررسی‌ها.',
     developers: 'توسعه‌دهندگان',
-    developersTitle: 'انتشار مینی‌اپ در مینی‌بازار؛ ثبت رایگان و پکیج‌های توسعه‌دهندگان | مینی‌بازار',
+    developersTitle: 'ثبت رایگان مینی‌اپ در مینی‌بازار | توسعه‌دهندگان',
     developersH1: 'انتشار اپ در مینی‌بازار برای توسعه‌دهندگان',
     developersDesc: 'مینی‌اپ یا ربات تلگرامت را رایگان در مینی‌بازار منتشر کن: مراحل انتشار، بررسی امنیتی و تیک سبز، و پکیج‌های رایگان، حرفه‌ای و کسب‌وکار با قیمت‌های فعلی استارز و TON و ممیزی امنیتی ۴۹ یورویی.',
     devApps: (name) => `مینی‌اپ‌های ${name}`,
@@ -4104,7 +4114,7 @@ ${similar.map((rel) => `<li><a href="${prefix}/check/${rel.slug}">${esc(c.checkH
         description: truncate(c.checkDesc(name, verdictShort), 160),
         body,
         ogType: 'article',
-        ogImage: app.screenshots?.length ? `${SITE}${app.screenshots[0]}` : OG_IMAGE,
+        ogImage: appOgImage(app),
         jsonLd: [
           appSchema(app, locale),
           faqPageLd(locale, faqs),

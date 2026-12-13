@@ -670,6 +670,19 @@ export function createApp(
     res.json({ ok: true, service: 'minibazaar' });
   });
 
+  // Public catalog reads are identical for every visitor and change
+  // only when the catalog is edited, so a short shared cache cuts
+  // the heavy /api/apps payload cost (audit 13 Dec 2026). Auth,
+  // admin, payment and account routes are never matched here.
+  const PUBLIC_CATALOG_GET =
+    /^\/api\/(apps(\/[^/]+(\/similar)?)?|categories|developers(\/[^/]+)?|compare|stats)$/;
+  app.use((req, res, next) => {
+    if (req.method === 'GET' && PUBLIC_CATALOG_GET.test(req.path)) {
+      res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+    }
+    next();
+  });
+
   // -------------------------------------------------------------------
   // Accounts (Play-style sign-in: Telegram, Google, Apple, email)
   // -------------------------------------------------------------------

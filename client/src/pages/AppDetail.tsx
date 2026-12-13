@@ -22,6 +22,9 @@ import { buildTelegramDeepLink, classifyIntroVideoUrl, websiteHost } from '../li
 import { getTelegramDisplayName, isTelegramMiniApp } from '../lib/telegram';
 import type { AppDetail as AppDetailType, AppReview, DeveloperAppSummary, MarketplaceApp } from '../types';
 import { useAuth, useNoIndex } from '../lib/auth';
+import appIconSlugs from '../lib/app-icons.json';
+
+const APP_ICON_SLUGS = new Set<string>(appIconSlugs as string[]);
 
 function ReviewStars({ value }: { value: number }) {
   const { locale, t } = useI18n();
@@ -261,7 +264,9 @@ export function AppDetailPage() {
       ? app.screenshots[0].startsWith('http')
         ? app.screenshots[0]
         : `${window.location.origin}${app.screenshots[0]}`
-      : `${window.location.origin}/og-image.png`;
+      : APP_ICON_SLUGS.has(app.slug)
+        ? `${window.location.origin}/app-icons/${app.slug}.jpg`
+        : `${window.location.origin}/og-image.png`;
 
     const previousTitle = document.title;
     document.title = `${name} — ${categoryLabel} | ${t('brand.name')}`;
