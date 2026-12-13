@@ -1,7 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { CATEGORIES } from './categories.js';
-import { AI_TOOL_BADGES, renderBadgeSvg, type BadgeLocale, type BadgeStatus } from './badge.js';
+import { renderBadgeSvg, type BadgeLocale, type BadgeStatus } from './badge.js';
 import { paypalEnabled, stripeEnabled, type Config } from './config.js';
 import {
   AUDIT_ADVANCED_PRICE_BASIS,
@@ -1228,18 +1228,6 @@ export function createApp(
     res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
     res.send(renderBadgeSvg({ status, locale, checkedAt }));
   };
-  app.get(
-    '/api/badge/ai/:file',
-    asyncHandler(async (req, res) => {
-      const slug = routeParam(req.params.file).replace(/\.svg$/, '');
-      const badge = AI_TOOL_BADGES[slug];
-      if (!badge) {
-        res.status(404).json({ error: 'badge_not_found' });
-        return;
-      }
-      sendBadge(res, badge.status, badgeLocale(req.query.lang), badge.checkedAt);
-    }),
-  );
   app.get(
     '/api/badge/:file',
     asyncHandler(async (req, res) => {

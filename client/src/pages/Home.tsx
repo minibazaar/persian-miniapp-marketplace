@@ -364,12 +364,6 @@ export function HomePage() {
             </section>
 
 
-            <section className="section-block" aria-label="AI Tools">
-              <p>
-                <a href="/ai-tools/">AI Tools — curated, honest pricing &amp; trust notes →</a>
-              </p>
-            </section>
-
             <LazyMount minHeight={1800} rootMargin="120px 0px">
               <Suspense fallback={<div className="sections-placeholder" aria-hidden="true" />}>
                 <HomeSections

@@ -94,20 +94,3 @@ export function renderBadgeSvg(input: {
 </svg>`;
 }
 
-/**
- * Curated AI tools with editor review (13 Dec 2026) — editorial
- * review only, NOT a security review, hence the 'editor' status.
- * Their status
- * lives in the reviewed static pages; keep this list in sync when a
- * tool is re-reviewed or its status changes.
- */
-export const AI_TOOL_BADGES: Record<string, { status: BadgeStatus; checkedAt: string }> =
-  Object.fromEntries(
-    [
-      'canva-ai', 'capcut', 'chatgpt', 'claude', 'cursor', 'deepl', 'descript',
-      'elevenlabs', 'fireflies-ai', 'flux', 'gamma', 'gemini', 'github-copilot',
-      'grammarly', 'hailuo-minimax', 'ideogram', 'kling-ai', 'leonardo-ai',
-      'luma-dream-machine', 'midjourney', 'napkin-ai', 'notion-ai', 'otter-ai',
-      'perplexity', 'pika', 'recraft', 'replit', 'runway', 'suno', 'v0-by-vercel',
-    ].map((slug) => [slug, { status: 'editor' as BadgeStatus, checkedAt: '2026-12-13' }]),
-  );

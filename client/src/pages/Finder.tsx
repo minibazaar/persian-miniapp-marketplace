@@ -3,7 +3,6 @@ import { Link, useSearchParams } from 'react-router-dom';
 import type { MessageKey } from '../i18n/fa';
 import { useI18n } from '../i18n';
 import { fetchApps } from '../lib/api';
-import { AI_TOOLS, aiToolHref } from '../lib/ai-tools';
 import { trackDiscovery } from '../lib/discovery';
 import { getPrerenderData } from '../lib/prerender';
 import { appSupportsLang, localizedName } from '../lib/lang';
@@ -12,18 +11,16 @@ import type { MarketplaceApp } from '../types';
 
 /**
  * Finder MVP — rule-based "find by need" (Trust Framework,
- * 13 Dec 2026). No LLM cost, no invented facts: AI-tool facts come
- * from the checked editor reviews (13 Dec 2026), mini-app facts
- * from the live catalog. Unreviewed options are labelled as such;
- * safety is never claimed for them.
+ * 13 Dec 2026). Mini apps only (AI Tools section removed 13 Dec
+ * 2026 for a separate site). No LLM cost, no invented facts:
+ * mini-app facts from the live catalog. Unreviewed options are
+ * labelled as such; safety is never claimed for them.
  */
-const CATEGORIES = ['writing', 'image', 'video', 'audio', 'coding', 'productivity', 'games', 'tools', 'finance', 'education', 'entertainment', 'ai', 'assistants', 'admin-tools', 'music', 'news', 'web3-defi'] as const;
+const CATEGORIES = ['games', 'tools', 'finance', 'education', 'entertainment', 'ai', 'assistants', 'admin-tools', 'music', 'news', 'web3-defi'] as const;
 
 /**
  * Mini-app category slug → the Persian category name the API stores
- * in `app.category` (server/src/categories.ts). Comparing the slug
- * itself to `app.category` never matches, which used to make every
- * mini-app category in the Finder return zero apps.
+ * in `app.category` (server/src/categories.ts).
  */
 const MINI_APP_CATEGORY_NAMES: Record<string, string> = {
   games: 'بازی',
@@ -50,15 +47,13 @@ function hasActivePaidPlacement(app: MarketplaceApp): boolean {
 interface Match {
   key: string;
   name: string;
-  kind: 'ai' | 'app';
+  kind: 'app';
   href: string;
   score: number;
   reasons: string[];
   priceLabel: string;
   unreviewed: boolean;
 }
-
-const AI_CATEGORIES = new Set(['writing', 'image', 'video', 'audio', 'coding', 'productivity']);
 
 export function FinderPage() {
   const { locale, t, lp } = useI18n();
@@ -84,8 +79,7 @@ export function FinderPage() {
   const setCategory = (v: string) => update({ category: v });
   const setPrivacy = (v: boolean) => update({ privacy: v ? '1' : '0' });
   const setFreeNoCard = (v: boolean) => update({ free: v ? '1' : '0' });
-  const categoryLabel = (c: string) =>
-    AI_CATEGORIES.has(c) ? t(`finder.cat.${c}` as MessageKey) : t(`cat.${c}.name` as MessageKey);
+  const categoryLabel = (c: string) => t(`cat.${c}.name` as MessageKey);
   const shareSelection = async () => {
     const url = window.location.href;
     try {
@@ -121,32 +115,9 @@ export function FinderPage() {
     const budgetNum = budget === 'any' || budget === 'free' ? null : Number(budget);
     const out: Match[] = [];
 
-    for (const tool of AI_TOOLS) {
-      if (category !== 'any' && tool.category !== category) continue;
-      if (privacy && !tool.privacyNoted) continue;
-      if (freeNoCard && !(tool.free && tool.noCard)) continue;
-      if (budget === 'free' && !tool.free) continue;
-      // A numeric budget needs a known price within it (or a real
-      // free tier): an unknown price (monthlyUsd null, e.g. FLUX)
-      // cannot be claimed to fit the budget.
-      if (budgetNum !== null && !tool.free && (tool.monthlyUsd === null || tool.monthlyUsd > budgetNum)) continue;
-      const reasons: string[] = [];
-      let score = 0;
-      if (tool.free) { reasons.push(t('finder.reasonFree')); score += 2; }
-      if (tool.noCard) { reasons.push(t('finder.reasonNoCard')); score += 1; }
-      if (tool.privacyNoted) { reasons.push(t('finder.reasonPrivacy')); score += 2; }
-      if (budgetNum !== null && tool.monthlyUsd !== null && tool.monthlyUsd <= budgetNum) { reasons.push(t('finder.reasonBudget')); score += 1; }
-      const href = aiToolHref(tool.slug, locale);
-      out.push({
-        key: `ai-${tool.slug}`, name: tool.name, kind: 'ai', href, score, reasons,
-        priceLabel: tool.free ? t('finder.free') : tool.monthlyUsd !== null ? `$${tool.monthlyUsd} ${t('finder.perMonth')}` : '—',
-        unreviewed: false,
-      });
-    }
-
     for (const app of apps) {
       if (category !== 'any' && app.category !== MINI_APP_CATEGORY_NAMES[category]) continue;
-      if (privacy) continue; // privacy-noted is an AI-review fact; never guessed for apps
+      if (privacy) continue; // privacy posture is never guessed for apps
       // Same UI-language pool as Browse: only apps supporting the
       // active UI language are recommended.
       if (!appSupportsLang(app, locale)) continue;
@@ -190,9 +161,6 @@ export function FinderPage() {
           <select value={budget} onChange={(e) => setBudget(e.target.value)}>
             <option value="any">{t('finder.budgetAny')}</option>
             <option value="free">{t('finder.budgetFree')}</option>
-            <option value="10">$10</option>
-            <option value="20">$20</option>
-            <option value="50">$50</option>
           </select>
         </label>
         <label>
@@ -230,15 +198,11 @@ export function FinderPage() {
             {matches.map((m) => (
               <li key={m.key} className="finder-result">
                 <strong>{m.name}</strong>{' '}
-                <span className="chip">{m.kind === 'ai' ? t('finder.aiTool') : t('finder.miniApp')}</span>{' '}
+                <span className="chip">{t('finder.miniApp')}</span>{' '}
                 <span>{m.priceLabel}</span>
                 {m.reasons.length > 0 && <p>{m.reasons.join(' · ')}</p>}
                 {m.unreviewed && <p className="finder-unreviewed">{t('finder.unreviewed')}</p>}
-                {m.kind === 'ai' ? (
-                  <a href={m.href}>{t('finder.evidence')}</a>
-                ) : (
-                  <Link to={m.href}>{t('finder.evidence')}</Link>
-                )}
+                <Link to={m.href}>{t('finder.evidence')}</Link>
               </li>
             ))}
           </ol>

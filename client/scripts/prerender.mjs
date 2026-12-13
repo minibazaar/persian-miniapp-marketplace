@@ -1124,7 +1124,6 @@ ${appLinks}
 <li><a href="${prefix}/rankings">${esc(gt(locale, 'nav.rankings'))}</a></li>
 <li><a href="${prefix}/scam-check">${esc(copy.scamCheck)}</a></li>
 <li><a href="${prefix}/finder">${esc(gt(locale, 'nav.finder'))}</a></li>
-<li><a href="${locale === 'fa' ? '/ai-tools/fa/' : locale === 'ar' ? '/ar/ai-tools/' : '/ai-tools/'}">AI Tools</a></li>
 <li><a href="${prefix}/trust">${esc(copy.trust)}</a></li>
 <li><a href="${prefix}/developers">${esc(copy.developers)}</a></li>
 <li><a href="${prefix}/guides">${esc(copy.guides)}</a></li>
@@ -4216,7 +4215,7 @@ ${faqBody(locale, trustFaq, c.faqHeading)}
 ${breadcrumbNav([{ name: brand, path: homePath }, { name: gt(locale, 'finder.title'), path: finderPath }], locale)}
 <h1>${esc(gt(locale, 'finder.title'))}</h1>
 <p>${esc(gt(locale, 'finder.subtitle'))}</p>
-<p><a href="${prefix}/trust">${esc(gt(locale, 'trust.title'))}</a> · <a href="${locale === 'fa' ? '/ai-tools/fa/' : locale === 'ar' ? '/ar/ai-tools/' : '/ai-tools/'}">AI Tools</a> · <a href="${prefix}/browse">${esc(gt(locale, 'footer.discoverAll'))}</a></p>`;
+<p><a href="${prefix}/trust">${esc(gt(locale, 'trust.title'))}</a> · <a href="${prefix}/browse">${esc(gt(locale, 'footer.discoverAll'))}</a></p>`;
   writeShell(
     finderPath,
     buildShell({
@@ -4418,35 +4417,9 @@ ${devCategories.length ? `<h2>${esc(c.category)}</h2>\n<ul>\n${devCategories.map
 
 /* ---------------- sitemap + robots + IndexNow key ---------------- */
 
-/* AI Tools silo (Phase 1 expansion, 13 Dec 2026): static pages in
- * client/public/ai-tools (+ public/ar/ai-tools). Sitemap entries
- * carry the en/fa/ar triplet via the aiMatch branch in sitemapUrl. */
-const AI_TOOL_SLUGS = ['chatgpt','claude','gemini','perplexity','leonardo-ai','ideogram','midjourney','runway','elevenlabs','suno','cursor','github-copilot','replit','v0-by-vercel','notion-ai','grammarly','deepl','canva-ai','capcut','descript','kling-ai','hailuo-minimax','pika','luma-dream-machine','flux','recraft','fireflies-ai','otter-ai','gamma','napkin-ai'];
-const AI_GUIDE_SLUGS = ['free-ai-tools-no-credit-card','ai-tools-that-dont-train-on-your-data','best-free-ai-voice-generator-commercial-use'];
+/* AI Tools silo removed 13 Dec 2026 (separate site later; archived in ~/workspace/projects/ai-tools-site-seed). */
 
 function sitemapUrl({ path, lastmod, changefreq, priority, images = [] }) {
-  /* AI Tools silo URL scheme differs from the SPA locales:
-   * en = /ai-tools/<slug>/, fa = /ai-tools/fa/<slug>/,
-   * ar = /ar/ai-tools/<slug>/ (same for hubs and guides/).
-   * Emit that exact triplet — the generic locale logic labelled
-   * the en URL as fa and pointed en at a nonexistent
-   * /en/ai-tools/* (audit 13 Dec 2026). */
-  const aiMatch = path.match(/^(?:\/ar)?\/ai-tools(?:\/(fa))?(?:\/(guides))?(?:\/([^/]+))?$/);
-  if (aiMatch && (path.startsWith('/ai-tools') || path.startsWith('/ar/ai-tools'))) {
-    const [, , guidesPart, slug] = aiMatch;
-    const suffix = `${guidesPart ? '/guides' : ''}${slug ? `/${slug}` : ''}`;
-    const aiUrls = {
-      en: canonUrl(`/ai-tools${suffix}`),
-      fa: canonUrl(`/ai-tools/fa${suffix}`),
-      ar: canonUrl(`/ar/ai-tools${suffix}`),
-    };
-    const alternates =
-      ['en', 'fa', 'ar']
-        .map((loc) => `\n    <xhtml:link rel="alternate" hreflang="${loc}" href="${aiUrls[loc]}"/>`)
-        .join('') +
-      `\n    <xhtml:link rel="alternate" hreflang="x-default" href="${aiUrls.en}"/>`;
-    return `  <url>\n    <loc>${canonUrl(path)}</loc>${alternates}\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>${changefreq}</changefreq>\n    <priority>${priority}</priority>\n  </url>`;
-  }
   const imageTags = images
     .map((src) => `\n    <image:image><image:loc>${SITE}${esc(src)}</image:loc></image:image>`)
     .join('');
@@ -4630,29 +4603,6 @@ const sitemapEntries = [
   })),
   { path: '/en/persian-mini-apps', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.9' },
   { path: '/en/arabic-mini-apps', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.9' },
-  { path: '/ai-tools', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.9' },
-  { path: '/ai-tools/fa', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
-  { path: '/ar/ai-tools', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
-  ...AI_GUIDE_SLUGS.map((slug) => ({
-    path: `/ai-tools/guides/${slug}`,
-    lastmod: BUILD_DATE,
-    changefreq: 'weekly',
-    priority: '0.8',
-  })),
-  ...AI_TOOL_SLUGS.map((slug) => ({
-    path: `/ai-tools/${slug}`,
-    lastmod: BUILD_DATE,
-    changefreq: 'weekly',
-    priority: '0.7',
-  })),
-  ...AI_TOOL_SLUGS.flatMap((slug) => [
-    { path: `/ai-tools/fa/${slug}`, lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.6' },
-    { path: `/ar/ai-tools/${slug}`, lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.6' },
-  ]),
-  ...AI_GUIDE_SLUGS.flatMap((slug) => [
-    { path: `/ai-tools/fa/guides/${slug}`, lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
-    { path: `/ar/ai-tools/guides/${slug}`, lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
-  ]),
 ];
 
 /* Private/account routes never enter the sitemap, even if a future

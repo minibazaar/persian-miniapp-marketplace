@@ -1,5 +1,15 @@
 /api/* https://minibazaar-server.onrender.com/api/:splat 200
-# Developer trust badge (/badge/<slug>.svg, /badge/ai/<slug>.svg):
+# AI Tools section removed 13 Dec 2026 (separate site later; content
+# archived in ~/workspace/projects/ai-tools-site-seed): old URLs 301
+# to the homepage to preserve backlink equity.
+/ai-tools / 301
+/ai-tools/* / 301
+/ar/ai-tools /ar/ 301
+/ar/ai-tools/* /ar/ 301
+/en/ai-tools /en/ 301
+/en/ai-tools/* /en/ 301
+/badge/ai/* / 301
+# Developer trust badge (/badge/<slug>.svg):
 # served by functions/badge/[[path]].js — Pages _redirects cannot
 # proxy to an external origin, so no rule here.
 # Duplicate-URL variants (F1): stray /0/ segments (seen in Search
@@ -22,7 +32,7 @@
 # homepage shell. It is removed. Every public route is prerendered
 # to a static shell (home/browse/category/app/check/guides/static
 # pages/trust/finder/developers/wishlist/search/my-apps/admin/
-# audit/thanks in fa + /ar + /en, plus the static AI Tools silo),
+# audit/thanks in fa + /ar + /en,),
 # so no fallback is needed for them; unknown paths now get
 # /404.html (or /ar/404.html, /en/404.html) with a real 404 status.
 # The only SPA fallbacks kept are routes that cannot be prerendered:

@@ -6,28 +6,18 @@ import { useI18n, type Locale } from '../i18n';
  * Site-wide hamburger menu (user order 13 Dec 2026): button pinned to
  * the top-LEFT corner in every locale (including RTL), opening a
  * drawer with grouped, expandable (کشویی) submenus covering the main
- * sections. The static AI Tools pages load the twin implementation in
- * public/hamburger-menu.js — keep labels/links in sync.
+ * sections. (AI Tools section removed 13 Dec 2026 — separate site later.)
  */
 
 type MenuLink = { href: string; label: string };
 type MenuGroup = { title: string; links: MenuLink[] };
 
-const AI_HUB: Record<Locale, string> = {
-  fa: '/ai-tools/fa/',
-  ar: '/ar/ai-tools/',
-  en: '/ai-tools/',
-};
-
 function buildGroups(locale: Locale, lp: (path: string) => string): MenuGroup[] {
-  const ai = AI_HUB[locale];
   const labels: Record<Locale, Record<string, string>> = {
     fa: {
       menu: 'منو', close: 'بستن منو',
       miniApps: 'مینی‌اپ‌ها', home: 'خانه', discover: 'کشف اپ‌ها', categories: 'دسته‌بندی‌ها',
       charts: 'جدول برترین‌ها', trending: 'پرطرفدارها', rankings: 'رتبه‌بندی‌ها', guides: 'راهنماها', finder: 'پیدا کن', trustPage: 'چارچوب اعتماد',
-      aiTools: 'ابزارهای هوش مصنوعی', aiHub: 'همه ابزارهای AI', aiWriting: 'نوشتن', aiImage: 'تصویر',
-      aiVideo: 'ویدیو', aiAudio: 'صدا', aiCoding: 'کدنویسی', aiProductivity: 'بهره‌وری', aiGuides: 'راهنماهای AI',
       trust: 'اعتماد و امنیت', scamCheck: 'بررسی کلاهبرداری', about: 'درباره مینی‌بازار',
       privacy: 'حریم خصوصی', contact: 'تماس با ما', rules: 'قوانین',
       developers: 'توسعه‌دهندگان', submit: 'ثبت اپ', myApps: 'اپ‌های من', promote: 'ارتقای اپ', audit: 'بررسی امنیتی اپ',
@@ -37,8 +27,6 @@ function buildGroups(locale: Locale, lp: (path: string) => string): MenuGroup[] 
       menu: 'القائمة', close: 'إغلاق القائمة',
       miniApps: 'التطبيقات المصغرة', home: 'الرئيسية', discover: 'اكتشاف التطبيقات', categories: 'التصنيفات',
       charts: 'جدول الأفضل', trending: 'الرائج', rankings: 'الترتيبات', guides: 'الأدلة', finder: 'الباحث', trustPage: 'إطار الثقة',
-      aiTools: 'أدوات الذكاء الاصطناعي', aiHub: 'كل أدوات الذكاء الاصطناعي', aiWriting: 'الكتابة', aiImage: 'الصور',
-      aiVideo: 'الفيديو', aiAudio: 'الصوت', aiCoding: 'البرمجة', aiProductivity: 'الإنتاجية', aiGuides: 'أدلة الذكاء الاصطناعي',
       trust: 'الثقة والأمان', scamCheck: 'فحص الاحتيال', about: 'حول ميني بازار',
       privacy: 'الخصوصية', contact: 'اتصل بنا', rules: 'القواعد',
       developers: 'المطورون', submit: 'إضافة تطبيق', myApps: 'تطبيقاتي', promote: 'ترقية التطبيق', audit: 'تدقيق أمن التطبيق',
@@ -48,8 +36,6 @@ function buildGroups(locale: Locale, lp: (path: string) => string): MenuGroup[] 
       menu: 'Menu', close: 'Close menu',
       miniApps: 'Mini Apps', home: 'Home', discover: 'Discover apps', categories: 'Categories',
       charts: 'Top charts', trending: 'Trending', rankings: 'Rankings', guides: 'Guides', finder: 'Finder', trustPage: 'Trust Framework',
-      aiTools: 'AI Tools', aiHub: 'All AI tools', aiWriting: 'Writing', aiImage: 'Image',
-      aiVideo: 'Video', aiAudio: 'Audio', aiCoding: 'Coding', aiProductivity: 'Productivity', aiGuides: 'AI guides',
       trust: 'Trust & Safety', scamCheck: 'Scam Check', about: 'About MiniBazaar',
       privacy: 'Privacy', contact: 'Contact us', rules: 'Rules',
       developers: 'Developers', submit: 'Submit app', myApps: 'My apps', promote: 'Promote app', audit: 'App security audit',
@@ -69,19 +55,6 @@ function buildGroups(locale: Locale, lp: (path: string) => string): MenuGroup[] 
         { href: lp('/rankings'), label: L.rankings },
         { href: lp('/guides'), label: L.guides },
         { href: lp('/finder'), label: L.finder },
-      ],
-    },
-    {
-      title: L.aiTools,
-      links: [
-        { href: ai, label: L.aiHub },
-        { href: `${ai}#writing`, label: L.aiWriting },
-        { href: `${ai}#image`, label: L.aiImage },
-        { href: `${ai}#video`, label: L.aiVideo },
-        { href: `${ai}#audio`, label: L.aiAudio },
-        { href: `${ai}#coding`, label: L.aiCoding },
-        { href: `${ai}#productivity`, label: L.aiProductivity },
-        { href: `${ai}guides/free-ai-tools-no-credit-card/`, label: L.aiGuides },
       ],
     },
     {
@@ -196,11 +169,7 @@ export function HamburgerMenu() {
                       <ul className="hamburger-submenu">
                         {group.links.map((link) => (
                           <li key={link.href + link.label}>
-                            {link.href.startsWith('/ai-tools') || link.href.startsWith('/ar/ai-tools') ? (
-                              <a href={link.href} onClick={() => setOpen(false)}>{link.label}</a>
-                            ) : (
-                              <Link to={link.href} onClick={() => setOpen(false)}>{link.label}</Link>
-                            )}
+                            <Link to={link.href} onClick={() => setOpen(false)}>{link.label}</Link>
                           </li>
                         ))}
                       </ul>

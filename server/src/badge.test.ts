@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createApp } from './app.js';
-import { AI_TOOL_BADGES, renderBadgeSvg } from './badge.js';
+import { renderBadgeSvg } from './badge.js';
 import { loadConfig } from './config.js';
 import { createStore } from './store.js';
 
@@ -15,22 +15,6 @@ test('renderBadgeSvg shows honest status + checked date in each locale', () => {
   const ar = renderBadgeSvg({ status: 'warning', locale: 'ar', checkedAt: '2026-12-13' });
   assert.match(ar, /تحذير/);
   assert.match(ar, /#b91c1c/);
-});
-
-test('AI tool badges cover the 30 reviewed tools as editor-reviewed, not security-reviewed', () => {
-  assert.equal(Object.keys(AI_TOOL_BADGES).length, 30);
-  assert.equal(AI_TOOL_BADGES['chatgpt'].checkedAt, '2026-12-13');
-  // Editorial review must never claim a security review.
-  for (const badge of Object.values(AI_TOOL_BADGES)) {
-    assert.equal(badge.status, 'editor');
-  }
-  const en = renderBadgeSvg({ status: 'editor', locale: 'en', checkedAt: '2026-12-13' });
-  assert.match(en, /Editor Reviewed · checked 2026-12-13/);
-  assert.doesNotMatch(en, /Security Reviewed/);
-  assert.match(en, /#0f766e/);
-  assert.doesNotMatch(en, /#15803d/);
-  assert.match(renderBadgeSvg({ status: 'editor', locale: 'fa', checkedAt: null }), /بررسی ویراستاری/);
-  assert.match(renderBadgeSvg({ status: 'editor', locale: 'ar', checkedAt: null }), /مراجعة تحريرية/);
 });
 
 test('GET /api/badge/:slug.svg serves dynamic SVG, 404 for unknown', async () => {
@@ -54,9 +38,9 @@ test('GET /api/badge/:slug.svg serves dynamic SVG, 404 for unknown', async () =>
     assert.match(svg, /MiniBazaar/);
     assert.match(svg, /Security Reviewed|Identity Verified|Unverified|Warning/);
 
+    // AI-tool badges removed 13 Dec 2026 (separate site later).
     const ai = await fetch(`${base}/api/badge/ai/chatgpt.svg?lang=fa`);
-    assert.equal(ai.status, 200);
-    assert.match(await ai.text(), /بررسی ویراستاری/);
+    assert.equal(ai.status, 404);
 
     const missing = await fetch(`${base}/api/badge/no-such-app.svg`);
     assert.equal(missing.status, 404);
