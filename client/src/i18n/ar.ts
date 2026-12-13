@@ -7,7 +7,6 @@ import type { MessageKey } from './fa';
 
 export const ar: Record<MessageKey, string> = {
   'brand.name': 'ميني بازار',
-  'brand.nameAlt': 'مینی‌بازار',
   'brand.mark': 'م',
   'brand.tagline': 'سوق التطبيقات المصغّرة للمستخدمين العرب والإيرانيين',
   'brand.homeAria': 'ميني بازار · مینی‌بازار — الرئيسية',

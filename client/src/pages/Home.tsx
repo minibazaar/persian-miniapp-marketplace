@@ -228,7 +228,7 @@ export function HomePage() {
           <div className="hero-visual">
             <div className="hero-phone">
               <div className="phone-top" aria-hidden="true"><span /> <span /> <span /></div>
-              <div className="phone-brand"><Logo size={38} className="phone-logo" /><span>{t('brand.name')} <span className="phone-brand-alt">{t('brand.nameAlt')}</span></span></div>
+              <div className="phone-brand"><Logo size={38} className="phone-logo" /><span>{t('brand.name')}</span></div>
               <div className="phone-search">{t('home.phoneSearch')}</div>
               <div className="phone-top-apps-label">{t('home.heroTopApps')}</div>
               <div className="phone-icons">

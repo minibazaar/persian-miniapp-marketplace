@@ -5,7 +5,6 @@
  */
 export const fa = {
   'brand.name': 'مینی‌بازار',
-  'brand.nameAlt': 'ميني بازار',
   'brand.mark': 'م',
   'brand.tagline': 'بازار مینی‌اپ برای کاربران ایرانی و عربی',
   'brand.homeAria': 'مینی‌بازار · ميني بازار — خانه',

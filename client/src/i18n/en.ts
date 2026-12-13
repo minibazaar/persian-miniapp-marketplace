@@ -10,7 +10,6 @@
  */
 export const en = {
   'brand.name': 'MiniBazaar',
-  'brand.nameAlt': 'مینی‌بازار · ميني بازار',
   'brand.mark': 'M',
   'brand.tagline': 'Telegram Mini Apps, screened for safety',
   'brand.homeAria': 'MiniBazaar — home',
