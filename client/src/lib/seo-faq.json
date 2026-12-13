@@ -25,7 +25,7 @@
       "q": "پرداخت در مینی‌بازار چطور انجام می‌شود؟"
     },
     {
-      "a": "تمرکز مینی‌بازار روی مینی‌اپ‌های فارسی‌زبان است: مینی‌اپ‌های جهانی که رابط فارسی دارند. روی صفحه هر اپ مشخص است که پشتیبانی فارسی دارد یا نه و می‌توانید فهرست را فقط به اپ‌های فارسی محدود کنید.",
+      "a": "تمرکز مینی‌بازار روی کاربران فارسی‌زبان است: هم مینی‌اپ‌های فارسیِ بومی و هم مینی‌اپ‌های جهانیِ دارای رابط فارسی در آن فهرست می‌شوند. روی صفحه هر اپ مشخص است که پشتیبانی فارسی دارد یا نه و می‌توانید فهرست را فقط به اپ‌های فارسی محدود کنید.",
       "q": "آیا مینی‌اپ‌های مینی‌بازار زبان فارسی پشتیبانی می‌کنند؟"
     },
     {
@@ -94,7 +94,7 @@
     },
     {
       "q": "Do MiniBazaar’s Mini Apps support Persian?",
-      "a": "MiniBazaar focuses on Persian-speaking Mini Apps: global Mini Apps with a Persian interface. Each app page shows whether it supports Persian, and you can filter the list to Persian apps only."
+      "a": "MiniBazaar focuses on Persian-speaking users: it lists both native Persian Mini Apps and global Mini Apps with a Persian interface. Each app page shows whether it supports Persian, and you can filter the list to Persian apps only."
     },
     {
       "q": "What is the MiniBazaar security green check and how is it earned?",

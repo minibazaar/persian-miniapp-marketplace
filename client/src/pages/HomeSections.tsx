@@ -54,7 +54,7 @@ export interface HomeSectionsProps {
  * (some section strings live in the lazy fa-rest chunk).
  */
 export function HomeSections({ apps, categories, scamStats, recentApps, wishlistApps }: HomeSectionsProps) {
-  const { locale, t, lp, categoryName, categoryDesc } = useI18n();
+  const { locale, t, lp, categoryName } = useI18n();
   const [chartTab, setChartTab] = useState<ChartTab>('rated');
 
   const featured = useMemo(
@@ -635,17 +635,6 @@ export function HomeSections({ apps, categories, scamStats, recentApps, wishlist
               </p>
               <p>{t('home.seoP2')}</p>
               <p>{t('home.seoP4')}</p>
-              <ul className="seo-category-links">
-                {categories.map((category) => (
-                  <li key={category.slug}>
-                    <Link to={lp(`/category/${category.slug}`)}>
-                      {t('home.seoCategoryLink', { category: categoryName(category.slug, category.name) })}
-                    </Link>
-                    {' — '}
-                    {categoryDesc(category.slug, category.descriptionFa)} ({t('common.appsCount', { count: formatNumber(locale, category.count) })})
-                  </li>
-                ))}
-              </ul>
               <p>
                 {t('home.seoP3a')}{' '}
                 <Link to={lp('/scam-check')}>{t('home.seoP3b')}</Link> {t('home.seoP3c')}{' '}

@@ -64,6 +64,7 @@ export function HeroScamCheck() {
         <span aria-hidden="true">🛡️</span> {t('home.scamTitle')}
       </h2>
       <p className="hero-scam-text">{t('home.scamText')}</p>
+      {!result && <p className="hero-scam-sample">{t('home.scamSample')}</p>}
       <form className="hero-scam-form" onSubmit={handleSubmit} role="search">
         <label className="sr-only" htmlFor="hero-scam-input">
           {t('scam.anyInputLabel')}

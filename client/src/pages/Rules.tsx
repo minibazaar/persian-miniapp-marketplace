@@ -63,7 +63,7 @@ export function RulesPage() {
           <p>{t('rules.reviewsText')}</p>
         </section>
 
-        <section>
+        <section id="privacy">
           <h2>{t('rules.privacyTitle')}</h2>
           <ul>
             <li>{t('rules.privacy1')}</li>

@@ -286,7 +286,8 @@ function embeddedDataFor(faPath) {
   return null;
 }
 
-function buildShell({ path, title, description, body, jsonLd = [], robots = 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1', ogType = 'website', ogImage = OG_IMAGE, locale = 'fa', hreflangLocales = null }) {
+function buildShell({ path, title, description: rawDescription, body, jsonLd = [], robots = 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1', ogType = 'website', ogImage = OG_IMAGE, locale = 'fa', hreflangLocales = null }) {
+  const description = truncate(rawDescription, 150);
   const url = canonUrl(path);
   const faPath = path === '/ar/' || path === '/en/' ? '/' : path.startsWith('/ar/') || path.startsWith('/en/') ? path.slice(3) : path;
   const faUrl = canonUrl(faPath);

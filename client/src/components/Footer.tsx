@@ -43,8 +43,17 @@ export function Footer() {
   const embedded = useMemo(() => getPrerenderData(), []);
   const categorySlugs = useMemo(() => {
     const fromSnapshot = embedded?.categories?.map((cat) => cat.slug).filter(Boolean);
-    return fromSnapshot && fromSnapshot.length ? fromSnapshot : CATEGORY_SLUGS;
-  }, [embedded]);
+    const slugs = fromSnapshot && fromSnapshot.length ? fromSnapshot : CATEGORY_SLUGS;
+    // Thin categories (<5 apps in this locale) stay reachable by URL
+    // and browse filters, but leave footer navigation until they grow.
+    const pool = embedded?.apps ?? [];
+    if (!pool.length || !embedded?.categories?.length) return slugs;
+    return slugs.filter((slug) => {
+      const cat = embedded.categories?.find((c) => c.slug === slug);
+      if (!cat) return true;
+      return pool.filter((app) => app.category === cat.name && appSupportsLang(app, locale)).length >= 5;
+    });
+  }, [embedded, locale]);
 
   const topApps = useMemo(() => {
     const pool = embedded?.apps ?? fetchedApps ?? [];
@@ -81,6 +90,14 @@ export function Footer() {
             </span>
           </Link>
           <p>{t('footer.about')}</p>
+          <p>
+            {t('footer.operator')}{' '}
+            <a href="mailto:founder@minibazaar.app">founder@minibazaar.app</a>
+            {' · '}
+            <Link to={lp('/about')}>{t('footer.aboutLink')}</Link>
+            {' · '}
+            <Link to={`${lp('/rules')}#privacy`}>{t('footer.privacy')}</Link>
+          </p>
           <SocialLinks />
         </div>
 

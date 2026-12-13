@@ -70,7 +70,7 @@ export function HomePage() {
           ...category,
           count: apps.filter((app) => app.category === category.name).length,
         }))
-        .filter((category) => category.count > 0),
+        .filter((category) => category.count >= 5),
     [categories, apps],
   );
   const heroChips = useMemo(
@@ -151,7 +151,13 @@ export function HomePage() {
     () =>
       apps
         .filter((app) => !isPaidPlacement(app))
-        .sort((a, b) => b.monthlyUsers - a.monthlyUsers || b.upvotes - a.upvotes || b.reviewCount - a.reviewCount)
+        .sort((a, b) => {
+          // Native fa/ar apps first on fa/ar homepages (positioning:
+          // genuinely local apps ahead of global games), then usage.
+          const native = (app: MarketplaceApp) =>
+            locale !== 'en' && (app.languages ?? '').split(',').map((l) => l.trim()).join(',') === locale ? 0 : 1;
+          return native(a) - native(b) || b.monthlyUsers - a.monthlyUsers || b.upvotes - a.upvotes || b.reviewCount - a.reviewCount;
+        })
         .slice(0, 8),
     [apps],
   );
