@@ -1143,6 +1143,10 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .lang-label-short { display: inline; }
 .lang-option { min-width: 36px; padding: 5px 8px; }
 }
+@media (min-width: 761px) {
+.hero-chips { flex-wrap: nowrap; max-width: none; gap: 8px; }
+.hero-chip { padding: 8px 13px; font-size: 0.9rem; white-space: nowrap; }
+}
 @keyframes phone-skeleton-pulse {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
