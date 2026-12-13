@@ -1332,6 +1332,46 @@ export function createApp(
     }),
   );
 
+  // Trusted Discovery Rate funnel events (privacy-respecting: the
+  // client sends a random per-tab session id, stored only as an HMAC;
+  // no IP, query text or user id is recorded). Fire-and-forget.
+  app.post(
+    '/api/discovery/events',
+    clickRateLimit,
+    asyncHandler(async (req, res) => {
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const eventType = body.eventType;
+      const sessionId = typeof body.sessionId === 'string' ? body.sessionId : '';
+      const productKind = body.productKind === 'mini-app' || body.productKind === 'ai-tool'
+        ? body.productKind : '';
+      const productSlug = typeof body.productSlug === 'string' &&
+        /^[a-z0-9][a-z0-9-]{0,80}$/.test(body.productSlug) ? body.productSlug : '';
+      const source = body.source === 'search' || body.source === 'finder' ? body.source : '';
+      const locale = body.locale === 'fa' || body.locale === 'ar' || body.locale === 'en'
+        ? body.locale : '';
+      if (
+        !/^[A-Za-z0-9_-]{16,64}$/.test(sessionId) ||
+        (eventType !== 'discovery' && eventType !== 'product_view' &&
+         eventType !== 'evidence_view' && eventType !== 'open_click') ||
+        (eventType === 'discovery' && !source) ||
+        (eventType !== 'discovery' && (!productKind || !productSlug))
+      ) {
+        res.status(400).json({ error: 'invalid_discovery_event' });
+        return;
+      }
+      const recorded = await store.recordDiscoveryEvent({
+        sessionHash: createHmac('sha256', config.analyticsSalt)
+          .update(`discovery|${sessionId}`).digest('hex'),
+        eventType,
+        productKind,
+        productSlug,
+        source,
+        locale,
+      });
+      res.json({ ok: true, recorded });
+    }),
+  );
+
   app.post(
     '/api/apps/:slug/upvote',
     upvoteRateLimit,

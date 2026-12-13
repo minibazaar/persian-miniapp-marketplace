@@ -253,6 +253,14 @@ export interface AdminKpis {
   pendingSubmissions: number;
   pendingOver48h: number;
   oldestPendingAgeHours: number | null;
+  /** Trusted Discovery Rate funnel (baseline from 13 Dec 2026, no backfill). */
+  tdrDiscoverySessions7d: number;
+  tdrDiscoverySessions30d: number;
+  tdrEvidenceOpens7d: number;
+  tdrEvidenceOpens30d: number;
+  /** % of discovery sessions reaching an evidence-informed open; null when no sessions. */
+  tdr7d: number | null;
+  tdr30d: number | null;
   generatedAt: string;
 }
 

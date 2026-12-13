@@ -19,6 +19,7 @@ import { getPrerenderData } from '../lib/prerender';
 import { formatNumber } from '../lib/format';
 import { matchesQuery } from '../lib/search';
 import { aiToolHref, aiToolsHubHref, searchAiTools } from '../lib/ai-tools';
+import { trackDiscovery } from '../lib/discovery';
 import type { CategorySummary, MarketplaceApp } from '../types';
 
 /** Category slugs with landing intro copy (`categoryIntro.<slug>.*`). */
@@ -116,6 +117,11 @@ export function BrowsePage() {
   const debounceRef = useRef<number | null>(null);
 
   useEffect(() => setSearchInput(query), [query]);
+  // TDR funnel: a real search (query in URL) starts a discovery session.
+  useEffect(() => {
+    if (query.trim()) trackDiscovery({ eventType: 'discovery', source: 'search' }, locale);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
 
   useEffect(() => {
     let cancelled = false;

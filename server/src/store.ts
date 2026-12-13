@@ -1484,6 +1484,41 @@ export class MiniBazaarStore {
     return this.recordAppEvent('app_clicks', input);
   }
 
+  /**
+   * Trusted Discovery Rate funnel event. sessionHash is an HMAC of a
+   * random per-tab client id (route hashes it; raw id never stored).
+   * Deduped per session+type+product within 30 minutes so refreshes
+   * and double-taps count once. No IP/query/user data is stored.
+   */
+  async recordDiscoveryEvent(input: {
+    sessionHash: string;
+    eventType: 'discovery' | 'product_view' | 'evidence_view' | 'open_click';
+    productKind?: string;
+    productSlug?: string;
+    source?: string;
+    locale?: string;
+    at?: Date;
+  }): Promise<boolean> {
+    const at = input.at ?? new Date();
+    const dedupeCutoff = new Date(at.getTime() - 30 * 60 * 1000).toISOString();
+    const recent = await this.db.get(
+      `SELECT id FROM discovery_events
+       WHERE session_hash = ? AND event_type = ? AND product_kind = ? AND product_slug = ?
+         AND source = ? AND created_at >= ? LIMIT 1`,
+      [input.sessionHash, input.eventType, input.productKind ?? '', input.productSlug ?? '',
+       input.source ?? '', dedupeCutoff],
+    );
+    if (recent) return false;
+    await this.db.run(
+      `INSERT INTO discovery_events
+         (session_hash, event_type, product_kind, product_slug, source, locale, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [input.sessionHash, input.eventType, input.productKind ?? '', input.productSlug ?? '',
+       input.source ?? '', input.locale ?? '', at.toISOString()],
+    );
+    return true;
+  }
+
   /** All-time recorded view/click totals for one app. */
   async appEventCounts(appId: number): Promise<{ views: number; clicks: number }> {
     const row = await this.db.get(
@@ -1564,6 +1599,42 @@ export class MiniBazaarStore {
       [slaCutoff],
     ) as SqlRow;
 
+    // Trusted Discovery Rate: share of discovery sessions (search or
+    // Finder use) that go on to view the evidence/trust section of a
+    // product AND open that same product, in that order, within the
+    // window. Baseline starts 13 Dec 2026; nothing is backfilled.
+    const tdrFor = async (since: string) => {
+      const row = await this.db.get(
+        `SELECT
+           (SELECT COUNT(DISTINCT session_hash) FROM discovery_events
+             WHERE event_type = 'discovery' AND created_at >= ?) AS sessions,
+           (SELECT COUNT(DISTINCT d.session_hash) FROM discovery_events d
+             WHERE d.event_type = 'discovery' AND d.created_at >= ?
+               AND EXISTS (
+                 SELECT 1 FROM discovery_events e
+                 JOIN discovery_events o
+                   ON o.session_hash = e.session_hash
+                  AND o.event_type = 'open_click'
+                  AND o.product_kind = e.product_kind
+                  AND o.product_slug = e.product_slug
+                  AND o.created_at >= e.created_at
+                 WHERE e.session_hash = d.session_hash
+                   AND e.event_type = 'evidence_view'
+                   AND e.created_at >= d.created_at
+               )) AS evidence_opens`,
+        [since, since],
+      ) as SqlRow;
+      const sessions = number(row.sessions);
+      const evidenceOpens = number(row.evidence_opens);
+      return {
+        sessions,
+        evidenceOpens,
+        rate: sessions > 0 ? round1((evidenceOpens / sessions) * 100) : null,
+      };
+    };
+    const tdr7 = await tdrFor(since7d);
+    const tdr30 = await tdrFor(since30d);
+
     const views7d = number(events.views_7d);
     const views30d = number(events.views_30d);
     const clicks7d = number(events.clicks_7d);
@@ -1584,6 +1655,12 @@ export class MiniBazaarStore {
       oldestPendingAgeHours: Number.isFinite(oldestMs)
         ? round1(Math.max(0, now.getTime() - oldestMs) / 3_600_000)
         : null,
+      tdrDiscoverySessions7d: tdr7.sessions,
+      tdrDiscoverySessions30d: tdr30.sessions,
+      tdrEvidenceOpens7d: tdr7.evidenceOpens,
+      tdrEvidenceOpens30d: tdr30.evidenceOpens,
+      tdr7d: tdr7.rate,
+      tdr30d: tdr30.rate,
       generatedAt: now.toISOString(),
     };
   }

@@ -43,6 +43,12 @@ function KpiBlock({ kpis }: { kpis: AdminKpis }) {
     { label: t('admin.kpiClicks30'), value: formatNumber(locale, kpis.clicks30d) },
     { label: t('admin.kpiConversion7'), value: pct(kpis.conversion7d) },
     { label: t('admin.kpiConversion30'), value: pct(kpis.conversion30d) },
+    { label: t('admin.kpiTdr7'), value: pct(kpis.tdr7d ?? null) },
+    { label: t('admin.kpiTdr30'), value: pct(kpis.tdr30d ?? null) },
+    {
+      label: t('admin.kpiTdrSessions'),
+      value: `${formatNumber(locale, kpis.tdrEvidenceOpens30d ?? 0)} / ${formatNumber(locale, kpis.tdrDiscoverySessions30d ?? 0)}`,
+    },
     { label: t('admin.kpiDevelopers'), value: formatNumber(locale, kpis.activeDevelopers) },
     { label: t('admin.kpiApps'), value: formatNumber(locale, kpis.totalApps) },
     { label: t('admin.kpiPending'), value: formatNumber(locale, kpis.pendingSubmissions) },
@@ -59,6 +65,7 @@ function KpiBlock({ kpis }: { kpis: AdminKpis }) {
           </div>
         ))}
       </div>
+      <p className="kpi-sla">{t('admin.kpiTdrDefinition')}</p>
       <p className="kpi-sla">
         {kpis.oldestPendingAgeHours === null
           ? t('admin.kpiNoPending')

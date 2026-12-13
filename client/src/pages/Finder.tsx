@@ -4,6 +4,7 @@ import type { MessageKey } from '../i18n/fa';
 import { useI18n } from '../i18n';
 import { fetchApps } from '../lib/api';
 import { AI_TOOLS, aiToolHref } from '../lib/ai-tools';
+import { trackDiscovery } from '../lib/discovery';
 import { getPrerenderData } from '../lib/prerender';
 import { localizedName } from '../lib/lang';
 import { trustStatus } from '../lib/trust-status';
@@ -67,6 +68,12 @@ export function FinderPage() {
     } catch { /* user cancelled share sheet */ }
   };
   const [apps, setApps] = useState<MarketplaceApp[]>(() => getPrerenderData()?.apps ?? []);
+
+  // TDR funnel: using the Finder starts a discovery session.
+  useEffect(() => {
+    trackDiscovery({ eventType: 'discovery', source: 'finder' }, locale);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [budget, category, privacy, freeNoCard]);
 
   useEffect(() => {
     let cancelled = false;

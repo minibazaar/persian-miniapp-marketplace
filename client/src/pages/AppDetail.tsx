@@ -16,6 +16,7 @@ import { appSupportsLang, localizedDescription, localizedFeatures, localizedName
 import { byTrustScore, securityStatus, trustTier, verificationDate } from '../lib/catalog';
 import { nextReviewDate } from '../lib/trust-status';
 import { recordRecent } from '../lib/library';
+import { trackDiscovery } from '../lib/discovery';
 import { asksWalletConnect, resolveDataSafety, resolveDeveloper, resolvePricing, securitySteps } from '../lib/safety';
 import { buildTelegramDeepLink, classifyIntroVideoUrl, websiteHost } from '../lib/app-profile';
 import { getTelegramDisplayName, isTelegramMiniApp } from '../lib/telegram';
@@ -123,6 +124,32 @@ export function AppDetailPage() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reloadKey, slug]);
+
+  // TDR funnel: product view, then evidence section actually seen.
+  useEffect(() => {
+    if (!app) return;
+    trackDiscovery(
+      { eventType: 'product_view', productKind: 'mini-app', productSlug: app.slug },
+      locale,
+    );
+    const section = document.querySelector('.security-section');
+    if (!section || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          trackDiscovery(
+            { eventType: 'evidence_view', productKind: 'mini-app', productSlug: app.slug },
+            locale,
+          );
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.25 },
+    );
+    observer.observe(section);
+    return () => observer.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [app?.slug]);
 
   useEffect(() => {
     let cancelled = false;
@@ -861,7 +888,13 @@ export function AppDetailPage() {
             href={openHref}
             target="_blank"
             rel="noreferrer"
-            onClick={() => recordAppClick(app.slug)}
+            onClick={() => {
+              recordAppClick(app.slug);
+              trackDiscovery(
+                { eventType: 'open_click', productKind: 'mini-app', productSlug: app.slug },
+                locale,
+              );
+            }}
           >
             {t('detail.openTelegram')}
           </a>
@@ -1000,7 +1033,13 @@ export function AppDetailPage() {
           href={openHref}
           target="_blank"
           rel="noreferrer"
-          onClick={() => recordAppClick(app.slug)}
+          onClick={() => {
+              recordAppClick(app.slug);
+              trackDiscovery(
+                { eventType: 'open_click', productKind: 'mini-app', productSlug: app.slug },
+                locale,
+              );
+            }}
         >
           {t('detail.openTelegram')}
         </a>

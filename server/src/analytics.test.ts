@@ -493,3 +493,91 @@ test('pg: analytics recording, dev aggregation, and KPIs work on PostgreSQL', as
     await store.close();
   }
 });
+
+// ---------------------------------------------------------------------
+// Trusted Discovery Rate funnel (13 Dec 2026)
+// ---------------------------------------------------------------------
+
+test('TDR counts only sessions with evidence view then open of same product', async () => {
+  const store = await createStore(':memory:');
+  try {
+    const now = new Date('2026-12-13T12:00:00.000Z');
+    const at = (min: number) => new Date(now.getTime() + min * 60_000);
+    const ev = (
+      sessionHash: string,
+      eventType: 'discovery' | 'product_view' | 'evidence_view' | 'open_click',
+      min: number,
+      slug = '',
+    ) =>
+      store.recordDiscoveryEvent({
+        sessionHash,
+        eventType,
+        productKind: slug ? 'mini-app' : '',
+        productSlug: slug,
+        source: eventType === 'discovery' ? 'search' : '',
+        locale: 'fa',
+        at: at(min),
+      });
+    // Session A: full evidence-informed path.
+    await ev('a', 'discovery', 0);
+    await ev('a', 'product_view', 1, 'kalameh');
+    await ev('a', 'evidence_view', 2, 'kalameh');
+    await ev('a', 'open_click', 3, 'kalameh');
+    // Session B: opens without viewing evidence.
+    await ev('b', 'discovery', 0);
+    await ev('b', 'open_click', 1, 'kalameh');
+    // Session C: evidence for one product, opens another.
+    await ev('c', 'discovery', 0);
+    await ev('c', 'evidence_view', 1, 'kalameh');
+    await ev('c', 'open_click', 2, 'other-app');
+    // Session D: discovery only. Duplicate discovery dedupes.
+    assert.equal(await ev('d', 'discovery', 0), true);
+    assert.equal(await ev('d', 'discovery', 5), false);
+
+    const kpis = await store.adminKpis(new Date(now.getTime() + 60 * 60_000));
+    assert.equal(kpis.tdrDiscoverySessions7d, 4);
+    assert.equal(kpis.tdrEvidenceOpens7d, 1);
+    assert.equal(kpis.tdr7d, 25);
+    assert.equal(kpis.tdr30d, 25);
+  } finally {
+    await store.close();
+  }
+});
+
+test('POST /api/discovery/events validates and stores only a session hash', async () => {
+  const store = await createStore(':memory:');
+  const server = await startServer(testConfig(), store);
+  try {
+    const ok = await fetch(`${server.baseUrl}/api/discovery/events`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        sessionId: 'test-session-1234567890',
+        eventType: 'discovery',
+        source: 'finder',
+        locale: 'en',
+      }),
+    });
+    assert.equal(ok.status, 200);
+    assert.deepEqual(await ok.json(), { ok: true, recorded: true });
+
+    const bad = await fetch(`${server.baseUrl}/api/discovery/events`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId: 'x', eventType: 'discovery', source: 'search' }),
+    });
+    assert.equal(bad.status, 400);
+
+    const row = await store.authDb().get(
+      'SELECT session_hash, event_type, source FROM discovery_events',
+      [],
+    );
+    assert.equal(row?.event_type, 'discovery');
+    assert.equal(row?.source, 'finder');
+    assert.notEqual(row?.session_hash, 'test-session-1234567890');
+    assert.equal(String(row?.session_hash).length, 64);
+  } finally {
+    await server.close();
+    await store.close();
+  }
+});
