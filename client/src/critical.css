@@ -1129,6 +1129,10 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .lang-option { padding: 5px 8px; font-size: 0.78rem; }
 .header-signin { width: 36px; height: 36px; }
 }
+@media (max-width: 560px) {
+.hero-search input, .browse-search input { padding-inline: 12px; }
+.hero-search input::placeholder, .browse-search input::placeholder { font-size: 0.82rem; }
+}
 @keyframes phone-skeleton-pulse {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }

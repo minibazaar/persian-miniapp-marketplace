@@ -2181,3 +2181,10 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .badge-embed h3 { margin: 0 0 8px; }
 .badge-embed-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0; }
 .badge-embed-code { display: block; overflow-x: auto; white-space: nowrap; padding: 10px; border-radius: 10px; background: #fff; font-size: 0.8rem; }
+
+/* Placeholder must fit fully on phones (13 Dec 2026 user correction):
+   input text stays 16px (no focus zoom), placeholder shrinks. */
+@media (max-width: 560px) {
+  .hero-search input, .browse-search input { padding-inline: 12px; }
+  .hero-search input::placeholder, .browse-search input::placeholder { font-size: 0.82rem; }
+}
