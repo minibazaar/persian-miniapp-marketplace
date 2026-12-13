@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AppCard } from '../components/AppCard';
+import { AppCard, AppIcon } from '../components/AppCard';
 import { HeroScamCheck } from '../components/HeroScamCheck';
 import { LazyMount } from '../components/LazyMount';
 import { Logo } from '../components/Logo';
@@ -242,13 +242,7 @@ export function HomePage() {
                 {!loading &&
                   heroTopApps.map((app) => (
                     <Link key={app.id} className="phone-app-tile" to={lp(`/app/${app.slug}`)} aria-label={localizedName(app, locale)}>
-                      <span
-                        className="phone-app-icon"
-                        style={{ background: `linear-gradient(145deg, ${app.iconColor}, ${app.iconColor}bb)` }}
-                        aria-hidden="true"
-                      >
-                        {app.iconEmoji}
-                      </span>
+                      <AppIcon app={app} className="phone-app-icon" />
                       <span className="phone-app-name">{localizedName(app, locale)}</span>
                     </Link>
                   ))}
@@ -270,13 +264,7 @@ export function HomePage() {
                 </div>
               ) : heroFeaturedApp ? (
                 <Link className="phone-card phone-featured" to={lp(`/app/${heroFeaturedApp.slug}`)}>
-                  <span
-                    className="phone-app-icon phone-featured-icon"
-                    style={{ background: `linear-gradient(145deg, ${heroFeaturedApp.iconColor}, ${heroFeaturedApp.iconColor}bb)` }}
-                    aria-hidden="true"
-                  >
-                    {heroFeaturedApp.iconEmoji}
-                  </span>
+                  <AppIcon app={heroFeaturedApp} className="phone-app-icon phone-featured-icon" />
                   <span className="phone-featured-copy">
                     <strong>{localizedName(heroFeaturedApp, locale)}</strong>
                     <small>{localizedShort(heroFeaturedApp, locale)}</small>

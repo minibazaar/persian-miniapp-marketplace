@@ -6,6 +6,9 @@ import { isEditorialPick, isPaidPlacement, reviewRating, securityStatus, verific
 import { LANGUAGE_AUTONYMS, localizedName, localizedShort, siteLanguagesOf } from '../lib/lang';
 import { resolveDeveloper } from '../lib/safety';
 import { WishlistButton } from './WishlistButton';
+import appIconSlugs from '../lib/app-icons.json';
+
+const APP_ICON_SLUGS = new Set<string>(appIconSlugs as string[]);
 
 export function Stars({ rating }: { rating: number }) {
   const { locale, t } = useI18n();
@@ -199,14 +202,38 @@ export function DeveloperBadge({ app, compact = false }: { app: MarketplaceApp; 
   return <span className="developer-badge community">{t('developer.community')}</span>;
 }
 
-export function AppIcon({ app, size = 'md' }: { app: MarketplaceApp; size?: 'md' | 'lg' | 'xl' }) {
+/**
+ * App logo: the real Telegram profile photo, self-hosted under
+ * /app-icons/<slug>.jpg (backfilled by scripts/fetch-app-icons.py).
+ * Apps without a retrievable photo get a designed initial-letter
+ * avatar in the app's brand color — never the generic robot.
+ */
+export function AppIcon({
+  app,
+  size = 'md',
+  className = '',
+}: {
+  app: MarketplaceApp;
+  size?: 'md' | 'lg' | 'xl';
+  className?: string;
+}) {
+  const { locale } = useI18n();
+  if (APP_ICON_SLUGS.has(app.slug)) {
+    return (
+      <span className={`app-icon app-icon-${size} app-icon-photo ${className}`} aria-hidden="true">
+        <img src={`/app-icons/${app.slug}.jpg`} alt="" loading="lazy" width={192} height={192} />
+      </span>
+    );
+  }
+  const name = localizedName(app, locale).trim();
+  const initial = [...name][0]?.toUpperCase() ?? '?';
   return (
     <span
-      className={`app-icon app-icon-${size}`}
+      className={`app-icon app-icon-${size} app-icon-initial ${className}`}
       style={{ background: `linear-gradient(145deg, ${app.iconColor}, ${app.iconColor}bb)` }}
       aria-hidden="true"
     >
-      {app.iconEmoji}
+      {initial}
     </span>
   );
 }

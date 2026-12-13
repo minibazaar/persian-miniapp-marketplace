@@ -2048,3 +2048,10 @@ button.pricing-card { cursor: pointer; }
 .security-scope-valid { font-weight: 800; }
 .detail-external-note { color: var(--muted); font-size: 0.9rem; }
 @media (max-width: 640px) { .trust-metric-list { grid-template-columns: minmax(0, 1fr); } }
+
+/* Real app logos (self-hosted Telegram profile photos) */
+.app-icon-photo { overflow: hidden; background: var(--surface-2); }
+.app-icon-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.app-icon-initial { font-weight: 900; color: #fff; }
+.phone-app-icon.app-icon { width: 100%; height: auto; aspect-ratio: 1; border-radius: 18px; font-size: 1.45rem; }
+.phone-featured-icon.app-icon { width: 44px; height: 44px; aspect-ratio: auto; }
