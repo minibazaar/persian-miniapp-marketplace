@@ -1428,6 +1428,28 @@ const STATIC_PAGES = [
     ],
   },
   {
+    path: '/contact',
+    title: 'تماس با مینی‌بازار — ایمیل و تلگرام رسمی',
+    description: 'تماس مستقیم با گرداننده مینی‌بازار: ایمیل founder@minibazaar.app و ربات رسمی @minibazaar_bot؛ گزارش کلاهبرداری و زمان پاسخ.',
+    h1: 'تماس با مینی‌بازار',
+    paragraphs: [
+      'مینی‌بازار را محمد مدرس (نیما)، توسعه‌دهنده مستقل، اداره می‌کند و راه تماس مستقیم و شفاف همین صفحه است. برای پرسش عمومی، درخواست بازپرداخت، اصلاح اطلاعات اپ یا امور توسعه‌دهندگان به founder@minibazaar.app ایمیل بزنید.',
+      'ربات رسمی مینی‌بازار در تلگرام @minibazaar_bot است؛ مینی‌بازار را از همان‌جا باز کنید و پیام‌های مشکوک را برای بررسی کلاهبرداری فوروارد کنید. هر ربات دیگری که خود را مینی‌بازار معرفی کند جعلی است.',
+      'اگر رباتی عبارت بازیابی، کلید خصوصی یا پرداخت مشکوک خواست، نام کاربری‌اش را در ابزار بررسی کلاهبرداری مینی‌بازار چک و همان‌جا گزارش دهید؛ گزارش‌ها خصوصی بررسی و فقط پس از تأیید منتشر می‌شوند. پاسخ معمولاً ظرف ۲ تا ۳ روز کاری داده می‌شود و گزارش‌های کلاهبرداری و بازپرداخت در اولویت‌اند.',
+    ],
+  },
+  {
+    path: '/privacy',
+    title: 'حریم خصوصی مینی‌بازار — داده‌ها، آمار و پرداخت',
+    description: 'حریم خصوصی مینی‌بازار: حداقل داده لازم، آمار داخلی بدون ذخیره IP و ردیاب خارجی، فراداده پرداخت و حق حذف داده.',
+    h1: 'حریم خصوصی مینی‌بازار',
+    paragraphs: [
+      'مینی‌بازار فقط حداقل داده لازم برای کار بازار را نگه می‌دارد، داده کاربران را نمی‌فروشد و برای تبلیغات به اشخاص ثالث نمی‌دهد. ورود با ایمیل، گوگل یا تلگرام فقط برای شناسایی شما، همگام‌سازی علاقه‌مندی‌ها و مدیریت اپ‌های خودتان است و رمز عبور نزد مینی‌بازار ذخیره نمی‌شود.',
+      'آمار مینی‌بازار داخلی و حریم‌خصوصی‌محور است: فقط بازدید صفحه اپ و کلیک باز کردن در تلگرام شمرده می‌شود، نشانی IP ذخیره نمی‌شود و هیچ ردیاب تبلیغاتی خارجی روی سایت نیست.',
+      'برای پرداخت‌های ارتقا با استارز، TON یا کارت فقط فراداده پرداخت ذخیره می‌شود: مبلغ، یادداشت پرداخت و در پرداخت TON هش تراکنش. هیچ اطلاعات کارت بانکی گرفته یا ذخیره نمی‌شود و مینی‌بازار هرگز عبارت بازیابی، کلید خصوصی، رمز عبور یا توکن ربات از هیچ‌کس نمی‌خواهد. برای مشاهده، اصلاح یا حذف داده‌هایتان به founder@minibazaar.app ایمیل بزنید.',
+    ],
+  },
+  {
     path: '/rules',
     title: 'قوانین و حریم خصوصی | مینی‌بازار',
     description: 'قوانین ثبت مینی‌اپ در مینی‌بازار، سیاست حذف اپ‌های مخرب، نظر کاربران، حریم خصوصی و شرایط پرداخت با استارز و TON.',
@@ -2640,6 +2662,28 @@ const STATIC_PAGES_AR = [
     ],
   },
   {
+    path: '/ar/contact',
+    title: 'تواصل مع ميني بازار — البريد وتيليغرام الرسمي',
+    description: 'تواصل مباشر مع مشغّل ميني بازار: founder@minibazaar.app والبوت الرسمي @minibazaar_bot؛ الإبلاغ عن الاحتيال وزمن الرد.',
+    h1: 'تواصل مع ميني بازار',
+    paragraphs: [
+      'يدير ميني بازار محمد مدرس (نيما)، مطوّر مستقل، وهذه الصفحة هي طريق التواصل المباشر والشفاف. للأسئلة العامة أو طلبات الاسترداد أو تصحيح بيانات تطبيق أو شؤون المطوّرين راسل founder@minibazaar.app.',
+      'بوت ميني بازار الرسمي في تيليغرام هو @minibazaar_bot؛ افتح ميني بازار منه وحوّل الرسائل المشبوهة لفحص الاحتيال. أي بوت آخر يدّعي أنه ميني بازار مزيّف.',
+      'إذا طلب بوت عبارة الاسترداد أو المفتاح الخاص أو دفعة مشبوهة، افحص اسم مستخدمه في أداة فحص الاحتيال وأبلغ عنه هناك؛ تُراجع التقارير سرًا ولا تُنشر إلا بعد التأكيد. نرد عادة خلال ٢ إلى ٣ أيام عمل، وتقارير الاحتيال والاسترداد لها الأولوية.',
+    ],
+  },
+  {
+    path: '/ar/privacy',
+    title: 'خصوصية ميني بازار — البيانات والإحصاءات والدفع',
+    description: 'خصوصية ميني بازار: الحد الأدنى من البيانات، إحصاءات داخلية دون تخزين IP أو متعقّب خارجي، بيانات الدفع وحق حذف البيانات.',
+    h1: 'خصوصية ميني بازار',
+    paragraphs: [
+      'يحتفظ ميني بازار بالحد الأدنى من البيانات اللازمة لتشغيل السوق فقط، ولا يبيع بيانات المستخدمين ولا يشاركها مع أطراف ثالثة للإعلان. تسجيل الدخول بالبريد أو غوغل أو تيليغرام للتعرف عليك ومزامنة المفضلة وإدارة تطبيقاتك فقط، ولا تُخزَّن كلمة مرورك لدى ميني بازار.',
+      'إحصاءات ميني بازار داخلية وتحترم الخصوصية: تُحسب فقط مشاهدات صفحات التطبيقات ونقرات الفتح في تيليغرام، ولا يُخزَّن عنوان IP، ولا يوجد متعقّب إعلاني خارجي على الموقع.',
+      'لمدفوعات الترقية بالنجوم أو TON أو البطاقة تُخزَّن بيانات الدفع الوصفية فقط: المبلغ ومذكرة الدفع وفي TON تجزئة المعاملة. لا تُجمع بيانات بطاقة بنكية، ولا يطلب ميني بازار عبارة استرداد أو مفتاحًا خاصًا أو كلمة مرور أو رمز بوت. لعرض بياناتك أو تصحيحها أو حذفها راسل founder@minibazaar.app.',
+    ],
+  },
+  {
     path: '/ar/rules',
     title: 'القواعد والخصوصية | ميني بازار',
     description: 'قواعد إضافة التطبيقات المصغّرة إلى ميني بازار وسياسة إزالة التطبيقات الضارّة وآراء المستخدمين والخصوصية وشروط الدفع بالنجوم وTON.',
@@ -3152,6 +3196,28 @@ const STATIC_PAGES_EN = [
       'MiniBazaar is a Persian marketplace for Telegram Mini Apps and bots. Persian-speaking users find global apps with Persian support by category, see user ratings and reviews, and open them in Telegram with one tap.',
       'Why a Persian marketplace? Because searching for Persian Mini Apps in global directories is hard and fake bots are everywhere. MiniBazaar screens every submission for scam patterns before publication, builds a Persian page with screenshots for each app, and publishes user reviews with moderation.',
       'Listing is free for developers; placement promotion is paid with Telegram Stars or TON. MiniBazaar itself is also a Telegram Mini App, and everything happens inside Telegram.',
+    ],
+  },
+  {
+    path: '/en/contact',
+    title: 'Contact MiniBazaar — official email and Telegram',
+    description: 'Direct contact with the MiniBazaar operator: founder@minibazaar.app and the official @minibazaar_bot; scam reports and response time.',
+    h1: 'Contact MiniBazaar',
+    paragraphs: [
+      'MiniBazaar is operated by Mohammad Modares (nima), an independent developer, and this page is the direct, transparent contact route. For general questions, refund requests, listing corrections or developer matters, email founder@minibazaar.app.',
+      'The official MiniBazaar bot on Telegram is @minibazaar_bot; open MiniBazaar from there and forward suspicious messages for a scam check. Any other bot claiming to be MiniBazaar is fake.',
+      'If a bot asks for your recovery phrase, private key or a suspicious payment, check its username in the MiniBazaar scam-check tool and report it there; reports are reviewed privately and published only after confirmation. Replies usually arrive within 2–3 business days, with scam reports and refunds first.',
+    ],
+  },
+  {
+    path: '/en/privacy',
+    title: 'MiniBazaar privacy — data, analytics and payments',
+    description: 'MiniBazaar privacy: minimum data only, first-party analytics with no stored IP or external tracker, payment metadata and data deletion rights.',
+    h1: 'MiniBazaar privacy',
+    paragraphs: [
+      'MiniBazaar keeps only the minimum data needed to run the marketplace, never sells user data and never shares it with third parties for advertising. Sign-in with email, Google or Telegram is used only to identify you, sync favorites and manage your own apps; your password is never stored by MiniBazaar.',
+      'MiniBazaar analytics are first-party and privacy-respecting: only app-page views and Open in Telegram clicks are counted, no IP address is stored, and there is no external advertising tracker on the site.',
+      'For promotion payments with Stars, TON or card, only payment metadata is stored: amount, payment memo and, for TON, the transaction hash. No bank card details are collected, and MiniBazaar never asks for a recovery phrase, private key, password or bot token. To view, correct or delete your data, email founder@minibazaar.app.',
     ],
   },
   {

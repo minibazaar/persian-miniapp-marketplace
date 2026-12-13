@@ -10,6 +10,8 @@ import { HomePage } from './pages/Home';
 // Code-split: every non-home page loads on demand, keeping the
 // first paint (home + catalog) light.
 const AboutPage = lazy(() => import('./pages/About').then((m) => ({ default: m.AboutPage })));
+const ContactPage = lazy(() => import('./pages/Contact').then((m) => ({ default: m.ContactPage })));
+const PrivacyPage = lazy(() => import('./pages/Privacy').then((m) => ({ default: m.PrivacyPage })));
 const AuditPage = lazy(() => import('./pages/Audit').then((m) => ({ default: m.AuditPage })));
 const AuditThanksPage = lazy(() => import('./pages/Audit').then((m) => ({ default: m.AuditThanksPage })));
 const AppDetailPage = lazy(() => import('./pages/AppDetail').then((m) => ({ default: m.AppDetailPage })));
@@ -120,6 +122,8 @@ function AppRoutes() {
       <Route path="trust" element={<Suspense fallback={<LazyFallback />}><TrustPage /></Suspense>} />
       <Route path="admin" element={<DictGate><AdminPage /></DictGate>} />
       <Route path="about" element={<DictGate><AboutPage /></DictGate>} />
+      <Route path="contact" element={<DictGate><ContactPage /></DictGate>} />
+      <Route path="privacy" element={<DictGate><PrivacyPage /></DictGate>} />
       <Route path="audit" element={<DictGate><AuditPage /></DictGate>} />
       <Route path="audit/thanks" element={<DictGate><AuditThanksPage /></DictGate>} />
       <Route path="guides" element={<DictGate><GuidesIndexPage /></DictGate>} />

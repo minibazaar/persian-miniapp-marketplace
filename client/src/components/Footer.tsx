@@ -93,11 +93,17 @@ export function Footer() {
           <p>
             {t('footer.operator')}{' '}
             <a href="mailto:founder@minibazaar.app">founder@minibazaar.app</a>
-            {' · '}
+          </p>
+          <p className="footer-trust-links">
             <Link to={lp('/about')}>{t('footer.aboutLink')}</Link>
             {' · '}
-            <Link to={`${lp('/rules')}#privacy`}>{t('footer.privacy')}</Link>
+            <Link to={lp('/privacy')}>{t('footer.privacy')}</Link>
+            {' · '}
+            <Link to={lp('/contact')}>{t('footer.contact')}</Link>
+            {' · '}
+            <Link to={lp('/rules')}>{t('footer.rules')}</Link>
           </p>
+          <p>{t('footer.trustLine')}</p>
           <SocialLinks />
         </div>
 
@@ -130,6 +136,8 @@ export function Footer() {
           <Link to={lp('/guides/best-telegram-finance-apps')}>{t('guides.finance.short')}</Link>
           <Link to={lp('/guides/best-ai-telegram-mini-apps')}>{t('guides.ai.short')}</Link>
           <Link to={lp('/about')}>{t('footer.aboutLink')}</Link>
+          <Link to={lp('/privacy')}>{t('footer.privacy')}</Link>
+          <Link to={lp('/contact')}>{t('footer.contact')}</Link>
           <Link to={lp('/rules')}>{t('footer.rules')}</Link>
           <a href="https://ko-fi.com/madirax" target="_blank" rel="noopener noreferrer">{t('footer.kofi')}</a>
           <Link to={`${lp('/about')}#supporters`}>{t('footer.supporters')}</Link>
@@ -177,6 +185,13 @@ export function Footer() {
       </div>
 
       <div className="container footer-bottom">
+        <span className="footer-trust-links">
+          <Link to={lp('/about')}>{t('footer.aboutLink')}</Link>
+          {' · '}
+          <Link to={lp('/privacy')}>{t('footer.privacy')}</Link>
+          {' · '}
+          <Link to={lp('/contact')}>{t('footer.contact')}</Link>
+        </span>
         <span>{t('footer.madeFor')}</span>
         <span>{t('footer.safety')}</span>
         <span className="footer-enzonic">

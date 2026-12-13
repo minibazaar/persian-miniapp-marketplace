@@ -38,6 +38,38 @@ export function AboutPage() {
         </p>
       </section>
 
+      <section className="about-story">
+        <h2>{t('about.operatorTitle')}</h2>
+        <p>
+          {t('about.operatorText')}{' '}
+          <a href="mailto:founder@minibazaar.app" dir="ltr">founder@minibazaar.app</a>
+          {' · '}
+          <Link to={lp('/contact')}>{t('footer.contact')}</Link>
+        </p>
+      </section>
+
+      <section className="about-story">
+        <h2>{t('about.trustTitle')}</h2>
+        <ul>
+          <li>{t('about.trust1')}</li>
+          <li>{t('about.trust2')}</li>
+          <li>{t('about.trust3')}</li>
+          <li>{t('about.trust4')}</li>
+          <li>
+            {t('about.trust5')}{' '}
+            <Link to={lp('/scam-check')}>{t('nav.scamCheck')}</Link>
+          </li>
+          <li>
+            {t('about.trust6')}{' '}
+            <Link to={lp('/privacy')}>{t('footer.privacy')}</Link>
+            {' · '}
+            <Link to={lp('/rules')}>{t('footer.rules')}</Link>
+            {' · '}
+            <Link to={lp('/trust')}>{t('trust.title')}</Link>
+          </li>
+        </ul>
+      </section>
+
       <section className="about-story about-social">
         <h2>{t('social.follow')}</h2>
         <p>{t('social.followText')}</p>
