@@ -2,9 +2,11 @@ import { Link } from 'react-router-dom';
 import { useI18n } from '../i18n';
 import type { MarketplaceApp } from '../types';
 import { formatCompactUsersLocale, formatDateLocale, formatNumber, formatRatingLocale } from '../lib/format';
-import { isEditorialPick, isPaidPlacement, reviewRating, securityStatus, verificationDate } from '../lib/catalog';
+import { isEditorialPick, isPaidPlacement, reviewRating, verificationDate } from '../lib/catalog';
 import { LANGUAGE_AUTONYMS, localizedName, localizedShort, siteLanguagesOf } from '../lib/lang';
 import { resolveDeveloper } from '../lib/safety';
+import { trustStatus } from '../lib/trust-status';
+import type { MessageKey } from '../i18n/fa';
 import { WishlistButton } from './WishlistButton';
 import appIconSlugs from '../lib/app-icons.json';
 
@@ -74,14 +76,14 @@ export function GreenCheckBadge({ compact = false }: { compact?: boolean }) {
  */
 export function SecurityStatusBadge({ app }: { app: MarketplaceApp }) {
   const { t } = useI18n();
-  const status = securityStatus(app);
+  const status = trustStatus(app);
   return (
     <span
       className={`security-status-badge ${status}`}
-      title={t(`security.status.${status}Title`)}
+      title={t(`trust.status.${status}Def` as MessageKey)}
     >
-      <span aria-hidden="true">{status === 'verified' ? '✓' : status === 'reported' ? '!' : '—'}</span>
-      {t(`security.status.${status}`)}
+      <span aria-hidden="true">{status === 'security' || status === 'identity' ? '✓' : status === 'warning' ? '!' : '—'}</span>
+      {t(`trust.status.${status}` as MessageKey)}
     </span>
   );
 }

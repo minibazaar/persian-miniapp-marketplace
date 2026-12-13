@@ -14,6 +14,7 @@ import { getPrerenderData } from '../lib/prerender';
 import { formatDateLocale, formatMonthlyUsersLocale, formatNumber, formatRatingLocale, languageLabelLocale } from '../lib/format';
 import { appSupportsLang, localizedDescription, localizedFeatures, localizedName, localizedShort } from '../lib/lang';
 import { byTrustScore, securityStatus, trustTier, verificationDate } from '../lib/catalog';
+import { nextReviewDate } from '../lib/trust-status';
 import { recordRecent } from '../lib/library';
 import { asksWalletConnect, resolveDataSafety, resolveDeveloper, resolvePricing, securitySteps } from '../lib/safety';
 import { buildTelegramDeepLink, classifyIntroVideoUrl, websiteHost } from '../lib/app-profile';
@@ -722,6 +723,9 @@ export function AppDetailPage() {
                   })}
                 </p>
               )}
+              <p className="scan-history-line">
+                {t('trust.nextReview', { date: formatDateLocale(locale, nextReviewDate(app)) })}
+              </p>
               <div className="security-scope">
                 <h4>{t('security.scopeTitle')}</h4>
                 <p>{t('security.scopeChecked')}</p>

@@ -42,6 +42,7 @@ const CheckResultPage = lazy(() => import('./pages/CheckResult').then((m) => ({ 
 const DeveloperPage = lazy(() => import('./pages/Developer').then((m) => ({ default: m.DeveloperPage })));
 const DevelopersPage = lazy(() => import('./pages/Developers').then((m) => ({ default: m.DevelopersPage })));
 const TrustPage = lazy(() => import('./pages/Trust').then((m) => ({ default: m.TrustPage })));
+const FinderPage = lazy(() => import('./pages/Finder').then((m) => ({ default: m.FinderPage })));
 const WishlistPage = lazy(() => import('./pages/Wishlist').then((m) => ({ default: m.WishlistPage })));
 const SignInPage = lazy(() => import('./pages/SignIn').then((m) => ({ default: m.SignInPage })));
 const AccountPage = lazy(() => import('./pages/Account').then((m) => ({ default: m.AccountPage })));
@@ -119,6 +120,7 @@ function AppRoutes() {
       <Route path="settings" element={<DictGate><SettingsPage /></DictGate>} />
       <Route path="developers" element={<DictGate><DevelopersPage /></DictGate>} />
       <Route path="developer/:slug" element={<Suspense fallback={<LazyFallback />}><DeveloperPage /></Suspense>} />
+      <Route path="finder" element={<DictGate><FinderPage /></DictGate>} />
       <Route path="trust" element={<Suspense fallback={<LazyFallback />}><TrustPage /></Suspense>} />
       <Route path="admin" element={<DictGate><AdminPage /></DictGate>} />
       <Route path="about" element={<DictGate><AboutPage /></DictGate>} />

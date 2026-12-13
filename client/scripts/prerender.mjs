@@ -266,7 +266,7 @@ function embeddedDataFor(faPath) {
   if (faPath === '/browse' || faPath === '/search' || faPath === '/charts' || faPath === '/compare' || faPath === '/trending' || faPath === '/rankings' || faPath.startsWith('/category/')) {
     return { apps: slimApps, categories: embeddedCategories };
   }
-  if (faPath === '/trust') {
+  if (faPath === '/trust' || faPath === '/finder') {
     return { apps: slimApps, stats: embeddedStats, scamStats: embeddedScamStats, trustStats: data.trustStats ?? null };
   }
   const appMatch = faPath.match(/^\/app\/([^/]+)$/);
@@ -4089,6 +4089,22 @@ ${SECURITY_STEP_KEYS.map((key) => `<li>${esc(gt(locale, `security.step.${key}`))
 </ol>
 <p>${locale === 'fa' ? 'اپی که هر شش مرحله را بگذراند تیک سبز امنیتی می‌گیرد. نتیجه هر اپ را می‌توانید در صفحه بررسی امنیت همان اپ ببینید و هر نام کاربری مشکوکی را با ابزار بررسی کلاهبرداری چک کنید.' : locale === 'ar' ? 'يحصل التطبيق الذي يجتاز المراحل الستّ كلّها على العلامة الخضراء الأمنية. يمكنك مشاهدة نتيجة كل تطبيق في صفحة فحص أمانه، وفحص أي اسم مستخدم مشبوه بأداة فحص الاحتيال.' : 'An app that passes all six steps earns the security green check. You can see every app’s result on its own safety-check page and verify any suspicious username with the scam-check tool.'}</p>
 <p><a href="${prefix}/scam-check">${esc(c.runLiveCheck)}</a> · <a href="${prefix}/charts">${esc(c.charts)}</a> · <a href="${prefix}/guides/stay-safe">${esc(gt(locale, 'guides.safe.short'))}</a></p>
+<h2>${esc(gt(locale, 'trust.valuesTitle'))}</h2>
+<p>${esc(gt(locale, 'trust.valuesText'))}</p>
+<ul>${[1,2,3,4].map((n) => `<li><strong>${esc(gt(locale, `trust.value${n}Title`))}</strong> — ${esc(gt(locale, `trust.value${n}Text`))}</li>`).join('\n')}</ul>
+<h2>${esc(gt(locale, 'trust.statusesTitle'))}</h2>
+<p>${esc(gt(locale, 'trust.statusesText'))}</p>
+<dl>${['identity','security','unverified','warning'].map((k) => `<dt>${esc(gt(locale, `trust.status.${k}`))}</dt><dd>${esc(gt(locale, `trust.status.${k}Def`))}</dd>`).join('\n')}</dl>
+<h2>${esc(gt(locale, 'trust.layersTitle'))}</h2>
+<ol>${[1,2,3,4,5,6].map((n) => `<li>${esc(gt(locale, `trust.layer${n}`))}</li>`).join('\n')}</ol>
+<h2>${esc(gt(locale, 'trust.ruleTitle'))}</h2>
+<p>${esc(gt(locale, 'trust.ruleText'))}</p>
+<h2>${esc(gt(locale, 'trust.verdictsTitle'))}</h2>
+<dl>${['unknown','low','risk','confirmed'].map((k) => `<dt>${esc(gt(locale, `trust.verdict.${k}`))}</dt><dd>${esc(gt(locale, `trust.verdict.${k}Def`))}</dd>`).join('\n')}</dl>
+<h2>${esc(gt(locale, 'trust.evidenceTitle'))}</h2>
+<p>${esc(gt(locale, 'trust.evidenceText'))}</p>
+<h2>${esc(gt(locale, 'trust.appealTitle'))}</h2>
+<p>${esc(gt(locale, 'trust.appealText'))}</p>
 ${faqBody(locale, trustFaq, c.faqHeading)}
 <p><a href="${prefix}/browse">${locale === 'ar' ? 'جميع التطبيقات المصغّرة' : locale === 'en' ? 'All Mini Apps' : 'همه مینی‌اپ‌ها'}</a> · <a href="${homePath}">${esc(brand)}</a></p>`;
   writeShell(
@@ -4111,6 +4127,28 @@ ${faqBody(locale, trustFaq, c.faqHeading)}
         },
         faqPageLd(locale, trustFaq),
         breadcrumbs([{ name: brand, path: homePath }, { name: c.trust, path: trustPath }]),
+      ],
+    }),
+  );
+
+  /* ---- /finder ---- */
+  const finderPath = `${prefix}/finder`;
+  const finderBody = `
+${breadcrumbNav([{ name: brand, path: homePath }, { name: gt(locale, 'finder.title'), path: finderPath }], locale)}
+<h1>${esc(gt(locale, 'finder.title'))}</h1>
+<p>${esc(gt(locale, 'finder.subtitle'))}</p>
+<p><a href="${prefix}/trust">${esc(gt(locale, 'trust.title'))}</a> · <a href="${locale === 'fa' ? '/ai-tools/fa/' : locale === 'ar' ? '/ar/ai-tools/' : '/ai-tools/'}">AI Tools</a> · <a href="${prefix}/browse">${esc(gt(locale, 'footer.discoverAll'))}</a></p>`;
+  writeShell(
+    finderPath,
+    buildShell({
+      path: finderPath,
+      locale,
+      title: `${gt(locale, 'finder.title')} | ${brand}`,
+      description: gt(locale, 'finder.subtitle').slice(0, 155),
+      body: finderBody,
+      jsonLd: [
+        { '@context': 'https://schema.org', '@type': 'WebPage', name: gt(locale, 'finder.title'), url: canonUrl(finderPath), inLanguage: locale, isPartOf: { '@type': 'WebSite', name: brand, url: `${SITE}${homePath}` } },
+        breadcrumbs([{ name: brand, path: homePath }, { name: gt(locale, 'finder.title'), path: finderPath }]),
       ],
     }),
   );
@@ -4348,6 +4386,7 @@ const sitemapEntries = [
   { path: '/trending', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.8' },
   { path: '/rankings', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.8' },
   { path: '/trust', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
+  { path: '/finder', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
   { path: '/developers', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
   ...developers.filter((dev) => dev.appSlugs.some((slug) => appBySlug.get(slug) && appSupports(appBySlug.get(slug), 'fa'))).map((dev) => ({
     path: `/developer/${dev.slug}`,

@@ -2122,3 +2122,17 @@ button.pricing-card { cursor: pointer; }
   .desktop-nav { gap: 0; }
   .nav-link { padding: 8px 9px; }
 }
+
+/* Trust Framework (13 Dec 2026) */
+.security-status-badge.security { border-color: #16a34a; color: #15803d; background: #dcfce7; }
+.security-status-badge.identity { border-color: #2563eb; color: #1d4ed8; background: #dbeafe; }
+.security-status-badge.warning { border-color: #d97706; color: #b45309; background: #fef3c7; }
+.trust-values { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.trust-status-list > div { margin: 8px 0; }
+.trust-layers li { margin: 4px 0; }
+.finder-filters { display: flex; flex-wrap: wrap; gap: 14px; align-items: end; }
+.finder-filters label { display: flex; flex-direction: column; gap: 6px; }
+.finder-filters .finder-check { flex-direction: row; align-items: center; }
+.finder-results { display: grid; gap: 12px; padding-inline-start: 20px; }
+.finder-result { border: 1px solid var(--line, #e5e0d5); border-radius: 14px; padding: 14px; }
+.finder-unreviewed { color: #b45309; }

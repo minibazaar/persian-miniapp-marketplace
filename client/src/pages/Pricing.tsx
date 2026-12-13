@@ -240,6 +240,11 @@ export function PricingPage() {
         </div>
       </section>
 
+      <section className="audit-section" aria-labelledby="pricing-framework-title">
+        <h2 id="pricing-framework-title">{t('pricing.frameworkTitle')}</h2>
+        <p className="pricing-intro">{t('pricing.frameworkText')}</p>
+      </section>
+
       <section className="audit-section" aria-labelledby="pricing-notes-title">
         <h2 id="pricing-notes-title">{t('pricing.noteTitle')}</h2>
         <p>{t('pricing.noteVat')}</p>

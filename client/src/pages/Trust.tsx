@@ -219,6 +219,53 @@ export function TrustPage() {
         <p>{t('trust.scanHistoryText')}</p>
       </section>
 
+
+      <section className="section-block" aria-labelledby="trust-values-title">
+        <h2 id="trust-values-title">{t('trust.valuesTitle')}</h2>
+        <p>{t('trust.valuesText')}</p>
+        <div className="trust-values">
+          {([1, 2, 3, 4] as const).map((n) => (
+            <article key={n}>
+              <h3>{t(`trust.value${n}Title` as MessageKey)}</h3>
+              <p>{t(`trust.value${n}Text` as MessageKey)}</p>
+            </article>
+          ))}
+        </div>
+        <h3>{t('trust.statusesTitle')}</h3>
+        <p>{t('trust.statusesText')}</p>
+        <dl className="trust-status-list">
+          {(['identity', 'security', 'unverified', 'warning'] as const).map((key) => (
+            <div key={key}>
+              <dt><span className={`security-status-badge ${key}`}>{t(`trust.status.${key}` as MessageKey)}</span></dt>
+              <dd>{t(`trust.status.${key}Def` as MessageKey)}</dd>
+            </div>
+          ))}
+        </dl>
+        <h3>{t('trust.layersTitle')}</h3>
+        <p>{t('trust.layersText')}</p>
+        <ol className="trust-layers">
+          {([1, 2, 3, 4, 5, 6] as const).map((n) => (
+            <li key={n}>{t(`trust.layer${n}` as MessageKey)}</li>
+          ))}
+        </ol>
+        <h3>{t('trust.ruleTitle')}</h3>
+        <p>{t('trust.ruleText')}</p>
+        <h3>{t('trust.verdictsTitle')}</h3>
+        <dl className="trust-status-list">
+          {(['unknown', 'low', 'risk', 'confirmed'] as const).map((key) => (
+            <div key={key}>
+              <dt><strong>{t(`trust.verdict.${key}` as MessageKey)}</strong></dt>
+              <dd>{t(`trust.verdict.${key}Def` as MessageKey)}</dd>
+            </div>
+          ))}
+        </dl>
+        <h3>{t('trust.evidenceTitle')}</h3>
+        <p>{t('trust.evidenceText')}</p>
+        <h3>{t('trust.appealTitle')}</h3>
+        <p>{t('trust.appealText')}</p>
+        <p><Link to={lp('/contact')}>{t('trust.appealCta')}</Link></p>
+      </section>
+
       <section className="section-block trust-promise" id="promise" aria-labelledby="trust-promise-title">
         <div className="section-heading">
           <div>
