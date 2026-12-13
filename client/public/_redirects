@@ -4,6 +4,12 @@
 # permanently redirect to the canonical path instead of serving the
 # SPA shell with a homepage canonical.
 /0 / 301
+/0/app/* /app/:splat/ 301
+/0/category/* /category/:splat/ 301
+/0/guides/* /guides/:splat/ 301
+/fa/app/* /app/:splat/ 301
+/fa/category/* /category/:splat/ 301
+/fa/guides/* /guides/:splat/ 301
 /0/* /:splat 301
 /fa / 301
 /fa/* /:splat 301

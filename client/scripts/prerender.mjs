@@ -1075,7 +1075,6 @@ const homeBody = `
 <p>مینی‌بازار یک بازار مینی اپ تلگرام است که مینی‌اپ‌ها و ربات‌های فارسی و عربی تلگرام را یکجا جمع می‌کند: در این بازار مینی‌اپ‌های تلگرام هر اپ پیش از انتشار از بررسی امنیتی عبور می‌کند و صفحه اختصاصی با توضیح فارسی، اسکرین‌شات و نظر واقعی کاربران دارد. از <a href="/browse">فهرست همه مینی‌اپ‌ها</a> شروع کنید، <a href="/trending">مینی‌اپ‌های ترند</a> را ببینید یا اگر توسعه‌دهنده‌اید، اپ‌تان را در صفحه <a href="/developers">توسعه‌دهندگان</a> رایگان ثبت کنید.</p>
 <h2>بررسی کلاهبرداری ربات و مینی‌اپ تلگرام</h2>
 <p>نام کاربری یا لینک t.me هر ربات یا مینی‌اپی را در <a href="/scam-check">ابزار بررسی کلاهبرداری مینی‌بازار</a> وارد کنید تا امتیاز ریسک، وضعیت تیک سبز امنیتی و نشانه‌های جعل هویت آن را ببینید؛ پیش از پرداخت یا وصل کردن کیف پول، اول امنیتش را چک کنید.</p>
-${categoryChips('fa')}
 <h2>دسته‌بندی مینی‌اپ‌های فارسی تلگرام</h2>
 <ul>
 ${categoriesForLocale('fa').map((cat) => `<li><a href="/category/${cat.slug}"><strong>مینی‌اپ‌های ${esc(cat.name)}</strong></a> — ${esc(cat.descriptionFa)} (${faNumber(appsInCategoryForLocale(cat.name, 'fa').length)} اپ)</li>`).join('\n')}
@@ -1123,7 +1122,6 @@ const browseBody = `
 ${breadcrumbNav([{ name: 'مینی‌بازار', path: '/' }, { name: 'همه مینی‌اپ‌ها', path: '/browse' }])}
 <h1>همه مینی‌اپ‌های فارسی تلگرام</h1>
 <p>فهرست کامل مینی‌اپ‌ها و ربات‌های فارسی‌زبان تلگرام در مینی‌بازار، مرتب‌شده بر اساس دسته‌بندی. روی نام هر اپ کلیک کنید تا توضیح فارسی، قابلیت‌ها و نظر کاربرانش را ببینید و مستقیم در تلگرام بازش کنید.</p>
-${categoryChips('fa')}
 ${categoriesForLocale('fa')
   .map((cat) => {
     const list = appsInCategoryForLocale(cat.name, 'fa');
@@ -2143,6 +2141,7 @@ ${breadcrumbNav(
   locale,
 )}
 <h1>${esc(gt(locale, `guides.${slug}.title`))}</h1>
+<p><time datetime="${BUILD_DATE}">${locale === 'ar' ? 'آخر تحديث' : locale === 'en' ? 'Last updated' : 'آخرین به‌روزرسانی'}: ${BUILD_DATE}</time></p>
 <p>${esc(gt(locale, `guides.${slug}.subtitle`))}</p>
 <p>${esc(gt(locale, `guides.${slug}.intro1`))}</p>
 <p>${esc(gt(locale, `guides.${slug}.intro2`))}</p>
@@ -2366,7 +2365,6 @@ const arHomeBody = `
 <p>ميني بازار سوق تطبيقات تيليجرام المصغرة يجمع تطبيقات تيليغرام المصغّرة والبوتات بالعربية والفارسية في مكان واحد: في سوق تطبيقات تلغرام المصغرة هذا يجتاز كل تطبيق مراجعة أمنية قبل النشر ويحصل على صفحة مخصّصة بوصف بالعربية ولقطات شاشة وآراء حقيقية من المستخدمين. ابدأ من <a href="/ar/browse">قائمة جميع التطبيقات المصغّرة</a>، أو شاهد <a href="/ar/trending">التطبيقات الرائجة</a>، أو إن كنت مطوّرًا فأضف تطبيقك مجانًا من صفحة <a href="/ar/developers">المطوّرين</a>.</p>
 <h2>فحص احتيال بوتات وتطبيقات تيليغرام المصغّرة</h2>
 <p>أدخل اسم مستخدم أي بوت أو تطبيق مصغّر أو رابط t.me في <a href="/ar/scam-check">أداة فحص الاحتيال في ميني بازار</a> لمشاهدة درجة الخطر وحالة العلامة الخضراء الأمنية وإشارات الانتحال؛ تحقّق قبل الدفع أو ربط محفظتك.</p>
-${categoryChips('ar')}
 <h2>تصنيفات تطبيقات تيليغرام المصغّرة بالعربية</h2>
 <ul>
 ${categoriesForLocale('ar').map((cat) => `<li><a href="/ar/category/${cat.slug}"><strong>تطبيقات ${esc(AR_CATEGORY[cat.slug]?.name || cat.name)} المصغّرة</strong></a> — ${esc(AR_CATEGORY[cat.slug]?.desc || cat.descriptionFa)} (${arNumber(appsInCategoryForLocale(cat.name, 'ar').length)} تطبيق)</li>`).join('\n')}
@@ -2412,7 +2410,6 @@ const arBrowseBody = `
 ${breadcrumbNav([{ name: 'ميني بازار', path: '/ar/' }, { name: 'جميع التطبيقات المصغّرة', path: '/ar/browse' }], 'ar')}
 <h1>جميع تطبيقات تيليغرام المصغّرة بالعربية</h1>
 <p>القائمة الكاملة للتطبيقات المصغّرة والبوتات الناطقة بالعربية في تيليغرام في ميني بازار، مرتّبة حسب التصنيف. انقر اسم أي تطبيق لمشاهدة وصفه بالعربية ومزاياه وآراء مستخدميه وفتحه مباشرة في تيليغرام.</p>
-${categoryChips('ar')}
 ${categoriesForLocale('ar')
   .map((cat) => {
     const list = appsInCategoryForLocale(cat.name, 'ar');
@@ -2905,7 +2902,6 @@ const enHomeBody = `
 <p>MiniBazaar is a Telegram mini app marketplace where every Telegram Mini App and bot is security-screened before publication and gets its own page with screenshots, real user reviews and a step-by-step safety result. Unlike a plain Telegram marketplace listing, this telegram mini apps marketplace shows you the security green-check status before you open or pay. Start with <a href="/en/browse">all Telegram Mini Apps</a>, see what is <a href="/en/trending">trending now</a>, or list your own app free on the <a href="/en/developers">developers page</a>.</p>
 <h2>Telegram bot &amp; Mini App scam check</h2>
 <p>Enter any bot or Mini App username or t.me link in the <a href="/en/scam-check">MiniBazaar scam-check tool</a> to see its risk score, security green-check status and impersonation signals — check it before you pay or connect a wallet.</p>
-${categoryChips('en')}
 <h2>Telegram Mini App categories</h2>
 <ul>
 ${categoriesForLocale('en').map((cat) => `<li><a href="/en/category/${cat.slug}"><strong>${esc(gt('en', `cat.${cat.slug}.name`))} Mini Apps</strong></a> — ${esc(gt('en', `cat.${cat.slug}.desc`))} (${arNumber(appsInCategoryForLocale(cat.name, 'en').length)} apps)</li>`).join('\n')}
@@ -2952,7 +2948,6 @@ const enBrowseBody = `
 ${breadcrumbNav([{ name: 'MiniBazaar', path: '/en/' }, { name: 'All Mini Apps', path: '/en/browse' }], 'en')}
 <h1>All Telegram Mini Apps</h1>
 <p>The full list of English-supporting Telegram Mini Apps and bots on MiniBazaar, organized by category. Tap any app name to see its description, features and user reviews, and open it directly in Telegram.</p>
-${categoryChips('en')}
 ${categoriesForLocale('en')
   .map((cat) => {
     const list = appsInCategoryForLocale(cat.name, 'en');
