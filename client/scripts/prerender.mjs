@@ -4496,6 +4496,14 @@ const sitemapEntries = [
     changefreq: 'weekly',
     priority: '0.7',
   })),
+  ...AI_TOOL_SLUGS.flatMap((slug) => [
+    { path: `/ai-tools/fa/${slug}`, lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.6' },
+    { path: `/ar/ai-tools/${slug}`, lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.6' },
+  ]),
+  ...AI_GUIDE_SLUGS.flatMap((slug) => [
+    { path: `/ai-tools/fa/guides/${slug}`, lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
+    { path: `/ar/ai-tools/guides/${slug}`, lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
+  ]),
 ];
 
 /* Private/account routes never enter the sitemap, even if a future
