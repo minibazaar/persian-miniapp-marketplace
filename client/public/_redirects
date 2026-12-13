@@ -5,7 +5,8 @@
 # Duplicate-URL variants (F1): stray /0/ segments (seen in Search
 # Console as /0/app/<slug>) and /fa/ prefixes (fa is unprefixed)
 # permanently redirect to the canonical path instead of serving the
-# SPA shell with a homepage canonical.
+# SPA shell with a homepage canonical. Keep these rescue rules even
+# though prerender no longer emits /0/ hrefs (audit 13 Dec 2026).
 /0 / 301
 /0/app/* /app/:splat/ 301
 /0/category/* /category/:splat/ 301
@@ -16,4 +17,49 @@
 /0/* /:splat 301
 /fa / 301
 /fa/* /:splat 301
-/* /index.html 200
+# True 404s (audit 13 Dec 2026): the old catch-all
+# `/* /index.html 200` made every unknown URL a 200 soft-404 fa
+# homepage shell. It is removed. Every public route is prerendered
+# to a static shell (home/browse/category/app/check/guides/static
+# pages/trust/finder/developers/wishlist/search/my-apps/admin/
+# audit/thanks in fa + /ar + /en, plus the static AI Tools silo),
+# so no fallback is needed for them; unknown paths now get
+# /404.html (or /ar/404.html, /en/404.html) with a real 404 status.
+# The only SPA fallbacks kept are routes that cannot be prerendered:
+# - account/settings/signin (private, per-user; no shells exist)
+# - /app/<slug> for apps approved after the last prerender build
+#   (catalog is live via API; a shared link must work before the
+#   next build) and /developer/<slug> likewise
+# - /check/<username> for arbitrary usernames: the scam-check
+#   product checks any bot/app, not only catalog entries, and the
+#   page offers to run a live check for unknown slugs.
+# Tradeoff: unknown /app/*, /developer/* and /check/* slugs return
+# the SPA shell with 200; the client must render its not-found
+# state + noindex for them (CheckResult/AppDetail — client batch).
+/account /index.html 200
+/account/ /index.html 200
+/settings /index.html 200
+/settings/ /index.html 200
+/signin /index.html 200
+/signin/ /index.html 200
+/ar/account /index.html 200
+/ar/account/ /index.html 200
+/ar/settings /index.html 200
+/ar/settings/ /index.html 200
+/ar/signin /index.html 200
+/ar/signin/ /index.html 200
+/en/account /index.html 200
+/en/account/ /index.html 200
+/en/settings /index.html 200
+/en/settings/ /index.html 200
+/en/signin /index.html 200
+/en/signin/ /index.html 200
+/app/* /index.html 200
+/ar/app/* /index.html 200
+/en/app/* /index.html 200
+/check/* /index.html 200
+/ar/check/* /index.html 200
+/en/check/* /index.html 200
+/developer/* /index.html 200
+/ar/developer/* /index.html 200
+/en/developer/* /index.html 200

@@ -4,6 +4,7 @@ import { GreenCheckBadge } from '../components/AppCard';
 import { ScamMiniWidget } from '../components/ScamMiniWidget';
 import { ErrorState, LoadingState } from '../components/States';
 import { useI18n } from '../i18n';
+import { useNoIndex } from '../lib/auth';
 import type { MessageKey } from '../i18n/fa';
 import { ApiError, fetchCheckBySlug, postScamCheck } from '../lib/api';
 import { formatDateLocale, formatNumber } from '../lib/format';
@@ -54,6 +55,8 @@ export function CheckResultPage() {
   const [state, setState] = useState<'loading' | 'ready' | 'notfound' | 'running' | 'error'>('loading');
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
+  // Unknown-username soft-404 shell must never be indexed (audit 13 Dec).
+  useNoIndex(state === 'notfound');
 
   const load = useCallback(async () => {
     setState('loading');

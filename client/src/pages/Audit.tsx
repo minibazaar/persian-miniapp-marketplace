@@ -96,6 +96,9 @@ export function AuditPage() {
           <li>{t('audit.delivery')}</li>
           <li>{t('audit.languages')}</li>
         </ul>
+        {/* Full range + no-guarantee, not just the €49 entry price:
+            pricing.frameworkText already carries this in fa/ar/en. */}
+        <p className="form-note">{t('pricing.frameworkText')}</p>
         <AuditOrderForm />
         <p>{t('audit.ctaNote')}</p>
       </section>

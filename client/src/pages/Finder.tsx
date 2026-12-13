@@ -6,7 +6,7 @@ import { fetchApps } from '../lib/api';
 import { AI_TOOLS, aiToolHref } from '../lib/ai-tools';
 import { trackDiscovery } from '../lib/discovery';
 import { getPrerenderData } from '../lib/prerender';
-import { localizedName } from '../lib/lang';
+import { appSupportsLang, localizedName } from '../lib/lang';
 import { trustStatus } from '../lib/trust-status';
 import type { MarketplaceApp } from '../types';
 
@@ -17,7 +17,35 @@ import type { MarketplaceApp } from '../types';
  * from the live catalog. Unreviewed options are labelled as such;
  * safety is never claimed for them.
  */
-const CATEGORIES = ['writing', 'image', 'video', 'audio', 'coding', 'productivity', 'games', 'tools', 'finance', 'education', 'entertainment', 'ai'] as const;
+const CATEGORIES = ['writing', 'image', 'video', 'audio', 'coding', 'productivity', 'games', 'tools', 'finance', 'education', 'entertainment', 'ai', 'assistants', 'admin-tools', 'music', 'news', 'web3-defi'] as const;
+
+/**
+ * Mini-app category slug → the Persian category name the API stores
+ * in `app.category` (server/src/categories.ts). Comparing the slug
+ * itself to `app.category` never matches, which used to make every
+ * mini-app category in the Finder return zero apps.
+ */
+const MINI_APP_CATEGORY_NAMES: Record<string, string> = {
+  games: 'بازی',
+  tools: 'ابزار',
+  education: 'آموزش',
+  'admin-tools': 'ابزار مدیریت',
+  entertainment: 'سرگرمی',
+  assistants: 'دستیار',
+  ai: 'هوش مصنوعی',
+  music: 'موسیقی',
+  news: 'اخبار',
+  finance: 'مالی',
+  'web3-defi': 'وب۳ و دیفای',
+};
+
+/** True while any paid-placement window is still in the future. */
+function hasActivePaidPlacement(app: MarketplaceApp): boolean {
+  const now = Date.now();
+  return [app.heroUntil, app.featuredUntil, app.categoryTopUntil].some(
+    (until) => !!until && Date.parse(until) > now,
+  );
+}
 
 interface Match {
   key: string;
@@ -42,7 +70,9 @@ export function FinderPage() {
   const privacy = params.get('privacy') === '1';
   const freeNoCard = params.get('free') === '1';
   const [shared, setShared] = useState(false);
+  const [interacted, setInteracted] = useState(false);
   const update = (patch: Record<string, string | null>) => {
+    setInteracted(true);
     const next = new URLSearchParams(params);
     for (const [key, value] of Object.entries(patch)) {
       if (value === null || value === 'any' || value === '0') next.delete(key);
@@ -69,11 +99,15 @@ export function FinderPage() {
   };
   const [apps, setApps] = useState<MarketplaceApp[]>(() => getPrerenderData()?.apps ?? []);
 
-  // TDR funnel: using the Finder starts a discovery session.
+  // TDR funnel: using the Finder starts a discovery session — but
+  // only once the visitor actually touches a filter. Firing on
+  // mount would count every page view (and shared-link landing)
+  // as a discovery session.
   useEffect(() => {
+    if (!interacted) return;
     trackDiscovery({ eventType: 'discovery', source: 'finder' }, locale);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [budget, category, privacy, freeNoCard]);
+  }, [interacted, budget, category, privacy, freeNoCard]);
 
   useEffect(() => {
     let cancelled = false;
@@ -84,7 +118,7 @@ export function FinderPage() {
   }, []);
 
   const matches = useMemo<Match[]>(() => {
-    const budgetNum = budget === 'any' ? null : Number(budget);
+    const budgetNum = budget === 'any' || budget === 'free' ? null : Number(budget);
     const out: Match[] = [];
 
     for (const tool of AI_TOOLS) {
@@ -92,7 +126,10 @@ export function FinderPage() {
       if (privacy && !tool.privacyNoted) continue;
       if (freeNoCard && !(tool.free && tool.noCard)) continue;
       if (budget === 'free' && !tool.free) continue;
-      if (budgetNum !== null && budget !== 'free' && tool.monthlyUsd !== null && tool.monthlyUsd > budgetNum && !tool.free) continue;
+      // A numeric budget needs a known price within it (or a real
+      // free tier): an unknown price (monthlyUsd null, e.g. FLUX)
+      // cannot be claimed to fit the budget.
+      if (budgetNum !== null && !tool.free && (tool.monthlyUsd === null || tool.monthlyUsd > budgetNum)) continue;
       const reasons: string[] = [];
       let score = 0;
       if (tool.free) { reasons.push(t('finder.reasonFree')); score += 2; }
@@ -108,19 +145,33 @@ export function FinderPage() {
     }
 
     for (const app of apps) {
-      if (category !== 'any' && app.category !== category) continue;
+      if (category !== 'any' && app.category !== MINI_APP_CATEGORY_NAMES[category]) continue;
       if (privacy) continue; // privacy-noted is an AI-review fact; never guessed for apps
+      // Same UI-language pool as Browse: only apps supporting the
+      // active UI language are recommended.
+      if (!appSupportsLang(app, locale)) continue;
+      // Payment never buys a Finder slot: apps with an active paid
+      // placement are excluded from the top 3 entirely.
+      if (hasActivePaidPlacement(app)) continue;
+      // "Free" is only claimed when editors verified no in-app
+      // payments; unknown payment status fails free/no-card, the
+      // free budget and any numeric budget (price not verified).
+      const verifiedNoPayments = app.hasPayments === 'no';
+      if ((freeNoCard || budget === 'free' || budgetNum !== null) && !verifiedNoPayments) continue;
       const status = trustStatus(app);
       if (status === 'warning') continue;
       const reasons: string[] = [];
       let score = 0;
       if (status === 'security') { reasons.push(t('finder.reasonGreen')); score += 3; }
       if ((app.reviewCount ?? 0) > 0) { reasons.push(t('finder.reasonReviews')); score += 1; }
-      if (freeNoCard || budget === 'free') { reasons.push(t('finder.reasonFree')); score += 1; }
+      if (verifiedNoPayments) { reasons.push(t('finder.reasonNoPayments')); score += 1; }
       out.push({
         key: `app-${app.slug}`, name: localizedName(app, locale), kind: 'app',
         href: lp(`/app/${app.slug}`), score, reasons,
-        priceLabel: t('finder.free'), unreviewed: status === 'unverified',
+        priceLabel: verifiedNoPayments ? t('finder.free') : t('finder.priceUnknown'),
+        // Identity-verified is not security-reviewed: anything
+        // short of the green check carries the unreviewed label.
+        unreviewed: status !== 'security',
       });
     }
 

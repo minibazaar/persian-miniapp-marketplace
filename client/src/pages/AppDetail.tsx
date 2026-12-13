@@ -21,7 +21,7 @@ import { asksWalletConnect, resolveDataSafety, resolveDeveloper, resolvePricing,
 import { buildTelegramDeepLink, classifyIntroVideoUrl, websiteHost } from '../lib/app-profile';
 import { getTelegramDisplayName, isTelegramMiniApp } from '../lib/telegram';
 import type { AppDetail as AppDetailType, AppReview, DeveloperAppSummary, MarketplaceApp } from '../types';
-import { useAuth } from '../lib/auth';
+import { useAuth, useNoIndex } from '../lib/auth';
 
 function ReviewStars({ value }: { value: number }) {
   const { locale, t } = useI18n();
@@ -91,6 +91,8 @@ export function AppDetailPage() {
   const [shared, setShared] = useState(false);
   const [helpfulState, setHelpfulState] = useState<Record<number, { count: number; voted: boolean }>>({});
   const [helpfulSignInFor, setHelpfulSignInFor] = useState<number | null>(null);
+  // Unknown-slug soft-404 shell must never be indexed (audit 13 Dec).
+  useNoIndex(!loading && (Boolean(error) || !app));
   const { user: authUser } = useAuth();
   const [developerApps, setDeveloperApps] = useState<DeveloperAppSummary[]>([]);
   // Pass 2: the developer profile also carries the real follower count.

@@ -16889,7 +16889,7 @@
     }
   ],
   "trustStats": {
-    "checksRun": 824,
+    "checksRun": 900,
     "scamsFlagged": 0,
     "reportsReceived": 0,
     "reportsConfirmed": 0,
@@ -16901,7 +16901,7 @@
     "identityVerifiedCount": 2,
     "intakeCountersSince": "2026-12-10T10:24:47.280Z",
     "source": "/api/trust-stats",
-    "fetchedAt": "2026-12-12T02:54:18.654Z"
+    "fetchedAt": "2026-12-13T12:35:00.000Z"
   },
   "refreshedAt": "2026-12-13T08:16:47.029Z"
 }

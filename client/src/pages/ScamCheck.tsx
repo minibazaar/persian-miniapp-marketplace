@@ -236,12 +236,6 @@ export function ScamCheckPage() {
                   </li>
                 ))}
               </ul>
-              <p className="appeal-note">
-                {t('scam.appealText')}{' '}
-                <button type="button" className="appeal-link" onClick={() => openReport('')}>
-                  {t('scam.appealCta')}
-                </button>
-              </p>
             </section>
           )}
 
@@ -275,6 +269,16 @@ export function ScamCheckPage() {
               {t('scam.reportBtn')}
             </button>
           </div>
+
+          <p className="appeal-note">
+            {t('scam.appealText')}{' '}
+            <a
+              className="appeal-link"
+              href={`mailto:founder@minibazaar.app?subject=${encodeURIComponent(t('scam.appealCta'))}`}
+            >
+              {t('scam.appealCta')}
+            </a>
+          </p>
 
           {reportOpen && (
             <form className="scam-report-form" onSubmit={handleReportSubmit} ref={reportRef}>

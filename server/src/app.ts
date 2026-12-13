@@ -349,22 +349,25 @@ export function createApp(
   const appReportRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 5 });
   const reviewRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 5 });
 
+  // CORS fails closed: only allowlisted origins (config.corsOrigins,
+  // which always contains the production defaults) are reflected.
+  // Disallowed origins get no Access-Control-Allow-* headers at all;
+  // requests without an Origin header are non-browser calls and pass
+  // through without CORS headers.
   app.use((req, res, next) => {
     const origin = req.header('origin');
-    const allowed =
-      config.corsOrigins.length === 0 ||
-      (origin !== undefined && config.corsOrigins.includes(origin));
+    const allowed = origin !== undefined && config.corsOrigins.includes(origin);
     if (allowed) {
-      res.setHeader('Access-Control-Allow-Origin', origin ?? '*');
+      res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS');
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        'Content-Type, X-Telegram-Init-Data, X-Admin-Token, X-Client-Token, X-Session-Token, Authorization, X-Minibazaar-Csrf',
+      );
     }
-    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS');
-    res.setHeader(
-      'Access-Control-Allow-Headers',
-      'Content-Type, X-Telegram-Init-Data, X-Admin-Token, X-Client-Token, X-Session-Token, Authorization, X-Minibazaar-Csrf',
-    );
     if (req.method === 'OPTIONS') {
-      res.status(allowed ? 204 : 403).end();
+      res.status(allowed || origin === undefined ? 204 : 403).end();
       return;
     }
     next();
@@ -2456,6 +2459,7 @@ export function createApp(
 
   app.post(
     '/api/payments/:id/claim',
+    paymentRateLimit,
     asyncHandler(async (req, res) => {
       const id = parsePaymentId(req.params.id);
       const payment = id ? await store.getPayment(id) : null;
@@ -2478,6 +2482,7 @@ export function createApp(
 
   app.post(
     '/api/payments/:id/demo-confirm',
+    paymentRateLimit,
     asyncHandler(async (req, res) => {
       const id = parsePaymentId(req.params.id);
       const payment = id ? await store.getPayment(id) : null;
@@ -2508,6 +2513,7 @@ export function createApp(
 
   app.post(
     '/api/payments/:id/verify-ton',
+    paymentRateLimit,
     asyncHandler(async (req, res) => {
       const id = parsePaymentId(req.params.id);
       const payment = id ? await store.getPayment(id) : null;
@@ -2928,6 +2934,7 @@ export function createApp(
 
   app.post(
     '/api/audit/orders/:id/verify-ton',
+    paymentRateLimit,
     asyncHandler(async (req, res) => {
       const body = (req.body ?? {}) as Record<string, unknown>;
       const loaded = await loadAuditOrderForBuyer(req, res, cleanText(body.memo, 200));
@@ -2995,6 +3002,14 @@ export function createApp(
           res.status(403).json({ ok: false });
           return;
         }
+      } else if (!config.demoMode && !deps.telegramSendMessage) {
+        // Fail closed: without BOT_TOKEN (or an explicit
+        // WEBHOOK_SECRET) no secret can be derived, so a forged
+        // successful_payment update must never settle a payment.
+        // Exemptions are non-production only: explicit DEMO_MODE, or
+        // an injected test sender (never wired in index.ts).
+        res.status(503).json({ ok: false, error: 'webhook_not_configured' });
+        return;
       }
 
       const update = (req.body ?? {}) as Record<string, unknown>;

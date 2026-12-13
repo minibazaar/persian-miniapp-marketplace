@@ -198,29 +198,46 @@ const STATIC_STYLE = `<style>
  * waiting on the API (which also keeps working when the API is
  * waking up). The client refreshes from the API in the background.
  * See src/lib/prerender.ts. */
-function slimApp(app, index) {
+function slimApp(app, index, locale = 'fa') {
+  /* First-paint snapshot, kept lean (audit 13 Dec 2026): list/card
+   * consumers need the green-check boolean, not the six security
+   * steps (detail shells embed the full app); dataSafety keeps the
+   * wallet/seed/payment signals Finder filters use, minus the
+   * detail-only dataCollected list and false payment flags; null
+   * paid windows / pricing / reviewAverage are omitted (every
+   * consumer treats absent like null); dates are day-precision
+   * (cards show a date, sorts keep day order); name/short text is
+   * stripped to the shell locale + fa fallback (the API refresh
+   * restores the full record in the background). */
+  const sec = app.security || {};
+  const ds = app.dataSafety || null;
+  const payments = ds?.payments
+    ? Object.fromEntries(Object.entries(ds.payments).filter(([, v]) => v === true))
+    : null;
+  const pricing =
+    app.pricing && (app.pricing.stars != null || app.pricing.ton != null) ? app.pricing : null;
   return {
     id: index + 1,
     slug: app.slug,
     nameFa: app.nameFa,
-    nameEn: app.nameEn,
-    nameAr: app.nameAr || '',
+    ...(locale === 'en' ? { nameEn: app.nameEn } : {}),
+    ...(locale === 'ar' ? { nameAr: app.nameAr || '' } : {}),
     shortFa: app.shortFa,
-    shortAr: app.shortAr || '',
+    ...(locale === 'ar' ? { shortAr: app.shortAr || '' } : {}),
     category: app.category,
     iconEmoji: app.iconEmoji,
     iconColor: app.iconColor,
     monthlyUsers: app.monthlyUsers,
     rating: app.rating,
     reviewCount: app.reviewCount,
-    reviewAverage: app.reviewAverage,
+    ...(app.reviewAverage != null ? { reviewAverage: app.reviewAverage } : {}),
     upvotes: app.upvotes,
     verified: app.verified,
     isMiniApp: app.isMiniApp,
     featured: app.featured,
-    featuredUntil: app.featuredUntil,
-    heroUntil: app.heroUntil,
-    categoryTopUntil: app.categoryTopUntil,
+    ...(app.featuredUntil ? { featuredUntil: app.featuredUntil } : {}),
+    ...(app.heroUntil ? { heroUntil: app.heroUntil } : {}),
+    ...(app.categoryTopUntil ? { categoryTopUntil: app.categoryTopUntil } : {}),
     supportsPersian: app.supportsPersian,
     origin: app.origin,
     languages: app.languages,
@@ -229,13 +246,34 @@ function slimApp(app, index) {
     username: app.username,
     link: app.link,
     screenshots: app.screenshots,
-    createdAt: app.createdAt,
-    updatedAt: app.updatedAt,
-    security: app.security,
-    dataSafety: app.dataSafety ?? null,
-    pricing: app.pricing ?? null,
+    createdAt: String(app.createdAt || '').slice(0, 10),
+    updatedAt: String(app.updatedAt || '').slice(0, 10),
+    security: {
+      greenCheck: Boolean(sec.greenCheck),
+      ...(sec.scanCount ? { scanCount: sec.scanCount } : {}),
+      ...(sec.checkedAt ? { checkedAt: sec.checkedAt } : {}),
+    },
+    ...(ds
+      ? {
+          dataSafety: {
+            walletConnect: ds.walletConnect ?? 'unknown',
+            seedPhraseAsk: ds.seedPhraseAsk ?? 'unknown',
+            externalLinks: ds.externalLinks ?? 'unknown',
+            ...(payments && Object.keys(payments).length ? { payments } : {}),
+          },
+        }
+      : {}),
+    ...(pricing ? { pricing } : {}),
     developerVerified: Boolean(app.developerVerified),
   };
+}
+
+const slimAppsByLocale = {};
+function slimAppsFor(locale) {
+  if (!slimAppsByLocale[locale]) {
+    slimAppsByLocale[locale] = apps.map((app, i) => slimApp(app, i, locale));
+  }
+  return slimAppsByLocale[locale];
 }
 
 const slimApps = apps.map(slimApp);
@@ -259,15 +297,15 @@ const embeddedScamStats = data.trustStats
     }
   : null;
 
-function embeddedDataFor(faPath) {
+function embeddedDataFor(faPath, locale = 'fa') {
   if (faPath === '/') {
-    return { apps: slimApps, categories: embeddedCategories, stats: embeddedStats, scamStats: embeddedScamStats };
+    return { apps: slimAppsFor(locale), categories: embeddedCategories, stats: embeddedStats, scamStats: embeddedScamStats };
   }
   if (faPath === '/browse' || faPath === '/search' || faPath === '/charts' || faPath === '/compare' || faPath === '/trending' || faPath === '/rankings' || faPath.startsWith('/category/')) {
-    return { apps: slimApps, categories: embeddedCategories };
+    return { apps: slimAppsFor(locale), categories: embeddedCategories };
   }
   if (faPath === '/trust' || faPath === '/finder') {
-    return { apps: slimApps, stats: embeddedStats, scamStats: embeddedScamStats, trustStats: data.trustStats ?? null };
+    return { apps: slimAppsFor(locale), stats: embeddedStats, scamStats: embeddedScamStats, trustStats: data.trustStats ?? null };
   }
   const appMatch = faPath.match(/^\/app\/([^/]+)$/);
   if (appMatch) {
@@ -279,7 +317,7 @@ function embeddedDataFor(faPath) {
         .filter(({ candidate }) => candidate.slug !== app.slug && candidate.category === app.category)
         .sort((a, b) => b.candidate.rating - a.candidate.rating || b.candidate.reviewCount - a.candidate.reviewCount)
         .slice(0, 5)
-        .map(({ candidate, i }) => slimApp(candidate, i));
+        .map(({ candidate, i }) => slimApp(candidate, i, locale));
       return { app: { ...app, id: index + 1, similar } };
     }
   }
@@ -305,7 +343,24 @@ function buildShell({ path, title, description: rawDescription, body, jsonLd = [
    * supports, so alternates never point at fallback-language copies
    * (those shells are noindex and excluded from the sitemap). */
   const altUrls = { fa: faUrl, ar: arUrl, en: enUrl };
-  const altLocales = hreflangLocales && hreflangLocales.length ? hreflangLocales : ['fa', 'ar', 'en'];
+  /* Category shells exist only for locales with apps in the
+   * category (e.g. no ar entertainment/music/news), so their
+   * hreflang set is the locales that actually have the page —
+   * never an alternate that would 404 (audit 13 Dec 2026). */
+  const categoryMatch = faPath.match(/^\/category\/([^/]+)$/);
+  const categoryLocales = categoryMatch
+    ? ['fa', 'ar', 'en'].filter((loc) =>
+        categories.some(
+          (cat) => cat.slug === categoryMatch[1] && appsInCategoryForLocale(cat.name, loc).length > 0,
+        ),
+      )
+    : null;
+  const altLocales =
+    hreflangLocales && hreflangLocales.length
+      ? hreflangLocales
+      : categoryLocales && categoryLocales.length
+        ? categoryLocales
+        : ['fa', 'ar', 'en'];
   for (const loc of ['fa', 'ar', 'en']) {
     html = setTag(
       html,
@@ -345,9 +400,20 @@ function buildShell({ path, title, description: rawDescription, body, jsonLd = [
   if (jsonLd.length) {
     html = html.replace('</head>', `    ${jsonLd.map(jsonLdScript).join('\n    ')}\n  </head>`);
   }
+  /* Canonical internal hrefs: every prerendered route serves at its
+   * trailing-slash URL, so slash-less hrefs only earn a 308. Rewrite
+   * root-relative hrefs in the static body/footer to the canonical
+   * form (files with an extension and #anchors keep their shape;
+   * the slash goes before any #fragment). */
+  const canonHrefs = (markup) =>
+    markup.replace(/href="(\/(?!\/)[^"]*)"/g, (match, href) => {
+      const [pathPart, ...rest] = href.split(/(?=[?#])/);
+      if (!pathPart || pathPart.endsWith('/') || /\.[a-z0-9]+$/i.test(pathPart)) return match;
+      return `href="${pathPart}/${rest.join('')}"`;
+    });
   html = html.replace(
     '<div id="root"></div>',
-    `<div id="root">${STATIC_STYLE}<main class="seo-static">${body}</main><footer class="seo-static">${footerLinks(locale)}</footer></div>`,
+    `<div id="root">${STATIC_STYLE}<main class="seo-static">${canonHrefs(body)}</main><footer class="seo-static">${canonHrefs(footerLinks(locale))}</footer></div>`,
   );
   // Per-route critical CSS: swap the full inline sheet the Vite
   // plugin emitted for the group this page's first paint needs.
@@ -364,7 +430,7 @@ function buildShell({ path, title, description: rawDescription, body, jsonLd = [
           : 'base';
   const groupCss = readFileSync(join(CLIENT_DIR, 'src', `critical-${criticalGroup}.css`), 'utf8');
   html = html.replace(/<style>[\s\S]*?<\/style>/, `<style>${groupCss}</style>`);
-  const embedded = embeddedDataFor(faPath);
+  const embedded = embeddedDataFor(faPath, locale);
   if (embedded) {
     const json = JSON.stringify(embedded).replaceAll('<', '\\u003c');
     html = html.replace('</body>', `    <script id="mb-prerender" type="application/json">${json}</script>\n  </body>`);
@@ -379,6 +445,9 @@ function writeShell(path, html) {
 }
 
 function appListItem(app, locale = 'fa') {
+  /* Guard: `.map((app) => appListItem(app))` passes the array index as `locale`,
+   * which used to emit /0/app/<slug>, /1/check/<slug> hrefs. */
+  if (!['fa', 'ar', 'en'].includes(locale)) locale = 'fa';
   const prefix = localePrefix(locale);
   const name = appDisplayName(app, locale);
   const checkLabel = locale === 'ar' ? 'فحص الأمان' : locale === 'en' ? 'Safety check' : 'بررسی امنیت';
@@ -1052,6 +1121,8 @@ ${appLinks}
 <li><a href="${prefix}/trending">${esc(gt(locale, 'nav.trending'))}</a></li>
 <li><a href="${prefix}/rankings">${esc(gt(locale, 'nav.rankings'))}</a></li>
 <li><a href="${prefix}/scam-check">${esc(copy.scamCheck)}</a></li>
+<li><a href="${prefix}/finder">${esc(gt(locale, 'nav.finder'))}</a></li>
+<li><a href="${locale === 'fa' ? '/ai-tools/fa/' : locale === 'ar' ? '/ar/ai-tools/' : '/ai-tools/'}">AI Tools</a></li>
 <li><a href="${prefix}/trust">${esc(copy.trust)}</a></li>
 <li><a href="${prefix}/developers">${esc(copy.developers)}</a></li>
 <li><a href="${prefix}/guides">${esc(copy.guides)}</a></li>
@@ -1081,7 +1152,7 @@ ${categoriesForLocale('fa').map((cat) => `<li><a href="/category/${cat.slug}"><s
 </ul>
 <h2>محبوب‌ترین مینی‌اپ‌های فارسی</h2>
 <ul>
-${topApps.map(appListItem).join('\n')}
+${topApps.map((app) => appListItem(app)).join('\n')}
 </ul>
 <p><a href="/browse">مشاهده همه مینی‌اپ‌های فارسی تلگرام</a></p>
 <p>مینی‌بازار · ميني بازار یک بازار مینی اپ تلگرام برای کاربران ایرانی و عربی است: مینی‌اپ‌ها و ربات‌های فارسی و عربی تلگرام، مینی‌اپ‌های جهانیِ دارای پشتیبانی فارسی یا عربی، همه در یک بازار سه‌زبانه. هر مینی‌اپ صفحه اختصاصی با توضیح فارسی، قابلیت‌ها، امتیاز و نظر کاربران و نشان تأیید دارد تا پیش از باز کردن یا پرداخت، انتخاب آگاهانه‌تری داشته باشید.</p>
@@ -1126,7 +1197,7 @@ ${categoriesForLocale('fa')
   .map((cat) => {
     const list = appsInCategoryForLocale(cat.name, 'fa');
     if (!list.length) return '';
-    return `<h2><a href="/category/${cat.slug}">مینی‌اپ‌های ${esc(cat.name)} تلگرام</a></h2>\n<ul>\n${list.map(appListItem).join('\n')}\n</ul>`;
+    return `<h2><a href="/category/${cat.slug}">مینی‌اپ‌های ${esc(cat.name)} تلگرام</a></h2>\n<ul>\n${list.map((app) => appListItem(app)).join('\n')}\n</ul>`;
   })
   .join('\n')}
 <p><a href="/">بازگشت به صفحه اصلی مینی‌بازار</a></p>`;
@@ -1219,7 +1290,7 @@ ${breadcrumbNav([{ name: 'مینی‌بازار', path: '/' }, { name: `مینی
 ${categoryIntroParas('fa', cat.slug, CATEGORY_INTRO[cat.slug] || cat.descriptionFa)}
 <p>در این دسته ${faNumber(list.length)} مینی‌اپ فارسی‌زبان در مینی‌بازار ثبت شده است. هر اپ پیش از انتشار از بررسی امنیتی مینی‌بازار عبور کرده و صفحه اختصاصی فارسی دارد.</p>
 <ul>
-${list.map(appListItem).join('\n')}
+${list.map((app) => appListItem(app)).join('\n')}
 </ul>
 <h2>دسته‌های دیگر مینی‌اپ فارسی</h2>
 <ul>
@@ -1311,7 +1382,7 @@ ${dataSafetyBody('fa', app)}
 <p>${sec ? (sec.greenCheck ? `${esc(app.nameFa)} تیک سبز امنیتی مینی‌بازار را دارد؛ یعنی همه مراحل بررسی امنیتی را گذرانده است.` : `${esc(app.nameFa)} هنوز تیک سبز امنیتی مینی‌بازار را نگرفته است؛ یعنی همه مراحل بررسی امنیتی را نگذرانده است.`) : `وضعیت مراحل بررسی امنیتی ${esc(app.nameFa)} در داده فعلی ثبت نشده است.`} جزئیات کامل، امتیاز ریسک و نکات پیش از پرداخت را در <a href="/check/${app.slug}">نتیجه بررسی امنیت ${esc(app.nameFa)}</a> ببینید. این بررسی ریسک را کم می‌کند اما تضمین امنیت نیست؛ هرگز عبارت بازیابی یا کد ورود را در هیچ اپی وارد نکنید.</p>
 <h2>مینی‌اپ‌های مشابه فارسی</h2>
 <ul>
-${related.map(appListItem).join('\n')}
+${related.map((app) => appListItem(app)).join('\n')}
 </ul>
 ${moreByDeveloperBody('fa', app)}
 ${faqBody('fa', appFaqs('fa', app), 'پرسش‌های پرتکرار')}
@@ -3658,7 +3729,7 @@ const COPY = {
     category: 'دسته‌بندی',
     developer: 'توسعه‌دهنده',
     similarChecks: 'بررسی امنیت مینی‌اپ‌های مشابه',
-    snapshotNote: 'آمار این بخش از داده کاتالوگ در زمان ساخت صفحه محاسبه شده است.',
+    snapshotNote: 'آمار این بخش سراسری است (همه زبان‌ها) و از داده کاتالوگ در زمان ساخت صفحه محاسبه شده است؛ شمارنده‌های ثبت و بررسی کلاهبرداری از ۱۰ دسامبر ۲۰۲۶ شمرده می‌شوند.',
     appsListed: 'مینی‌اپ فهرست‌شده',
     greenCount: 'اپ دارای تیک سبز امنیتی',
     verifiedCount: 'اپ تأییدشده',
@@ -3721,7 +3792,7 @@ const COPY = {
     category: 'التصنيف',
     developer: 'المطوّر',
     similarChecks: 'فحص أمان تطبيقات مصغّرة مشابهة',
-    snapshotNote: 'حُسبت إحصاءات هذا القسم من بيانات الكتالوج وقت بناء الصفحة.',
+    snapshotNote: 'إحصاءات هذا القسم شاملة (كل اللغات) ومحسوبة من بيانات الكتالوج وقت بناء الصفحة؛ وتُحتسب عدّادات الإضافات وفحوص الاحتيال منذ 10 ديسمبر 2026.',
     appsListed: 'تطبيقًا مصغّرًا مدرجًا',
     greenCount: 'تطبيقًا يحمل العلامة الخضراء الأمنية',
     verifiedCount: 'تطبيقًا موثّقًا',
@@ -3784,7 +3855,7 @@ const COPY = {
     category: 'Category',
     developer: 'Developer',
     similarChecks: 'Safety checks for similar Mini Apps',
-    snapshotNote: 'The counters in this section are computed from catalog data at page build time.',
+    snapshotNote: 'These counters are global (all languages), computed from catalog data at page build time; intake and scam-check counters count since 10 Dec 2026.',
     appsListed: 'Mini Apps listed',
     greenCount: 'apps holding the security green check',
     verifiedCount: 'verified apps',
@@ -4061,11 +4132,19 @@ ${similar.map((rel) => `<li><a href="${prefix}/check/${rel.slug}">${esc(c.checkH
   const reportsConfirmed = statValue('reportsConfirmed', 'confirmedReports', 'scamReportsConfirmed');
   const totalUsers = statValue('totalUsers');
   const globalApps = statValue('globalApps');
+  /* Trust denominators are global (all languages), matching the
+   * global apps-listed count and the SPA Trust page: per-locale
+   * green/verified counts beside a global listed count understated
+   * coverage (fa 49/ar 39/en 92 vs 139 global). */
+  const globalGreen = statValue('greenCheckCount') ??
+    apps.filter((app) => securityOf(app)?.greenCheck).length;
+  const globalVerified = statValue('identityVerifiedCount') ??
+    apps.filter((app) => app.verified).length;
   const trustCounters = [
     [c.appsListed, apps.length],
     [c.categoriesCount, categories.length],
-    ...(greenApps.length ? [[c.greenCount, greenApps.length]] : []),
-    [c.verifiedCount, verifiedApps.length],
+    ...(globalGreen ? [[c.greenCount, globalGreen]] : []),
+    [c.verifiedCount, globalVerified],
     ...(totalUsers != null ? [[c.totalUsers, totalUsers]] : []),
     ...(globalApps != null ? [[c.globalApps, globalApps]] : []),
     ...(screened != null ? [[c.screened, screened]] : []),
@@ -4340,15 +4419,33 @@ ${devCategories.length ? `<h2>${esc(c.category)}</h2>\n<ul>\n${devCategories.map
 /* ---------------- sitemap + robots + IndexNow key ---------------- */
 
 /* AI Tools silo (Phase 1 expansion, 13 Dec 2026): static pages in
- * client/public/ai-tools — en tool/guide pages + fa/ar hub mirrors.
- * No fa/ar/en alternates beyond the hub hreflang in the pages
- * themselves, so sitemap entries are plain. */
+ * client/public/ai-tools (+ public/ar/ai-tools). Sitemap entries
+ * carry the en/fa/ar triplet via the aiMatch branch in sitemapUrl. */
 const AI_TOOL_SLUGS = ['chatgpt','claude','gemini','perplexity','leonardo-ai','ideogram','midjourney','runway','elevenlabs','suno','cursor','github-copilot','replit','v0-by-vercel','notion-ai','grammarly','deepl','canva-ai','capcut','descript','kling-ai','hailuo-minimax','pika','luma-dream-machine','flux','recraft','fireflies-ai','otter-ai','gamma','napkin-ai'];
 const AI_GUIDE_SLUGS = ['free-ai-tools-no-credit-card','ai-tools-that-dont-train-on-your-data','best-free-ai-voice-generator-commercial-use'];
 
 function sitemapUrl({ path, lastmod, changefreq, priority, images = [] }) {
-  if (path.startsWith('/ai-tools') || path === '/ar/ai-tools') {
-    return `  <url>\n    <loc>${canonUrl(path)}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>${changefreq}</changefreq>\n    <priority>${priority}</priority>\n  </url>`;
+  /* AI Tools silo URL scheme differs from the SPA locales:
+   * en = /ai-tools/<slug>/, fa = /ai-tools/fa/<slug>/,
+   * ar = /ar/ai-tools/<slug>/ (same for hubs and guides/).
+   * Emit that exact triplet — the generic locale logic labelled
+   * the en URL as fa and pointed en at a nonexistent
+   * /en/ai-tools/* (audit 13 Dec 2026). */
+  const aiMatch = path.match(/^(?:\/ar)?\/ai-tools(?:\/(fa))?(?:\/(guides))?(?:\/([^/]+))?$/);
+  if (aiMatch && (path.startsWith('/ai-tools') || path.startsWith('/ar/ai-tools'))) {
+    const [, , guidesPart, slug] = aiMatch;
+    const suffix = `${guidesPart ? '/guides' : ''}${slug ? `/${slug}` : ''}`;
+    const aiUrls = {
+      en: canonUrl(`/ai-tools${suffix}`),
+      fa: canonUrl(`/ai-tools/fa${suffix}`),
+      ar: canonUrl(`/ar/ai-tools${suffix}`),
+    };
+    const alternates =
+      ['en', 'fa', 'ar']
+        .map((loc) => `\n    <xhtml:link rel="alternate" hreflang="${loc}" href="${aiUrls[loc]}"/>`)
+        .join('') +
+      `\n    <xhtml:link rel="alternate" hreflang="x-default" href="${aiUrls.en}"/>`;
+    return `  <url>\n    <loc>${canonUrl(path)}</loc>${alternates}\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>${changefreq}</changefreq>\n    <priority>${priority}</priority>\n  </url>`;
   }
   const imageTags = images
     .map((src) => `\n    <image:image><image:loc>${SITE}${esc(src)}</image:loc></image:image>`)
@@ -4371,7 +4468,18 @@ function sitemapUrl({ path, lastmod, changefreq, priority, images = [] }) {
         ? ['fa', 'en']
         : faPath === '/arabic-mini-apps'
           ? ['ar', 'en']
-          : ['fa', 'ar', 'en'];
+          : faPath.startsWith('/category/')
+            ? /* Only locales with apps in the category have a shell;
+               * an ar alternate for entertainment/music/news was a
+               * soft-404 (audit 13 Dec 2026). */
+              ['fa', 'ar', 'en'].filter((loc) =>
+                categories.some(
+                  (cat) =>
+                    cat.slug === faPath.slice('/category/'.length) &&
+                    appsInCategoryForLocale(cat.name, loc).length > 0,
+                ),
+              )
+            : ['fa', 'ar', 'en'];
   const altUrls = { fa: faUrl, ar: arUrl, en: enUrl };
   const alternates =
     altLocales.map((loc) => `\n    <xhtml:link rel="alternate" hreflang="${loc}" href="${altUrls[loc]}"/>`).join('') +
@@ -4433,6 +4541,7 @@ const sitemapEntries = [
   { path: '/ar/trending', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.8' },
   { path: '/ar/rankings', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.8' },
   { path: '/ar/trust', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
+  { path: '/ar/finder', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
   { path: '/ar/developers', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.6' },
   ...developers.filter((dev) => dev.appSlugs.some((slug) => appBySlug.get(slug) && appSupports(appBySlug.get(slug), 'ar'))).map((dev) => ({
     path: `/ar/developer/${dev.slug}`,
@@ -4479,6 +4588,7 @@ const sitemapEntries = [
   { path: '/en/trending', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.8' },
   { path: '/en/rankings', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.8' },
   { path: '/en/trust', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
+  { path: '/en/finder', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
   { path: '/en/developers', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.6' },
   ...developers.filter((dev) => dev.appSlugs.some((slug) => appBySlug.get(slug) && appSupports(appBySlug.get(slug), 'en'))).map((dev) => ({
     path: `/en/developer/${dev.slug}`,
@@ -4606,6 +4716,80 @@ try {
 writeFileSync(join(DIST_DIR, 'robots.txt'), robots);
 
 writeFileSync(join(DIST_DIR, `${INDEXNOW_KEY}.txt`), INDEXNOW_KEY);
+
+/* ---------------- true 404 pages ----------------
+ * Cloudflare Pages serves /404.html with a 404 status for any path
+ * that matches neither a static asset nor a _redirects rule (the
+ * old catch-all SPA rewrite made every unknown URL a 200 soft-404
+ * homepage shell). Root 404 is trilingual; /ar/404.html and
+ * /en/404.html cover unknown paths under those prefixes. All are
+ * noindex and carry no canonical/hreflang. The SPA shell still
+ * boots inside (React renders its NotFound page), but the HTTP
+ * status and the static body are a real 404 for crawlers/no-JS. */
+const NOT_FOUND_COPY = {
+  fa: {
+    title: 'صفحه پیدا نشد | مینی‌بازار',
+    h1: 'این صفحه پیدا نشد (۴۰۴)',
+    text: 'نشانی واردشده وجود ندارد یا جابه‌جا شده است. از یکی از مسیرهای زیر ادامه دهید:',
+    links: [
+      ['/', 'صفحه اصلی مینی‌بازار'],
+      ['/finder/', 'پیدا کردن مینی‌اپ بر اساس نیاز'],
+      ['/scam-check/', 'بررسی کلاهبرداری ربات و مینی‌اپ'],
+      ['/browse/', 'همه مینی‌اپ‌ها'],
+    ],
+  },
+  ar: {
+    title: 'الصفحة غير موجودة | ميني بازار',
+    h1: 'هذه الصفحة غير موجودة (404)',
+    text: 'العنوان الذي أدخلته غير موجود أو نُقل. تابع من أحد المسارات التالية:',
+    links: [
+      ['/ar/', 'الصفحة الرئيسية لميني بازار'],
+      ['/ar/finder/', 'البحث عن تطبيق مصغّر حسب الحاجة'],
+      ['/ar/scam-check/', 'فحص احتيال البوتات والتطبيقات المصغّرة'],
+      ['/ar/browse/', 'جميع التطبيقات المصغّرة'],
+    ],
+  },
+  en: {
+    title: 'Page not found | MiniBazaar',
+    h1: 'This page was not found (404)',
+    text: 'The address you entered does not exist or has moved. Continue from one of these paths:',
+    links: [
+      ['/en/', 'MiniBazaar home'],
+      ['/en/finder/', 'Find a Mini App by need'],
+      ['/en/scam-check/', 'Scam check for bots and Mini Apps'],
+      ['/en/browse/', 'All Mini Apps'],
+    ],
+  },
+};
+function notFoundHtml(locale, trilingual = false) {
+  const copy = NOT_FOUND_COPY[locale];
+  const section = (loc) => {
+    const c = NOT_FOUND_COPY[loc];
+    return `<section lang="${loc}" dir="${loc === 'en' ? 'ltr' : 'rtl'}"><h1>${esc(c.h1)}</h1><p>${esc(c.text)}</p><ul>${c.links
+      .map(([href, label]) => `<li><a href="${href}">${esc(label)}</a></li>`)
+      .join('')}</ul></section>`;
+  };
+  const body = trilingual ? ['fa', 'ar', 'en'].map(section).join('\n') : section(locale);
+  let html = buildShell({
+    path: '/404',
+    locale,
+    title: copy.title,
+    description: copy.text,
+    body,
+    robots: 'noindex,follow',
+  });
+  /* A 404 must not claim a canonical or hreflang equivalents. */
+  html = html
+    .replace(/<link rel="canonical"[^>]*\/>\s*/, '')
+    .replace(/<link rel="alternate" hreflang="[^"]*"[^>]*\/>\s*/g, '')
+    .replace(/<meta property="og:url"[^>]*\/>\s*/, '');
+  return html;
+}
+writeFileSync(join(DIST_DIR, '404.html'), notFoundHtml('fa', true));
+for (const locale of ['ar', 'en']) {
+  mkdirSync(join(DIST_DIR, locale), { recursive: true });
+  writeFileSync(join(DIST_DIR, locale, '404.html'), notFoundHtml(locale));
+}
 
 console.log(
   `prerender: fa+ar+en shells (home+browse+charts+trust+developers+${categories.length} categories+${apps.length} apps+${apps.length} checks+${developers.length} developer profiles+${STATIC_PAGES.length} static+my-apps each), sitemap ${publicSitemapEntries.length} URLs, robots.txt, IndexNow key file`,

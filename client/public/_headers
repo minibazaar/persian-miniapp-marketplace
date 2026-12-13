@@ -1,0 +1,23 @@
+# Security + cache headers (audit 13 Dec 2026).
+# No X-Frame-Options: the site is embedded as a Telegram Mini App,
+# so framing is governed by CSP frame-ancestors instead.
+# CSP ships Report-Only first: script/frame/connect sources include
+# Telegram (telegram.org SDK + oauth widget), Google Identity
+# (accounts.google.com), Apple ID (appleid.cdn-apple.com /
+# appleid.apple.com), PayPal checkout SDK (paypal.com), YouTube/
+# Vimeo intro-video embeds, the Render API, and developer-supplied
+# intro-video mp4 / screenshot hosts that cannot be enumerated.
+# Enforcing before a report-collection pass could silently break
+# sign-in or payments; promote to enforcing after reviewing reports.
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org https://accounts.google.com https://appleid.cdn-apple.com https://www.paypal.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; media-src 'self' https:; connect-src 'self' https://minibazaar-server.onrender.com https://accounts.google.com https://appleid.apple.com https://www.paypal.com; frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://oauth.telegram.org https://accounts.google.com https://appleid.apple.com https://www.paypal.com; frame-ancestors 'self' https://web.telegram.org https://telegram.org; base-uri 'self'; form-action 'self' https://www.paypal.com
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/app-icons/*
+  Cache-Control: public, max-age=2592000
+/fonts/*
+  Cache-Control: public, max-age=2592000

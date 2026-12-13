@@ -17,9 +17,20 @@ test('renderBadgeSvg shows honest status + checked date in each locale', () => {
   assert.match(ar, /#b91c1c/);
 });
 
-test('AI tool badges cover the 30 reviewed tools', () => {
+test('AI tool badges cover the 30 reviewed tools as editor-reviewed, not security-reviewed', () => {
   assert.equal(Object.keys(AI_TOOL_BADGES).length, 30);
   assert.equal(AI_TOOL_BADGES['chatgpt'].checkedAt, '2026-12-13');
+  // Editorial review must never claim a security review.
+  for (const badge of Object.values(AI_TOOL_BADGES)) {
+    assert.equal(badge.status, 'editor');
+  }
+  const en = renderBadgeSvg({ status: 'editor', locale: 'en', checkedAt: '2026-12-13' });
+  assert.match(en, /Editor Reviewed · checked 2026-12-13/);
+  assert.doesNotMatch(en, /Security Reviewed/);
+  assert.match(en, /#0f766e/);
+  assert.doesNotMatch(en, /#15803d/);
+  assert.match(renderBadgeSvg({ status: 'editor', locale: 'fa', checkedAt: null }), /بررسی ویراستاری/);
+  assert.match(renderBadgeSvg({ status: 'editor', locale: 'ar', checkedAt: null }), /مراجعة تحريرية/);
 });
 
 test('GET /api/badge/:slug.svg serves dynamic SVG, 404 for unknown', async () => {
@@ -45,7 +56,7 @@ test('GET /api/badge/:slug.svg serves dynamic SVG, 404 for unknown', async () =>
 
     const ai = await fetch(`${base}/api/badge/ai/chatgpt.svg?lang=fa`);
     assert.equal(ai.status, 200);
-    assert.match(await ai.text(), /بررسی امنیتی‌شده/);
+    assert.match(await ai.text(), /بررسی ویراستاری/);
 
     const missing = await fetch(`${base}/api/badge/no-such-app.svg`);
     assert.equal(missing.status, 404);

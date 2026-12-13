@@ -75,36 +75,82 @@ function aliasExpansions(queryForms: string[]): string[] {
     const latinForms = forms(latin);
     const persianForms = persian.flatMap(forms);
     if (queryForms.some((q) => latinForms.includes(q))) extra.push(...persianForms);
-    if (queryForms.some((q) => persianForms.includes(q))) extra.push(...latinForms);
+    // Sibling spellings too, so «خبر» also reaches «اخبار» now that
+    // fa/ar tokens no longer substring-match descriptions.
+    if (queryForms.some((q) => persianForms.includes(q))) extra.push(...latinForms, ...persianForms);
   }
   return extra;
 }
 
-function appHaystack(app: MarketplaceApp): string[] {
-  const parts = [
+function appParts(app: MarketplaceApp): string[] {
+  return [
     app.nameFa,
     app.nameEn,
     app.nameAr ?? '',
-    app.username,
+    app.username.replace(/^@/, ''),
     app.shortFa,
+    app.shortEn ?? '',
     app.shortAr ?? '',
+    app.descriptionFa,
+    app.descriptionEn,
     app.descriptionAr ?? '',
     app.category,
     app.developer,
     ...(app.tags ?? []),
   ];
-  return parts.flatMap(forms);
 }
 
-/** Instant client-side match: every query token must hit the app text. */
+/** Persian/Arabic-script token (after normalization). */
+function isFaArToken(token: string): boolean {
+  return /[\u0600-\u06ff]/.test(token);
+}
+
+/**
+ * Instant client-side match: every query token must hit the app text.
+ *
+ * Persian/Arabic tokens match as whole tokens (or token prefixes
+ * for tokens of 4+ chars, covering suffixes like ابزارها) in the
+ * normalized text, so «کیف» no longer substring-matches «کیفیت» in
+ * a description; substring matching is kept for names/usernames
+ * (so «نات» still finds «نات‌کوین») and for Latin tokens. Multi-word
+ * alias phrases («کیف پول» for "wallet") match as a phrase or in
+ * joined (ZWNJ-free) form.
+ */
 export function matchesQuery(app: MarketplaceApp, rawQuery: string): boolean {
-  const query = normalizeText(rawQuery);
+  const query = normalizeText(rawQuery.trim().replace(/^@+/, ''));
   if (!query) return true;
-  const haystack = appHaystack(app);
-  const joinedHaystack = haystack.join(' ');
+  const parts = appParts(app);
+  const spacedText = parts.map(normalizeText).filter(Boolean).join(' ');
+  const joinedText = spacedText.replace(/ /g, '');
+  const haystackTokens = spacedText.split(' ').filter(Boolean);
+  const nameText = [app.nameFa, app.nameEn, app.nameAr ?? '', app.username.replace(/^@/, '')]
+    .map(normalizeText)
+    .join(' ');
+  const joinedNameText = nameText.replace(/ /g, '');
+
+  const formMatches = (form: string): boolean => {
+    if (!form) return false;
+    if (form.includes(' ')) {
+      return spacedText.includes(form) || joinedText.includes(form.replace(/ /g, ''));
+    }
+    if (isFaArToken(form)) {
+      if (nameText.includes(form) || joinedNameText.includes(form)) return true;
+      return haystackTokens.some((token) => {
+        if (token === form) return true;
+        if (!token.startsWith(form)) return false;
+        // Prefix hits: long tokens (suffixes like ابزارها), or a
+        // known inflectional suffix on a short token (خبری، پولها).
+        // Derivational suffixes (کیفیت) deliberately do not match.
+        const suffix = token.slice(form.length);
+        return form.length >= 4 || ['ی', 'ها', 'های', 'هایی', 'ای', 'ان', 'ات', 'ون', 'ین', 'ه'].includes(suffix);
+      });
+    }
+    return spacedText.includes(form) || joinedText.includes(form);
+  };
+
   const tokens = query.split(' ').filter(Boolean);
   return tokens.every((token) => {
     const tokenForms = [...forms(token), ...aliasExpansions(forms(token))];
-    return tokenForms.some((form) => form && joinedHaystack.includes(form));
+    return tokenForms.some(formMatches);
   });
 }

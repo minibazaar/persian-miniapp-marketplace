@@ -7,25 +7,28 @@
  * cannot freeze a good status in a static image. Payment never
  * buys or improves the badge; Unverified/Warning show as-is.
  */
-export type BadgeStatus = 'security' | 'identity' | 'unverified' | 'warning';
+export type BadgeStatus = 'security' | 'identity' | 'editor' | 'unverified' | 'warning';
 export type BadgeLocale = 'fa' | 'ar' | 'en';
 
 const LABELS: Record<BadgeLocale, Record<BadgeStatus, string>> = {
   en: {
     security: 'Security Reviewed',
     identity: 'Identity Verified',
+    editor: 'Editor Reviewed',
     unverified: 'Unverified',
     warning: 'Warning',
   },
   fa: {
     security: 'بررسی امنیتی‌شده',
     identity: 'هویت تأییدشده',
+    editor: 'بررسی ویراستاری',
     unverified: 'تأییدنشده',
     warning: 'هشدار',
   },
   ar: {
     security: 'مراجعة أمنية',
     identity: 'هوية موثقة',
+    editor: 'مراجعة تحريرية',
     unverified: 'غير موثق',
     warning: 'تحذير',
   },
@@ -40,6 +43,9 @@ const CHECKED_LABEL: Record<BadgeLocale, string> = {
 const COLORS: Record<BadgeStatus, string> = {
   security: '#15803d',
   identity: '#1d4ed8',
+  // Editorial review is not a security review: distinct teal, never the
+  // green reserved for an actual security review.
+  editor: '#0f766e',
   unverified: '#6b7280',
   warning: '#b91c1c',
 };
@@ -89,7 +95,9 @@ export function renderBadgeSvg(input: {
 }
 
 /**
- * Curated AI tools with editor review (13 Dec 2026). Their status
+ * Curated AI tools with editor review (13 Dec 2026) — editorial
+ * review only, NOT a security review, hence the 'editor' status.
+ * Their status
  * lives in the reviewed static pages; keep this list in sync when a
  * tool is re-reviewed or its status changes.
  */
@@ -101,5 +109,5 @@ export const AI_TOOL_BADGES: Record<string, { status: BadgeStatus; checkedAt: st
       'grammarly', 'hailuo-minimax', 'ideogram', 'kling-ai', 'leonardo-ai',
       'luma-dream-machine', 'midjourney', 'napkin-ai', 'notion-ai', 'otter-ai',
       'perplexity', 'pika', 'recraft', 'replit', 'runway', 'suno', 'v0-by-vercel',
-    ].map((slug) => [slug, { status: 'security' as BadgeStatus, checkedAt: '2026-12-13' }]),
+    ].map((slug) => [slug, { status: 'editor' as BadgeStatus, checkedAt: '2026-12-13' }]),
   );

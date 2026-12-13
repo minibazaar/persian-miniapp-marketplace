@@ -19,7 +19,11 @@ import { createHash } from 'node:crypto';
  */
 export interface Config {
   port: number;
-  /** Browser origins allowed to call the API. Empty = allow any origin. */
+  /**
+   * Browser origins allowed to call the API (CORS allowlist). Always
+   * includes DEFAULT_CORS_ORIGINS; CORS_ORIGINS adds extra origins.
+   * Never empty and never "any origin" — CORS fails closed.
+   */
   corsOrigins: string[];
   /** Telegram bot token used only to create real Stars invoice links. */
   botToken: string;
@@ -137,6 +141,14 @@ function envInt(name: string, fallback: number): number {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+/** Production site + Vite dev server (client/vite.config.ts, port 5173). */
+export const DEFAULT_CORS_ORIGINS: readonly string[] = [
+  'https://minibazaar.app',
+  'https://www.minibazaar.app',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+];
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const botToken = (env.BOT_TOKEN ?? env.TELEGRAM_BOT_TOKEN ?? '').trim();
   const explicitSecret = (env.WEBHOOK_SECRET ?? '').trim();
@@ -154,10 +166,19 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 
   return {
     port: envInt('PORT', 3000),
-    corsOrigins: (env.CORS_ORIGINS ?? '')
-      .split(',')
-      .map((origin) => origin.trim())
-      .filter(Boolean),
+    // Fail closed: unset CORS_ORIGINS means the default allowlist
+    // above, NOT reflect-any-origin. Env entries extend the defaults
+    // (e.g. a pages.dev preview origin) so a stale env value can
+    // never lock the production site out of its own API.
+    corsOrigins: [
+      ...new Set([
+        ...DEFAULT_CORS_ORIGINS,
+        ...(env.CORS_ORIGINS ?? '')
+          .split(',')
+          .map((origin) => origin.trim().replace(/\/+$/, ''))
+          .filter(Boolean),
+      ]),
+    ],
     botToken,
     tonWalletAddress: (env.TON_WALLET_ADDRESS ?? '').trim(),
     publicUrl: (env.PUBLIC_URL ?? '').trim().replace(/\/+$/, ''),

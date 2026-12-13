@@ -304,6 +304,10 @@ export function BrowsePage() {
           (!collectionUseful || app.usefulPick === true) &&
           (!collectionFreeNoPay || app.hasPayments === 'no') &&
           (!collectionBeginner || app.beginnerFriendly === true) &&
+          // price=free means "no KNOWN in-app purchases" (labelled
+          // as such): absence of a payment signal, not verified
+          // free. The verified-no-payments set is the separate
+          // free-no-payments collection above (hasPayments === 'no').
           (priceFilter === 'all' || (priceFilter === 'purchases' ? hasPurchases(app) : !hasPurchases(app))) &&
           (walletFilter === 'all' || walletState(app) === walletFilter) &&
           (networkFilter === 'all' || (app.network ?? 'none') === networkFilter) &&

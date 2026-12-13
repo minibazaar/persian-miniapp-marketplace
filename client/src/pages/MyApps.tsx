@@ -37,8 +37,11 @@ function BadgeEmbed({ slug }: { slug: string }) {
   const [copied, setCopied] = useState('');
   const badgeUrl = `https://minibazaar.app/badge/${slug}.svg?lang=${locale}`;
   const pageUrl = `https://minibazaar.app${locale === 'fa' ? '' : `/${locale}`}/app/${slug}`;
-  const html = `<a href="${pageUrl}"><img src="${badgeUrl}" alt="MiniBazaar trust status"></a>`;
-  const markdown = `[![MiniBazaar trust status](${badgeUrl})](${pageUrl})`;
+  // Localized alt text from the existing badge-title key (fa/ar/en),
+  // escaped for each snippet format.
+  const alt = t('myapps.badgeTitle');
+  const html = `<a href="${pageUrl}"><img src="${badgeUrl}" alt="${alt.replace(/"/g, '&quot;')}"></a>`;
+  const markdown = `[![${alt.replace(/[\[\]]/g, '')}](${badgeUrl})](${pageUrl})`;
   const copy = async (kind: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -428,6 +431,7 @@ function DevAppEditor({
                 }))
               }
               placeholder={`https://example.com/screenshot-${index + 1}.png`}
+              aria-label={`${t('myapps.screenshotsLegend')} ${index + 1}`}
             />
           ))}
         </fieldset>

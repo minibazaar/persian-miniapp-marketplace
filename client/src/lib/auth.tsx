@@ -176,8 +176,9 @@ export function useAuth(): AuthContextValue {
 }
 
 /** Marks account-only pages noindex (they must never enter search indexes). */
-export function useNoIndex(): void {
+export function useNoIndex(active = true): void {
   useEffect(() => {
+    if (!active) return;
     const meta = document.createElement('meta');
     meta.name = 'robots';
     meta.content = 'noindex, nofollow';
@@ -185,7 +186,7 @@ export function useNoIndex(): void {
     return () => {
       meta.remove();
     };
-  }, []);
+  }, [active]);
 }
 
 /** Play-style avatar: profile photo, or a colored initial-letter disc. */
