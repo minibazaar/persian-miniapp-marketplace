@@ -1031,6 +1031,9 @@ ${appLinks}
 <li><a href="${prefix}/guides">${esc(copy.guides)}</a></li>
 <li><a href="${prefix}/guides/what-is-telegram-mini-app">${esc(gt(locale, 'guides.whatis.short'))}</a></li>
 <li><a href="${prefix}/persian-mini-apps">${esc(gt(locale, 'hub.persian.short'))}</a></li>
+<li><a href="${prefix}/arabic-mini-apps">${esc(gt(locale, 'hub.arabic.short'))}</a></li>
+<li><a href="${prefix}/guides/best-islamic-telegram-bots">${esc(gt(locale, 'guides.islamic.short'))}</a></li>
+<li><a href="${prefix}/guides/telegram-translation-bots">${esc(gt(locale, 'guides.translate.short'))}</a></li>
 <li><a href="${prefix}/audit">${esc(copy.audit)}</a></li>
 <li><a href="${prefix}/pricing">${esc(copy.pricing)}</a></li>
 <li><a href="${prefix}/submit">${esc(copy.submit)}</a></li>
@@ -1717,6 +1720,54 @@ const GUIDE_STRUCTURE = {
       { to: '/scam-check', labelKey: 'nav.scamCheck' },
     ],
   },
+  islamic: {
+    path: '/guides/best-islamic-telegram-bots',
+    sections: [1, 2, 3, 4].map((n) => ({ h: `s${n}Title`, paras: [`s${n}P1`, `s${n}P2`] })),
+    ctaTo: '/arabic-mini-apps',
+    ctaKey: 'hub.arabic.ctaButton',
+    nextLinks: [
+      { to: '/arabic-mini-apps', labelKey: 'hub.arabic.short' },
+      { to: '/guides/telegram-translation-bots', labelKey: 'guides.translate.short' },
+      { to: '/guides/stay-safe', labelKey: 'guides.safe.short' },
+      { to: '/scam-check', labelKey: 'nav.scamCheck' },
+    ],
+  },
+  download: {
+    path: '/guides/telegram-video-downloader-bots',
+    sections: [1, 2, 3, 4].map((n) => ({ h: `s${n}Title`, paras: [`s${n}P1`, `s${n}P2`] })),
+    ctaTo: '/arabic-mini-apps',
+    ctaKey: 'hub.arabic.ctaButton',
+    nextLinks: [
+      { to: '/guides/stay-safe', labelKey: 'guides.safe.short' },
+      { to: '/guides/best-telegram-utility-bots', labelKey: 'guides.utility.short' },
+      { to: '/arabic-mini-apps', labelKey: 'hub.arabic.short' },
+      { to: '/scam-check', labelKey: 'nav.scamCheck' },
+    ],
+  },
+  translate: {
+    path: '/guides/telegram-translation-bots',
+    sections: [1, 2, 3, 4].map((n) => ({ h: `s${n}Title`, paras: [`s${n}P1`, `s${n}P2`] })),
+    ctaTo: '/arabic-mini-apps',
+    ctaKey: 'hub.arabic.ctaButton',
+    nextLinks: [
+      { to: '/arabic-mini-apps', labelKey: 'hub.arabic.short' },
+      { to: '/guides/best-islamic-telegram-bots', labelKey: 'guides.islamic.short' },
+      { to: '/guides/best-telegram-utility-bots', labelKey: 'guides.utility.short' },
+      { to: '/scam-check', labelKey: 'nav.scamCheck' },
+    ],
+  },
+  earn: {
+    path: '/guides/earn-from-telegram-safely',
+    sections: [1, 2, 3, 4].map((n) => ({ h: `s${n}Title`, paras: [`s${n}P1`, `s${n}P2`] })),
+    ctaTo: '/arabic-mini-apps',
+    ctaKey: 'hub.arabic.ctaButton',
+    nextLinks: [
+      { to: '/guides/stay-safe', labelKey: 'guides.safe.short' },
+      { to: '/guides/build-mini-app', labelKey: 'guides.build.short' },
+      { to: '/arabic-mini-apps', labelKey: 'hub.arabic.short' },
+      { to: '/scam-check', labelKey: 'nav.scamCheck' },
+    ],
+  },
 };
 
 const GUIDE_SLUGS = Object.keys(GUIDE_STRUCTURE);
@@ -1743,7 +1794,7 @@ function guideArticleLd(locale, slug, path) {
     headline: gt(locale, `guides.${slug}.title`),
     description: gt(locale, `guides.${slug}.metaDesc`),
     inLanguage: locale,
-    datePublished: slug === 'games' || slug === 'whatis' || slug === 'adminbots' || slug === 'utility' || slug === 'finance' || slug === 'ai' ? BUILD_DATE : '2026-12-09',
+    datePublished: ['games', 'whatis', 'adminbots', 'utility', 'finance', 'ai', 'islamic', 'download', 'translate', 'earn'].includes(slug) ? BUILD_DATE : '2026-12-09',
     dateModified: BUILD_DATE,
     author: { '@type': 'Organization', name: locale === 'ar' ? 'ميني بازار' : locale === 'en' ? 'MiniBazaar' : 'مینی‌بازار', url: SITE },
     publisher: {
@@ -1773,7 +1824,7 @@ function guideRelatedBody(locale, currentSlug) {
 
 /* Each guide cross-links to one relevant catalog category plus the
  * scam check, so guide shells feed crawlable paths into the catalog. */
-const GUIDE_CATEGORY = { whatis: 'tools', build: 'tools', stars: 'finance', safe: 'games', best: 'games', games: 'games', adminbots: 'admin-tools', utility: 'tools', finance: 'finance', ai: 'ai' };
+const GUIDE_CATEGORY = { whatis: 'tools', build: 'tools', stars: 'finance', safe: 'games', best: 'games', games: 'games', adminbots: 'admin-tools', utility: 'tools', finance: 'finance', ai: 'ai', islamic: 'education', download: 'tools', translate: 'tools', earn: 'tools' };
 
 function guideCtaBody(locale, def) {
   const prefix = localePrefix(locale);
@@ -1849,6 +1900,20 @@ function bestListItem(app, locale) {
   return `<li><a href="${prefix}/app/${app.slug}"><strong>${esc(appDisplayName(app, locale))}</strong></a>${verified}${paid} — ${esc(appDisplayShort(app, locale))}</li>`;
 }
 
+/* Curated catalog lists for the Islamic / translation guides,
+ * mirroring Guides.tsx GUIDE_APP_SLUGS. */
+const GUIDE_APP_SLUGS = {
+  islamic: [
+    'hisnulmuslimbot', 'readquran-bot', 'alfurqanrobot', 'audioquranbot', 'mp3quranbot',
+    'quran63bot', 'bismillahbot', 'adhkar-bot', 'tasbeehbot', 'global-prayer-bot',
+    'alaa-salah-bot', 'muadzinbot', 'bukharibot', 'whatsurahbot',
+  ],
+  translate: [
+    'world-translate-bot', 'translatebot', 'texifybot', 'learn-lang-bot', 'memo-card-bot',
+    'quizzy-chatbot', 'arabicgrammarbot', 'nahwbot', 'learnarabicbot', 'arabicbookbot',
+  ],
+};
+
 function writeGuideShells(locale) {
   const prefix = localePrefix(locale);
   const brand = locale === 'ar' ? 'ميني بازار' : locale === 'en' ? 'MiniBazaar' : 'مینی‌بازار';
@@ -1863,7 +1928,7 @@ ${breadcrumbNav([{ name: brand, path: homePath }, { name: gt(locale, 'guides.com
 <ul>
 ${GUIDE_SLUGS.map((slug) => `<li><a href="${prefix}${GUIDE_STRUCTURE[slug].path}"><strong>${esc(gt(locale, `guides.${slug}.title`))}</strong></a> — ${esc(gt(locale, `guides.${slug}.subtitle`))}</li>`).join('\n')}
 </ul>
-<p><a href="${prefix}/browse">${esc(gt(locale, 'footer.discoverAll'))}</a> · <a href="${homePath}">${esc(brand)}</a></p>`;
+<p><a href="${prefix}/persian-mini-apps">${esc(gt(locale, 'hub.persian.title'))}</a> · <a href="${prefix}/arabic-mini-apps">${esc(gt(locale, 'hub.arabic.title'))}</a></p>\n<p><a href="${prefix}/browse">${esc(gt(locale, 'footer.discoverAll'))}</a> · <a href="${homePath}">${esc(brand)}</a></p>`;
   writeShell(
     indexPath,
     buildShell({
@@ -2004,6 +2069,17 @@ ${topListed.map((app) => bestListItem(app, locale)).join('\n')}
 <h2>${esc(gt(locale, `guides.${slug}.chooseTitle`))}</h2>
 <p>${esc(gt(locale, `guides.${slug}.chooseP`))}</p>`;
       extraLd.push(itemList(gt(locale, `guides.${slug}.title`), topListed, path, locale));
+    } else if (GUIDE_APP_SLUGS[slug]) {
+      const listed = rankedApps(locale)
+        .filter((app) => GUIDE_APP_SLUGS[slug].includes(app.slug))
+        .sort(byGreenTier);
+      middle = `${guideSectionsBody(locale, slug, def.sections)}
+<h2>${esc(gt(locale, `guides.${slug}.listTitle`))}</h2>
+<ol>
+${listed.map((app) => bestListItem(app, locale)).join('\n')}
+</ol>
+<p><a href="${prefix}/arabic-mini-apps">${esc(gt(locale, 'hub.arabic.title'))}</a></p>`;
+      if (listed.length) extraLd.push(itemList(gt(locale, `guides.${slug}.title`), listed, path, locale));
     } else {
       middle = guideSectionsBody(locale, slug, def.sections);
     }
@@ -3219,19 +3295,23 @@ ${categories.map((cat) => `<li><a href="/en/category/${cat.slug}">${esc(gt('en',
 
 writeGuideShells('en');
 
-/* ---------------- Persian hub: /persian-mini-apps ----------------
- * Landing page listing every catalog app with Persian support,
- * grouped by category. Indexed in fa + en; the ar shell exists for
- * direct links but is noindex until an Arabic hub is warranted. */
-function writePersianHubShell(locale) {
+/* ---------------- language hubs ----------------
+ * /persian-mini-apps (indexed fa + en) and /arabic-mini-apps
+ * (indexed ar + en, built 13 Dec 2026): every catalog app with
+ * that language support, grouped by category. The non-indexed
+ * locale shell exists for direct links but is noindex. */
+function writeLanguageHubShell(locale, hub) {
+  const hk = (suffix) => `hub.${hub}.${suffix}`;
+  const hubLang = hub === 'arabic' ? 'ar' : 'fa';
+  const indexedLocales = hub === 'arabic' ? ['ar', 'en'] : ['fa', 'en'];
   const prefix = localePrefix(locale);
   const brand = locale === 'ar' ? 'ميني بازار' : locale === 'en' ? 'MiniBazaar' : 'مینی‌بازار';
   const homePath = locale === 'fa' ? '/' : `/${locale}/`;
-  const path = `${prefix}/persian-mini-apps`;
-  const persianApps = rankedApps('fa');
+  const path = `${prefix}/${hub}-mini-apps`;
+  const persianApps = rankedApps(hubLang);
   const top = persianApps.slice(0, 10);
   const countLabel = locale === 'fa' ? faNumber(persianApps.length) : String(persianApps.length);
-  const countLine = gt(locale, 'hub.persian.countLine').replace('{count}', countLabel);
+  const countLine = gt(locale, hk('countLine')).replace('{count}', countLabel);
   const byCategory = categories
     .map((cat) => {
       const list = persianApps.filter((app) => app.category === cat.name);
@@ -3247,78 +3327,80 @@ function writePersianHubShell(locale) {
     inLanguage: locale,
     mainEntity: [1, 2, 3, 4, 5].map((n) => ({
       '@type': 'Question',
-      name: gt(locale, `hub.persian.faq${n}Q`),
-      acceptedAnswer: { '@type': 'Answer', text: gt(locale, `hub.persian.faq${n}A`) },
+      name: gt(locale, hk(`faq${n}Q`)),
+      acceptedAnswer: { '@type': 'Answer', text: gt(locale, hk(`faq${n}A`)) },
     })),
   };
   const faqBody = `<h2>${esc(gt(locale, 'guides.common.faqTitle'))}</h2>\n${[1, 2, 3, 4, 5]
-    .map((n) => `<h3>${esc(gt(locale, `hub.persian.faq${n}Q`))}</h3>\n<p>${esc(gt(locale, `hub.persian.faq${n}A`))}</p>`)
+    .map((n) => `<h3>${esc(gt(locale, hk(`faq${n}Q`)))}</h3>\n<p>${esc(gt(locale, hk(`faq${n}A`)))}</p>`)
     .join('\n')}`;
-  const relatedBody = `<h2>${esc(gt(locale, 'guides.common.relatedTitle'))}</h2>\n<ul>\n${GUIDE_SLUGS.map(
+  const relatedBody = `<h2>${esc(gt(locale, 'guides.common.relatedTitle'))}</h2>\n<ul>\n<li><a href="${prefix}/${hub === 'arabic' ? 'persian' : 'arabic'}-mini-apps">${esc(gt(locale, hub === 'arabic' ? 'hub.persian.title' : 'hub.arabic.title'))}</a></li>\n${GUIDE_SLUGS.map(
     (slug) => `<li><a href="${prefix}${GUIDE_STRUCTURE[slug].path}">${esc(gt(locale, `guides.${slug}.title`))}</a></li>`,
   ).join('\n')}\n</ul>`;
   const body = `
 ${breadcrumbNav(
   [
     { name: brand, path: homePath },
-    { name: gt(locale, 'hub.persian.short'), path },
+    { name: gt(locale, hk('short')), path },
   ],
   locale,
 )}
-<h1>${esc(gt(locale, 'hub.persian.title'))}</h1>
-<p>${esc(gt(locale, 'hub.persian.subtitle'))}</p>
-<p>${esc(gt(locale, 'hub.persian.intro1'))}</p>
-<p>${esc(gt(locale, 'hub.persian.intro2'))}</p>
+<h1>${esc(gt(locale, hk('title')))}</h1>
+<p>${esc(gt(locale, hk('subtitle')))}</p>
+<p>${esc(gt(locale, hk('intro1')))}</p>
+<p>${esc(gt(locale, hk('intro2')))}</p>
 <p>${esc(countLine)}</p>
-<h2>${esc(gt(locale, 'hub.persian.methodTitle'))}</h2>
-<p>${esc(gt(locale, 'hub.persian.methodP'))}</p>
-<h2>${esc(gt(locale, 'hub.persian.topTitle'))}</h2>
+<h2>${esc(gt(locale, hk('methodTitle')))}</h2>
+<p>${esc(gt(locale, hk('methodP')))}</p>
+<h2>${esc(gt(locale, hk('topTitle')))}</h2>
 <ol>
 ${top.map((app) => bestListItem(app, locale)).join('\n')}
 </ol>
-<h2>${esc(gt(locale, 'hub.persian.byCategoryTitle'))}</h2>
+<h2>${esc(gt(locale, hk('byCategoryTitle')))}</h2>
 ${byCategory}
-<h2>${esc(gt(locale, 'hub.persian.chooseTitle'))}</h2>
-<p>${esc(gt(locale, 'hub.persian.chooseP'))}</p>
+<h2>${esc(gt(locale, hk('chooseTitle')))}</h2>
+<p>${esc(gt(locale, hk('chooseP')))}</p>
 ${faqBody}
 ${relatedBody}
-<h2>${esc(gt(locale, 'hub.persian.ctaTitle'))}</h2>
-<p>${esc(gt(locale, 'hub.persian.ctaText'))}</p>
+<h2>${esc(gt(locale, hk('ctaTitle')))}</h2>
+<p>${esc(gt(locale, hk('ctaText')))}</p>
 <p><a href="${prefix}/submit">${esc(gt(locale, 'footer.submitNew'))}</a> · <a href="${prefix}/guides/best-mini-apps">${esc(gt(locale, 'guides.best.short'))}</a> · <a href="${prefix}/guides/best-telegram-games">${esc(gt(locale, 'guides.games.short'))}</a> · <a href="${prefix}/scam-check">${esc(gt(locale, 'nav.scamCheck'))}</a> · <a href="${prefix}/category/games">${locale === 'ar' ? 'تطبيقات الألعاب المصغّرة' : locale === 'en' ? 'Games Mini Apps' : 'مینی‌اپ‌های بازی تلگرام'}</a> · <a href="${prefix}/charts">${locale === 'ar' ? 'جداول أفضل التطبيقات المصغّرة' : locale === 'en' ? 'Top Mini Apps charts' : 'جدول برترین مینی‌اپ‌ها'}</a> · <a href="${prefix}/trust">${locale === 'ar' ? 'كيف يفحص ميني بازار التطبيقات؟' : locale === 'en' ? 'How MiniBazaar screens apps' : 'مینی‌بازار چطور اپ‌ها را بررسی می‌کند؟'}</a></p>`;
   writeShell(
     path,
     buildShell({
       path,
       locale,
-      title: gt(locale, 'hub.persian.metaTitle'),
-      description: gt(locale, 'hub.persian.metaDesc'),
+      title: gt(locale, hk('metaTitle')),
+      description: gt(locale, hk('metaDesc')),
       body,
-      hreflangLocales: ['fa', 'en'],
-      robots: locale === 'ar' ? 'noindex,follow' : undefined,
+      hreflangLocales: indexedLocales,
+      robots: indexedLocales.includes(locale) ? undefined : 'noindex,follow',
       jsonLd: [
         {
           '@context': 'https://schema.org',
           '@type': 'CollectionPage',
-          name: gt(locale, 'hub.persian.title'),
-          description: gt(locale, 'hub.persian.metaDesc'),
+          name: gt(locale, hk('title')),
+          description: gt(locale, hk('metaDesc')),
           url: canonUrl(path),
           inLanguage: locale,
           isPartOf: { '@type': 'WebSite', name: brand, url: SITE },
         },
-        itemList(gt(locale, 'hub.persian.topTitle'), top, path, locale),
+        itemList(gt(locale, hk('topTitle')), top, path, locale),
         faqLd,
         breadcrumbs([
           { name: brand, path: homePath },
-          { name: gt(locale, 'hub.persian.short'), path },
+          { name: gt(locale, hk('short')), path },
         ]),
       ],
     }),
   );
 }
 
-writePersianHubShell('fa');
-writePersianHubShell('ar');
-writePersianHubShell('en');
+for (const hub of ['persian', 'arabic']) {
+  writeLanguageHubShell('fa', hub);
+  writeLanguageHubShell('ar', hub);
+  writeLanguageHubShell('en', hub);
+}
 
 
 writeShell(
@@ -4150,7 +4232,9 @@ function sitemapUrl({ path, lastmod, changefreq, priority, images = [] }) {
       ? ['fa', 'ar', 'en'].filter((loc) => sitemapDev.appSlugs.some((slug) => appBySlug.get(slug) && appSupports(appBySlug.get(slug), loc)))
       : faPath === '/persian-mini-apps'
         ? ['fa', 'en']
-        : ['fa', 'ar', 'en'];
+        : faPath === '/arabic-mini-apps'
+          ? ['ar', 'en']
+          : ['fa', 'ar', 'en'];
   const altUrls = { fa: faUrl, ar: arUrl, en: enUrl };
   const alternates =
     altLocales.map((loc) => `\n    <xhtml:link rel="alternate" hreflang="${loc}" href="${altUrls[loc]}"/>`).join('') +
@@ -4243,6 +4327,7 @@ const sitemapEntries = [
     changefreq: 'monthly',
     priority: page.priority || '0.5',
   })),
+  { path: '/ar/arabic-mini-apps', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.9' },
   { path: '/ar/guides', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.8' },
   ...GUIDE_SLUGS.map((slug) => ({
     path: `/ar${GUIDE_STRUCTURE[slug].path}`,
@@ -4296,6 +4381,7 @@ const sitemapEntries = [
     priority: '0.8',
   })),
   { path: '/en/persian-mini-apps', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.9' },
+  { path: '/en/arabic-mini-apps', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.9' },
 ];
 
 /* Private/account routes never enter the sitemap, even if a future

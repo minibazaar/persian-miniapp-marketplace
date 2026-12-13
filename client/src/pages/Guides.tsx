@@ -10,7 +10,7 @@ import { formatDateLocale, formatNumber } from '../lib/format';
 import { appSupportsLang, filterAppsByLang, localizedShort } from '../lib/lang';
 import type { CategorySummary, MarketplaceApp } from '../types';
 
-type GuideSlug = 'whatis' | 'build' | 'stars' | 'safe' | 'best' | 'games' | 'adminbots' | 'utility' | 'finance' | 'ai';
+type GuideSlug = 'whatis' | 'build' | 'stars' | 'safe' | 'best' | 'games' | 'adminbots' | 'utility' | 'finance' | 'ai' | 'islamic' | 'download' | 'translate' | 'earn';
 
 interface GuideSection {
   h: string;
@@ -139,6 +139,75 @@ const GUIDE_DEFS: GuideDef[] = [
       { to: '/guides/best-mini-apps', labelKey: 'guides.best.short' },
       { to: '/audit', labelKey: 'audit.footerLink' },
       { to: '/guides/stars-payments', labelKey: 'guides.stars.short' },
+    ],
+  },
+
+  /* Arabic SEO guides (13 Dec 2026): Islamic bots, video-download
+   * safety, translation bots, earning-from-Telegram risks. */
+  {
+    slug: 'islamic',
+    path: '/guides/best-islamic-telegram-bots',
+    reviewedAt: '2026-12-13',
+    sources: [TELEGRAM_BOTS_SOURCE],
+    catalogSourced: true,
+    sections: [1, 2, 3, 4].map((n) => ({ h: `s${n}Title`, paras: [`s${n}P1`, `s${n}P2`] })),
+    faqCount: 5,
+    ctaTo: '/arabic-mini-apps',
+    ctaKey: 'hub.arabic.ctaButton',
+    nextLinks: [
+      { to: '/arabic-mini-apps', labelKey: 'hub.arabic.short' },
+      { to: '/guides/telegram-translation-bots', labelKey: 'guides.translate.short' },
+      { to: '/guides/stay-safe', labelKey: 'guides.safe.short' },
+      { to: '/scam-check', labelKey: 'nav.scamCheck' },
+    ],
+  },
+  {
+    slug: 'download',
+    path: '/guides/telegram-video-downloader-bots',
+    reviewedAt: '2026-12-13',
+    sources: [TELEGRAM_BOTS_SOURCE],
+    sections: [1, 2, 3, 4].map((n) => ({ h: `s${n}Title`, paras: [`s${n}P1`, `s${n}P2`] })),
+    faqCount: 5,
+    ctaTo: '/arabic-mini-apps',
+    ctaKey: 'hub.arabic.ctaButton',
+    nextLinks: [
+      { to: '/guides/stay-safe', labelKey: 'guides.safe.short' },
+      { to: '/guides/best-telegram-utility-bots', labelKey: 'guides.utility.short' },
+      { to: '/arabic-mini-apps', labelKey: 'hub.arabic.short' },
+      { to: '/scam-check', labelKey: 'nav.scamCheck' },
+    ],
+  },
+  {
+    slug: 'translate',
+    path: '/guides/telegram-translation-bots',
+    reviewedAt: '2026-12-13',
+    sources: [TELEGRAM_BOTS_SOURCE],
+    catalogSourced: true,
+    sections: [1, 2, 3, 4].map((n) => ({ h: `s${n}Title`, paras: [`s${n}P1`, `s${n}P2`] })),
+    faqCount: 5,
+    ctaTo: '/arabic-mini-apps',
+    ctaKey: 'hub.arabic.ctaButton',
+    nextLinks: [
+      { to: '/arabic-mini-apps', labelKey: 'hub.arabic.short' },
+      { to: '/guides/best-islamic-telegram-bots', labelKey: 'guides.islamic.short' },
+      { to: '/guides/best-telegram-utility-bots', labelKey: 'guides.utility.short' },
+      { to: '/scam-check', labelKey: 'nav.scamCheck' },
+    ],
+  },
+  {
+    slug: 'earn',
+    path: '/guides/earn-from-telegram-safely',
+    reviewedAt: '2026-12-13',
+    sources: [TELEGRAM_BOTS_SOURCE, { label: 'MiniBazaar trust methodology', href: '/trust' }],
+    sections: [1, 2, 3, 4].map((n) => ({ h: `s${n}Title`, paras: [`s${n}P1`, `s${n}P2`] })),
+    faqCount: 5,
+    ctaTo: '/arabic-mini-apps',
+    ctaKey: 'hub.arabic.ctaButton',
+    nextLinks: [
+      { to: '/guides/stay-safe', labelKey: 'guides.safe.short' },
+      { to: '/guides/build-mini-app', labelKey: 'guides.build.short' },
+      { to: '/arabic-mini-apps', labelKey: 'hub.arabic.short' },
+      { to: '/scam-check', labelKey: 'nav.scamCheck' },
     ],
   },
 ];
@@ -386,7 +455,53 @@ function GuideCta({ def }: { def: GuideDef }) {
   );
 }
 
-export function GuideArticlePage({ slug }: { slug: 'whatis' | 'build' | 'stars' | 'safe' }) {
+
+/* Curated catalog lists for the Islamic / translation guides: real
+ * Arabic-supporting catalog apps only, in trust order, never padded. */
+const GUIDE_APP_SLUGS: Partial<Record<GuideSlug, string[]>> = {
+  islamic: [
+    'hisnulmuslimbot', 'readquran-bot', 'alfurqanrobot', 'audioquranbot', 'mp3quranbot',
+    'quran63bot', 'bismillahbot', 'adhkar-bot', 'tasbeehbot', 'global-prayer-bot',
+    'alaa-salah-bot', 'muadzinbot', 'bukharibot', 'whatsurahbot',
+  ],
+  translate: [
+    'world-translate-bot', 'translatebot', 'texifybot', 'learn-lang-bot', 'memo-card-bot',
+    'quizzy-chatbot', 'arabicgrammarbot', 'nahwbot', 'learnarabicbot', 'arabicbookbot',
+  ],
+};
+
+function GuideCatalogList({ slug }: { slug: GuideSlug }) {
+  const { t, locale } = useI18n();
+  const { apps, loading, error } = useCatalog();
+  const slugs = GUIDE_APP_SLUGS[slug] ?? [];
+  const listed = useMemo(
+    () => apps.filter((app) => slugs.includes(app.slug)).sort(byTrustScore(locale)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [apps, locale, slug],
+  );
+  if (loading || error || listed.length === 0) return null;
+  return (
+    <section className="section-block" aria-labelledby={`${slug}-list-title`}>
+      <div className="section-heading">
+        <div>
+          <span className="section-kicker">{t(gk(slug, 'kicker'))}</span>
+          <h2 id={`${slug}-list-title`}>{t(gk(slug, 'listTitle'))}</h2>
+        </div>
+      </div>
+      <div className="app-grid">
+        {listed.map((app) => (
+          <div className="guide-rank-wrap" key={app.id}>
+            {isPaid(app) && <span className="paid-chip">{t('guides.common.paidLabel')}</span>}
+            <AppCard app={app} featured={isPaid(app)} />
+            <p className="guide-app-oneliner">{guideOneLiner(app, locale)}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function GuideArticlePage({ slug }: { slug: 'whatis' | 'build' | 'stars' | 'safe' | 'islamic' | 'download' | 'translate' | 'earn' }) {
   const { t } = useI18n();
   const def = GUIDE_DEFS.find((guide) => guide.slug === slug) as GuideDef;
   usePageMeta(gk(slug, 'metaTitle'), gk(slug, 'metaDesc'));
@@ -433,6 +548,7 @@ export function GuideArticlePage({ slug }: { slug: 'whatis' | 'build' | 'stars' 
         ))}
       </article>
 
+      {GUIDE_APP_SLUGS[slug] && <GuideCatalogList slug={slug} />}
       <GuideFaq slug={slug} count={def.faqCount} />
       <RelatedGuides current={slug} />
       <GuideCta def={def} />
@@ -468,6 +584,12 @@ export function GuidesIndexPage() {
           <span className="section-kicker">{t('hub.persian.kicker')}</span>
           <strong>{t('hub.persian.title')}</strong>
           <p>{t('hub.persian.subtitle')}</p>
+          <span>{t('guides.index.cardCta')}</span>
+        </Link>
+        <Link className="guide-card" to={lp('/arabic-mini-apps')}>
+          <span className="section-kicker">{t('hub.arabic.kicker')}</span>
+          <strong>{t('hub.arabic.title')}</strong>
+          <p>{t('hub.arabic.subtitle')}</p>
           <span>{t('guides.index.cardCta')}</span>
         </Link>
       </div>
@@ -1066,12 +1188,13 @@ export function AiGuidePage() {
   );
 }
 
-/* Persian-language hub: every catalog app with Persian support,
- * grouped by category. The listing always targets Persian apps,
- * whatever the UI language (fa + en are the indexed versions). */
-export function PersianHubPage() {
+/* Language hubs: every catalog app with Persian (fa + en indexed)
+ * or Arabic (ar + en indexed) support, grouped by category. The
+ * listing always targets the hub language, whatever the UI locale. */
+function LanguageHubPage({ hub, lang }: { hub: 'persian' | 'arabic'; lang: 'fa' | 'ar' }) {
+  const hk = (suffix: string): MessageKey => `hub.${hub}.${suffix}` as MessageKey;
   const { t, lp, locale, categoryName, errorMessage } = useI18n();
-  usePageMeta('hub.persian.metaTitle', 'hub.persian.metaDesc');
+  usePageMeta(hk('metaTitle'), hk('metaDesc'));
   const [apps, setApps] = useState<MarketplaceApp[]>([]);
   const [categories, setCategories] = useState<CategorySummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1100,33 +1223,33 @@ export function PersianHubPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reloadKey]);
 
-  const persianApps = useMemo(
-    () => apps.filter((app) => appSupportsLang(app, 'fa')).sort((a, b) => rankScore(b) - rankScore(a)),
+  const hubApps = useMemo(
+    () => apps.filter((app) => appSupportsLang(app, lang)).sort((a, b) => rankScore(b) - rankScore(a)),
     [apps],
   );
-  const topPersian = persianApps.slice(0, 8);
-  const countLabel = persianApps.length.toLocaleString(locale === 'fa' ? 'fa-IR' : 'en-US');
+  const topHub = hubApps.slice(0, 8);
+  const countLabel = formatNumber(locale, hubApps.length);
 
   return (
     <main className="container page-main guide-page">
       <nav className="guide-breadcrumb" aria-label={t('guides.common.breadcrumbGuides')}>
         <Link to={lp('/')}>{t('brand.name')}</Link>
         <span aria-hidden="true"> › </span>
-        <span aria-current="page">{t('hub.persian.short')}</span>
+        <span aria-current="page">{t(hk('short'))}</span>
       </nav>
       <div className="page-heading narrow">
-        <span className="section-kicker">{t('hub.persian.kicker')}</span>
-        <h1>{t('hub.persian.title')}</h1>
-        <p>{t('hub.persian.subtitle')}</p>
+        <span className="section-kicker">{t(hk('kicker'))}</span>
+        <h1>{t(hk('title'))}</h1>
+        <p>{t(hk('subtitle'))}</p>
       </div>
 
       <article className="guide-article">
-        <p>{t('hub.persian.intro1')}</p>
-        <p>{t('hub.persian.intro2')}</p>
-        {!loading && !error && <p>{t('hub.persian.countLine', { count: countLabel })}</p>}
+        <p>{t(hk('intro1'))}</p>
+        <p>{t(hk('intro2'))}</p>
+        {!loading && !error && <p>{t(hk('countLine'), { count: countLabel })}</p>}
         <section className="guide-section" aria-labelledby="hub-method-title">
-          <h2 id="hub-method-title">{t('hub.persian.methodTitle')}</h2>
-          <p>{t('hub.persian.methodP')}</p>
+          <h2 id="hub-method-title">{t(hk('methodTitle'))}</h2>
+          <p>{t(hk('methodP'))}</p>
         </section>
       </article>
 
@@ -1138,12 +1261,12 @@ export function PersianHubPage() {
           <section className="section-block" aria-labelledby="hub-top-title">
             <div className="section-heading">
               <div>
-                <span className="section-kicker">{t('hub.persian.kicker')}</span>
-                <h2 id="hub-top-title">{t('hub.persian.topTitle')}</h2>
+                <span className="section-kicker">{t(hk('kicker'))}</span>
+                <h2 id="hub-top-title">{t(hk('topTitle'))}</h2>
               </div>
             </div>
             <div className="app-grid">
-              {topPersian.map((app) => (
+              {topHub.map((app) => (
                 <div className="guide-rank-wrap" key={app.id}>
                   {isPaid(app) && <span className="paid-chip">{t('guides.common.paidLabel')}</span>}
                   <AppCard app={app} featured={isPaid(app)} />
@@ -1155,12 +1278,12 @@ export function PersianHubPage() {
           <section className="section-block" aria-labelledby="hub-by-category-title">
             <div className="section-heading">
               <div>
-                <span className="section-kicker">{t('hub.persian.kicker')}</span>
-                <h2 id="hub-by-category-title">{t('hub.persian.byCategoryTitle')}</h2>
+                <span className="section-kicker">{t(hk('kicker'))}</span>
+                <h2 id="hub-by-category-title">{t(hk('byCategoryTitle'))}</h2>
               </div>
             </div>
             {categories.map((category) => {
-              const list = persianApps.filter((app) => app.category === category.name);
+              const list = hubApps.filter((app) => app.category === category.name);
               if (!list.length) return null;
               return (
                 <div className="guide-category-block" key={category.slug}>
@@ -1184,8 +1307,8 @@ export function PersianHubPage() {
 
       <article className="guide-article">
         <section className="guide-section" aria-labelledby="hub-choose-title">
-          <h2 id="hub-choose-title">{t('hub.persian.chooseTitle')}</h2>
-          <p>{t('hub.persian.chooseP')}</p>
+          <h2 id="hub-choose-title">{t(hk('chooseTitle'))}</h2>
+          <p>{t(hk('chooseP'))}</p>
         </section>
       </article>
 
@@ -1193,8 +1316,8 @@ export function PersianHubPage() {
         <h2 id="hub-faq">{t('guides.common.faqTitle')}</h2>
         {[1, 2, 3, 4, 5].map((n) => (
           <details className="faq-item" key={n}>
-            <summary>{t(`hub.persian.faq${n}Q` as MessageKey)}</summary>
-            <p>{t(`hub.persian.faq${n}A` as MessageKey)}</p>
+            <summary>{t(hk(`faq${n}Q`))}</summary>
+            <p>{t(hk(`faq${n}A`))}</p>
           </details>
         ))}
       </section>
@@ -1202,6 +1325,10 @@ export function PersianHubPage() {
       <section className="guide-section" aria-labelledby="hub-related-title">
         <h2 id="hub-related-title">{t('guides.common.relatedTitle')}</h2>
         <div className="guide-cards">
+          <Link className="guide-card" to={lp(hub === 'arabic' ? '/persian-mini-apps' : '/arabic-mini-apps')}>
+            <strong>{t(hub === 'arabic' ? 'hub.persian.short' : 'hub.arabic.short')}</strong>
+            <span>{t('guides.index.cardCta')}</span>
+          </Link>
           {ALL_GUIDES.map((guide) => (
             <Link className="guide-card" key={guide.slug} to={lp(guide.path)}>
               <strong>{t(gk(guide.slug, 'short'))}</strong>
@@ -1212,8 +1339,8 @@ export function PersianHubPage() {
       </section>
 
       <section className="audit-hero-card audit-final-cta guide-cta">
-        <h2>{t('hub.persian.ctaTitle')}</h2>
-        <p>{t('hub.persian.ctaText')}</p>
+        <h2>{t(hk('ctaTitle'))}</h2>
+        <p>{t(hk('ctaText'))}</p>
         <div className="guide-cta-actions">
           <Link className="button button-primary" to={lp('/submit')}>
             {t('footer.submitNew')}
@@ -1231,4 +1358,12 @@ export function PersianHubPage() {
       </section>
     </main>
   );
+}
+
+export function PersianHubPage() {
+  return <LanguageHubPage hub="persian" lang="fa" />;
+}
+
+export function ArabicHubPage() {
+  return <LanguageHubPage hub="arabic" lang="ar" />;
 }

@@ -100,6 +100,11 @@ export function Footer() {
           <Link to={lp('/guides')}>{t('footer.guides')}</Link>
           <Link to={lp('/guides/what-is-telegram-mini-app')}>{t('guides.whatis.short')}</Link>
           <Link to={lp('/persian-mini-apps')}>{t('hub.persian.short')}</Link>
+          <Link to={lp('/arabic-mini-apps')}>{t('hub.arabic.short')}</Link>
+          <Link to={lp('/guides/best-islamic-telegram-bots')}>{t('guides.islamic.short')}</Link>
+          <Link to={lp('/guides/telegram-translation-bots')}>{t('guides.translate.short')}</Link>
+          <Link to={lp('/guides/telegram-video-downloader-bots')}>{t('guides.download.short')}</Link>
+          <Link to={lp('/guides/earn-from-telegram-safely')}>{t('guides.earn.short')}</Link>
           <Link to={lp('/guides/build-mini-app')}>{t('guides.build.short')}</Link>
           <Link to={lp('/guides/stars-payments')}>{t('guides.stars.short')}</Link>
           <Link to={lp('/guides/stay-safe')}>{t('guides.safe.short')}</Link>
