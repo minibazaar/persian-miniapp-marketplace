@@ -11,7 +11,7 @@ import { WishlistButton } from '../components/WishlistButton';
 import { useI18n } from '../i18n';
 import { fetchApp, fetchDeveloper, fetchReviews, fetchSimilar, postReview, postReviewHelpful, recordAppClick, upvoteApp } from '../lib/api';
 import { getPrerenderData } from '../lib/prerender';
-import { formatDateLocale, formatMonthlyUsersLocale, formatNumber, formatRatingLocale, languageLabelLocale } from '../lib/format';
+import { formatDateLocale, formatNumber, formatRatingLocale, languageLabelLocale } from '../lib/format';
 import { appSupportsLang, localizedDescription, localizedFeatures, localizedName, localizedShort } from '../lib/lang';
 import { byTrustScore, securityStatus, trustTier, verificationDate } from '../lib/catalog';
 import { nextReviewDate } from '../lib/trust-status';
@@ -546,8 +546,6 @@ export function AppDetailPage() {
           <p className="detail-short">{localizedShort(app, locale)}</p>
           <div className="detail-metrics">
             <ReviewSummary app={app} />
-            <span title={t('detail.externalUsers')}>👥 {formatMonthlyUsersLocale(locale, app.monthlyUsers, { million: t('common.monthlyUsersMillion'), thousand: t('common.monthlyUsersThousand'), plain: t('common.monthlyUsers') })}</span>
-            <span>{t('detail.votes', { count: formatNumber(locale, app.upvotes) })}</span>
             {/* Real MiniBazaar-measured view/click counts. Hidden while
                 zero (or absent from a prerender snapshot): a new listing
                 shows nothing rather than a fake-looking "0 views" —
@@ -559,7 +557,6 @@ export function AppDetailPage() {
               <span>{t('detail.clicksCount', { count: formatNumber(locale, app.clickCount ?? 0) })}</span>
             )}
           </div>
-          <p className="detail-external-note">{t('detail.externalNote')}</p>
           <div className="detail-hero-actions">
             <WishlistButton slug={app.slug} className="detail-wishlist" />
             <button type="button" className="button button-ghost" onClick={() => void handleShare()}>
@@ -906,7 +903,7 @@ export function AppDetailPage() {
             onClick={handleUpvote}
             disabled={voted || voting}
           >
-            {voted ? t('detail.voted') : voting ? t('detail.voting') : t('detail.vote', { count: formatNumber(locale, app.upvotes) })}
+            {voted ? t('detail.voted') : voting ? t('detail.voting') : t('detail.vote')}
           </button>
           <Link className="button button-outline button-block" to={lp(`/promote?app=${app.slug}`)}>
             {t('detail.promoteThis')}

@@ -59,8 +59,7 @@ export function DeveloperPage() {
                 category: app.category,
                 verified: app.verified,
                 greenCheck: app.security?.greenCheck ?? false,
-                rating: app.rating,
-                monthlyUsers: app.monthlyUsers,
+                rating: app.reviewAverage ?? 0,
                 createdAt: app.createdAt,
               })),
             });

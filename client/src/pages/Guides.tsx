@@ -598,7 +598,7 @@ export function GuidesIndexPage() {
 }
 
 function rankScore(app: MarketplaceApp): number {
-  return (app.verified ? 1000 : 0) + (app.reviewAverage || app.rating || 0) * 100 + app.upvotes;
+  return (app.verified ? 1000 : 0) + (app.reviewAverage || 0) * 100 + app.reviewCount;
 }
 
 function isPaid(app: MarketplaceApp): boolean {

@@ -8,7 +8,7 @@ import { ErrorState, LoadingState } from '../components/States';
 import { useI18n } from '../i18n';
 import { clearServerRecent, fetchApps, fetchCategories, fetchScamStats, fetchStats } from '../lib/api';
 import { isPaidPlacement } from '../lib/catalog';
-import { formatCompactUsersLocale, formatMonthlyUsersLocale, formatNumber } from '../lib/format';
+import { formatNumber } from '../lib/format';
 import { filterAppsByLang, localizedName, localizedShort, nativeTier } from '../lib/lang';
 import { clearRecent, useRecent, useWishlist } from '../lib/library';
 import { getPrerenderData } from '../lib/prerender';
@@ -85,7 +85,6 @@ export function HomePage() {
       apps: apps.length,
       greenChecked: apps.filter((app) => app.security?.greenCheck).length,
       persianApps: apps.filter((app) => app.supportsPersian).length,
-      totalUsers: apps.reduce((sum, app) => sum + app.monthlyUsers, 0),
     }),
     [apps],
   );
@@ -143,8 +142,8 @@ export function HomePage() {
     () => wishlistSlugs.map((slug) => bySlug.get(slug)).filter((app): app is MarketplaceApp => app !== undefined),
     [wishlistSlugs, bySlug],
   );
-  // Hero phone mockup: most-used apps first (monthlyUsers is the catalog's
-  // popularity signal; upvotes/reviews break ties). Paid placements are
+  // Hero phone mockup: language-native editor picks first, then real
+  // review count. Paid placements are
   // excluded — the mock has no room for a Sponsored label, so paid
   // hero-slot apps never appear here unlabeled (CDE flag).
   const heroTopApps = useMemo(
@@ -158,9 +157,8 @@ export function HomePage() {
             // multilingual apps fill only if native apps run out.
             nativeTier(a, locale) - nativeTier(b, locale) ||
             Number(b.editorChoice ?? false) - Number(a.editorChoice ?? false) ||
-            b.monthlyUsers - a.monthlyUsers ||
-            b.upvotes - a.upvotes ||
-            b.reviewCount - a.reviewCount,
+            b.reviewCount - a.reviewCount ||
+            a.slug.localeCompare(b.slug),
         )
         .slice(0, 8),
     [apps, locale],
@@ -217,7 +215,6 @@ export function HomePage() {
                 <span><strong>{formatNumber(locale, localeStats.apps)}</strong> {t('home.statApps')}</span>
                 <span><strong>{formatNumber(locale, localeStats.greenChecked)}</strong> {t('security.greenCheck')}</span>
                 <span><strong>{formatNumber(locale, localeStats.persianApps)}</strong> {t('home.statIran')}</span>
-                <span><strong>{formatMonthlyUsersLocale(locale, localeStats.totalUsers, { million: t('common.monthlyUsersMillion'), thousand: t('common.monthlyUsersThousand'), plain: t('common.monthlyUsers') })}</strong></span>
               </div>
             )}
           </div>
@@ -266,7 +263,6 @@ export function HomePage() {
                     <strong>{localizedName(heroFeaturedApp, locale)}</strong>
                     <small>{localizedShort(heroFeaturedApp, locale)}</small>
                   </span>
-                  <span className="phone-featured-users">👥 {formatCompactUsersLocale(locale, heroFeaturedApp.monthlyUsers)}</span>
                 </Link>
               ) : (
                 <>

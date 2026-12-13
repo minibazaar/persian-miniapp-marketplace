@@ -88,34 +88,32 @@ export function verificationDate(app?: MarketplaceApp): { date: string; perApp: 
  * tops, home recommendations and the "popular" sort. Paid
  * placement never contributes. Components (documented on the
  * /trust methodology page; mirrored in server/src/trust.ts):
- * - green check: 30
- * - real engagement: up to 25 from monthly users (log scale)
- * - real reviews: up to 15 (average × confidence from count)
+ * - green check: 40
+ * - real reviews: up to 20 (average × confidence from count)
  * - locale depth: 5 when the listing carries text in the UI language
- * - upvotes: up to 5
- * - profile completeness: up to 10 (description length 3,
- *   screenshots 3, language count 2, developer info 2)
- * - freshness: up to 10 (recency of the latest security re-check
+ * - profile completeness: up to 20 (description length 6,
+ *   screenshots 6, language count 4, developer info 4)
+ * - freshness: up to 15 (recency of the latest security re-check
  *   or listing update)
+ * Seed-era monthly-user/upvote counts were removed 13 Dec 2026
+ * (user decision): they were invented, so they earn no points.
  *
  * SECURITY GATE: ordering is tiered — green-check apps always sort
  * above non-green apps on trust surfaces, regardless of points.
  * The score only orders apps within their tier.
  */
 export const TRUST_WEIGHTS = {
-  greenCheck: 30,
-  users: 25,
-  reviews: 15,
+  greenCheck: 40,
+  reviews: 20,
   localeText: 5,
-  upvotes: 5,
-  completeness: 10,
-  freshness: 10,
+  completeness: 20,
+  freshness: 15,
 } as const;
 
 /** Placeholder developer names that earn no completeness points. */
 const GENERIC_DEVELOPER_NAMES = new Set(['توسعه‌دهنده مستقل', 'independent developer', 'unknown']);
 
-/** Profile completeness (0–10): pure listing facts, never bought. */
+/** Profile completeness (0–20): pure listing facts, never bought. */
 export function completenessScore(app: MarketplaceApp): number {
   const longest = Math.max(
     (app.descriptionFa ?? '').trim().length,
@@ -130,11 +128,11 @@ export function completenessScore(app: MarketplaceApp): number {
   const developer = resolveDeveloper(app);
   if (developer.name.trim() && !GENERIC_DEVELOPER_NAMES.has(developer.name.trim().toLowerCase())) score += 1;
   if (developer.verified) score += 1;
-  return Math.min(TRUST_WEIGHTS.completeness, score);
+  return Math.min(TRUST_WEIGHTS.completeness, score * 2);
 }
 
 /**
- * Freshness (0–10) from the most recent of the last security
+ * Freshness (0–15) from the most recent of the last security
  * re-check and the last listing update:
  * ≤7d → 10, ≤30d → 8, ≤90d → 5, ≤180d → 3, ≤365d → 1, older → 0.
  */
@@ -144,24 +142,22 @@ export function freshnessScore(app: MarketplaceApp, now: number = Date.now()): n
     .filter((value) => Number.isFinite(value));
   if (candidates.length === 0) return 0;
   const ageDays = (now - Math.max(...candidates)) / 86_400_000;
-  if (ageDays <= 7) return 10;
-  if (ageDays <= 30) return 8;
-  if (ageDays <= 90) return 5;
-  if (ageDays <= 180) return 3;
-  if (ageDays <= 365) return 1;
+  if (ageDays <= 7) return 15;
+  if (ageDays <= 30) return 12;
+  if (ageDays <= 90) return 8;
+  if (ageDays <= 180) return 5;
+  if (ageDays <= 365) return 2;
   return 0;
 }
 
 export function trustScore(app: MarketplaceApp, locale: Locale): number {
   let score = 0;
   if (app.security?.greenCheck) score += TRUST_WEIGHTS.greenCheck;
-  score += Math.min(TRUST_WEIGHTS.users, Math.log10(Math.max(0, app.monthlyUsers) + 1) * (TRUST_WEIGHTS.users / 6));
   const rating = reviewRating(app);
   if (rating !== null) {
-    score += (rating / 5) * 10 + Math.min(5, app.reviewCount * 0.5);
+    score += (rating / 5) * 15 + Math.min(5, app.reviewCount * 0.5);
   }
   if (appSupportsLang(app, locale) && hasLocaleText(app, locale)) score += TRUST_WEIGHTS.localeText;
-  score += Math.min(TRUST_WEIGHTS.upvotes, Math.max(0, app.upvotes) / 20);
   score += completenessScore(app);
   score += freshnessScore(app);
   return Math.round(score * 10) / 10;
@@ -181,14 +177,13 @@ export function trustTier(app: MarketplaceApp): 0 | 1 {
 /**
  * Trust-surface ordering: security gate first (green tier above
  * non-green tier, unconditionally), then extended trust score;
- * ties break on real engagement, then slug.
+ * ties break on real review count, then slug.
  */
 export function byTrustScore(locale: Locale) {
   return (a: MarketplaceApp, b: MarketplaceApp): number =>
     trustTier(a) - trustTier(b) ||
     trustScore(b, locale) - trustScore(a, locale) ||
     b.reviewCount - a.reviewCount ||
-    b.monthlyUsers - a.monthlyUsers ||
     a.slug.localeCompare(b.slug);
 }
 

@@ -353,8 +353,13 @@ test('pg: boot seed fills an empty catalog once, never overwrites live data', as
     assert.equal(stats.appsListed, snapshot.trustStats.appsListed);
     assert.equal(stats.greenCheckCount, snapshot.trustStats.greenCheckCount);
 
-    const upvoted = await first.upvoteApp('kalameh');
-    assert.equal(upvoted?.upvotes, snapshotKalameh.upvotes + 1);
+    // Seed metrics purged at boot (13 Dec 2026): snapshot upvotes are
+    // invented, so the first real vote counts from honest zero.
+    const seeded = await first.getApp('kalameh');
+    assert.equal(seeded?.upvotes, 0);
+    assert.equal(seeded?.monthlyUsers, 0);
+    const upvoted = await first.upvoteApp('kalameh', 'tg:test-voter');
+    assert.equal(upvoted?.upvotes, 1);
   } finally {
     await first.close();
   }
@@ -365,7 +370,7 @@ test('pg: boot seed fills an empty catalog once, never overwrites live data', as
     assert.equal(second.bootSeedReport, null);
     assert.equal(second.bootSeedError, null);
     const kalameh = await second.getApp('kalameh');
-    assert.equal(kalameh?.upvotes, snapshotKalameh.upvotes + 1);
+    assert.equal(kalameh?.upvotes, 1); // real vote survives purge + restart
   } finally {
     await second.close();
     await lite.close();

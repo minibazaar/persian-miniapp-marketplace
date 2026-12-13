@@ -63,7 +63,9 @@ function parseDict(file) {
 const DICT = { fa: parseDict('fa.ts'), ar: parseDict('ar.ts'), en: parseDict('en.ts') };
 const gt = (locale, key) => DICT[locale][key] || DICT.fa[key] || key;
 
-const apps = data.apps;
+// Seed-metric purge (13 Dec 2026): snapshot may still carry invented
+// monthlyUsers/upvotes/rating — never render or rank by them.
+const apps = data.apps.map((app) => ({ ...app, monthlyUsers: 0, upvotes: 0, rating: app.reviewAverage ?? 0 }));
 const categories = data.categories;
 const categoryByName = new Map(categories.map((cat) => [cat.name, cat]));
 const appsInCategory = (name) => apps.filter((app) => app.category === name);
@@ -284,7 +286,7 @@ const embeddedCategories = categories.map((cat) => ({
 const embeddedStats = {
   apps: apps.length,
   categories: categories.length,
-  totalUsers: apps.reduce((sum, app) => sum + (app.monthlyUsers || 0), 0),
+  totalUsers: 0,
   persianApps: apps.filter((app) => app.supportsPersian).length,
   globalApps: apps.filter((app) => app.origin === 'global').length,
 };
@@ -315,7 +317,7 @@ function embeddedDataFor(faPath, locale = 'fa') {
       const similar = apps
         .map((candidate, i) => ({ candidate, i }))
         .filter(({ candidate }) => candidate.slug !== app.slug && candidate.category === app.category)
-        .sort((a, b) => b.candidate.rating - a.candidate.rating || b.candidate.reviewCount - a.candidate.reviewCount)
+        .sort((a, b) => b.candidate.reviewCount - a.candidate.reviewCount || a.candidate.slug.localeCompare(b.candidate.slug))
         .slice(0, 5)
         .map(({ candidate, i }) => slimApp(candidate, i, locale));
       return { app: { ...app, id: index + 1, similar } };
@@ -1072,8 +1074,8 @@ function topAppsForLocale(locale, limit = 6) {
     .sort(
       (a, b) =>
         nativeTier(a, locale) - nativeTier(b, locale) ||
-        (b.upvotes || 0) - (a.upvotes || 0) ||
-        (b.monthlyUsers || 0) - (a.monthlyUsers || 0),
+        (b.reviewCount || 0) - (a.reviewCount || 0) ||
+        a.slug.localeCompare(b.slug),
     )
     .slice(0, limit);
 }
@@ -1139,7 +1141,7 @@ ${appLinks}
 
 /* ---------------- home ---------------- */
 
-const topApps = [...faApps].sort((a, b) => (b.upvotes || 0) - (a.upvotes || 0)).slice(0, 8);
+const topApps = [...faApps].sort((a, b) => (b.reviewCount || 0) - (a.reviewCount || 0) || a.slug.localeCompare(b.slug)).slice(0, 8);
 
 const homeBody = `
 <h1>مینی‌بازار؛ بازار مینی اپ تلگرام برای کاربران ایرانی و عربی</h1>
@@ -1322,7 +1324,7 @@ ${categoryFaqBody('fa', cat.slug, `پرسش‌های پرتکرار درباره
 /* ---------------- apps ---------------- */
 
 function relatedApps(app, locale = 'fa') {
-  const byPopularity = (a, b) => (b.upvotes || 0) - (a.upvotes || 0) || (b.monthlyUsers || 0) - (a.monthlyUsers || 0);
+  const byPopularity = (a, b) => (b.reviewCount || 0) - (a.reviewCount || 0) || a.slug.localeCompare(b.slug);
   const pool = appsForLocale(locale);
   const same = pool.filter((a) => a.slug !== app.slug && a.category === app.category).sort(byPopularity);
   /* Small categories (music, news) have <3 peers; pad with the most
@@ -2005,7 +2007,7 @@ function indicatesAiApp(app) {
 }
 
 function rankedApps(locale) {
-  const score = (app) => (app.verified ? 1000 : 0) + (app.reviewAverage || 0) * 100 + (app.upvotes || 0);
+  const score = (app) => (app.verified ? 1000 : 0) + (app.reviewAverage || 0) * 100 + (app.reviewCount || 0);
   const pool = locale ? appsForLocale(locale) : apps;
   return [...pool].sort(
     (a, b) => (locale ? nativeTier(a, locale) - nativeTier(b, locale) : 0) || score(b) - score(a),
@@ -2429,7 +2431,7 @@ const faqPageAr = {
   })),
 };
 
-const arTopApps = [...arApps].sort((a, b) => (b.upvotes || 0) - (a.upvotes || 0)).slice(0, 8);
+const arTopApps = [...arApps].sort((a, b) => (b.reviewCount || 0) - (a.reviewCount || 0) || a.slug.localeCompare(b.slug)).slice(0, 8);
 
 const arHomeBody = `
 <h1>ميني بازار؛ سوق تطبيقات تيليجرام المصغرة للمستخدمين العرب والإيرانيين</h1>
@@ -2966,7 +2968,7 @@ const faqPageEn = {
   })),
 };
 
-const enTopApps = [...enApps].sort((a, b) => (b.upvotes || 0) - (a.upvotes || 0)).slice(0, 8);
+const enTopApps = [...enApps].sort((a, b) => (b.reviewCount || 0) - (a.reviewCount || 0) || a.slug.localeCompare(b.slug)).slice(0, 8);
 
 const enHomeBody = `
 <h1>MiniBazaar — the Telegram Mini App Marketplace</h1>
@@ -4130,7 +4132,6 @@ ${similar.map((rel) => `<li><a href="${prefix}/check/${rel.slug}">${esc(c.checkH
   const rejected = statValue('scamsRejected', 'rejected', 'submissionsRejected', 'rejectedSubmissions');
   const checksRun = statValue('checksRun', 'scamChecks', 'scamChecksRun', 'totalChecks');
   const reportsConfirmed = statValue('reportsConfirmed', 'confirmedReports', 'scamReportsConfirmed');
-  const totalUsers = statValue('totalUsers');
   const globalApps = statValue('globalApps');
   /* Trust denominators are global (all languages), matching the
    * global apps-listed count and the SPA Trust page: per-locale
@@ -4145,7 +4146,6 @@ ${similar.map((rel) => `<li><a href="${prefix}/check/${rel.slug}">${esc(c.checkH
     [c.categoriesCount, categories.length],
     ...(globalGreen ? [[c.greenCount, globalGreen]] : []),
     [c.verifiedCount, globalVerified],
-    ...(totalUsers != null ? [[c.totalUsers, totalUsers]] : []),
     ...(globalApps != null ? [[c.globalApps, globalApps]] : []),
     ...(screened != null ? [[c.screened, screened]] : []),
     ...(rejected != null ? [[c.rejected, rejected]] : []),

@@ -361,9 +361,8 @@ export function scoreScamRisk(facts: ScamRiskFacts): ScamRiskResult {
       factors.push({ key: 'new_listing', points: 0, data: { days } });
     }
 
-    if (app.monthlyUsers >= 10_000) {
-      factors.push({ key: 'large_user_base', points: 0, data: { users: app.monthlyUsers } });
-    }
+    // No "large user base" factor: monthly-user counts were seed
+    // inventions, purged 13 Dec 2026 — never evidence of safety.
   } else {
     // 3) Unknown to MiniBazaar: neither listed nor reported. Absence
     // from the catalog is not evidence of risk, so it adds no points;

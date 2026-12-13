@@ -520,7 +520,6 @@ export interface DeveloperAppSummary {
   verified: boolean;
   greenCheck: boolean;
   rating: number;
-  monthlyUsers: number;
   createdAt: string;
   /** Editor's Choice pick; absent on older payloads. */
   editorChoice?: boolean;

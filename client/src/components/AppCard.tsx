@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useI18n } from '../i18n';
 import type { MarketplaceApp } from '../types';
-import { formatCompactUsersLocale, formatDateLocale, formatNumber, formatRatingLocale } from '../lib/format';
+import { formatDateLocale, formatNumber, formatRatingLocale } from '../lib/format';
 import { isEditorialPick, isPaidPlacement, reviewRating, verificationDate } from '../lib/catalog';
 import { LANGUAGE_AUTONYMS, localizedName, localizedShort, siteLanguagesOf } from '../lib/lang';
 import { resolveDeveloper } from '../lib/safety';
@@ -297,7 +297,6 @@ export function AppCard({ app, featured = false }: { app: MarketplaceApp; featur
 
       <div className="app-card-footer">
         <ReviewSummary app={app} compact />
-        <span className="users-count" title={t('detail.externalUsers')}>👥 {formatCompactUsersLocale(locale, app.monthlyUsers)}</span>
         <span className="app-updated" title={t('common.lastUpdated')}>↻ {formatDateLocale(locale, app.updatedAt)}</span>
       </div>
     </Link>

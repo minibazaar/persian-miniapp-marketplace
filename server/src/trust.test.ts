@@ -41,14 +41,14 @@ function input(overrides: Partial<TrustScoreInput & { slug: string }> = {}): Tru
 test('trust weights sum to 100 and paid placement has no component', () => {
   const total = Object.values(TRUST_WEIGHTS).reduce((sum, value) => sum + value, 0);
   assert.equal(total, 100);
+  // No monthly-users/upvotes component: seed counts were invented
+  // and purged 13 Dec 2026 (user decision).
   assert.deepEqual({ ...TRUST_WEIGHTS }, {
-    greenCheck: 30,
-    users: 25,
-    reviews: 15,
+    greenCheck: 40,
+    reviews: 20,
     localeText: 5,
-    upvotes: 5,
-    completeness: 10,
-    freshness: 10,
+    completeness: 20,
+    freshness: 15,
   });
 });
 
@@ -78,12 +78,12 @@ test('security gate: a maximal non-green app never outranks a minimal green app'
 });
 
 test('within a tier, the extended score decides', () => {
-  const weaker = input({ slug: 'weaker', greenCheck: true, monthlyUsers: 10 });
-  const stronger = input({ slug: 'stronger', greenCheck: true, monthlyUsers: 100_000 });
+  const weaker = input({ slug: 'weaker', greenCheck: true });
+  const stronger = input({ slug: 'stronger', greenCheck: true, reviewCount: 20, reviewAverage: 5 });
   const sorted = [weaker, stronger].sort((a, b) => compareByTrust(a, b, 'fa', NOW));
   assert.equal(sorted[0].slug, 'stronger');
-  const nonGreenA = input({ slug: 'a', monthlyUsers: 10 });
-  const nonGreenB = input({ slug: 'b', monthlyUsers: 100_000 });
+  const nonGreenA = input({ slug: 'a' });
+  const nonGreenB = input({ slug: 'b', reviewCount: 20, reviewAverage: 5 });
   const sortedNonGreen = [nonGreenA, nonGreenB].sort((a, b) => compareByTrust(a, b, 'fa', NOW));
   assert.equal(sortedNonGreen[0].slug, 'b');
 });
@@ -92,19 +92,19 @@ test('completeness factors move the score as documented', () => {
   assert.equal(completenessScore(input()), 0);
   // Description length tiers (longest of fa/en/ar).
   assert.equal(completenessScore(input({ descriptionFa: 'x'.repeat(59) })), 0);
-  assert.equal(completenessScore(input({ descriptionFa: 'x'.repeat(60) })), 1);
-  assert.equal(completenessScore(input({ descriptionEn: 'x'.repeat(150) })), 2);
-  assert.equal(completenessScore(input({ descriptionAr: 'x'.repeat(300) })), 3);
+  assert.equal(completenessScore(input({ descriptionFa: 'x'.repeat(60) })), 2);
+  assert.equal(completenessScore(input({ descriptionEn: 'x'.repeat(150) })), 4);
+  assert.equal(completenessScore(input({ descriptionAr: 'x'.repeat(300) })), 6);
   // Screenshots.
-  assert.equal(completenessScore(input({ screenshotCount: 1 })), 1);
-  assert.equal(completenessScore(input({ screenshotCount: 3 })), 3);
+  assert.equal(completenessScore(input({ screenshotCount: 1 })), 2);
+  assert.equal(completenessScore(input({ screenshotCount: 3 })), 6);
   // Language count.
-  assert.equal(completenessScore(input({ languages: 'fa,ar' })), 1);
-  assert.equal(completenessScore(input({ languages: 'fa,ar,en' })), 2);
+  assert.equal(completenessScore(input({ languages: 'fa,ar' })), 2);
+  assert.equal(completenessScore(input({ languages: 'fa,ar,en' })), 4);
   // Developer info: placeholder names earn nothing; named +1, claimed +1 more.
   assert.equal(completenessScore(input({ developer: 'توسعه‌دهنده مستقل' })), 0);
-  assert.equal(completenessScore(input({ developer: 'Real Dev' })), 1);
-  assert.equal(completenessScore(input({ developer: 'Real Dev', developerVerified: true })), 2);
+  assert.equal(completenessScore(input({ developer: 'Real Dev' })), 2);
+  assert.equal(completenessScore(input({ developer: 'Real Dev', developerVerified: true })), 4);
   // Full profile caps at the completeness weight.
   const full = input({
     descriptionFa: 'x'.repeat(500),
@@ -118,21 +118,21 @@ test('completeness factors move the score as documented', () => {
 });
 
 test('freshness tiers follow the latest of security re-check and update', () => {
-  assert.equal(freshnessScore(input({ updatedAt: isoDaysAgo(7) }), NOW), 10);
-  assert.equal(freshnessScore(input({ updatedAt: isoDaysAgo(30) }), NOW), 8);
-  assert.equal(freshnessScore(input({ updatedAt: isoDaysAgo(90) }), NOW), 5);
-  assert.equal(freshnessScore(input({ updatedAt: isoDaysAgo(180) }), NOW), 3);
-  assert.equal(freshnessScore(input({ updatedAt: isoDaysAgo(365) }), NOW), 1);
+  assert.equal(freshnessScore(input({ updatedAt: isoDaysAgo(7) }), NOW), 15);
+  assert.equal(freshnessScore(input({ updatedAt: isoDaysAgo(30) }), NOW), 12);
+  assert.equal(freshnessScore(input({ updatedAt: isoDaysAgo(90) }), NOW), 8);
+  assert.equal(freshnessScore(input({ updatedAt: isoDaysAgo(180) }), NOW), 5);
+  assert.equal(freshnessScore(input({ updatedAt: isoDaysAgo(365) }), NOW), 2);
   assert.equal(freshnessScore(input({ updatedAt: isoDaysAgo(366) }), NOW), 0);
   // A recent security re-check refreshes an old listing…
   assert.equal(
     freshnessScore(input({ updatedAt: isoDaysAgo(300), securityCheckedAt: isoDaysAgo(2) }), NOW),
-    10,
+    15,
   );
   // …and a recent listing update refreshes an old scan.
   assert.equal(
     freshnessScore(input({ updatedAt: isoDaysAgo(2), securityCheckedAt: isoDaysAgo(300) }), NOW),
-    10,
+    15,
   );
   // Unparseable dates earn nothing.
   assert.equal(freshnessScore(input({ updatedAt: '', securityCheckedAt: null }), NOW), 0);

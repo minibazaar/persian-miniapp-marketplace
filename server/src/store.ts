@@ -308,9 +308,9 @@ function rowToApp(row: SqlRow, security: SecurityContext): AppRow {
     iconEmoji: text(row.icon_emoji),
     iconColor: text(row.icon_color),
     monthlyUsers: number(row.monthly_users),
-    // Approved text reviews drive the displayed rating; the curated
-    // seed rating is the fallback until the first review is approved.
-    rating: reviewAverage ?? number(row.rating),
+    // Approved text reviews drive the displayed rating; without real
+    // reviews there is no rating (seed ratings purged 13 Dec 2026).
+    rating: reviewAverage ?? 0,
     reviewCount,
     reviewAverage,
     upvotes: number(row.upvotes),
@@ -734,6 +734,7 @@ export class MiniBazaarStore {
     await this.ensureColumns();
     await this.bootSeedFromSnapshot(options);
     await this.seedIfEmpty();
+    await this.purgeSeedMetrics();
     await this.applyBootCatalogPatches();
     await this.backfillSecurityScans();
     // Intake-reject counters start when this schema first lands;
@@ -926,6 +927,24 @@ export class MiniBazaarStore {
         ]);
       }
     }
+  }
+
+  /**
+   * Seed-metric purge (user decision 13 Dec 2026, «حذف شود»): the 23
+   * legacy seed apps carried invented monthly-user counts, upvotes
+   * and ratings presented as real activity. They are deleted, not
+   * relabelled: monthly_users and the seed rating go to 0 for every
+   * row (displayed rating derives from approved reviews only), and
+   * upvotes are recomputed from the real app_upvotes voter table so
+   * genuine votes survive. Idempotent; runs every boot so a snapshot
+   * reseed can never resurrect the fake numbers.
+   */
+  private async purgeSeedMetrics(): Promise<void> {
+    await this.db.exec('UPDATE apps SET monthly_users = 0 WHERE monthly_users <> 0');
+    await this.db.exec('UPDATE apps SET rating = 0 WHERE rating <> 0');
+    await this.db.exec(
+      'UPDATE apps SET upvotes = (SELECT COUNT(*) FROM app_upvotes WHERE app_upvotes.app_slug = apps.slug)',
+    );
   }
 
   /**
@@ -1343,7 +1362,8 @@ export class MiniBazaarStore {
     }
 
     apps.sort((a, b) => {
-      if (sort === 'users') return b.monthlyUsers - a.monthlyUsers || b.rating - a.rating;
+      // 'users' sort retired with the seed metrics (13 Dec 2026):
+      // falls through to the default trust-neutral order.
       if (sort === 'new') return b.createdAt.localeCompare(a.createdAt) || b.id - a.id;
       const now = Date.now();
       const activeUntil = (until: string | null) => (until && Date.parse(until) > now ? 1 : 0);
@@ -1356,7 +1376,7 @@ export class MiniBazaarStore {
         (category ? activeUntil(app.categoryTopUntil) * 4 : 0) +
         activeUntil(app.heroUntil) * 2 +
         featuredRank(app);
-      return slotRank(b) - slotRank(a) || b.rating - a.rating || b.upvotes - a.upvotes || b.monthlyUsers - a.monthlyUsers;
+      return slotRank(b) - slotRank(a) || b.reviewCount - a.reviewCount || a.slug.localeCompare(b.slug);
     });
     return apps;
   }
@@ -3937,7 +3957,6 @@ export class MiniBazaarStore {
         SELECT
           COUNT(*) AS apps,
           COUNT(DISTINCT category) AS categories,
-          COALESCE(SUM(monthly_users), 0) AS total_users,
           COALESCE(SUM(CASE WHEN supports_persian = 1 THEN 1 ELSE 0 END), 0) AS persian_apps,
           COALESCE(SUM(CASE WHEN origin = 'iran' THEN 1 ELSE 0 END), 0) AS iran_apps,
           COALESCE(SUM(CASE WHEN origin = 'global' THEN 1 ELSE 0 END), 0) AS global_apps
@@ -3946,7 +3965,7 @@ export class MiniBazaarStore {
     return {
       apps: number(row.apps),
       categories: number(row.categories),
-      totalUsers: number(row.total_users),
+      totalUsers: 0,
       persianApps: number(row.persian_apps),
       iranApps: number(row.iran_apps),
       globalApps: number(row.global_apps),

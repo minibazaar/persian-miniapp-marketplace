@@ -66,7 +66,7 @@ export function HomeSections({ apps, categories, scamStats, recentApps, wishlist
     () =>
       apps
         .filter((app) => app.featured && (!app.featuredUntil || Date.parse(app.featuredUntil) > Date.now()))
-        .sort((a, b) => byNativeFirst(locale)(a, b) || b.monthlyUsers - a.monthlyUsers),
+        .sort((a, b) => byNativeFirst(locale)(a, b) || b.reviewCount - a.reviewCount || a.slug.localeCompare(b.slug)),
     [apps, locale],
   );
   const heroSlotApps = useMemo(

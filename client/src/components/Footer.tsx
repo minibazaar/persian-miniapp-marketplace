@@ -7,6 +7,7 @@ import type { MessageKey } from '../i18n/fa';
 import { fetchApps } from '../lib/api';
 import { appSupportsLang, localizedName } from '../lib/lang';
 import { getPrerenderData } from '../lib/prerender';
+import { byTrustScore } from '../lib/catalog';
 import type { MarketplaceApp } from '../types';
 
 /** Catalog category slugs (i18n keys `cat.<slug>.name`); the embedded
@@ -59,7 +60,7 @@ export function Footer() {
     const pool = embedded?.apps ?? fetchedApps ?? [];
     return pool
       .filter((app) => appSupportsLang(app, locale))
-      .sort((a, b) => (b.upvotes || 0) - (a.upvotes || 0) || (b.monthlyUsers || 0) - (a.monthlyUsers || 0))
+      .sort(byTrustScore(locale))
       .slice(0, 6);
   }, [embedded, fetchedApps, locale]);
 

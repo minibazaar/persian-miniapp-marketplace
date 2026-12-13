@@ -5,7 +5,7 @@ import { ErrorState, LoadingState } from '../components/States';
 import { useI18n } from '../i18n';
 import { fetchApps, fetchCompare } from '../lib/api';
 import { hasPurchases, securityStatus, verificationDate, walletState } from '../lib/catalog';
-import { formatDateLocale, formatMonthlyUsersLocale, formatNumber, languageLabelLocale } from '../lib/format';
+import { formatDateLocale, formatNumber, languageLabelLocale } from '../lib/format';
 import { localizedName } from '../lib/lang';
 import { getPrerenderData } from '../lib/prerender';
 import { resolveDeveloper, resolvePricing } from '../lib/safety';
@@ -179,16 +179,6 @@ export function ComparePage() {
       key: 'rating',
       label: t('compare.rowRating'),
       render: (app) => <ReviewSummary app={app} compact />,
-    },
-    {
-      key: 'users',
-      label: t('compare.rowUsers'),
-      render: (app) =>
-        formatMonthlyUsersLocale(locale, app.monthlyUsers, {
-          million: t('common.monthlyUsersMillion'),
-          thousand: t('common.monthlyUsersThousand'),
-          plain: t('common.monthlyUsers'),
-        }),
     },
     { key: 'wallet', label: t('compare.rowWallet'), render: walletLabel },
     { key: 'purchases', label: t('detail.priceTitle'), render: purchasesLabel },

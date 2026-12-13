@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useI18n } from '../i18n';
-import { formatCompactUsersLocale, formatNumber, formatRatingLocale } from '../lib/format';
+import { formatNumber, formatRatingLocale } from '../lib/format';
 import { localizedName } from '../lib/lang';
 import { isPaidPlacement, reviewRating, trustScore } from '../lib/catalog';
 import { resolveDeveloper } from '../lib/safety';
@@ -10,7 +10,7 @@ import { AppIcon, DeveloperBadge, GreenCheckBadge, ReviewSummary, SlotBadge } fr
 import { WishlistButton } from './WishlistButton';
 
 /**
- * Play-style ranked list row: rank number, icon, name, rating, users.
+ * Play-style ranked list row: rank number, icon, name, rating.
  * Ranked rows carry a transparent "Why this rank" explanation built
  * from the same signals the ranking uses (rating, reviews, checks).
  */
@@ -48,7 +48,7 @@ export function AppRow({ app, rank, metric }: { app: MarketplaceApp; rank?: numb
               <SlotBadge app={app} />
             </span>
             <span className="app-row-meta">
-              {categoryNameByFa(app.category)} · 👥 {formatCompactUsersLocale(locale, app.monthlyUsers)}
+              {categoryNameByFa(app.category)}
               {metric ? <> · {metric}</> : null}
             </span>
             <span className="app-row-rating">

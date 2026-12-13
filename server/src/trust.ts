@@ -15,26 +15,24 @@
  *
  * Score components (total 100, mirrored in client/src/lib/catalog.ts
  * and documented on the /trust methodology page):
- * - green check:            30  (all 6 security steps pass)
- * - real engagement:        25  monthly users, log scale
- * - real reviews:           15  approved-review average × count confidence
+ * - green check:            40  (all 6 security steps pass)
+ * - real reviews:           20  approved-review average × count confidence
  * - locale text depth:       5  listing carries text in the UI language
- * - upvotes:                 5  user votes, capped
- * - profile completeness:   10  description length (3) + screenshots (3)
- *                               + language count (2) + developer info (2)
- * - freshness:              10  recency of the latest of (last security
+ * - profile completeness:   20  description length (6) + screenshots (6)
+ *                               + language count (4) + developer info (4)
+ * - freshness:              15  recency of the latest of (last security
  *                               re-check, last listing update)
+ * Seed-era monthly-user/upvote counts were removed 13 Dec 2026
+ * (user decision): they were invented, so they earn no points.
  */
 import { GENERIC_DEVELOPER_NAMES } from './data-safety.js';
 
 export const TRUST_WEIGHTS = {
-  greenCheck: 30,
-  users: 25,
-  reviews: 15,
+  greenCheck: 40,
+  reviews: 20,
   localeText: 5,
-  upvotes: 5,
-  completeness: 10,
-  freshness: 10,
+  completeness: 20,
+  freshness: 15,
 } as const;
 
 export type TrustLocale = 'fa' | 'ar' | 'en';
@@ -95,7 +93,7 @@ function languageCount(languages: string): number {
 }
 
 /**
- * Profile completeness (0–10): how fully the listing describes the
+ * Profile completeness (0–20): how fully the listing describes the
  * app. Pure listing facts — nothing here can be bought.
  * - longest description: ≥300 chars → 3, ≥150 → 2, ≥60 → 1
  * - screenshots: ≥3 → 3, 1–2 → 1
@@ -116,11 +114,11 @@ export function completenessScore(input: TrustScoreInput): number {
   const developer = input.developer.trim();
   if (developer && !GENERIC_DEVELOPER_NAMES.has(developer.toLowerCase())) score += 1;
   if (input.developerVerified) score += 1;
-  return Math.min(TRUST_WEIGHTS.completeness, score);
+  return Math.min(TRUST_WEIGHTS.completeness, score * 2);
 }
 
 /**
- * Freshness (0–10) from the most recent of the last security
+ * Freshness (0–15) from the most recent of the last security
  * re-check and the last listing update:
  * ≤7d → 10, ≤30d → 8, ≤90d → 5, ≤180d → 3, ≤365d → 1, older → 0.
  * Missing/unparseable dates score 0; future dates count as fresh.
@@ -131,11 +129,11 @@ export function freshnessScore(input: TrustScoreInput, now: number = Date.now())
     .filter((value) => Number.isFinite(value));
   if (candidates.length === 0) return 0;
   const ageDays = (now - Math.max(...candidates)) / 86_400_000;
-  if (ageDays <= 7) return 10;
-  if (ageDays <= 30) return 8;
-  if (ageDays <= 90) return 5;
-  if (ageDays <= 180) return 3;
-  if (ageDays <= 365) return 1;
+  if (ageDays <= 7) return 15;
+  if (ageDays <= 30) return 12;
+  if (ageDays <= 90) return 8;
+  if (ageDays <= 180) return 5;
+  if (ageDays <= 365) return 2;
   return 0;
 }
 
@@ -143,13 +141,10 @@ export function freshnessScore(input: TrustScoreInput, now: number = Date.now())
 export function trustScore(input: TrustScoreInput, locale: TrustLocale, now: number = Date.now()): number {
   let score = 0;
   if (input.greenCheck) score += TRUST_WEIGHTS.greenCheck;
-  // Log scale: ~1M monthly users reaches the cap.
-  score += Math.min(TRUST_WEIGHTS.users, Math.log10(Math.max(0, input.monthlyUsers) + 1) * (TRUST_WEIGHTS.users / 6));
   if (input.reviewAverage !== null && input.reviewCount > 0) {
-    score += (input.reviewAverage / 5) * 10 + Math.min(5, input.reviewCount * 0.5);
+    score += (input.reviewAverage / 5) * 15 + Math.min(5, input.reviewCount * 0.5);
   }
   if (input.supportsLocale[locale] && input.localeText[locale]) score += TRUST_WEIGHTS.localeText;
-  score += Math.min(TRUST_WEIGHTS.upvotes, Math.max(0, input.upvotes) / 20);
   score += completenessScore(input);
   score += freshnessScore(input, now);
   return Math.round(score * 10) / 10;
@@ -163,7 +158,7 @@ export function trustTier(input: Pick<TrustScoreInput, 'greenCheck'>): 0 | 1 {
 /**
  * Trust-surface ordering: security gate first (green tier above
  * non-green tier, unconditionally), then extended trust score,
- * then real review count, real users, and slug for stability.
+ * then real review count and slug for stability.
  */
 export function compareByTrust(
   a: TrustScoreInput & { slug: string },
@@ -175,7 +170,6 @@ export function compareByTrust(
     trustTier(a) - trustTier(b) ||
     trustScore(b, locale, now) - trustScore(a, locale, now) ||
     b.reviewCount - a.reviewCount ||
-    b.monthlyUsers - a.monthlyUsers ||
     a.slug.localeCompare(b.slug)
   );
 }
