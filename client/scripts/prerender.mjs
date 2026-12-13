@@ -4212,7 +4212,17 @@ ${devCategories.length ? `<h2>${esc(c.category)}</h2>\n<ul>\n${devCategories.map
 
 /* ---------------- sitemap + robots + IndexNow key ---------------- */
 
+/* AI Tools silo (Phase 1 expansion, 13 Dec 2026): static pages in
+ * client/public/ai-tools — en tool/guide pages + fa/ar hub mirrors.
+ * No fa/ar/en alternates beyond the hub hreflang in the pages
+ * themselves, so sitemap entries are plain. */
+const AI_TOOL_SLUGS = ['chatgpt','claude','gemini','perplexity','leonardo-ai','ideogram','midjourney','runway','elevenlabs','suno','cursor','github-copilot','replit','v0-by-vercel','notion-ai','grammarly','deepl','canva-ai','capcut','descript','kling-ai','hailuo-minimax','pika','luma-dream-machine','flux','recraft','fireflies-ai','otter-ai','gamma','napkin-ai'];
+const AI_GUIDE_SLUGS = ['free-ai-tools-no-credit-card','ai-tools-that-dont-train-on-your-data','best-free-ai-voice-generator-commercial-use'];
+
 function sitemapUrl({ path, lastmod, changefreq, priority, images = [] }) {
+  if (path.startsWith('/ai-tools') || path === '/ar/ai-tools') {
+    return `  <url>\n    <loc>${canonUrl(path)}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>${changefreq}</changefreq>\n    <priority>${priority}</priority>\n  </url>`;
+  }
   const imageTags = images
     .map((src) => `\n    <image:image><image:loc>${SITE}${esc(src)}</image:loc></image:image>`)
     .join('');
@@ -4382,6 +4392,21 @@ const sitemapEntries = [
   })),
   { path: '/en/persian-mini-apps', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.9' },
   { path: '/en/arabic-mini-apps', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.9' },
+  { path: '/ai-tools', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.9' },
+  { path: '/ai-tools/fa', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
+  { path: '/ar/ai-tools', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
+  ...AI_GUIDE_SLUGS.map((slug) => ({
+    path: `/ai-tools/guides/${slug}`,
+    lastmod: BUILD_DATE,
+    changefreq: 'weekly',
+    priority: '0.8',
+  })),
+  ...AI_TOOL_SLUGS.map((slug) => ({
+    path: `/ai-tools/${slug}`,
+    lastmod: BUILD_DATE,
+    changefreq: 'weekly',
+    priority: '0.7',
+  })),
 ];
 
 /* Private/account routes never enter the sitemap, even if a future
