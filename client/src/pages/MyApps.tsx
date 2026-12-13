@@ -30,6 +30,44 @@ interface EditFormState {
   appShortName: string;
 }
 
+
+/** Live trust badge + copy-paste embed snippets (growth loop). */
+function BadgeEmbed({ slug }: { slug: string }) {
+  const { t, locale } = useI18n();
+  const [copied, setCopied] = useState('');
+  const badgeUrl = `https://minibazaar.app/badge/${slug}.svg?lang=${locale}`;
+  const pageUrl = `https://minibazaar.app${locale === 'fa' ? '' : `/${locale}`}/app/${slug}`;
+  const html = `<a href="${pageUrl}"><img src="${badgeUrl}" alt="MiniBazaar trust status"></a>`;
+  const markdown = `[![MiniBazaar trust status](${badgeUrl})](${pageUrl})`;
+  const copy = async (kind: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(kind);
+      window.setTimeout(() => setCopied(''), 2500);
+    } catch { /* clipboard unavailable */ }
+  };
+  return (
+    <div className="badge-embed">
+      <h3>{t('myapps.badgeTitle')}</h3>
+      <p className="form-note">{t('myapps.badgeNote')}</p>
+      <p>
+        <a href={pageUrl}>
+          <img src={`/badge/${slug}.svg?lang=${locale}`} alt={t('myapps.badgeTitle')} height={24} />
+        </a>
+      </p>
+      <div className="badge-embed-actions">
+        <button type="button" className="button button-ghost" onClick={() => void copy('html', html)}>
+          {copied === 'html' ? t('myapps.badgeCopied') : t('myapps.badgeCopyHtml')}
+        </button>
+        <button type="button" className="button button-ghost" onClick={() => void copy('md', markdown)}>
+          {copied === 'md' ? t('myapps.badgeCopied') : t('myapps.badgeCopyMarkdown')}
+        </button>
+      </div>
+      <code className="badge-embed-code" dir="ltr">{markdown}</code>
+    </div>
+  );
+}
+
 function formFromApp(app: DevApp): EditFormState {
   const screenshots = [...app.screenshots];
   while (screenshots.length < 5) screenshots.push('');
@@ -334,6 +372,8 @@ function DevAppEditor({
       )}
 
       {stats && <DevAppStats stats={stats} />}
+
+      <BadgeEmbed slug={app.slug} />
 
       <form className="market-form dev-edit-form" onSubmit={handleSave}>
         {error && <div className="notice error" role="alert">{error}</div>}

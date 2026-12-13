@@ -900,9 +900,6 @@ button.pricing-card { cursor: pointer; }
 .screenshot-gallery { scroll-snap-type: x proximity; }
 .screenshot-item { border: 0; padding: 0; background: transparent; cursor: zoom-in; scroll-snap-align: start; }
 .screenshot-item img { aspect-ratio: 9 / 16; object-fit: cover; }
-.lightbox { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; gap: 14px; padding: 20px; background: rgba(10, 14, 24, 0.92); }
-.lightbox img { max-width: min(92vw, 460px); max-height: 76vh; border-radius: 16px; }
-.lightbox-controls { display: flex; align-items: center; gap: 12px; color: #fff; font-weight: 900; }
 .before-open.verified { border-color: #bbf7d0; background: #f0fdf4; }
 .rating-histogram { display: flex; gap: 22px; flex-wrap: wrap; align-items: center; margin: 14px 0; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius-md); background: #fcfcfd; }
 .histogram-summary { display: grid; gap: 2px; justify-items: center; }

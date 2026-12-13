@@ -1,6 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { CATEGORIES } from './categories.js';
+import { AI_TOOL_BADGES, renderBadgeSvg, type BadgeLocale, type BadgeStatus } from './badge.js';
 import { paypalEnabled, stripeEnabled, type Config } from './config.js';
 import {
   AUDIT_ADVANCED_PRICE_BASIS,
@@ -1210,6 +1211,50 @@ export function createApp(
         origin: parseOrigin(req.query.origin),
       });
       res.json({ apps });
+    }),
+  );
+
+  // Developer trust badge: dynamic SVG reflecting the CURRENT
+  // recorded status (downgrades automatically; payment cannot buy
+  // it). Public URL minibazaar.app/badge/<slug>.svg proxies here.
+  const badgeLocale = (value: unknown): BadgeLocale =>
+    value === 'fa' || value === 'ar' ? value : 'en';
+  const sendBadge = (res: Response, status: BadgeStatus, locale: BadgeLocale, checkedAt: string | null) => {
+    res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+    // Short cache: status changes propagate within minutes.
+    res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
+    res.send(renderBadgeSvg({ status, locale, checkedAt }));
+  };
+  app.get(
+    '/api/badge/ai/:file',
+    asyncHandler(async (req, res) => {
+      const slug = routeParam(req.params.file).replace(/\.svg$/, '');
+      const badge = AI_TOOL_BADGES[slug];
+      if (!badge) {
+        res.status(404).json({ error: 'badge_not_found' });
+        return;
+      }
+      sendBadge(res, badge.status, badgeLocale(req.query.lang), badge.checkedAt);
+    }),
+  );
+  app.get(
+    '/api/badge/:file',
+    asyncHandler(async (req, res) => {
+      const slug = routeParam(req.params.file).replace(/\.svg$/, '');
+      const appDetail = await store.getApp(slug);
+      if (!appDetail) {
+        res.status(404).json({ error: 'badge_not_found' });
+        return;
+      }
+      const status: BadgeStatus =
+        appDetail.securityStatus === 'reported'
+          ? 'warning'
+          : appDetail.security.greenCheck
+            ? 'security'
+            : appDetail.developerVerified || appDetail.verified
+              ? 'identity'
+              : 'unverified';
+      sendBadge(res, status, badgeLocale(req.query.lang), appDetail.securityCheckedAt);
     }),
   );
 

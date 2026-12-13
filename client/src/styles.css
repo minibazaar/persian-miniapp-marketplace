@@ -2175,3 +2175,9 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
   .lang-option { padding: 5px 8px; font-size: 0.78rem; }
   .header-signin { width: 36px; height: 36px; }
 }
+
+/* Developer trust badge embed (My Apps) */
+.badge-embed { margin: 16px 0; padding: 16px; border: 1px solid var(--line, #e5e0d5); border-radius: var(--radius-lg, 18px); background: var(--surface-2, #f7f3ea); }
+.badge-embed h3 { margin: 0 0 8px; }
+.badge-embed-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0; }
+.badge-embed-code { display: block; overflow-x: auto; white-space: nowrap; padding: 10px; border-radius: 10px; background: #fff; font-size: 0.8rem; }
