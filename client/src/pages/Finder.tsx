@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import type { MessageKey } from '../i18n/fa';
 import { useI18n } from '../i18n';
 import { fetchApps } from '../lib/api';
 import { getPrerenderData } from '../lib/prerender';
@@ -69,12 +70,43 @@ interface Match {
   unreviewed: boolean;
 }
 
+const AI_CATEGORIES = new Set(['writing', 'image', 'video', 'audio', 'coding', 'productivity']);
+
 export function FinderPage() {
   const { locale, t, lp } = useI18n();
-  const [budget, setBudget] = useState<string>('any');
-  const [category, setCategory] = useState<string>('any');
-  const [privacy, setPrivacy] = useState(false);
-  const [freeNoCard, setFreeNoCard] = useState(false);
+  // Filters live in the URL so a selection is shareable/bookmarkable
+  // (growth loop + back-button friendly) with no server state.
+  const [params, setParams] = useSearchParams();
+  const budget = params.get('budget') ?? 'any';
+  const category = params.get('category') ?? 'any';
+  const privacy = params.get('privacy') === '1';
+  const freeNoCard = params.get('free') === '1';
+  const [shared, setShared] = useState(false);
+  const update = (patch: Record<string, string | null>) => {
+    const next = new URLSearchParams(params);
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === null || value === 'any' || value === '0') next.delete(key);
+      else next.set(key, value);
+    }
+    setParams(next, { replace: true });
+  };
+  const setBudget = (v: string) => update({ budget: v });
+  const setCategory = (v: string) => update({ category: v });
+  const setPrivacy = (v: boolean) => update({ privacy: v ? '1' : '0' });
+  const setFreeNoCard = (v: boolean) => update({ free: v ? '1' : '0' });
+  const categoryLabel = (c: string) =>
+    AI_CATEGORIES.has(c) ? t(`finder.cat.${c}` as MessageKey) : t(`cat.${c}.name` as MessageKey);
+  const shareSelection = async () => {
+    const url = window.location.href;
+    try {
+      if (navigator.share) await navigator.share({ title: t('finder.title'), url });
+      else {
+        await navigator.clipboard.writeText(url);
+        setShared(true);
+        window.setTimeout(() => setShared(false), 2500);
+      }
+    } catch { /* user cancelled share sheet */ }
+  };
   const [apps, setApps] = useState<MarketplaceApp[]>(() => getPrerenderData()?.apps ?? []);
 
   useEffect(() => {
@@ -151,7 +183,7 @@ export function FinderPage() {
           <select value={category} onChange={(e) => setCategory(e.target.value)}>
             <option value="any">{t('finder.categoryAny')}</option>
             {CATEGORIES.map((c) => (
-              <option key={c} value={c}>{c}</option>
+              <option key={c} value={c}>{categoryLabel(c)}</option>
             ))}
           </select>
         </label>
@@ -163,6 +195,14 @@ export function FinderPage() {
           <input type="checkbox" checked={freeNoCard} onChange={(e) => setFreeNoCard(e.target.checked)} />
           {t('finder.freeNoCard')}
         </label>
+        <div className="finder-actions">
+          <button type="button" className="button button-ghost" onClick={() => setParams({}, { replace: true })}>
+            {t('finder.reset')}
+          </button>
+          <button type="button" className="button button-ghost" onClick={shareSelection}>
+            {shared ? t('finder.shared') : t('finder.share')}
+          </button>
+        </div>
       </section>
       <section className="section-block" aria-live="polite">
         <h2>{t('finder.results')}</h2>

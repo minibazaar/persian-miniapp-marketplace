@@ -213,6 +213,7 @@ export function HomePage() {
               <Link className="button button-light" to={lp('/search')}>{t('home.seeAllApps')}</Link>
               <Link className="button button-ghost-light" to={lp('/charts')}>{t('charts.title')}</Link>
               <Link className="button button-ghost-light" to={lp('/scam-check')}>{t('nav.scamCheck')}</Link>
+              <Link className="button button-ghost-light" to={lp('/finder')}>{t('nav.finder')}</Link>
             </div>
 
             {stats && (

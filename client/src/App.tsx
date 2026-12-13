@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { LoadingState, WakingBanner } from './components/States';
@@ -47,6 +47,7 @@ const WishlistPage = lazy(() => import('./pages/Wishlist').then((m) => ({ defaul
 const SignInPage = lazy(() => import('./pages/SignIn').then((m) => ({ default: m.SignInPage })));
 const AccountPage = lazy(() => import('./pages/Account').then((m) => ({ default: m.AccountPage })));
 const SettingsPage = lazy(() => import('./pages/Account').then((m) => ({ default: m.SettingsPage })));
+const NotFoundPage = lazy(() => import('./pages/NotFound').then((m) => ({ default: m.NotFoundPage })));
 
 function LazyFallback() {
   const { t } = useI18n();
@@ -145,9 +146,19 @@ function AppRoutes() {
       <Route path="guides/telegram-video-downloader-bots" element={<DictGate><GuideArticlePage slug="download" /></DictGate>} />
       <Route path="guides/telegram-translation-bots" element={<DictGate><GuideArticlePage slug="translate" /></DictGate>} />
       <Route path="guides/earn-from-telegram-safely" element={<DictGate><GuideArticlePage slug="earn" /></DictGate>} />
-      <Route path="*" element={<Navigate to=".." replace />} />
+      <Route path="*" element={<DictGate><NotFoundPage /></DictGate>} />
     </Routes>
     </Suspense>
+  );
+}
+
+/** Keyboard/screen-reader shortcut past the header (a11y). */
+function SkipLink() {
+  const { t } = useI18n();
+  return (
+    <a className="skip-link" href="#main-content">
+      {t('common.skipToContent')}
+    </a>
   );
 }
 
@@ -157,12 +168,15 @@ export default function App() {
       <AuthProvider>
       <div className="app-shell">
         <ScrollToTop />
+        <SkipLink />
         <Header />
+        <div id="main-content" tabIndex={-1}>
         <Routes>
           <Route path="/ar/*" element={<AppRoutes />} />
           <Route path="/en/*" element={<AppRoutes />} />
           <Route path="/*" element={<AppRoutes />} />
         </Routes>
+        </div>
         <Footer />
         <WakingBanner />
       </div>

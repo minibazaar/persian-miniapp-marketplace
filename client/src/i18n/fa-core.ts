@@ -1153,5 +1153,12 @@ export const faCore = {
   'trust.appealText': 'توسعه\u200cدهنده یا کاربر می\u200cتواند از صفحه تماس درخواست بازبینی بدهد؛ شواهد تازه بررسی و نتیجه — مثبت یا منفی — ثبت می\u200cشود.',
   'trust.appealCta': 'درخواست بازبینی از صفحه تماس',
   'trust.nextReview': 'بازبینی بعدی: {date}',
+  'nav.trustPage': 'چارچوب اعتماد',
+  'common.skipToContent': 'پرش به محتوای اصلی',
+  'common.notFoundTitle': 'این صفحه پیدا نشد',
+  'common.notFoundText': 'لینک اشتباه است یا صفحه جابه‌جا شده. از مسیرهای زیر ادامه دهید:',
+  'common.notFoundHome': 'صفحه اصلی',
+  'browse.emptyFinder': 'بر اساس نیاز پیدا کن',
+  'browse.emptyScamCheck': 'این نام کاربری را در بررسی کلاهبرداری چک کن',
   'nav.finder': 'پیدا کن',
 } as const;

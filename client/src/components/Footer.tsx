@@ -113,6 +113,8 @@ export function Footer() {
           <Link to={lp('/trending')}>{t('nav.trending')}</Link>
           <Link to={lp('/rankings')}>{t('nav.rankings')}</Link>
           <Link to={lp('/compare')}>{t('nav.compare')}</Link>
+          <Link to={lp('/finder')}>{t('nav.finder')}</Link>
+          <Link to={lp('/trust')}>{t('nav.trustPage')}</Link>
           <Link to={lp('/submit')}>{t('footer.submitNew')}</Link>
           <Link to={lp('/my-apps')}>{t('nav.myApps')}</Link>
           <Link to={lp('/promote')}>{t('footer.promote')}</Link>

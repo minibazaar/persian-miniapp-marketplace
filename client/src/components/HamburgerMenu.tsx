@@ -25,7 +25,7 @@ function buildGroups(locale: Locale, lp: (path: string) => string): MenuGroup[] 
     fa: {
       menu: 'منو', close: 'بستن منو',
       miniApps: 'مینی‌اپ‌ها', home: 'خانه', discover: 'کشف اپ‌ها', categories: 'دسته‌بندی‌ها',
-      charts: 'جدول برترین‌ها', trending: 'پرطرفدارها', rankings: 'رتبه‌بندی‌ها', guides: 'راهنماها',
+      charts: 'جدول برترین‌ها', trending: 'پرطرفدارها', rankings: 'رتبه‌بندی‌ها', guides: 'راهنماها', finder: 'پیدا کن', trustPage: 'چارچوب اعتماد',
       aiTools: 'ابزارهای هوش مصنوعی', aiHub: 'همه ابزارهای AI', aiWriting: 'نوشتن', aiImage: 'تصویر',
       aiVideo: 'ویدیو', aiAudio: 'صدا', aiCoding: 'کدنویسی', aiProductivity: 'بهره‌وری', aiGuides: 'راهنماهای AI',
       trust: 'اعتماد و امنیت', scamCheck: 'بررسی کلاهبرداری', about: 'درباره مینی‌بازار',
@@ -36,7 +36,7 @@ function buildGroups(locale: Locale, lp: (path: string) => string): MenuGroup[] 
     ar: {
       menu: 'القائمة', close: 'إغلاق القائمة',
       miniApps: 'التطبيقات المصغرة', home: 'الرئيسية', discover: 'اكتشاف التطبيقات', categories: 'التصنيفات',
-      charts: 'جدول الأفضل', trending: 'الرائج', rankings: 'الترتيبات', guides: 'الأدلة',
+      charts: 'جدول الأفضل', trending: 'الرائج', rankings: 'الترتيبات', guides: 'الأدلة', finder: 'الباحث', trustPage: 'إطار الثقة',
       aiTools: 'أدوات الذكاء الاصطناعي', aiHub: 'كل أدوات الذكاء الاصطناعي', aiWriting: 'الكتابة', aiImage: 'الصور',
       aiVideo: 'الفيديو', aiAudio: 'الصوت', aiCoding: 'البرمجة', aiProductivity: 'الإنتاجية', aiGuides: 'أدلة الذكاء الاصطناعي',
       trust: 'الثقة والأمان', scamCheck: 'فحص الاحتيال', about: 'حول ميني بازار',
@@ -47,7 +47,7 @@ function buildGroups(locale: Locale, lp: (path: string) => string): MenuGroup[] 
     en: {
       menu: 'Menu', close: 'Close menu',
       miniApps: 'Mini Apps', home: 'Home', discover: 'Discover apps', categories: 'Categories',
-      charts: 'Top charts', trending: 'Trending', rankings: 'Rankings', guides: 'Guides',
+      charts: 'Top charts', trending: 'Trending', rankings: 'Rankings', guides: 'Guides', finder: 'Finder', trustPage: 'Trust Framework',
       aiTools: 'AI Tools', aiHub: 'All AI tools', aiWriting: 'Writing', aiImage: 'Image',
       aiVideo: 'Video', aiAudio: 'Audio', aiCoding: 'Coding', aiProductivity: 'Productivity', aiGuides: 'AI guides',
       trust: 'Trust & Safety', scamCheck: 'Scam Check', about: 'About MiniBazaar',
@@ -68,6 +68,7 @@ function buildGroups(locale: Locale, lp: (path: string) => string): MenuGroup[] 
         { href: lp('/trending'), label: L.trending },
         { href: lp('/rankings'), label: L.rankings },
         { href: lp('/guides'), label: L.guides },
+        { href: lp('/finder'), label: L.finder },
       ],
     },
     {
@@ -86,6 +87,7 @@ function buildGroups(locale: Locale, lp: (path: string) => string): MenuGroup[] 
     {
       title: L.trust,
       links: [
+        { href: lp('/trust'), label: L.trustPage },
         { href: lp('/scam-check'), label: L.scamCheck },
         { href: lp('/about'), label: L.about },
         { href: lp('/privacy'), label: L.privacy },

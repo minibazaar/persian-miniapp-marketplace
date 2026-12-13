@@ -707,8 +707,18 @@ export function BrowsePage() {
               <button type="button" className="button button-ghost" onClick={clearFilters}>
                 {t('filter.clear')}
               </button>
-            )}
+            )}{' '}
+            <Link className="button button-ghost" to={lp('/finder')}>
+              {t('browse.emptyFinder')}
+            </Link>
           </p>
+          {/^@?[A-Za-z0-9_]{4,}$/.test(searchInput.trim()) && (
+            <p>
+              <Link to={`${lp('/scam-check')}?username=${encodeURIComponent(searchInput.trim().replace(/^@/, ''))}`}>
+                {t('browse.emptyScamCheck')}
+              </Link>
+            </p>
+          )}
           <h3>{t('browse.popularCategories')}</h3>
           <div className="category-chips">
             {popularCategories.map((category) => (
