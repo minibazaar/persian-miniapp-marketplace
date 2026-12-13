@@ -1,5 +1,5 @@
-// Public trust-badge proxy: minibazaar.app/badge/<slug>.svg and
-// minibazaar.app/badge/ai/<slug>.svg -> Render server /api/badge/...
+// Public trust-badge proxy: minibazaar.app/badge/<slug>.svg ->
+// Render server /api/badge/... (AI-tool badges removed 13 Dec 2026).
 // Cloudflare Pages _redirects cannot proxy to an external origin
 // (200 rewrites are same-site only), so this Function does it —
 // same pattern as functions/api/[[path]].js. Query string (?lang=)
@@ -12,6 +12,9 @@ export async function onRequest(context) {
     return new Response('Method Not Allowed', { status: 405 });
   }
   const path = Array.isArray(params.path) ? params.path.join('/') : params.path || '';
+  if (path === 'ai' || path.startsWith('ai/')) {
+    return Response.redirect(new URL('/', request.url), 301);
+  }
   const url = new URL(request.url);
   const target = `https://minibazaar-server.onrender.com/api/badge/${path}${url.search}`;
   const headers = new Headers(request.headers);
