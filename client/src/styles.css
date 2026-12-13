@@ -2196,3 +2196,21 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
   .hero-search input, .browse-search input { padding-inline: 12px; }
   .hero-search input::placeholder, .browse-search input::placeholder { font-size: 0.82rem; }
 }
+
+/* Desktop header overflow fix (13 Dec 2026, user screenshot): Submit
+   slid under the language switcher and brand truncated to "MiniBa".
+   Header gets a wider container than page content, brand never
+   shrinks, and the Submit nav link is dropped on desktop because
+   the "List your app" CTA is the same destination. */
+.site-header .container { width: min(1400px, calc(100% - 32px)); }
+.brand { flex-shrink: 0; }
+.brand-text { overflow: visible; }
+.brand-names > span:first-child { overflow: visible; text-overflow: clip; }
+.desktop-nav .nav-link:nth-child(7) { display: none; }
+@media (max-width: 1280px) {
+  .desktop-nav .nav-link:nth-child(4),
+  .desktop-nav .nav-link:nth-child(5) { display: none; }
+  .lang-label-full { display: none; }
+  .lang-label-short { display: inline; }
+  .lang-option { min-width: 36px; padding: 5px 8px; }
+}
