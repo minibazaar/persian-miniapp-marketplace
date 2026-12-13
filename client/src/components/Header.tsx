@@ -1,5 +1,6 @@
 import { Link, NavLink } from 'react-router-dom';
 import { AccountMenu } from './AccountMenu';
+import { HamburgerMenu } from './HamburgerMenu';
 import { Logo } from './Logo';
 import { useI18n, type Locale } from '../i18n';
 import type { MessageKey } from '../i18n/fa';
@@ -50,6 +51,7 @@ export function Header() {
   return (
     <>
       <header className="site-header">
+        <HamburgerMenu />
         <div className="container header-inner">
           <Link className="brand" to={lp('/')} aria-label={t('brand.homeAria')}>
             <Logo className="brand-logo" />

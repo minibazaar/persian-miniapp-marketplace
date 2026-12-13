@@ -25,6 +25,7 @@ const srcDir = join(here, '..', 'src');
 const FIRST_PAINT_FILES = [
   ['App.tsx', Infinity],
   ['components/Header.tsx', Infinity],
+  ['components/HamburgerMenu.tsx', Infinity],
   ['components/AccountMenu.tsx', Infinity],
   ['components/Footer.tsx', Infinity],
   ['components/States.tsx', Infinity],
