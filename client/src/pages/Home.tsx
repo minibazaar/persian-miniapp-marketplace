@@ -188,11 +188,7 @@ export function HomePage() {
                 id="home-search"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder={
-                  localeStats.apps > 0
-                    ? t('home.searchPlaceholderCount', { count: formatNumber(locale, localeStats.apps) })
-                    : t('home.searchPlaceholder')
-                }
+                placeholder={t('home.searchPlaceholder')}
               />
               <button type="submit">{t('common.search')}</button>
             </form>

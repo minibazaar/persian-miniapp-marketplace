@@ -1095,6 +1095,43 @@ input, select, textarea { font-size: 16px; }
 .header-inner { padding-left: 20px; }
 .desktop-nav { gap: 0; }
 }
+.security-status-badge.security { border-color: #16a34a; color: #15803d; background: #dcfce7; }
+.security-status-badge.identity { border-color: #2563eb; color: #1d4ed8; background: #dbeafe; }
+.security-status-badge.warning { border-color: #d97706; color: #b45309; background: #fef3c7; }
+.skip-link{position:absolute;inset-inline-start:12px;top:-60px;z-index:200;background:var(--teal-dark,#115e59);color:#fff;padding:10px 16px;border-radius:0 0 12px 12px;font-weight:700;transition:top .15s ease}
+.skip-link:focus{top:0}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--teal,#0f766e);outline-offset:2px}
+@media (max-width:560px) {
+.finder-actions .button,.notfound-actions .button{flex:1 1 auto;text-align:center}
+}
+.search-group { margin: 18px 0 8px; }
+.search-group h2, .search-group-title { font-size: 1.25rem; font-weight: 900; margin: 18px 0 12px; }
+.ai-tool-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.ai-tool-card { display: grid; gap: 8px; align-content: start; padding: 16px; border: 1px solid var(--line, #e5e0d5); border-radius: var(--radius-lg, 18px); background: #fff; color: inherit; }
+.ai-tool-card:hover { border-color: var(--teal, #0f766e); }
+.ai-tool-card strong { font-size: 1.05rem; }
+.ai-tool-card .chip { justify-self: start; }
+.ai-tool-card p { margin: 0; color: var(--muted, #5b6472); font-size: 0.92rem; line-height: 1.7; }
+.ai-tool-card small { color: var(--teal-dark, #115e59); font-weight: 700; }
+@media (max-width: 1024px) {
+.ai-tool-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+.ai-tool-grid { grid-template-columns: minmax(0, 1fr); }
+}
+.lang-label-short { display: none; }
+@media (max-width: 560px) {
+.header-inner { padding-left: 50px; gap: 6px; }
+.brand { flex-shrink: 0; gap: 7px; }
+.brand-logo { width: 30px; height: 30px; border-radius: 10px; }
+.brand-text { overflow: visible; }
+.brand-text strong { font-size: 0.98rem; }
+.brand-names > span:first-child { overflow: visible; text-overflow: clip; }
+.lang-label-full { display: none; }
+.lang-label-short { display: inline; }
+.lang-option { padding: 5px 8px; font-size: 0.78rem; }
+.header-signin { width: 36px; height: 36px; }
+}
 @keyframes phone-skeleton-pulse {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }

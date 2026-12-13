@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import type { MessageKey } from '../i18n/fa';
 import { useI18n } from '../i18n';
 import { fetchApps } from '../lib/api';
+import { AI_TOOLS, aiToolHref } from '../lib/ai-tools';
 import { getPrerenderData } from '../lib/prerender';
 import { localizedName } from '../lib/lang';
 import { trustStatus } from '../lib/trust-status';
@@ -15,48 +16,6 @@ import type { MarketplaceApp } from '../types';
  * from the live catalog. Unreviewed options are labelled as such;
  * safety is never claimed for them.
  */
-interface AiToolFact {
-  slug: string;
-  name: string;
-  category: string;
-  monthlyUsd: number | null;
-  free: boolean;
-  noCard: boolean;
-  privacyNoted: boolean;
-}
-
-const AI_TOOLS: AiToolFact[] = [
-  { slug: 'canva-ai', name: 'Canva AI', category: 'image', monthlyUsd: 12, free: true, noCard: false, privacyNoted: false },
-  { slug: 'capcut', name: 'CapCut', category: 'video', monthlyUsd: 15, free: true, noCard: false, privacyNoted: true },
-  { slug: 'chatgpt', name: 'ChatGPT', category: 'writing', monthlyUsd: 8, free: true, noCard: false, privacyNoted: false },
-  { slug: 'claude', name: 'Claude', category: 'writing', monthlyUsd: 17, free: true, noCard: false, privacyNoted: true },
-  { slug: 'cursor', name: 'Cursor', category: 'coding', monthlyUsd: 30, free: true, noCard: false, privacyNoted: true },
-  { slug: 'deepl', name: 'DeepL', category: 'writing', monthlyUsd: 8.74, free: true, noCard: false, privacyNoted: false },
-  { slug: 'descript', name: 'Descript', category: 'video', monthlyUsd: 16, free: true, noCard: true, privacyNoted: false },
-  { slug: 'elevenlabs', name: 'ElevenLabs', category: 'audio', monthlyUsd: 6, free: true, noCard: false, privacyNoted: false },
-  { slug: 'fireflies-ai', name: 'Fireflies.ai', category: 'productivity', monthlyUsd: 10, free: true, noCard: false, privacyNoted: true },
-  { slug: 'flux', name: 'FLUX', category: 'image', monthlyUsd: null, free: false, noCard: false, privacyNoted: true },
-  { slug: 'gamma', name: 'Gamma', category: 'productivity', monthlyUsd: 9, free: true, noCard: true, privacyNoted: false },
-  { slug: 'gemini', name: 'Gemini', category: 'productivity', monthlyUsd: 4.99, free: true, noCard: false, privacyNoted: false },
-  { slug: 'github-copilot', name: 'Muse', category: 'coding', monthlyUsd: 10, free: true, noCard: false, privacyNoted: false },
-  { slug: 'grammarly', name: 'Grammarly', category: 'writing', monthlyUsd: 12, free: true, noCard: false, privacyNoted: false },
-  { slug: 'hailuo-minimax', name: 'Hailuo AI', category: 'video', monthlyUsd: 10.5, free: true, noCard: false, privacyNoted: false },
-  { slug: 'ideogram', name: 'Ideogram', category: 'image', monthlyUsd: 10, free: false, noCard: false, privacyNoted: false },
-  { slug: 'kling-ai', name: 'Kling AI', category: 'video', monthlyUsd: 6.99, free: true, noCard: false, privacyNoted: false },
-  { slug: 'leonardo-ai', name: 'Leonardo AI', category: 'image', monthlyUsd: 10, free: true, noCard: true, privacyNoted: false },
-  { slug: 'luma-dream-machine', name: 'Luma', category: 'video', monthlyUsd: 25, free: false, noCard: false, privacyNoted: false },
-  { slug: 'midjourney', name: 'Midjourney', category: 'image', monthlyUsd: 10, free: false, noCard: false, privacyNoted: false },
-  { slug: 'napkin-ai', name: 'Napkin AI', category: 'productivity', monthlyUsd: 9, free: true, noCard: false, privacyNoted: false },
-  { slug: 'notion-ai', name: 'Notion AI', category: 'productivity', monthlyUsd: 20, free: false, noCard: false, privacyNoted: false },
-  { slug: 'otter-ai', name: 'Otter.ai', category: 'productivity', monthlyUsd: 8.33, free: true, noCard: true, privacyNoted: false },
-  { slug: 'perplexity', name: 'Perplexity', category: 'productivity', monthlyUsd: 20, free: true, noCard: false, privacyNoted: false },
-  { slug: 'pika', name: 'Pika', category: 'video', monthlyUsd: 8, free: true, noCard: false, privacyNoted: false },
-  { slug: 'recraft', name: 'Recraft', category: 'image', monthlyUsd: 10, free: true, noCard: true, privacyNoted: true },
-  { slug: 'replit', name: 'Replit', category: 'coding', monthlyUsd: 18, free: false, noCard: false, privacyNoted: false },
-  { slug: 'runway', name: 'Runway', category: 'video', monthlyUsd: 12, free: true, noCard: false, privacyNoted: false },
-  { slug: 'suno', name: 'Suno', category: 'audio', monthlyUsd: 8, free: true, noCard: false, privacyNoted: false },
-  { slug: 'v0-by-vercel', name: 'v0 by Vercel', category: 'coding', monthlyUsd: 30, free: true, noCard: false, privacyNoted: false },];
-
 const CATEGORIES = ['writing', 'image', 'video', 'audio', 'coding', 'productivity', 'games', 'tools', 'finance', 'education', 'entertainment', 'ai'] as const;
 
 interface Match {
@@ -133,7 +92,7 @@ export function FinderPage() {
       if (tool.noCard) { reasons.push(t('finder.reasonNoCard')); score += 1; }
       if (tool.privacyNoted) { reasons.push(t('finder.reasonPrivacy')); score += 2; }
       if (budgetNum !== null && tool.monthlyUsd !== null && tool.monthlyUsd <= budgetNum) { reasons.push(t('finder.reasonBudget')); score += 1; }
-      const href = locale === 'fa' ? `/ai-tools/fa/${tool.slug}/` : locale === 'ar' ? `/ar/ai-tools/${tool.slug}/` : `/ai-tools/${tool.slug}/`;
+      const href = aiToolHref(tool.slug, locale);
       out.push({
         key: `ai-${tool.slug}`, name: tool.name, kind: 'ai', href, score, reasons,
         priceLabel: tool.free ? t('finder.free') : tool.monthlyUsd !== null ? `$${tool.monthlyUsd} ${t('finder.perMonth')}` : '—',

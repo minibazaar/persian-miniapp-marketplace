@@ -18,6 +18,7 @@ import { appSupportsLang, localizedName } from '../lib/lang';
 import { getPrerenderData } from '../lib/prerender';
 import { formatNumber } from '../lib/format';
 import { matchesQuery } from '../lib/search';
+import { aiToolHref, aiToolsHubHref, searchAiTools } from '../lib/ai-tools';
 import type { CategorySummary, MarketplaceApp } from '../types';
 
 /** Category slugs with landing intro copy (`categoryIntro.<slug>.*`). */
@@ -391,6 +392,14 @@ export function BrowsePage() {
     [poolApps, locale],
   );
 
+  // Unified search: the same query also searches the curated AI
+  // tools (client-side reviewed catalog), shown as its own labelled
+  // group. Mini-app filters above apply to mini apps only.
+  const aiResults = useMemo(
+    () => (searchInput.trim() ? searchAiTools(searchInput) : []),
+    [searchInput],
+  );
+
   function browseQueryString(): string {
     const params = new URLSearchParams();
     params.set('sort', sort);
@@ -677,7 +686,7 @@ export function BrowsePage() {
       </p>
 
       <div className="browse-toolbar">
-        <p>{loading ? t('browse.searching') : t('browse.results', { count: formatNumber(locale, visibleApps.length + sponsoredApps.length) })}</p>
+        <p>{loading ? t('browse.searching') : t('browse.results', { count: formatNumber(locale, visibleApps.length + sponsoredApps.length + aiResults.length) })}</p>
         <div className="browse-controls">
           <label>
             {t('browse.sortLabel')}
@@ -693,7 +702,7 @@ export function BrowsePage() {
 
       {loading && <LoadingState message={t('browse.loading')} />}
       {!loading && error && <ErrorState message={error} onRetry={() => setReloadKey((key) => key + 1)} />}
-      {!loading && !error && visibleApps.length === 0 && sponsoredApps.length === 0 && (
+      {!loading && !error && visibleApps.length === 0 && sponsoredApps.length === 0 && aiResults.length === 0 && (
         <div className="browse-empty">
           <h2>{t('browse.emptyTitle')}</h2>
           <p>{t('browse.empty')}</p>
@@ -738,6 +747,34 @@ export function BrowsePage() {
             </>
           )}
         </div>
+      )}
+      {!loading && !error && aiResults.length > 0 && (
+        <section className="search-group" aria-labelledby="search-ai-tools-title">
+          <h2 id="search-ai-tools-title">
+            {t('search.aiToolsGroup')} ({formatNumber(locale, aiResults.length)})
+          </h2>
+          <div className="ai-tool-grid">
+            {aiResults.slice(0, 12).map((tool) => (
+              <a key={tool.slug} className="ai-tool-card" href={aiToolHref(tool.slug, locale)}>
+                <strong>{tool.name}</strong>
+                <span className="chip">{t(`finder.cat.${tool.category}` as MessageKey)}</span>
+                <p>{tool.desc[locale]}</p>
+                <small>
+                  {tool.free ? t('finder.free') : tool.monthlyUsd !== null ? `$${tool.monthlyUsd} ${t('finder.perMonth')}` : ''}
+                  {' · '}{t('search.aiReviewed')}
+                </small>
+              </a>
+            ))}
+          </div>
+          <p>
+            <a href={aiToolsHubHref(locale)}>{t('search.aiToolsViewAll')}</a>
+          </p>
+        </section>
+      )}
+      {!loading && !error && searchInput.trim() && (visibleApps.length > 0 || sponsoredApps.length > 0) && (
+        <h2 className="search-group-title">
+          {t('search.miniAppsGroup')} ({formatNumber(locale, visibleApps.length + sponsoredApps.length)})
+        </h2>
       )}
       {!loading && !error && sponsoredApps.length > 0 && (
         <section className="sponsored-section" aria-labelledby="sponsored-category-title">

@@ -32,7 +32,7 @@ const CORE_PREFIXES = [
   'brand.', 'nav.', 'common.', 'meta.', 'cat.', 'home.', 'footer.',
   'state.', 'lang.', 'social.', 'security.', 'wishlist.', 'charts.',
   'developer.', 'developers.', 'detail.', 'scam.', 'browse.',
-  'trust.', 'check.', 'filter.', 'catalog.', 'sponsored.',
+  'trust.', 'check.', 'filter.', 'catalog.', 'sponsored.', 'search.',
   // Pass 2: trust panel / report form / follow buttons render on
   // core routes (app, developer, home) from fa-core alone.
   'trustPanel.', 'report.', 'follow.',

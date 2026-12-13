@@ -24,10 +24,10 @@ const links: Array<{ to: string; labelKey: MessageKey; icon: string; mobile?: bo
 
 function LanguageSwitcher() {
   const { locale, setLocale, t } = useI18n();
-  const options: Array<{ value: Locale; labelKey: MessageKey }> = [
-    { value: 'fa', labelKey: 'lang.fa' },
-    { value: 'ar', labelKey: 'lang.ar' },
-    { value: 'en', labelKey: 'lang.en' },
+  const options: Array<{ value: Locale; labelKey: MessageKey; short: string }> = [
+    { value: 'fa', labelKey: 'lang.fa', short: 'FA' },
+    { value: 'ar', labelKey: 'lang.ar', short: 'AR' },
+    { value: 'en', labelKey: 'lang.en', short: 'EN' },
   ];
   return (
     <div className="lang-switcher" role="group" aria-label={t('lang.switcher')}>
@@ -37,9 +37,11 @@ function LanguageSwitcher() {
           type="button"
           className={locale === option.value ? 'lang-option active' : 'lang-option'}
           aria-pressed={locale === option.value}
+          aria-label={t(option.labelKey)}
           onClick={() => setLocale(option.value)}
         >
-          {t(option.labelKey)}
+          <span className="lang-label-full">{t(option.labelKey)}</span>
+          <span className="lang-label-short" aria-hidden="true">{option.short}</span>
         </button>
       ))}
     </div>
