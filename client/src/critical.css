@@ -1137,6 +1137,12 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 .lang-label-short { display: inline; }
 .lang-option { min-width: 36px; padding: 5px 8px; }
 }
+@media (max-width: 1400px) {
+.desktop-nav .nav-link:nth-child(10) { display: none; }
+.lang-label-full { display: none; }
+.lang-label-short { display: inline; }
+.lang-option { min-width: 36px; padding: 5px 8px; }
+}
 @keyframes phone-skeleton-pulse {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
