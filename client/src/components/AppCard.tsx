@@ -4,7 +4,7 @@ import type { MarketplaceApp } from '../types';
 import { formatDateLocale, formatNumber, formatRatingLocale } from '../lib/format';
 import { isEditorialPick, isPaidPlacement, reviewRating, verificationDate } from '../lib/catalog';
 import { LANGUAGE_AUTONYMS, localizedName, localizedShort, siteLanguagesOf } from '../lib/lang';
-import { resolveDeveloper } from '../lib/safety';
+import { resolveDeveloper, securitySteps } from '../lib/safety';
 import { trustStatus } from '../lib/trust-status';
 import type { MessageKey } from '../i18n/fa';
 import { WishlistButton } from './WishlistButton';
@@ -244,6 +244,13 @@ export function AppCard({ app, featured = false }: { app: MarketplaceApp; featur
   const { locale, t, lp, categoryNameByFa } = useI18n();
   const paid = isPaidPlacement(app);
   const editorial = featured && isEditorialPick(app);
+  // Non-green explanation on the card: name the check step(s) not
+  // passed yet (neutral wording; absence of the badge is not an
+  // accusation). Skipped when the payload carries no step data —
+  // the app page explains that case in full.
+  const failedSteps = app.security?.greenCheck
+    ? []
+    : securitySteps(app).filter((step) => !step.passed);
   return (
     <Link className={featured ? 'app-card featured-card' : 'app-card'} to={lp(`/app/${app.slug}`)}>
       <div className="app-card-top">
@@ -292,6 +299,16 @@ export function AppCard({ app, featured = false }: { app: MarketplaceApp; featur
             </>
           )}{' '}
           · {t('trust.notGuarantee')}
+        </p>
+      )}
+
+      {failedSteps.length > 0 && (
+        <p className="app-card-trust">
+          {t('security.cardNotPassed', {
+            steps: failedSteps
+              .map((step) => t(`trust.step.${step.key}.title` as MessageKey))
+              .join(locale === 'en' ? ', ' : '، '),
+          })}
         </p>
       )}
 

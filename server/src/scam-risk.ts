@@ -192,7 +192,7 @@ export function foldUsername(username: string): string {
 export interface ImpersonationMatch {
   /** The genuine username being imitated. */
   target: string;
-  /** Edit distance on the raw usernames (0 when only the fold matches). */
+  /** Edit distance on the lowercased usernames (0 when only the fold matches). */
   distance: number;
   /** True when the folded forms are identical (visual clone). */
   foldedEqual: boolean;
@@ -211,13 +211,20 @@ export function findImpersonation(
   username: string,
   catalogUsernames: readonly string[],
 ): ImpersonationMatch | null {
-  const folded = foldUsername(username);
+  // Telegram usernames are case-insensitive: @BlumCryptoBot IS the
+  // brand-listed @blumcryptobot and @PremiumBot IS @premiumbot.
+  // Comparing raw case flagged both as impersonating themselves
+  // (folded forms match, exact-match check did not) and inflated
+  // edit distances for every mixed-case catalog username.
+  const normalized = username.toLowerCase();
+  const folded = foldUsername(normalized);
   let best: ImpersonationMatch | null = null;
 
   const consider = (target: string, isBrand: boolean) => {
-    if (target === username) return;
-    const foldedEqual = foldUsername(target) === folded;
-    const distance = levenshtein(username, target);
+    const normalizedTarget = target.toLowerCase();
+    if (normalizedTarget === normalized) return;
+    const foldedEqual = foldUsername(normalizedTarget) === folded;
+    const distance = levenshtein(normalized, normalizedTarget);
     if (!foldedEqual && distance > 2) return;
     // A much longer name that merely starts with a short brand is a
     // different product, not a clone ("tonkeeper" vs "tonkeeperx" is

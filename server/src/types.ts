@@ -308,6 +308,20 @@ export interface AppDetail extends AppRow {
   // viewCount/clickCount (all-time totals) are inherited from AppRow.
 }
 
+/**
+ * One row of GET /api/apps (see app-list.ts): the full AppRow minus
+ * the detail-only `dataSafety` panel and the `greenCheckSteps`
+ * duplicate of `security.steps`. Long descriptions and feature
+ * bullets are emptied ('' / []) and `screenshots` is truncated to
+ * the first shot, with the real gallery size in `screenshotCount`.
+ * Editor notes stay: home-page Editor's Choice rows render them.
+ * GET /api/apps/:slug and GET /api/apps?full=1 return full AppRows.
+ */
+export type AppListItem = Omit<AppRow, 'dataSafety' | 'greenCheckSteps'> & {
+  /** Real screenshot gallery size; `screenshots` holds at most one. */
+  screenshotCount: number;
+};
+
 // ---------------------------------------------------------------------------
 // App reports (POST /api/apps/:slug/report) + reporter points
 // ---------------------------------------------------------------------------

@@ -75,6 +75,7 @@ import {
 } from './auth.js';
 import { APP_REPORT_REASON_CATEGORIES, normalizeUsername, type MiniBazaarStore } from './store.js';
 import { touchesProfileFields, validateProfileEdit } from './app-profile.js';
+import { toAppListItem } from './app-list.js';
 import { parseTelegramUsername, SCAM_REPORT_CATEGORIES } from './scam-risk.js';
 import type {
   AppOrigin,
@@ -1215,18 +1216,55 @@ export function createApp(
     }),
   );
 
+  // In-memory cache for the catalog list, keyed by the normalized
+  // query params (audit 14 Dec 2026: ~670KB / 5.5s uncached).
+  // listApps recomputes every row's green check + data safety on
+  // each call, so repeat list reads within the TTL serve the
+  // serialized body directly. Simple TTL only, no invalidation:
+  // catalog edits, votes, reports and view/click counts can lag
+  // up to 60s in list responses (detail reads are never cached).
+  const APP_LIST_CACHE_TTL_MS = 60_000;
+  const APP_LIST_CACHE_MAX_ENTRIES = 64;
+  const appListCache = new Map<string, { expiresAt: number; body: string }>();
+
   app.get(
     '/api/apps',
     asyncHandler(async (req, res) => {
-      const apps = await store.listApps({
+      const options = {
         search: typeof req.query.search === 'string' ? req.query.search : undefined,
         category: typeof req.query.category === 'string' ? req.query.category : undefined,
         sort: parseSort(req.query.sort),
         supportsPersian: parseBoolean(req.query.supportsPersian ?? req.query.persian),
         lang: typeof req.query.lang === 'string' ? req.query.lang : undefined,
         origin: parseOrigin(req.query.origin),
-      });
-      res.json({ apps });
+      };
+      // Default responses are slim list items (app-list.ts);
+      // ?full=1 returns complete rows for the SEO prerender
+      // refresh, which builds app shells from descriptions,
+      // features, screenshots and dataSafety.
+      const full = parseBoolean(req.query.full);
+      const cacheKey = JSON.stringify({ ...options, full });
+      const cached = appListCache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now()) {
+        res.type('application/json').send(cached.body);
+        return;
+      }
+      const rows = await store.listApps(options);
+      const body = JSON.stringify({ apps: full ? rows : rows.map(toAppListItem) });
+      if (appListCache.size >= APP_LIST_CACHE_MAX_ENTRIES) {
+        // Bound memory: drop expired entries, then oldest first.
+        const now = Date.now();
+        for (const [key, entry] of appListCache) {
+          if (entry.expiresAt <= now) appListCache.delete(key);
+        }
+        while (appListCache.size >= APP_LIST_CACHE_MAX_ENTRIES) {
+          const oldest = appListCache.keys().next().value;
+          if (oldest === undefined) break;
+          appListCache.delete(oldest);
+        }
+      }
+      appListCache.set(cacheKey, { expiresAt: Date.now() + APP_LIST_CACHE_TTL_MS, body });
+      res.type('application/json').send(body);
     }),
   );
 

@@ -1316,6 +1316,7 @@ button.pricing-card { cursor: pointer; }
 
 .reviews-section { margin-top: 8px; }
 .reviews-summary { color: var(--muted); font-weight: 700; }
+.reviews-empty-cta { margin: 8px 0 0; color: var(--muted); line-height: 1.7; }
 .review-list { list-style: none; margin: 16px 0; padding: 0; display: grid; gap: 12px; }
 .review-item {
   padding: 14px 16px;

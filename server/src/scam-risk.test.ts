@@ -55,6 +55,19 @@ test('findImpersonation catches typosquats but not exact or unrelated names', ()
   assert.equal(underscore?.target, 'kalameh_game_bot');
 });
 
+test('findImpersonation is case-insensitive (Telegram usernames are)', () => {
+  // Regression: @BlumCryptoBot and @PremiumBot were flagged as
+  // impersonating the brand-listed @blumcryptobot / @premiumbot —
+  // themselves — because the exact-match check compared raw case.
+  assert.equal(findImpersonation('BlumCryptoBot', ['BlumCryptoBot']), null);
+  assert.equal(findImpersonation('PremiumBot', []), null);
+  assert.equal(findImpersonation('GROUPTOOLKITBOT', ['grouptoolkitbot']), null);
+  // Case must not inflate edit distance for genuine typosquats either.
+  const clone = findImpersonation('TonKeeperR', []);
+  assert.equal(clone?.target, 'tonkeeper');
+  assert.equal(clone?.distance, 1);
+});
+
 const NOW = Date.parse('2026-12-09T00:00:00.000Z');
 
 test('confirmed report scores 100 / confirmed-scam', () => {

@@ -9,6 +9,7 @@ import { TrustSignalsPanel } from '../components/TrustSignals';
 import { ErrorState, LoadingState } from '../components/States';
 import { WishlistButton } from '../components/WishlistButton';
 import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/fa';
 import { fetchApp, fetchDeveloper, fetchReviews, fetchSimilar, postReview, postReviewHelpful, recordAppClick, upvoteApp } from '../lib/api';
 import { getPrerenderData } from '../lib/prerender';
 import { formatDateLocale, formatNumber, formatRatingLocale, languageLabelLocale } from '../lib/format';
@@ -83,7 +84,7 @@ export function AppDetailPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [reviews, setReviews] = useState<AppReview[]>([]);
   const [reviewAverage, setReviewAverage] = useState<number | null>(null);
-  const [reviewsLoaded, setReviewsLoaded] = useState(false);
+  const [reviewsState, setReviewsState] = useState<'loading' | 'loaded' | 'failed'>('loading'); // 'failed' ≠ zero reviews
   const [reviewName, setReviewName] = useState('');
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewText, setReviewText] = useState('');
@@ -158,21 +159,19 @@ export function AppDetailPage() {
 
   useEffect(() => {
     let cancelled = false;
-    setReviewsLoaded(false);
+    setReviewsState('loading');
     fetchReviews(slug)
       .then((result) => {
         if (cancelled) return;
         setReviews(result.reviews);
         setReviewAverage(result.average);
+        setReviewsState('loaded');
       })
       .catch(() => {
-        if (!cancelled) {
-          setReviews([]);
-          setReviewAverage(null);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setReviewsLoaded(true);
+        if (cancelled) return;
+        setReviews([]);
+        setReviewAverage(null);
+        setReviewsState('failed');
       });
     return () => {
       cancelled = true;
@@ -503,6 +502,9 @@ export function AppDetailPage() {
   }
 
   const developer = resolveDeveloper(app);
+  // Non-green explanation: name not-yet-passed steps (≠ scam).
+  const failedSecuritySteps = app.security?.greenCheck ? [] : securitySteps(app).filter((s) => !s.passed);
+  const failedStepTitles = failedSecuritySteps.map((s) => t(`trust.step.${s.key}.title` as MessageKey)).join(locale === 'en' ? ', ' : '، ');
   const walletWarning = asksWalletConnect(app);
   const appName = localizedName(app, locale);
   const openHref = buildTelegramDeepLink(app);
@@ -536,9 +538,11 @@ export function AppDetailPage() {
               {t('security.status.reportedNote')}
             </p>
           )}
-          {app.security?.greenCheck && (
-            <p className="detail-trust-line">
-              <GreenCheckTrustLine app={app} />
+          {app.security?.greenCheck ? (
+            <p className="detail-trust-line"><GreenCheckTrustLine app={app} /></p>
+          ) : (
+            <p className="security-status-note" role="note">
+              {failedSecuritySteps.length > 0 ? t('security.cardNotPassed', { steps: failedStepTitles }) : t('security.notEarnedText')}
             </p>
           )}
           <h1>{appName}</h1>
@@ -712,19 +716,23 @@ export function AppDetailPage() {
             <Link to={lp('/guides/stay-safe')}>{t('detail.safetyGuideLink')}</Link>
           </section>
 
-          {securitySteps(app).length > 0 && (
+          {(securitySteps(app).length > 0 || !app.security?.greenCheck) && (
             <section className="security-section" aria-labelledby="security-title">
               <h2 id="security-title">{t('security.title')}</h2>
-              <p>{t('security.intro')}</p>
-              <ul className="security-steps">
-                {securitySteps(app).map((step) => (
-                  <li key={step.key} className={step.passed ? 'passed' : 'failed'}>
-                    <span className="step-mark" aria-hidden="true">{step.passed ? '✓' : '—'}</span>
-                    <span>{t(`security.step.${step.key}`)}</span>
-                    <span className="sr-only">{step.passed ? t('security.passed') : t('security.failed')}</span>
-                  </li>
-                ))}
-              </ul>
+              {securitySteps(app).length > 0 && (
+                <>
+                  <p>{t('security.intro')}</p>
+                  <ul className="security-steps">
+                    {securitySteps(app).map((step) => (
+                      <li key={step.key} className={step.passed ? 'passed' : 'failed'}>
+                        <span className="step-mark" aria-hidden="true">{step.passed ? '✓' : '—'}</span>
+                        <span>{t(`security.step.${step.key}`)}</span>
+                        <span className="sr-only">{step.passed ? t('security.passed') : t('security.failed')}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
               {app.security?.greenCheck ? (
                 <>
                   <p className="security-status earned">
@@ -735,11 +743,20 @@ export function AppDetailPage() {
                   </p>
                 </>
               ) : (
-                <p className="security-status">{t('security.notEarnedText')}</p>
+                <>
+                  <p className="security-status">{t('security.notEarnedText')}</p>
+                  <p className="security-status-note">
+                    {failedSecuritySteps.length > 0
+                      ? t('security.notEarnedSteps', { steps: failedStepTitles })
+                      : securitySteps(app).length === 0
+                        ? t('security.notEarnedNoData')
+                        : t('security.status.unverifiedNote')}
+                  </p>
+                </>
               )}
               {securityStatus(app) === 'reported' ? (
                 <p className="security-status-note reported">{t('security.status.reportedNote')}</p>
-              ) : securityStatus(app) === 'unverified' ? (
+              ) : securityStatus(app) === 'unverified' && failedSecuritySteps.length === 0 && securitySteps(app).length > 0 ? (
                 <p className="security-status-note">{t('security.status.unverifiedNote')}</p>
               ) : null}
               {(app.securityScanCount ?? app.security?.scanCount ?? 0) > 0 && (
@@ -786,17 +803,38 @@ export function AppDetailPage() {
           <TrustSignalsPanel
             app={app}
             reviewAverage={reviewAverage}
-            reviewCount={reviewsLoaded ? reviews.length : app.reviewCount}
+            reviewCount={reviewsState === 'loaded' ? reviews.length : app.reviewCount}
           />
 
                     <section className="reviews-section" aria-labelledby="reviews-title">
             <h2 id="reviews-title">{t('detail.reviews')}</h2>
-            {reviewsLoaded && reviewAverage !== null ? (
-              <p className="reviews-summary">
-                <Stars rating={reviewAverage} /> {t('detail.reviewAverage', { count: formatNumber(locale, reviews.length) })}
-              </p>
+            {reviewsState === 'loading' ? (
+              <p className="reviews-summary">{t('common.loading')}</p>
+            ) : reviewsState === 'failed' ? (
+              <p className="reviews-summary" role="alert">{t('detail.reviewsLoadError')}</p>
+            ) : reviews.length > 0 ? (
+              reviewAverage !== null ? (
+                <p className="reviews-summary">
+                  <Stars rating={reviewAverage} /> {t('detail.reviewAverage', { count: formatNumber(locale, reviews.length) })}
+                </p>
+              ) : (
+                <p className="reviews-summary">
+                  {t('detail.reviewsCount', { count: formatNumber(locale, reviews.length) })}
+                </p>
+              )
             ) : (
-              <p className="reviews-summary">{t('detail.noReviews')}</p>
+              <>
+                {/* Honest empty state: no stars, no average, and an
+                    invitation for real testers — never fake reviews. */}
+                <p className="reviews-summary">{t('detail.noReviews')}</p>
+                <p className="reviews-empty-cta">
+                  {t('detail.noReviewsInviteA')}{' '}
+                  <a href="https://t.me/minibazaar_bot" target="_blank" rel="noreferrer" dir="ltr">
+                    @minibazaar_bot
+                  </a>{' '}
+                  {t('detail.noReviewsInviteB')}
+                </p>
+              </>
             )}
             <RatingHistogram reviews={reviews} />
 
