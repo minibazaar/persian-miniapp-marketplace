@@ -64,7 +64,7 @@ async function main() {
     return;
   }
 
-  const listResponse = await fetch(`${apiBase}/api/apps?limit=500`);
+  const listResponse = await fetch(`${apiBase}/api/apps?full=1&limit=500`);
   if (!listResponse.ok) {
     console.error(`Catalog fetch failed: HTTP ${listResponse.status}`);
     process.exit(1);

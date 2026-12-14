@@ -59,7 +59,7 @@ function slugifyDeveloper(name) {
   return `developer-${hash.toString(36)}`;
 }
 
-const [appsRes, categoriesRes] = await Promise.all([getJson('/api/apps'), getJson('/api/categories')]);
+const [appsRes, categoriesRes] = await Promise.all([getJson('/api/apps?full=1'), getJson('/api/categories')]);
 
 /* Per-app scam-check verdict (risk score/level) for the static
  * /check/<slug> shells. Best-effort: a failed or rate-limited call
