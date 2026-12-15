@@ -17,6 +17,7 @@ import {
 import { useI18n } from '../i18n';
 import { formatEurLocale, formatNumber, formatStarsLocale, formatTonLocale } from '../lib/format';
 import { isTelegramMiniApp, openExternalCheckout, openTelegramInvoice } from '../lib/telegram';
+import { safeExternalUrl } from '../lib/safety';
 import type {
   CategorySummary,
   FastTrackOffer,
@@ -499,7 +500,7 @@ export function SubmitPage() {
                         </>
                       ) : (
                         <>
-                          <a className="button button-primary" href={ftStarsResult.invoiceLink} target="_blank" rel="noreferrer">
+                          <a className="button button-primary" href={safeExternalUrl(ftStarsResult.invoiceLink, { telegramOnly: true }) ?? '#'} target="_blank" rel="noreferrer">
                             {t('submit.openTelegramPay')}
                           </a>
                           <button className="button button-secondary" type="button" onClick={handleFastTrackRefresh} disabled={ftWorking}>
@@ -527,7 +528,7 @@ export function SubmitPage() {
                   {ftStripeResult && (
                     <div className="payment-result">
                       <p>{t('submit.paymentNo')} <strong>{formatNumber(locale, ftStripeResult.payment.id)}</strong></p>
-                      <a className="button button-primary" href={ftStripeResult.checkoutUrl} target="_blank" rel="noreferrer">
+                      <a className="button button-primary" href={safeExternalUrl(ftStripeResult.checkoutUrl) ?? '#'} target="_blank" rel="noreferrer">
                         {t('submit.cardOpenCheckout')}
                       </a>
                       <button className="button button-secondary" type="button" onClick={handleFastTrackRefresh} disabled={ftWorking}>

@@ -314,10 +314,18 @@ export async function fetchApps(options: {
  * slugs only; Browse already holds the catalog. Throws on network
  * failure so callers can keep instant client-side lexical search.
  */
-export async function fetchSearchSlugs(query: string, signal?: AbortSignal): Promise<string[]> {
+export async function fetchSearchSlugs(
+  query: string,
+  signal?: AbortSignal,
+  lang?: string,
+): Promise<string[]> {
   // Slug-only projection + explicit page size: Browse already holds
   // the catalog, so hybrid search must not download 50 full cards.
+  // lang scopes the hybrid ranking to the visible language pool
+  // (the /api/apps lang filter fetchApps already uses), so semantic
+  // slots are not wasted on apps the pool would filter out anyway.
   const params = new URLSearchParams({ search: query, fields: 'slug', limit: '50' });
+  if (lang) params.set('lang', lang);
   // Enhancement only (lexical results are already on screen): one
   // attempt, no auto-retry tripling a slow hybrid search, no waking
   // pill, and the caller aborts superseded queries so a stale
@@ -379,10 +387,19 @@ export async function checkScam(username: string): Promise<ScamCheckResult> {
 function sessionToken(): string {
   // Dedicated anonymous check-session id — never the auth credential.
   const KEY = 'mb_check_session';
-  let token = localStorage.getItem(KEY);
+  let token: string | null = null;
+  try {
+    token = window.localStorage.getItem(KEY);
+  } catch {
+    /* storage unavailable: fall through to an in-memory id */
+  }
   if (!token) {
     token = `s-${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
-    localStorage.setItem(KEY, token);
+    try {
+      window.localStorage.setItem(KEY, token);
+    } catch {
+      /* storage unavailable */
+    }
   }
   return token;
 }

@@ -22,6 +22,7 @@ import {
 import { useI18n } from '../i18n';
 import { formatDateLocale, formatEurLocale, formatNumber, formatStarsLocale, formatTonLocale } from '../lib/format';
 import { isTelegramMiniApp, openExternalCheckout } from '../lib/telegram';
+import { safeExternalUrl } from '../lib/safety';
 import type {
   MarketplaceApp,
   PackageId,
@@ -537,7 +538,7 @@ export function PromotePage() {
                       </>
                     ) : (
                       <>
-                        <a className="button button-primary" href={starsResult.invoiceLink} target="_blank" rel="noreferrer">
+                        <a className="button button-primary" href={safeExternalUrl(starsResult.invoiceLink, { telegramOnly: true }) ?? '#'} target="_blank" rel="noreferrer">
                           {t('submit.openTelegramPay')}
                         </a>
                         <button className="button button-secondary" type="button" onClick={refreshPayment} disabled={working}>
@@ -640,7 +641,7 @@ export function PromotePage() {
                     <p className="payment-status">
                       {t('promote.statusLabel')} {payment?.status === 'paid' ? t('promote.statusPaid') : t('promote.cardStatusPending')}
                     </p>
-                    <a className="button button-primary" href={stripeResult.checkoutUrl} target="_blank" rel="noreferrer">
+                    <a className="button button-primary" href={safeExternalUrl(stripeResult.checkoutUrl) ?? '#'} target="_blank" rel="noreferrer">
                       {t('submit.cardOpenCheckout')}
                     </a>
                     <button className="button button-secondary" type="button" onClick={refreshPayment} disabled={working}>

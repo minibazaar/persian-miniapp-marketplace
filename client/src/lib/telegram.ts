@@ -1,3 +1,5 @@
+import { safeExternalUrl } from './safety';
+
 /**
  * Telegram Mini App bridge helpers.
  *
@@ -83,6 +85,7 @@ export function getTelegramLanguageCode(): string | null {
 
 /** Opens a Stars invoice inside Telegram. Returns false on plain web. */
 export function openTelegramInvoice(invoiceLink: string): boolean {
+  if (!safeExternalUrl(invoiceLink, { telegramOnly: true })) return false;
   const app = webApp();
   if (app?.openInvoice) {
     app.openInvoice(invoiceLink);
@@ -97,10 +100,12 @@ export function openTelegramInvoice(invoiceLink: string): boolean {
  * plain web it navigates the current tab.
  */
 export function openExternalCheckout(url: string): void {
+  const safe = safeExternalUrl(url);
+  if (!safe) return;
   const app = webApp();
   if (app?.openLink) {
-    app.openLink(url);
+    app.openLink(safe);
     return;
   }
-  window.location.href = url;
+  window.location.href = safe;
 }

@@ -8,7 +8,7 @@ import { hasPurchases, securityStatus, verificationDate, walletState } from '../
 import { formatDateLocale, formatNumber, languageLabelLocale } from '../lib/format';
 import { localizedName } from '../lib/lang';
 import { getPrerenderData } from '../lib/prerender';
-import { resolveDeveloper, resolvePricing } from '../lib/safety';
+import { resolveDeveloper, resolvePricing, safeExternalUrl } from '../lib/safety';
 import type { AppDetail, MarketplaceApp } from '../types';
 
 export const COMPARE_MAX = 3;
@@ -323,7 +323,7 @@ export function ComparePage() {
                       <span className="compare-app-actions">
                         <a
                           className="button button-primary compare-open"
-                          href={app.link}
+                          href={safeExternalUrl(app.link, { telegramOnly: true }) ?? '#'}
                           target="_blank"
                           rel="noreferrer"
                         >

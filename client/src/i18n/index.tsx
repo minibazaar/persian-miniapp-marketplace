@@ -47,16 +47,36 @@ const DICTS: Partial<Record<Locale, Record<MessageKey, string>>> & {
 
 let faRestLoaded = false;
 let serverMessages: typeof import('./server-messages') | null = null;
+let serverMessagesLoading = false;
+
+/** The small server-message map, loaded on its own: ar/en sessions
+ * need it for localized errors but must never pay for fa-rest. */
+function loadServerMessages(onReady?: () => void): void {
+  if (serverMessages) {
+    onReady?.();
+    return;
+  }
+  if (serverMessagesLoading) return;
+  serverMessagesLoading = true;
+  void import('./server-messages')
+    .then((messages) => {
+      serverMessages = messages;
+      onReady?.();
+    })
+    .catch(() => {
+      serverMessagesLoading = false;
+    });
+}
 
 function loadFaRest(onReady: () => void, attempt = 0): void {
   if (faRestLoaded) {
     onReady();
     return;
   }
-  void Promise.all([import('./fa-rest'), import('./server-messages')])
-    .then(([rest, messages]) => {
+  loadServerMessages();
+  void import('./fa-rest')
+    .then((rest) => {
       Object.assign(faDict, rest.faRest);
-      serverMessages = messages;
       faRestLoaded = true;
       onReady();
     })
@@ -282,6 +302,13 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   // the 100KB+ rest chunk never taxes their first paint or TBT.
   // A late idle warmup keeps later navigation instant.
   useEffect(() => {
+    // fa-rest is Persian-only copy: ar/en dictionaries are complete,
+    // so warming fa-rest there was pure payload waste. Non-fa
+    // sessions load only the small server-message map.
+    if (locale !== 'fa') {
+      loadServerMessages(() => setDictVersion((v) => v + 1));
+      return;
+    }
     if (FA_REST_ROUTE.test(location.pathname)) {
       loadFaRest(() => setDictVersion((v) => v + 1));
       return;
@@ -290,7 +317,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       loadFaRest(() => setDictVersion((v) => v + 1));
     }, 6000);
     return () => window.clearTimeout(timer);
-  }, [location.pathname]);
+  }, [location.pathname, locale]);
 
   // The /ar and /en prefixes are authoritative; ?lang=ar|en on an
   // unprefixed URL upgrades the URL to its prefixed form once, then
@@ -325,15 +352,14 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.lang = locale;
     document.documentElement.dir = locale === 'en' ? 'ltr' : 'rtl'; // fa/ar RTL, en LTR
-    document.title = translate(locale, 'meta.homeTitle');
-    const meta = document.querySelector('meta[name="description"]');
-    if (meta) meta.setAttribute('content', translate(locale, 'meta.homeDesc'));
+    // Title/meta are owned centrally by RouteMeta (App.tsx) via
+    // lib/page-meta. This effect used to stamp the HOME title and
+    // description over whatever page was open whenever a dictionary
+    // chunk landed (dictVersion) — never again.
     // No persistence here: only explicit switches (setLocale / ?lang=)
     // write storage, so auto-detection stays free to re-detect and a
     // shared prefixed link never overwrites the visitor's own choice.
-    // dictVersion: re-run once the locale dictionary arrives, or the
-    // title/meta stay in the fa fallback on /ar/ and /en/.
-  }, [locale, dictVersion]);
+  }, [locale]);
 
   const setLocale = useCallback(
     (next: Locale) => {
@@ -354,7 +380,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       locale,
       t,
       dictReady: locale === 'fa' ? faRestLoaded : Boolean(DICTS[locale]),
-      has: (key) => key in faDict,
+      has: (key) => key in faDict || (DICTS[locale] ? key in DICTS[locale] : false),
       lp: (path) => localePath(locale, path),
       setLocale,
       categoryName: (slug, fallback) => {

@@ -1,6 +1,9 @@
 /**
  * MiniBazaar service worker (hand-written, no dependencies).
  *
+ * v4 (15 Dec 2026 audit): /api/apps/:slug/reviews is personalized
+ * (helpful-vote state per session) and left the public allowlist;
+ * bumping VERSION purges v3 caches that may hold it.
  * v3 (15 Dec 2026 live re-audit): purge any cached HTML/API
  * mismatch from earlier workers, cache only JSON public API
  * responses, and keep an exact public-route shell for offline use
@@ -22,7 +25,7 @@
  *   private-route navigations are never stored.
  * Mutations are never cached or replayed.
  */
-const VERSION = 'minibazaar-v3';
+const VERSION = 'minibazaar-v4';
 const STATIC_CACHE = `${VERSION}-static`;
 const API_CACHE = `${VERSION}-api`;
 const SHELL_URLS = ['/', '/manifest.webmanifest', '/favicon.svg', '/icon-512.png'];
@@ -30,11 +33,12 @@ const SHELL_URLS = ['/', '/manifest.webmanifest', '/favicon.svg', '/icon-512.png
 // Public, non-personalized API GETs that may be cached for offline
 // catalog browsing. Everything else under /api/ — auth, admin, dev,
 // wishlist/recent/follows (under /api/auth/), payments, audit
-// orders, subscriptions, reports, recommendations — is network-only.
+// orders, subscriptions, reports, recommendations, and app reviews
+// (personalized helpful-vote state) — is network-only.
 const PUBLIC_API = [
   /^\/api\/apps$/,
   /^\/api\/apps\/[^/]+$/,
-  /^\/api\/apps\/[^/]+\/(similar|reviews)$/,
+  /^\/api\/apps\/[^/]+\/similar$/,
   /^\/api\/categories$/,
   /^\/api\/stats$/,
   /^\/api\/scam-stats$/,

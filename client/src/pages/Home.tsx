@@ -105,9 +105,20 @@ export function HomePage() {
     ])
       .then(([appRows, categoryRows, statRows]) => {
         if (cancelled) return;
-        setAllApps(appRows);
-        setCategories(categoryRows);
-        setStats(statRows);
+        // Preserve the embedded snapshot against empty/partial live
+        // payloads instead of blanking the catalog and counters.
+        if (appRows.length) setAllApps(appRows);
+        if (categoryRows.length) setCategories(categoryRows);
+        setStats((prev) => {
+          if (!prev) return statRows;
+          const merged = { ...prev };
+          for (const [key, value] of Object.entries(statRows)) {
+            if (value !== null && value !== undefined) {
+              (merged as Record<string, unknown>)[key] = value;
+            }
+          }
+          return merged;
+        });
       })
       .catch((err: unknown) => {
         // With an embedded snapshot the page stays useful offline /
@@ -128,7 +139,19 @@ export function HomePage() {
     let cancelled = false;
     fetchScamStats()
       .then((data) => {
-        if (!cancelled) setScamStats(data);
+        if (cancelled) return;
+        // Merge over the embedded counters: null fields in a partial
+        // live response must not erase snapshot values.
+        setScamStats((prev) => {
+          if (!prev) return data;
+          const merged = { ...prev };
+          for (const [key, value] of Object.entries(data)) {
+            if (value !== null && value !== undefined) {
+              (merged as Record<string, unknown>)[key] = value;
+            }
+          }
+          return merged;
+        });
       })
       .catch(() => undefined);
     return () => {

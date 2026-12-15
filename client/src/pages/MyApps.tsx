@@ -15,7 +15,8 @@ import {
 } from '../lib/api';
 import { useI18n } from '../i18n';
 import { formatDateLocale, formatDecimal, formatNumber } from '../lib/format';
-import { isTelegramMiniApp } from '../lib/telegram';
+import { isTelegramMiniApp, openExternalCheckout } from '../lib/telegram';
+import { safeExternalUrl } from '../lib/safety';
 import type { CategorySummary, DevApp, DevAppAnalytics, DevProCheckoutResult, DevProPricing, DevProStatus } from '../types';
 
 interface EditFormState {
@@ -175,11 +176,12 @@ function DevProPanel({ onProChanged }: { onProChanged: () => void }) {
     try {
       const result = await createDevProCheckout(method);
       if (result.checkoutUrl) {
-        window.location.href = result.checkoutUrl;
+        openExternalCheckout(result.checkoutUrl);
         return;
       }
-      if (result.invoiceLink) {
-        window.open(result.invoiceLink, '_blank', 'noopener,noreferrer');
+      const invoice = safeExternalUrl(result.invoiceLink, { telegramOnly: true });
+      if (invoice) {
+        window.open(invoice, '_blank', 'noopener,noreferrer');
       }
       if (method === 'ton') setTonCheckout(result);
       setPro(result.pro);

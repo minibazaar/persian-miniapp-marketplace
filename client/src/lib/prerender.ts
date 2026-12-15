@@ -16,7 +16,17 @@ import type {
   TrustStats,
 } from '../types';
 
+export interface PrerenderFooterData {
+  /** Category slugs in footer order (locale count desc, thin omitted). */
+  categorySlugs: string[];
+  /** Top apps for the footer column, shell locale only. */
+  topApps: Array<{ slug: string; nameFa: string; nameAr?: string; nameEn?: string }>;
+}
+
 export interface PrerenderData {
+  /** Tiny footer snapshot embedded in every shell so the footer
+   * never downloads the full catalog just for six links. */
+  footer?: PrerenderFooterData;
   /** Catalog snapshot timestamp (global verification-run date). */
   refreshedAt?: string;
   apps?: MarketplaceApp[];

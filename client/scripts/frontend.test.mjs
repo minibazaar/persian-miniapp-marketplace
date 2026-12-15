@@ -125,7 +125,7 @@ test('no internal link points at /fa/apps or bare /apps', () => {
 
 test('service worker never caches private API, SWRs non-hashed images', () => {
   const sw = read(join(clientDir, 'public/sw.js'));
-  assert.match(sw, /minibazaar-v3/);
+  assert.match(sw, /minibazaar-v4/);
   // Allowlist only: no blanket /api/ caching branch.
   assert.match(sw, /PUBLIC_API/);
   assert.ok(!sw.includes("startsWith('/api/auth')") || sw.includes('network only'));
@@ -140,7 +140,7 @@ test('service worker never caches private API, SWRs non-hashed images', () => {
 
 test('semantic search is abortable and never auto-retried', () => {
   const api = read(join(clientDir, 'src/lib/api.ts'));
-  assert.match(api, /fetchSearchSlugs\(query: string, signal\?: AbortSignal\)/);
+  assert.match(api, /fetchSearchSlugs\(\s*query: string,\s*signal\?: AbortSignal,\s*lang\?: string,/);
   assert.match(api, /retries: 0/);
   assert.match(api, /waking: false/);
   assert.match(api, /fields: 'slug', limit: '50'/);
@@ -454,14 +454,14 @@ test('desktop hamburger aligns with container; trust has no duplicate metric', (
 });
 
 
-test('post-d431891 live failures: malformed API, SW v3, provider, trust', () => {
+test('post-d431891 live failures: malformed API, SW v4, provider, trust', () => {
   const api = read(join(clientDir, 'src/lib/api.ts'));
   assert.match(api, /invalid_response/);
   assert.match(api, /Array\.isArray\(data\.categories\)/);
   const browse = read(join(clientDir, 'src/pages/Browse.tsx'));
   assert.match(browse, /Array\.isArray\(categories\)/);
   const sw = read(join(clientDir, 'public/sw.js'));
-  assert.match(sw, /minibazaar-v3/);
+  assert.match(sw, /minibazaar-v4/);
   assert.match(sw, /responseAllowsCaching\(response, true\)/);
   assert.match(read(join(clientDir, 'public/_headers')), /\/sw\.js\s+Cache-Control: no-cache, no-store, must-revalidate/);
   const main = read(join(clientDir, 'src/main.tsx'));
@@ -505,4 +505,139 @@ test('detail duplicates removed; sign-in inputs have localized placeholders', ()
   // check-i18n must keep guarding the generated-chunk partition.
   const checkI18n = read(join(clientDir, 'scripts/check-i18n.mjs'));
   assert.match(checkI18n, /missing in fa runtime chunks/);
+});
+
+/* --- Frontend audit pass 15 Dec 2026 (meta/reviews/card/nav) --- */
+
+test('reviews route prerenders and sitemaps in all locales', () => {
+  const prerender = read(join(clientDir, 'scripts/prerender.mjs'));
+  assert.match(prerender, /parseHonestReviews/);
+  assert.match(prerender, /for \(const locale of \['fa', 'ar', 'en'\]\) \{\s*const prefix = localePrefix\(locale\);\s*const path = `\$\{prefix\}\/reviews`;/);
+  for (const path of ["'/reviews'", "'/ar/reviews'", "'/en/reviews'"]) {
+    assert.ok(prerender.includes(`path: ${path},`), path);
+  }
+  // Unknown category is a real NotFound, not an empty catalog.
+  const browse = read(join(clientDir, 'src/pages/Browse.tsx'));
+  assert.match(browse, /if \(slug && categories\.length > 0 && !activeCategory\) \{\s*return <NotFoundPage \/>;/);
+});
+
+test('central meta stack: single tags, exact restore, no home overwrite', () => {
+  const meta = read(join(clientDir, 'src/lib/page-meta.ts'));
+  assert.match(meta, /existing\.slice\(1\)/); // duplicate singletons removed
+  assert.match(meta, /canonicalUrl/);
+  assert.match(meta, /stack\.delete\(id\)/);
+  const i18n = read(join(clientDir, 'src/i18n/index.tsx'));
+  assert.ok(!i18n.includes("document.title = translate(locale, 'meta.homeTitle')"),
+    'dictionary load must never stamp the home title over a lazy page');
+  const app = read(join(clientDir, 'src/App.tsx'));
+  assert.match(app, /function RouteMeta\(\)/);
+  assert.match(app, /setPageMeta\('route', meta\)/);
+  assert.match(app, /meta\.canonical = null/); // unknown route claims no canonical
+  // No page appends its own robots meta anymore.
+  for (const file of ['src/pages/NotFound.tsx', 'src/lib/auth.tsx', 'src/components/Footer.tsx']) {
+    const text = read(join(clientDir, file));
+    assert.ok(!text.includes("createElement('meta')"), file);
+    assert.ok(!text.includes('robotsFlipped'), file);
+  }
+  assert.match(read(join(clientDir, 'src/lib/auth.tsx')), /setPageMeta\('noindex'/);
+});
+
+test('SW v4 does not cache personalized reviews', () => {
+  const sw = read(join(clientDir, 'public/sw.js'));
+  const allowlist = sw.slice(sw.indexOf('const PUBLIC_API'), sw.indexOf('];', sw.indexOf('const PUBLIC_API')));
+  assert.ok(!allowlist.includes('reviews'), 'reviews must stay out of PUBLIC_API');
+  assert.match(sw, /minibazaar-v4/);
+});
+
+test('trust/home counters merge over embedded snapshot', () => {
+  const trust = read(join(clientDir, 'src/pages/Trust.tsx'));
+  assert.match(trust, /setCounters\(\(prev\) => \{/);
+  assert.ok(!trust.includes('setCounters(next);'), 'live fetch must not blank embedded counters');
+  const home = read(join(clientDir, 'src/pages/Home.tsx'));
+  assert.match(home, /setScamStats\(\(prev\) => \{/);
+  assert.match(home, /if \(appRows\.length\) setAllApps\(appRows\);/);
+});
+
+test('sign-in errors localized; next strictly validated; telegram contrast', () => {
+  const provider = read(join(clientDir, 'src/components/ProviderButtons.tsx'));
+  assert.ok(!provider.includes('err instanceof ApiError ? err.message'));
+  assert.match(provider, /errorMessage\(err, 'account\.errorGeneric'\)/);
+  const signin = read(join(clientDir, 'src/pages/SignIn.tsx'));
+  assert.match(signin, /errorMessage\(err, 'account\.magicInvalid'\)/);
+  assert.match(signin, /export function safeNextPath/);
+  assert.match(signin, /startsWith\('\/\/'\)/);
+  assert.match(signin, /url\.origin !== 'https:\/\/minibazaar\.app'/);
+  const css = read(join(clientDir, 'src/styles.css'));
+  assert.ok(!css.includes('linear-gradient(135deg, #2aabee, #229ed9)'),
+    'white on telegram blue was ~2.6:1');
+  assert.match(css, /\.button-telegram \{[^}]*#14719f/);
+});
+
+test('app card has no nested interactive; bottom nav has five items', () => {
+  const card = read(join(clientDir, 'src/components/AppCard.tsx'));
+  assert.match(card, /<article className=\{featured \? 'app-card featured-card' : 'app-card'\}>/);
+  assert.match(card, /className="app-card-link"/);
+  const css = read(join(clientDir, 'src/styles.css'));
+  assert.match(css, /\.app-card-link::after \{[^}]*position: absolute; inset: 0;/);
+  assert.match(css, /\.app-card-wishlist \{[^}]*z-index: 2;/);
+  const header = read(join(clientDir, 'src/components/Header.tsx'));
+  const mobile = [...header.matchAll(/\{ to: '([^']+)', labelKey: '[^']+', icon: [^}]+?\}/g)]
+    .filter((m) => !m[0].includes('mobile: false'));
+  assert.equal(mobile.length, 5, `mobile nav items: ${mobile.map((m) => m[1])}`);
+  assert.ok(!css.includes('repeat(9, minmax(0, 1fr))'));
+  assert.ok(!css.includes('repeat(7, minmax(0, 1fr))'));
+});
+
+test('drawer inert + aria-controls + menu param cleanup; scroll restoration', () => {
+  const menu = read(join(clientDir, 'src/components/HamburgerMenu.tsx'));
+  assert.match(menu, /setAttribute\('inert', ''\)/);
+  assert.match(menu, /removeAttribute\('inert'\)/);
+  assert.match(menu, /aria-controls=\{`hamburger-submenu-\$\{index\}`\}/);
+  assert.match(menu, /searchParams\.delete\('menu'\)/);
+  const app = read(join(clientDir, 'src/App.tsx'));
+  assert.match(app, /useNavigationType/);
+  assert.match(app, /scrollPositions\.get\(location\.key\)/);
+  assert.match(app, /getElementById\('main-content'\)\?\.focus/);
+});
+
+test('browse debounce stale/unmount, collection preserve, semantic locale', () => {
+  const browse = read(join(clientDir, 'src/pages/Browse.tsx'));
+  assert.match(browse, /setSearchParams\(\s*\(prev\) =>/);
+  assert.match(browse, /useEffect\(\s*\(\) => \(\) => \{\s*if \(debounceRef\.current\) window\.clearTimeout/);
+  assert.match(browse, /params\.set\('collection', collection\)/);
+  assert.match(browse, /langFilter === 'any' \? undefined : langFilter \|\| locale/);
+  assert.match(browse, /type="search"/);
+  assert.match(browse, /enterKeyHint="search"/);
+  const api = read(join(clientDir, 'src/lib/api.ts'));
+  assert.match(api, /if \(lang\) params\.set\('lang', lang\);/);
+});
+
+test('safe external urls, storage guards, dead discovery.js removed', () => {
+  const safety = read(join(clientDir, 'src/lib/safety.ts'));
+  assert.match(safety, /export function safeExternalUrl/);
+  assert.match(safety, /url\.protocol !== 'https:'/);
+  assert.match(safety, /telegramOnly/);
+  const profile = read(join(clientDir, 'src/lib/app-profile.ts'));
+  assert.match(profile, /safeExternalUrl\(app\.deepLink, \{ telegramOnly: true \}\)/);
+  const detail = read(join(clientDir, 'src/pages/AppDetail.tsx'));
+  assert.match(detail, /function readVoted/);
+  assert.ok(!detail.includes("setVoted(window.localStorage.getItem"));
+  assert.throws(() => read(join(clientDir, 'public/discovery.js')));
+});
+
+test('404 single h1; manifest icons; payload quick wins', () => {
+  const prerender = read(join(clientDir, 'scripts/prerender.mjs'));
+  assert.match(prerender, /const heading = !trilingual \|\| loc === locale \? 'h1' : 'h2';/);
+  assert.match(prerender, /footer: footerDataFor\(locale\)/);
+  const manifest = JSON.parse(read(join(clientDir, 'public/manifest.webmanifest')));
+  const sizes = manifest.icons.map((icon) => `${icon.purpose ?? 'any'}:${icon.sizes}`);
+  assert.ok(sizes.includes('any:192x192'));
+  assert.ok(sizes.includes('maskable:512x512'));
+  const index = read(join(clientDir, 'index.html'));
+  assert.ok(!index.includes('onrender.com'), 'no direct Render preconnect');
+  const i18n = read(join(clientDir, 'src/i18n/index.tsx'));
+  assert.match(i18n, /if \(locale !== 'fa'\) \{\s*loadServerMessages/);
+  const footer = read(join(clientDir, 'src/components/Footer.tsx'));
+  assert.match(footer, /fetchApps\(\{ lang: locale, sort: 'top', limit: 24 \}\)/);
+  assert.match(footer, /embedded\?\.footer\?\.topApps/);
 });

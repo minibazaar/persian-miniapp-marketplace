@@ -251,13 +251,21 @@ export function AppCard({ app, featured = false }: { app: MarketplaceApp; featur
   const failedSteps = app.security?.greenCheck
     ? []
     : securitySteps(app).filter((step) => !step.passed);
+  // Stretched-link pattern: the title link covers the card via
+  // ::after, and the wishlist button is a sibling above it. The
+  // old shape nested a <button> inside an <a> — invalid HTML that
+  // breaks keyboard/screen-reader interaction.
   return (
-    <Link className={featured ? 'app-card featured-card' : 'app-card'} to={lp(`/app/${app.slug}`)}>
+    <article className={featured ? 'app-card featured-card' : 'app-card'}>
       <div className="app-card-top">
         <AppIcon app={app} size={featured ? 'lg' : 'md'} />
         <div className="app-card-heading">
           <div className="app-name-row">
-            <h3><bdi>{localizedName(app, locale)}</bdi></h3>
+            <h3>
+              <Link className="app-card-link" to={lp(`/app/${app.slug}`)}>
+                <bdi>{localizedName(app, locale)}</bdi>
+              </Link>
+            </h3>
             {app.security?.greenCheck && <GreenCheckBadge compact />}
             {app.verified && (
               <span className="verified-dot" title={t('common.verified')} aria-label={t('common.verified')}>
@@ -324,6 +332,6 @@ export function AppCard({ app, featured = false }: { app: MarketplaceApp; featur
         <ReviewSummary app={app} compact />
         <span className="app-updated" title={t('common.lastUpdated')}>{formatDateLocale(locale, app.updatedAt)}</span>
       </div>
-    </Link>
+    </article>
   );
 }

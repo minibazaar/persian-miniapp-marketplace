@@ -1,4 +1,5 @@
 import type { MarketplaceApp } from '../types';
+import { safeExternalUrl } from './safety';
 
 /**
  * App profile enrichment helpers (Workstream 7) — client mirror of
@@ -19,9 +20,14 @@ const SHORT_NAME_PATTERN = /^[A-Za-z0-9_]{1,64}$/;
 export function buildTelegramDeepLink(
   app: Pick<MarketplaceApp, 'username' | 'appShortName' | 'link' | 'deepLink'>,
 ): string {
-  if (app.deepLink) return app.deepLink;
+  // Server-supplied links are untrusted input: only https t.me
+  // URLs may become the Open-in-Telegram href.
+  const deepLink = safeExternalUrl(app.deepLink, { telegramOnly: true });
+  if (deepLink) return deepLink;
   const username = (app.username ?? '').trim().replace(/^@/, '');
-  if (!USERNAME_PATTERN.test(username)) return app.link ?? '';
+  if (!USERNAME_PATTERN.test(username)) {
+    return safeExternalUrl(app.link, { telegramOnly: true }) ?? '';
+  }
   const shortName = (app.appShortName ?? '').trim();
   if (shortName && SHORT_NAME_PATTERN.test(shortName)) {
     return `https://t.me/${encodeURIComponent(username)}/${encodeURIComponent(shortName)}?startapp=minibazaar`;

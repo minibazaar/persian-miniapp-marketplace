@@ -23,6 +23,7 @@ import {
 } from './api';
 import { getRecent, getWishlist, replaceRecent, replaceWishlist, setRecentSync, setWishlistSync } from './library';
 import { getTelegramInitData } from './telegram';
+import { NOINDEX_NOFOLLOW_ROBOTS, setPageMeta } from './page-meta';
 import type { AuthConfig, AuthUser } from '../types';
 
 interface AuthContextValue {
@@ -205,17 +206,14 @@ export function useAuth(): AuthContextValue {
   return ctx;
 }
 
-/** Marks account-only pages noindex (they must never enter search indexes). */
+/** Marks account-only pages noindex (they must never enter search
+ * indexes). Goes through the central meta stack: exactly one robots
+ * tag, restored exactly when the page unmounts — the old version
+ * appended a duplicate robots meta next to the shell's index,follow. */
 export function useNoIndex(active = true): void {
   useEffect(() => {
     if (!active) return;
-    const meta = document.createElement('meta');
-    meta.name = 'robots';
-    meta.content = 'noindex, nofollow';
-    document.head.appendChild(meta);
-    return () => {
-      meta.remove();
-    };
+    return setPageMeta('noindex', { robots: NOINDEX_NOFOLLOW_ROBOTS });
   }, [active]);
 }
 

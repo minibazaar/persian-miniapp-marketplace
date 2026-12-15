@@ -14,6 +14,7 @@ import {
   setAdminEditorChoice,
 } from '../lib/api';
 import { formatDateLocale, formatDecimal, formatNumber } from '../lib/format';
+import { safeExternalUrl } from '../lib/safety';
 import type { AdminKpis, AppReport, AppReportStatus, DevApp, MarketplaceApp, PendingEdit, ScamReportSubmission } from '../types';
 
 const CATEGORY_LABEL_KEYS: Record<string, MessageKey> = {
@@ -556,9 +557,13 @@ export function AdminPage() {
                   {report.evidenceUrl && (
                     <p>
                       {t('admin.evidence')}:{' '}
-                      <a href={report.evidenceUrl} target="_blank" rel="noreferrer noopener" dir="ltr">
-                        {report.evidenceUrl}
-                      </a>
+                      {safeExternalUrl(report.evidenceUrl) ? (
+                        <a href={safeExternalUrl(report.evidenceUrl) ?? '#'} target="_blank" rel="noreferrer noopener" dir="ltr">
+                          {report.evidenceUrl}
+                        </a>
+                      ) : (
+                        <span dir="ltr">{report.evidenceUrl}</span>
+                      )}
                     </p>
                   )}
                   {report.reporterContact && (

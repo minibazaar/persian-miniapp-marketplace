@@ -4,7 +4,8 @@ import type { MessageKey } from '../i18n/fa';
 import { PayPalCheckout } from './PayPalCheckout';
 import { ApiError, createAuditOrder, fetchAuditOrder, fetchAuditPricing, verifyAuditTon } from '../lib/api';
 import { formatEurLocale, formatNumber } from '../lib/format';
-import { isTelegramMiniApp } from '../lib/telegram';
+import { isTelegramMiniApp, openExternalCheckout } from '../lib/telegram';
+import { safeExternalUrl } from '../lib/safety';
 import type { AuditCurrency, AuditOrder, AuditOrderResult, AuditPricing, AuditTier } from '../types';
 
 /** EUR fallback while the order API is not deployed / Stripe Checkout
@@ -209,7 +210,7 @@ export function AuditOrderForm() {
         /* storage unavailable */
       }
       if (created.checkoutUrl) {
-        window.location.href = created.checkoutUrl;
+        openExternalCheckout(created.checkoutUrl);
       }
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
@@ -388,7 +389,7 @@ export function AuditOrderForm() {
           )}
           {result.order.currency === 'stars' &&
             (result.invoiceLink ? (
-              <a className="button button-primary" href={result.invoiceLink} target="_blank" rel="noopener noreferrer">
+              <a className="button button-primary" href={safeExternalUrl(result.invoiceLink, { telegramOnly: true }) ?? '#'} target="_blank" rel="noopener noreferrer">
                 {t('audit.starsPayCta')}
               </a>
             ) : (

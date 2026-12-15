@@ -19,6 +19,7 @@ import { getPrerenderData } from '../lib/prerender';
 import { formatNumber } from '../lib/format';
 import { matchesQuery } from '../lib/search';
 import { trackDiscovery } from '../lib/discovery';
+import { NotFoundPage } from './NotFound';
 import type { CategorySummary, MarketplaceApp } from '../types';
 
 /** Category slugs with landing intro copy (`categoryIntro.<slug>.*`). */
@@ -138,7 +139,7 @@ export function BrowsePage() {
     // mutate the result count/order for a newer query.
     const controller = new AbortController();
     setSemanticPending(true);
-    fetchSearchSlugs(clean, controller.signal)
+    fetchSearchSlugs(clean, controller.signal, langFilter === 'any' ? undefined : langFilter || locale)
       .then((slugs) => {
         if (!controller.signal.aborted) setSemanticOrder({ query: clean, slugs });
       })
@@ -151,7 +152,7 @@ export function BrowsePage() {
         if (!controller.signal.aborted) setSemanticPending(false);
       });
     return () => controller.abort();
-  }, [query]);
+  }, [query, langFilter, locale]);
 
   useEffect(() => {
     let cancelled = false;
@@ -193,18 +194,38 @@ export function BrowsePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reloadKey]);
 
+  // Functional updates: a debounced sync must merge into the
+  // CURRENT params, never resurrect the snapshot from when the
+  // keystroke happened (which silently dropped filter changes
+  // made inside the 300ms window).
   function updateParams(mutator: (next: URLSearchParams) => void) {
-    const next = new URLSearchParams(searchParams);
-    mutator(next);
-    setSearchParams(next);
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      mutator(next);
+      return next;
+    });
   }
 
   function syncQuery(value: string) {
-    const next = new URLSearchParams(searchParams);
-    if (value.trim()) next.set('q', value.trim());
-    else next.delete('q');
-    setSearchParams(next, { replace: true });
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value.trim()) next.set('q', value.trim());
+        else next.delete('q');
+        return next;
+      },
+      { replace: true },
+    );
   }
+
+  // A pending debounce must not fire after unmount and rewrite the
+  // URL of whatever page the reader moved to.
+  useEffect(
+    () => () => {
+      if (debounceRef.current) window.clearTimeout(debounceRef.current);
+    },
+    [],
+  );
 
   function handleSearchInput(value: string) {
     setSearchInput(value);
@@ -468,6 +489,8 @@ export function BrowsePage() {
     if (minRatingFilter) params.set('rating', minRatingFilter);
     if (updatedFilter) params.set('updated', updatedFilter);
     if (activityFilter !== 'all') params.set('activity', activityFilter);
+    const collection = searchParams.get('collection');
+    if (collection) params.set('collection', collection);
     return params.toString();
   }
 
@@ -487,6 +510,13 @@ export function BrowsePage() {
     if (categorySlug === 'admin-tools') return 'guides.adminbots.short' as const;
     if (categorySlug === 'tools' || categorySlug === 'assistants') return 'guides.utility.short' as const;
     return 'guides.safe.short' as const;
+  }
+
+  // Unknown category slug is a real 404, not an empty catalog page
+  // with a generic title (soft-404). Wait for the category list so
+  // a valid slug never flashes NotFound while it loads.
+  if (slug && categories.length > 0 && !activeCategory) {
+    return <NotFoundPage />;
   }
 
   const title = activeCategory
@@ -538,6 +568,12 @@ export function BrowsePage() {
         <label className="sr-only" htmlFor="browse-search">{t('browse.searchLabel')}</label>
         <input
           id="browse-search"
+          type="search"
+          name="q"
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          enterKeyHint="search"
           value={searchInput}
           onChange={(event) => handleSearchInput(event.target.value)}
           placeholder={t('browse.searchPlaceholder')}

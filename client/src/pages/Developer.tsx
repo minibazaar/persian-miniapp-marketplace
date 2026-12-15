@@ -7,7 +7,7 @@ import { useI18n } from '../i18n';
 import { fetchApps, fetchDeveloper } from '../lib/api';
 import { useNoIndex } from '../lib/auth';
 import { formatDateLocale, formatNumber } from '../lib/format';
-import { localizedDeveloperName, resolveDeveloper } from '../lib/safety';
+import { localizedDeveloperName, resolveDeveloper, safeExternalUrl } from '../lib/safety';
 import type { DeveloperProfile, MarketplaceApp } from '../types';
 
 export function DeveloperPage() {
@@ -121,15 +121,15 @@ export function DeveloperPage() {
         <p>{profile.verified ? t('developer.verifiedText') : t('developer.communityText')}</p>
         {(profile.telegram || profile.website) && (
           <p className="developer-links">
-            {profile.telegram && (
+            {profile.telegram && /^[A-Za-z0-9_]{5,64}$/.test(profile.telegram.replace(/^@/, '')) && (
               <a href={`https://t.me/${profile.telegram.replace(/^@/, '')}`} target="_blank" rel="noreferrer">
                 {t('developer.telegram')}
               </a>
             )}
-            {profile.website && (
+            {safeExternalUrl(profile.website) && (
               <>
                 {' · '}
-                <a href={profile.website} target="_blank" rel="noreferrer">
+                <a href={safeExternalUrl(profile.website) ?? '#'} target="_blank" rel="noreferrer">
                   {t('developer.website')}
                 </a>
               </>

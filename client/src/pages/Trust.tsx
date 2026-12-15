@@ -103,7 +103,18 @@ export function TrustPage() {
         }
       }
       if (!cancelled) {
-        setCounters(next);
+        // Merge, never replace: a failed/partial live fetch must not
+        // blank counters the embedded snapshot already provided.
+        setCounters((prev) => {
+          if (!prev) return next;
+          const merged = { ...prev };
+          for (const key of Object.keys(next) as Array<keyof TrustCounters>) {
+            if (next[key] !== null && next[key] !== undefined) {
+              (merged as Record<string, unknown>)[key] = next[key];
+            }
+          }
+          return merged;
+        });
         setLoading(false);
       }
     })();

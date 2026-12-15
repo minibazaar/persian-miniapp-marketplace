@@ -1,5 +1,5 @@
-import { Suspense, lazy, useEffect } from 'react';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef } from 'react';
+import { Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
@@ -7,6 +7,14 @@ import { LoadingState, WakingBanner } from './components/States';
 import { I18nProvider, useI18n } from './i18n';
 import { AuthProvider } from './lib/auth';
 import { loadFullCss } from './lib/loadFullCss';
+import {
+  INDEX_ROBOTS,
+  NOINDEX_NOFOLLOW_ROBOTS,
+  NOINDEX_ROBOTS,
+  setPageMeta,
+  type PageMeta,
+} from './lib/page-meta';
+import type { MessageKey } from './i18n/fa';
 import { HomePage } from './pages/Home';
 
 // Code-split: every non-home page loads on demand, keeping the
@@ -98,18 +106,191 @@ function FullCssOnNavigate() {
   return null;
 }
 
-function ScrollToTop() {
-  const { pathname, hash } = useLocation();
+/**
+ * Scroll / hash / focus restoration.
+ * - Back/forward (POP) restores the saved position for that history
+ *   entry instead of dumping the reader at the top.
+ * - Fresh navigation (PUSH/REPLACE) goes to the top — or to the hash
+ *   target, retrying while a lazy page chunk mounts — and moves
+ *   focus to the main region so keyboard/screen-reader users start
+ *   at the new page, not on a vanished link.
+ * - The first mount never steals focus or scroll (deep links and
+ *   prerender shells keep the browser's own position/hash jump).
+ */
+const scrollPositions = new Map<string, number>();
+
+function ScrollRestoration() {
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const firstMount = useRef(true);
+  const keyRef = useRef(location.key);
+  const prevPathRef = useRef(`${location.pathname}${location.hash}`);
+
   useEffect(() => {
-    if (hash) {
-      const el = document.getElementById(hash.slice(1));
-      if (el) {
-        el.scrollIntoView({ behavior: 'instant' as ScrollBehavior });
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
+    const onScroll = () => scrollPositions.set(keyRef.current, window.scrollY);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    keyRef.current = location.key;
+    const pathAndHash = `${location.pathname}${location.hash}`;
+    const pathChanged = pathAndHash !== prevPathRef.current;
+    prevPathRef.current = pathAndHash;
+    // Query-only changes (browse search debounce, filter toggles)
+    // must never scroll or steal focus from the control in use.
+    if (!pathChanged && !firstMount.current) return;
+    if (firstMount.current) {
+      firstMount.current = false;
+      if (location.hash) {
+        const el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+        el?.scrollIntoView({ behavior: 'instant' as ScrollBehavior });
+      }
+      return;
+    }
+    if (navigationType === 'POP') {
+      const saved = scrollPositions.get(location.key);
+      if (saved !== undefined) {
+        window.scrollTo({ top: saved, behavior: 'instant' as ScrollBehavior });
         return;
       }
     }
+    if (location.hash) {
+      const id = decodeURIComponent(location.hash.slice(1));
+      let tries = 0;
+      let timer = 0;
+      const seek = () => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.scrollIntoView({ behavior: 'instant' as ScrollBehavior });
+          if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+          el.focus({ preventScroll: true });
+          return;
+        }
+        // Lazy chunk / DictGate may mount the target a beat later.
+        if (tries++ < 20) timer = window.setTimeout(seek, 50);
+        else window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      };
+      seek();
+      return () => window.clearTimeout(timer);
+    }
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-  }, [pathname, hash]);
+    document.getElementById('main-content')?.focus({ preventScroll: true });
+  }, [location.key, location.pathname, location.hash, navigationType]);
+  return null;
+}
+
+/** Route title keys for the central meta baseline (App RouteMeta). */
+const ROUTE_TITLES: Record<string, MessageKey> = {
+  '/search': 'browse.title',
+  '/browse': 'browse.title',
+  '/submit': 'submit.title',
+  '/my-apps': 'nav.myApps',
+  '/rules': 'footer.rules',
+  '/promote': 'promote.title',
+  '/pricing': 'pricing.title',
+  '/scam-check': 'nav.scamCheck',
+  '/charts': 'charts.title',
+  '/compare': 'compare.title',
+  '/trending': 'trending.title',
+  '/rankings': 'rankings.title',
+  '/reviews': 'reviews.title',
+  '/wishlist': 'wishlist.title',
+  '/signin': 'account.signInTitle',
+  '/account': 'account.signInTitle',
+  '/settings': 'account.signInTitle',
+  '/developers': 'developers.title',
+  '/finder': 'finder.title',
+  '/trust': 'trust.title',
+  '/admin': 'admin.title',
+  '/about': 'about.title',
+  '/contact': 'contact.title',
+  '/privacy': 'privacy.title',
+  '/audit': 'audit.title',
+  '/guides': 'guides.index.title',
+  '/persian-mini-apps': 'hub.persian.title',
+  '/arabic-mini-apps': 'hub.arabic.title',
+};
+
+/** Route description keys; routes without one keep the shell's. */
+const ROUTE_DESCS: Record<string, MessageKey> = {
+  '/search': 'browse.subtitle',
+  '/browse': 'browse.subtitle',
+  '/submit': 'submit.subtitle',
+  '/my-apps': 'myapps.subtitle',
+  '/rules': 'rules.intro',
+  '/promote': 'promote.subtitle',
+  '/pricing': 'pricing.subtitle',
+  '/scam-check': 'scam.subtitle',
+  '/charts': 'charts.subtitle',
+  '/trending': 'trending.subtitle',
+  '/rankings': 'rankings.subtitle',
+  '/reviews': 'reviews.intro',
+  '/wishlist': 'wishlist.subtitle',
+  '/finder': 'finder.subtitle',
+  '/trust': 'trust.subtitle',
+  '/audit': 'audit.subtitle',
+  '/guides': 'guides.index.subtitle',
+  '/persian-mini-apps': 'hub.persian.subtitle',
+  '/arabic-mini-apps': 'hub.arabic.subtitle',
+};
+
+const KNOWN_ROUTE =
+  /^\/(apps|search|browse|category\/[^/]+|app\/[^/]+|submit|my-apps|rules|promote|pricing|scam-check|charts|compare|trending|rankings|reviews|check\/[^/]+|wishlist|signin|account|settings|developers|developer\/[^/]+|finder|trust|admin|about|contact|privacy|audit(\/thanks)?|guides(\/[^/]+)?|persian-mini-apps|arabic-mini-apps)\/?$/;
+const PRIVATE_ROUTE = /^\/(signin|account|settings|admin|my-apps)(\/|$)/;
+const NOINDEX_ROUTE = /^\/(search|wishlist|audit\/thanks)(\/|$)/;
+
+/**
+ * Central title/meta/robots/canonical baseline for every route.
+ * Page-level overrides (app detail, guides, noindex states) stack
+ * on top via lib/page-meta and restore this baseline exactly on
+ * unmount. Runs in a layout effect so it lands before page effects
+ * and before paint — no home title stamped over lazy pages, no
+ * duplicated robots meta, canonical always trailing-slash.
+ */
+function RouteMeta() {
+  const { pathname } = useLocation();
+  const { t, has, locale } = useI18n();
+  useLayoutEffect(() => {
+    const bare = pathname.replace(/^\/(ar|en)(?=\/|$)/, '') || '/';
+    const meta: PageMeta = {
+      canonical: pathname,
+      robots: PRIVATE_ROUTE.test(bare)
+        ? NOINDEX_NOFOLLOW_ROBOTS
+        : NOINDEX_ROUTE.test(bare)
+          ? NOINDEX_ROBOTS
+          : INDEX_ROBOTS,
+    };
+    if (bare === '/') {
+      if (has('meta.homeTitle')) meta.title = t('meta.homeTitle');
+      if (has('meta.homeDesc')) meta.description = t('meta.homeDesc');
+    } else if (!KNOWN_ROUTE.test(bare)) {
+      // Unknown route: real-404 semantics in the SPA too — noindex,
+      // no canonical claim (NotFoundPage stacks the same values).
+      meta.robots = NOINDEX_ROBOTS;
+      meta.canonical = null;
+      if (has('common.notFoundTitle')) {
+        meta.title = `${t('common.notFoundTitle')} | ${t('brand.name')}`;
+      }
+    } else {
+      const categoryMatch = bare.match(/^\/category\/([^/]+)\/?$/);
+      const titleKey = categoryMatch
+        ? (`cat.${categoryMatch[1]}.name` as MessageKey)
+        : ROUTE_TITLES[bare.replace(/\/$/, '')];
+      // Guard on has(): a fa-rest title key must never render as the
+      // raw key while its chunk loads; the effect re-runs when the
+      // dictionary lands (t identity changes) and fills it in.
+      if (titleKey && has(titleKey) && has('brand.name')) {
+        meta.title = `${t(titleKey)} | ${t('brand.name')}`;
+      }
+      const descKey = ROUTE_DESCS[bare.replace(/\/$/, '')];
+      if (descKey && has(descKey)) meta.description = t(descKey);
+    }
+    return setPageMeta('route', meta);
+  }, [pathname, t, has, locale]);
   return null;
 }
 
@@ -188,7 +369,8 @@ export default function App() {
     <I18nProvider>
       <AuthProvider>
       <div className="app-shell">
-        <ScrollToTop />
+        <ScrollRestoration />
+        <RouteMeta />
         <FullCssOnNavigate />
         <SkipLink />
         <Header />

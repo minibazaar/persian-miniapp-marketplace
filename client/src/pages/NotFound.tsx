@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useI18n } from '../i18n';
+import { NOINDEX_ROBOTS, setPageMeta } from '../lib/page-meta';
 
 /**
  * Real 404 page (improvement pass 13 Dec 2026) instead of the old
@@ -11,18 +12,18 @@ import { useI18n } from '../i18n';
 export function NotFoundPage() {
   const { t, lp } = useI18n();
 
-  useEffect(() => {
-    const prevTitle = document.title;
-    document.title = `${t('common.notFoundTitle')} | ${t('brand.name')}`;
-    const meta = document.createElement('meta');
-    meta.name = 'robots';
-    meta.content = 'noindex,follow';
-    document.head.appendChild(meta);
-    return () => {
-      document.title = prevTitle;
-      meta.remove();
-    };
-  }, [t]);
+  // Central meta stack: single robots tag, no canonical claim, and
+  // exact restore of the route baseline on unmount (the old code
+  // appended a second robots meta and restored a stale title).
+  useEffect(
+    () =>
+      setPageMeta('not-found', {
+        title: `${t('common.notFoundTitle')} | ${t('brand.name')}`,
+        robots: NOINDEX_ROBOTS,
+        canonical: null,
+      }),
+    [t],
+  );
 
   return (
     <main className="container page-main">

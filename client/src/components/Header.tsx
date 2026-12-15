@@ -6,9 +6,10 @@ import { Logo } from './Logo';
 import { useI18n, type Locale } from '../i18n';
 import type { MessageKey } from '../i18n/fa';
 
-// Trending/Rankings are desktop-nav only: the mobile bottom bar
-// already carries 9 items and would clip labels at 11. Both pages
-// stay reachable on mobile via the footer and home sections.
+// Mobile bottom bar carries five destinations only: nine items
+// clipped labels and shrank tap targets below usable size. The
+// rest stay reachable via the hamburger drawer, footer and home
+// sections; desktop nav keeps every link.
 const heartIcon = (
   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 20.5C7 16.5 3.5 13.3 3.5 9.6 3.5 7 5.5 5 8 5c1.7 0 3.2.9 4 2.2C12.8 5.9 14.3 5 16 5c2.5 0 4.5 2 4.5 4.6 0 3.7-3.5 6.9-8.5 10.9Z" /></svg>
 );
@@ -22,11 +23,11 @@ const links: Array<{ to: string; labelKey: MessageKey; icon: React.ReactNode; mo
   { to: '/trending', labelKey: 'nav.trending', icon: '🔥', mobile: false },
   { to: '/rankings', labelKey: 'nav.rankings', icon: '📊', mobile: false },
   { to: '/wishlist', labelKey: 'nav.wishlist', icon: heartIcon },
-  { to: '/submit', labelKey: 'nav.submit', icon: '＋' },
-  { to: '/my-apps', labelKey: 'nav.myApps', icon: '✎' },
-  { to: '/promote', labelKey: 'nav.promote', icon: starIcon },
+  { to: '/submit', labelKey: 'nav.submit', icon: '＋', mobile: false },
+  { to: '/my-apps', labelKey: 'nav.myApps', icon: '✎', mobile: false },
+  { to: '/promote', labelKey: 'nav.promote', icon: starIcon, mobile: false },
   { to: '/scam-check', labelKey: 'nav.scamCheck', icon: '🛡️' },
-  { to: '/about', labelKey: 'nav.about', icon: '؟' },
+  { to: '/about', labelKey: 'nav.about', icon: '؟', mobile: false },
 ];
 
 function LanguageSwitcher() {

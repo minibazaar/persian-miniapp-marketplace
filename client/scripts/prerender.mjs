@@ -326,7 +326,7 @@ function embeddedDataFor(faPath, locale = 'fa') {
   if (faPath === '/') {
     return { apps: slimAppsFor(locale), categories: embeddedCategories, stats: embeddedStats, scamStats: embeddedScamStats };
   }
-  if (faPath === '/browse' || faPath === '/search' || faPath === '/charts' || faPath === '/compare' || faPath === '/trending' || faPath === '/rankings' || faPath.startsWith('/category/')) {
+  if (faPath === '/browse' || faPath === '/search' || faPath === '/charts' || faPath === '/compare' || faPath === '/trending' || faPath === '/rankings' || faPath === '/reviews' || faPath.startsWith('/category/')) {
     return { apps: slimAppsFor(locale), categories: embeddedCategories };
   }
   if (faPath === '/trust' || faPath === '/finder') {
@@ -347,6 +347,29 @@ function embeddedDataFor(faPath, locale = 'fa') {
     }
   }
   return null;
+}
+
+/* Tiny footer snapshot (category order + top-6 names, shell locale
+ * only) embedded in EVERY shell: the React footer used to download
+ * the full catalog on static/app/guide pages just for six links. */
+function footerDataFor(locale) {
+  return {
+    categorySlugs: [...categoriesForLocale(locale)]
+      .filter((cat) => appsInCategoryForLocale(cat.name, locale).length >= 5)
+      .sort(
+        (a, b) =>
+          appsInCategoryForLocale(b.name, locale).length -
+            appsInCategoryForLocale(a.name, locale).length ||
+          a.slug.localeCompare(b.slug),
+      )
+      .map((cat) => cat.slug),
+    topApps: topAppsForLocale(locale).map((app) => ({
+      slug: app.slug,
+      nameFa: app.nameFa,
+      ...(locale === 'ar' ? { nameAr: app.nameAr || '' } : {}),
+      ...(locale === 'en' ? { nameEn: app.nameEn || '' } : {}),
+    })),
+  };
 }
 
 function buildShell({ path, title, description: rawDescription, body, jsonLd = [], robots = 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1', ogType = 'website', ogImage = OG_IMAGE, locale = 'fa', hreflangLocales = null }) {
@@ -457,7 +480,7 @@ function buildShell({ path, title, description: rawDescription, body, jsonLd = [
           : 'base';
   const groupCss = readFileSync(join(CLIENT_DIR, 'src', `critical-${criticalGroup}.css`), 'utf8');
   html = html.replace(/<style>[\s\S]*?<\/style>/, `<style>${groupCss}</style>`);
-  const embedded = embeddedDataFor(faPath, locale);
+  const embedded = { ...(embeddedDataFor(faPath, locale) ?? {}), footer: footerDataFor(locale) };
   if (embedded) {
     const json = JSON.stringify(embedded).replaceAll('<', '\\u003c');
     html = html.replace('</body>', `    <script id="mb-prerender" type="application/json">${json}</script>\n  </body>`);
@@ -4470,6 +4493,100 @@ ${devCategories.length ? `<h2>${esc(c.category)}</h2>\n<ul>\n${devCategories.map
   );
 }
 
+/* ---------------- honest reviews (/reviews) ----------------
+ * Editorial reviews page: shells + sitemap entries for all three
+ * locales (it previously had neither, so crawlers got the SPA
+ * fallback shell with home meta). Review copy is parsed from
+ * src/lib/honest-reviews.ts — the same source the React page
+ * renders — so static and hydrated text never drift. */
+function parseHonestReviews() {
+  const source = readFileSync(join(CLIENT_DIR, 'src/lib/honest-reviews.ts'), 'utf8');
+  const reviews = [];
+  const blockPattern =
+    /slug: '([^']+)',\s*reviewedAt: '([^']+)',\s*fa: \{([\s\S]*?)\n    \},\n    en: \{([\s\S]*?)\n    \},\n    ar: \{([\s\S]*?)\n    \},/g;
+  const textOf = (block) => {
+    const verdict = block.match(/verdict:\s*\n?\s*'((?:[^'\\]|\\.)*)'/);
+    const list = (name) => {
+      const m = block.match(new RegExp(`${name}: \\[([\\s\\S]*?)\\]`));
+      if (!m) return [];
+      return [...m[1].matchAll(/'((?:[^'\\]|\\.)*)'/g)].map((x) =>
+        x[1].replaceAll("\\'", "'").replaceAll('\\u2019', '’'),
+      );
+    };
+    return {
+      verdict: verdict ? verdict[1].replaceAll("\\'", "'").replaceAll('\\u2019', '’') : '',
+      pros: list('pros'),
+      cons: list('cons'),
+    };
+  };
+  let match;
+  while ((match = blockPattern.exec(source)) !== null) {
+    reviews.push({
+      slug: match[1],
+      reviewedAt: match[2],
+      fa: textOf(match[3]),
+      en: textOf(match[4]),
+      ar: textOf(match[5]),
+    });
+  }
+  return reviews;
+}
+
+const HONEST_REVIEWS = parseHonestReviews();
+for (const locale of ['fa', 'ar', 'en']) {
+  const prefix = localePrefix(locale);
+  const path = `${prefix}/reviews`;
+  const brand = locale === 'ar' ? 'ميني بازار' : locale === 'en' ? 'MiniBazaar' : 'مینی‌بازار';
+  const homePath = locale === 'fa' ? '/' : `/${locale}/`;
+  const articles = HONEST_REVIEWS.map((review) => {
+    const app = apps.find((candidate) => candidate.slug === review.slug);
+    const name = app ? appDisplayName(app, locale) : review.slug;
+    const text = review[locale];
+    const pros = text.pros.map((pro) => `<li>${esc(pro)}</li>`).join('');
+    const cons = text.cons.map((con) => `<li>${esc(con)}</li>`).join('');
+    return `<article id="${esc(review.slug)}"><h2><a href="${prefix}/app/${review.slug}">${esc(name)}</a></h2><p>${esc(gt(locale, 'reviews.reviewedOn').replace('{date}', review.reviewedAt))}</p><p>${esc(text.verdict)}</p><h3>${esc(gt(locale, 'reviews.pros'))}</h3><ul>${pros}</ul><h3>${esc(gt(locale, 'reviews.cons'))}</h3><ul>${cons}</ul><p><a href="${prefix}/app/${review.slug}">${esc(gt(locale, 'reviews.viewApp'))}</a></p></article>`;
+  }).join('\n');
+  const body = `
+${breadcrumbNav(
+  [
+    { name: brand, path: homePath },
+    { name: gt(locale, 'reviews.title'), path },
+  ],
+  locale,
+)}
+<h1>${esc(gt(locale, 'reviews.title'))}</h1>
+<p>${esc(gt(locale, 'reviews.intro'))}</p>
+<p>${esc(gt(locale, 'reviews.editorialNote'))}</p>
+${articles}
+<h2>${esc(gt(locale, 'reviews.methodTitle'))}</h2>
+<p>${esc(gt(locale, 'reviews.methodText'))}</p>`;
+  writeShell(
+    path,
+    buildShell({
+      path,
+      locale,
+      title: `${gt(locale, 'reviews.title')} | ${brand}`,
+      description: gt(locale, 'reviews.intro'),
+      body,
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: gt(locale, 'reviews.title'),
+          description: gt(locale, 'reviews.intro'),
+          url: canonUrl(path),
+          inLanguage: locale,
+          isPartOf: { '@type': 'WebSite', name: brand, url: `${SITE}${homePath}` },
+        },
+        breadcrumbs([
+          { name: brand, path: homePath },
+          { name: gt(locale, 'reviews.title'), path },
+        ]),
+      ],
+    }),
+  );
+}
+
 /* ---------------- sitemap + robots + IndexNow key ---------------- */
 
 /* AI Tools silo removed 13 Dec 2026 (separate site later; archived in ~/workspace/projects/ai-tools-site-seed). */
@@ -4522,6 +4639,7 @@ const sitemapEntries = [
   { path: '/trending', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.8' },
   { path: '/rankings', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.8' },
   { path: '/trust', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
+  { path: '/reviews', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
   { path: '/finder', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
   { path: '/developers', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
   ...developers.filter((dev) => dev.appSlugs.some((slug) => appBySlug.get(slug) && appSupports(appBySlug.get(slug), 'fa'))).map((dev) => ({
@@ -4569,6 +4687,7 @@ const sitemapEntries = [
   { path: '/ar/trending', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.8' },
   { path: '/ar/rankings', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.8' },
   { path: '/ar/trust', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
+  { path: '/ar/reviews', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
   { path: '/ar/finder', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
   { path: '/ar/developers', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.6' },
   ...developers.filter((dev) => dev.appSlugs.some((slug) => appBySlug.get(slug) && appSupports(appBySlug.get(slug), 'ar'))).map((dev) => ({
@@ -4616,6 +4735,7 @@ const sitemapEntries = [
   { path: '/en/trending', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.8' },
   { path: '/en/rankings', lastmod: BUILD_DATE, changefreq: 'daily', priority: '0.8' },
   { path: '/en/trust', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
+  { path: '/en/reviews', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
   { path: '/en/finder', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.7' },
   { path: '/en/developers', lastmod: BUILD_DATE, changefreq: 'weekly', priority: '0.6' },
   ...developers.filter((dev) => dev.appSlugs.some((slug) => appBySlug.get(slug) && appSupports(appBySlug.get(slug), 'en'))).map((dev) => ({
@@ -4770,7 +4890,10 @@ function notFoundHtml(locale, trilingual = false) {
   const copy = NOT_FOUND_COPY[locale];
   const section = (loc) => {
     const c = NOT_FOUND_COPY[loc];
-    return `<section lang="${loc}" dir="${loc === 'en' ? 'ltr' : 'rtl'}"><h1>${esc(c.h1)}</h1><p>${esc(c.text)}</p><ul>${c.links
+    // Exactly one <h1> per document: the trilingual root 404 keeps
+    // the fa heading as h1 and demotes the ar/en sections to h2.
+    const heading = !trilingual || loc === locale ? 'h1' : 'h2';
+    return `<section lang="${loc}" dir="${loc === 'en' ? 'ltr' : 'rtl'}"><${heading}>${esc(c.h1)}</${heading}><p>${esc(c.text)}</p><ul>${c.links
       .map(([href, label]) => `<li><a href="${href}">${esc(label)}</a></li>`)
       .join('')}</ul></section>`;
   };

@@ -3,11 +3,32 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ProviderButtons } from '../components/ProviderButtons';
 import { useI18n } from '../i18n';
 import { useAuth, useNoIndex } from '../lib/auth';
-import { ApiError, verifyMagicLink } from '../lib/api';
+import { verifyMagicLink } from '../lib/api';
+
+/**
+ * Strict ?next= validation: same-site absolute paths only. Rejects
+ * protocol-relative (//host), backslash tricks (/\host, which
+ * browsers normalize to //host), schemes, whitespace/control
+ * characters, and sign-in loops. Anything else falls back to the
+ * account page — never an open redirect after authentication.
+ */
+export function safeNextPath(next: string | null): string | null {
+  if (!next || next.length > 512) return null;
+  if (!next.startsWith('/') || next.startsWith('//') || next.startsWith('/\\')) return null;
+  if (/[\\\s\u0000-\u001f\u007f]/.test(next)) return null;
+  if (/^\/(ar\/|en\/)?signin(\/|\?|#|$)/.test(next)) return null;
+  try {
+    const url = new URL(next, 'https://minibazaar.app');
+    if (url.origin !== 'https://minibazaar.app') return null;
+    return `${url.pathname}${url.search}${url.hash}`;
+  } catch {
+    return null;
+  }
+}
 
 /** Play-style sign-in page. Handles ?magic= links and ?next= returns. */
 export function SignInPage() {
-  const { t, lp } = useI18n();
+  const { t, lp, errorMessage } = useI18n();
   const { user, loading, applySession } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -15,7 +36,7 @@ export function SignInPage() {
   useNoIndex();
 
   const next = params.get('next');
-  const destination = next && next.startsWith('/') && !next.startsWith('//') ? next : lp('/account');
+  const destination = safeNextPath(next) ?? lp('/account');
 
   useEffect(() => {
     const token = params.get('magic');
@@ -29,7 +50,7 @@ export function SignInPage() {
       })
       .catch((err) => {
         if (!cancelled) {
-          setMagicError(err instanceof ApiError ? err.message : t('account.magicInvalid'));
+          setMagicError(errorMessage(err, 'account.magicInvalid'));
         }
       });
     return () => {

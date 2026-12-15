@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
 import { useAuth } from '../lib/auth';
 import {
-  ApiError,
   loginWithApple,
   loginWithEmail,
   loginWithGoogle,
@@ -59,7 +58,7 @@ function loadScript(src: string): Promise<void> {
  * identity when a session already exists.
  */
 export function ProviderButtons({ onDone }: { onDone: () => void }) {
-  const { t, locale } = useI18n();
+  const { t, locale, errorMessage } = useI18n();
   const { config, loading, applySession } = useAuth();
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -85,7 +84,7 @@ export function ProviderButtons({ onDone }: { onDone: () => void }) {
       await applySession(result.user);
       onDone();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('account.errorGeneric'));
+      setError(errorMessage(err, 'account.errorGeneric'));
     } finally {
       setBusy(false);
     }
@@ -207,7 +206,7 @@ export function ProviderButtons({ onDone }: { onDone: () => void }) {
         .trim();
       await finish(() => loginWithApple(result.authorization.id_token, name || undefined));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('account.errorGeneric'));
+      setError(errorMessage(err, 'account.errorGeneric'));
       setBusy(false);
     }
   };
@@ -229,7 +228,7 @@ export function ProviderButtons({ onDone }: { onDone: () => void }) {
       await requestMagicLink(email, locale);
       setNotice(t('account.magicSent'));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : t('account.errorGeneric'));
+      setError(errorMessage(err, 'account.errorGeneric'));
     } finally {
       setBusy(false);
     }

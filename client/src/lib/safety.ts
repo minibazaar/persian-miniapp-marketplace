@@ -143,3 +143,28 @@ export function resolvePricing(app: MarketplaceApp): ResolvedPricing {
     ton: app.pricing?.ton ?? app.priceTon ?? null,
   };
 }
+
+/**
+ * Validate a server/user-supplied external URL before it becomes an
+ * href or a navigation target. Only https: is allowed (never
+ * javascript:/data:/http: downgrade); with `telegramOnly`, only
+ * t.me / telegram.me hosts pass. Returns the normalized URL or null
+ * so callers can hide the link instead of rendering a dangerous one.
+ */
+export function safeExternalUrl(
+  value: string | null | undefined,
+  options: { telegramOnly?: boolean } = {},
+): string | null {
+  if (!value || typeof value !== 'string') return null;
+  try {
+    const url = new URL(value.trim());
+    if (url.protocol !== 'https:') return null;
+    if (url.username || url.password) return null;
+    if (options.telegramOnly && url.hostname !== 't.me' && url.hostname !== 'telegram.me') {
+      return null;
+    }
+    return url.toString();
+  } catch {
+    return null;
+  }
+}

@@ -101,13 +101,31 @@ export function HamburgerMenu() {
   const menuLabel = locale === 'fa' ? 'منو' : locale === 'ar' ? 'القائمة' : 'Menu';
   const closeLabel = locale === 'fa' ? 'بستن منو' : locale === 'ar' ? 'إغلاق القائمة' : 'Close menu';
 
+  // ?menu=open is a one-shot deep link (share/screenshot), not
+  // state: strip it from the URL so refresh/back do not reopen the
+  // drawer and the param never leaks into copied links.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('menu')) {
+      url.searchParams.delete('menu');
+      window.history.replaceState(window.history.state, '', url);
+    }
+  }, []);
+
   useEffect(() => {
     if (!open) return;
     closeRef.current?.focus();
+    // Background is inert while the modal drawer is open: keyboard
+    // and assistive tech cannot reach the page behind it (the Tab
+    // trap below remains as a fallback for older engines).
+    const root = document.getElementById('root');
+    root?.setAttribute('inert', '');
     const previousOverflow = document.body.style.overflow;
     const previousHtmlOverflow = document.documentElement.style.overflow;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        // Lift inert first or the refocus target is still inert.
+        document.getElementById('root')?.removeAttribute('inert');
         setOpen(false);
         buttonRef.current?.focus();
         return;
@@ -136,6 +154,7 @@ export function HamburgerMenu() {
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = previousOverflow;
       document.documentElement.style.overflow = previousHtmlOverflow;
+      root?.removeAttribute('inert');
     };
   }, [open]);
 
@@ -167,6 +186,7 @@ export function HamburgerMenu() {
                 className="hamburger-close"
                 aria-label={closeLabel}
                 onClick={() => {
+                  document.getElementById('root')?.removeAttribute('inert');
                   setOpen(false);
                   buttonRef.current?.focus();
                 }}
@@ -183,13 +203,14 @@ export function HamburgerMenu() {
                       type="button"
                       className="hamburger-group-btn"
                       aria-expanded={isOpen}
+                      aria-controls={`hamburger-submenu-${index}`}
                       onClick={() => setExpanded(isOpen ? -1 : index)}
                     >
                       <span>{group.title}</span>
                       <span className={isOpen ? 'hamburger-chevron open' : 'hamburger-chevron'} aria-hidden="true">▾</span>
                     </button>
                     {isOpen && (
-                      <ul className="hamburger-submenu">
+                      <ul className="hamburger-submenu" id={`hamburger-submenu-${index}`}>
                         {group.links.map((link) => (
                           <li key={link.href + link.label}>
                             <Link to={link.href} onClick={() => setOpen(false)}>{link.label}</Link>

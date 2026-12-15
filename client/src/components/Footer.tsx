@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Logo } from './Logo';
 import { SocialLinks } from './SocialLinks';
 import { useI18n } from '../i18n';
@@ -13,35 +13,19 @@ import type { MarketplaceApp } from '../types';
  * prerender snapshot overrides this list when present. */
 const CATEGORY_SLUGS = ['games', 'tools', 'education', 'admin-tools', 'entertainment', 'assistants', 'music', 'news', 'finance', 'ai', 'web3-defi'];
 
-/** Account routes are private: no prerender shells, no sitemap
- * entries, disallowed in robots.txt. The SPA shell served for them
- * starts as index,follow, so flip the robots meta to noindex while
- * an account route is active (the account pages add their own
- * noindex as well). */
-const ACCOUNT_ROUTE = /^\/(ar\/|en\/)?(account|settings|signin)(\/|$)/;
+/* Robots meta for private routes is owned centrally by RouteMeta
+ * (App.tsx) — the footer no longer flips it (and restored a wrong
+ * value when leaving an account route). */
 
 const linkColumnStyle = { display: 'grid', alignContent: 'start', gap: 8 } as const;
 
 export function Footer() {
   const { locale, t, lp } = useI18n();
-  const { pathname } = useLocation();
-  const robotsFlipped = useRef(false);
   const [fetchedApps, setFetchedApps] = useState<MarketplaceApp[] | null>(null);
-
-  useEffect(() => {
-    const meta = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
-    if (!meta) return;
-    if (ACCOUNT_ROUTE.test(pathname)) {
-      meta.content = 'noindex,nofollow';
-      robotsFlipped.current = true;
-    } else if (robotsFlipped.current) {
-      meta.content = 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1';
-      robotsFlipped.current = false;
-    }
-  }, [pathname]);
 
   const embedded = useMemo(() => getPrerenderData(), []);
   const categorySlugs = useMemo(() => {
+    if (embedded?.footer?.categorySlugs?.length) return embedded.footer.categorySlugs;
     const fromSnapshot = embedded?.categories?.map((cat) => cat.slug).filter(Boolean);
     const slugs = fromSnapshot && fromSnapshot.length ? fromSnapshot : CATEGORY_SLUGS;
     // Thin categories (<5 apps in this locale) stay reachable by URL
@@ -62,6 +46,9 @@ export function Footer() {
   }, [embedded, locale]);
 
   const topApps = useMemo(() => {
+    if (embedded?.footer?.topApps?.length) {
+      return embedded.footer.topApps as MarketplaceApp[];
+    }
     const pool = embedded?.apps ?? fetchedApps ?? [];
     // Mirror prerender.mjs topAppsForLocale exactly (native tier,
     // real review count, slug) so the static footer and the
@@ -78,9 +65,10 @@ export function Footer() {
   }, [embedded, fetchedApps, locale]);
 
   useEffect(() => {
-    if (embedded?.apps?.length) return;
+    if (embedded?.apps?.length || embedded?.footer?.topApps?.length) return;
     let cancelled = false;
-    fetchApps({ lang: locale })
+    // Six footer links never justify the full catalog download.
+    fetchApps({ lang: locale, sort: 'top', limit: 24 })
       .then((apps) => {
         if (!cancelled) setFetchedApps(apps);
       })

@@ -8,6 +8,7 @@ import { fetchApps, fetchCategories } from '../lib/api';
 import { byTrustScore } from '../lib/catalog';
 import { formatDateLocale, formatNumber } from '../lib/format';
 import { appSupportsLang, filterAppsByLang, localizedShort, nativeTier } from '../lib/lang';
+import { setPageMeta } from '../lib/page-meta';
 import type { CategorySummary, MarketplaceApp } from '../types';
 
 type GuideSlug = 'whatis' | 'build' | 'stars' | 'safe' | 'best' | 'games' | 'adminbots' | 'utility' | 'finance' | 'ai' | 'islamic' | 'download' | 'translate' | 'earn';
@@ -328,11 +329,12 @@ function gk(slug: GuideSlug, suffix: string): MessageKey {
 
 function usePageMeta(titleKey: MessageKey, descKey: MessageKey) {
   const { t, locale } = useI18n();
-  useEffect(() => {
-    document.title = t(titleKey);
-    const meta = document.querySelector('meta[name="description"]');
-    if (meta) meta.setAttribute('content', t(descKey));
-  }, [t, locale, titleKey, descKey]);
+  // Central meta stack: og/twitter mirror the guide title/desc and
+  // unmount restores the route baseline exactly.
+  useEffect(
+    () => setPageMeta('guide', { title: t(titleKey), description: t(descKey) }),
+    [t, locale, titleKey, descKey],
+  );
 }
 
 

@@ -18,7 +18,8 @@ import { byTrustScore, securityStatus, trustTier, verificationDate } from '../li
 import { nextReviewDate } from '../lib/trust-status';
 import { recordRecent } from '../lib/library';
 import { trackDiscovery } from '../lib/discovery';
-import { asksWalletConnect, resolveDataSafety, localizedDeveloperName, resolveDeveloper, resolvePricing, securitySteps } from '../lib/safety';
+import { asksWalletConnect, resolveDataSafety, localizedDeveloperName, resolveDeveloper, resolvePricing, safeExternalUrl, securitySteps } from '../lib/safety';
+import { canonicalUrl, setPageMeta } from '../lib/page-meta';
 import { buildTelegramDeepLink, classifyIntroVideoUrl, websiteHost } from '../lib/app-profile';
 import { getTelegramDisplayName, isTelegramMiniApp } from '../lib/telegram';
 import type { AppDetail as AppDetailType, AppReview, DeveloperAppSummary, MarketplaceApp } from '../types';
@@ -26,6 +27,22 @@ import { useAuth, useNoIndex } from '../lib/auth';
 import appIconSlugs from '../lib/app-icons.json';
 
 const APP_ICON_SLUGS = new Set<string>(appIconSlugs as string[]);
+
+/** Voted flag in localStorage; storage may throw (private mode). */
+function readVoted(slug: string): boolean {
+  try {
+    return window.localStorage.getItem(`minibazaar-voted-${slug}`) === '1';
+  } catch {
+    return false;
+  }
+}
+function writeVoted(slug: string): void {
+  try {
+    window.localStorage.setItem(`minibazaar-voted-${slug}`, '1');
+  } catch {
+    /* storage unavailable */
+  }
+}
 
 function ReviewStars({ value }: { value: number }) {
   const { locale, t } = useI18n();
@@ -109,7 +126,7 @@ export function AppDetailPage() {
     let cancelled = false;
     if (embeddedApp) {
       setApp(embeddedApp);
-      setVoted(window.localStorage.getItem(`minibazaar-voted-${embeddedApp.slug}`) === '1');
+      setVoted(readVoted(embeddedApp.slug));
     } else {
       setLoading(true);
     }
@@ -118,7 +135,7 @@ export function AppDetailPage() {
       .then((detail) => {
         if (cancelled) return;
         setApp(detail);
-        setVoted(window.localStorage.getItem(`minibazaar-voted-${detail.slug}`) === '1');
+        setVoted(readVoted(detail.slug));
       })
       .catch((err: unknown) => {
         if (!cancelled && !embeddedApp) setError(errorMessage(err, 'detail.loadError'));
@@ -307,7 +324,7 @@ export function AppDetailPage() {
     if (!app) return;
     const name = localizedName(app, locale);
     const categoryLabel = categoryNameByFa(app.category);
-    const pageUrl = `${window.location.origin}${lp(`/app/${app.slug}`)}`;
+    const pageUrl = canonicalUrl(lp(`/app/${app.slug}`));
     const description = localizedShort(app, locale);
     const image = app.screenshots[0]
       ? app.screenshots[0].startsWith('http')
@@ -317,32 +334,19 @@ export function AppDetailPage() {
         ? `${window.location.origin}/app-icons/${app.slug}.jpg`
         : `${window.location.origin}/og-image.png`;
 
-    const previousTitle = document.title;
-    document.title =
+    const title =
       categoryLabel.trim().toLowerCase() === name.trim().toLowerCase()
         ? `${name} | ${t('brand.name')}`
         : `${name} — ${categoryLabel} | ${t('brand.name')}`;
-
-    const setMeta = (selector: string, attr: 'content' | 'href', value: string) => {
-      const el = document.querySelector<HTMLMetaElement | HTMLLinkElement>(selector);
-      if (!el) return () => undefined;
-      const previous = el.getAttribute(attr);
-      el.setAttribute(attr, value);
-      return () => {
-        if (previous !== null) el.setAttribute(attr, previous);
-      };
-    };
-    const restores = [
-      setMeta('meta[name="description"]', 'content', description),
-      setMeta('meta[property="og:title"]', 'content', document.title),
-      setMeta('meta[property="og:description"]', 'content', description),
-      setMeta('meta[property="og:image"]', 'content', image),
-      setMeta('meta[property="og:url"]', 'content', pageUrl),
-      setMeta('meta[name="twitter:title"]', 'content', document.title),
-      setMeta('meta[name="twitter:description"]', 'content', description),
-      setMeta('meta[name="twitter:image"]', 'content', image),
-      setMeta('link[rel="canonical"]', 'href', pageUrl),
-    ];
+    // Central meta stack: og/twitter mirror title/description,
+    // canonical is trailing-slash, unmount restores the route
+    // baseline exactly (no stale app title on the next page).
+    const removeMeta = setPageMeta('app-detail', {
+      title,
+      description,
+      canonical: pageUrl,
+      ogImage: image,
+    });
 
     const CATEGORY_SCHEMA: Record<string, string> = {
       'بازی': 'GameApplication',
@@ -435,8 +439,7 @@ export function AppDetailPage() {
     document.head.appendChild(script);
 
     return () => {
-      document.title = previousTitle;
-      restores.forEach((restore) => restore());
+      removeMeta();
       script.remove();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -478,7 +481,7 @@ export function AppDetailPage() {
       const upvotes = await upvoteApp(app.slug);
       setApp({ ...app, upvotes });
       setVoted(true);
-      window.localStorage.setItem(`minibazaar-voted-${app.slug}`, '1');
+      writeVoted(app.slug);
     } catch (err) {
       setError(errorMessage(err, 'detail.voteError'));
     } finally {
@@ -561,7 +564,9 @@ export function AppDetailPage() {
   const walletWarning = asksWalletConnect(app);
   const appName = localizedName(app, locale);
   const openHref = buildTelegramDeepLink(app);
-  const introVideo = app.introVideoUrl ? classifyIntroVideoUrl(app.introVideoUrl) : null;
+  const introVideoUrl = safeExternalUrl(app.introVideoUrl);
+  const introVideo = introVideoUrl ? classifyIntroVideoUrl(introVideoUrl) : null;
+  const officialWebsite = safeExternalUrl(app.officialWebsite);
 
   return (
     <main className="container page-main detail-page">
@@ -683,7 +688,7 @@ export function AppDetailPage() {
         </section>
       )}
 
-      {app.introVideoUrl && introVideo && (
+      {introVideoUrl && introVideo && (
         <section className="intro-video-section" aria-labelledby="intro-video-title">
           <h2 id="intro-video-title">{t('detail.introVideo')}</h2>
           {introVideo.embedUrl ? (
@@ -699,13 +704,13 @@ export function AppDetailPage() {
             </div>
           ) : introVideo.kind === 'mp4' ? (
             <div className="intro-video-frame">
-              <video src={app.introVideoUrl} controls preload="none" playsInline />
+              <video src={introVideoUrl} controls preload="none" playsInline />
             </div>
           ) : (
             <p>
               <a
                 className="button button-outline"
-                href={app.introVideoUrl}
+                href={introVideoUrl}
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -1062,18 +1067,18 @@ export function AppDetailPage() {
             )}
             <div><dt>{t('detail.infoListedSince')}</dt><dd>{formatDateLocale(locale, app.createdAt)}</dd></div>
             <div><dt>{t('common.lastUpdated')}</dt><dd>{formatDateLocale(locale, app.lastUpdatedAt ?? app.updatedAt)}</dd></div>
-            {app.officialWebsite && (
+            {officialWebsite && (
               <div>
                 <dt>{t('detail.officialWebsite')}</dt>
                 <dd>
                   <a
                     className="official-website-link"
-                    href={app.officialWebsite}
+                    href={officialWebsite}
                     target="_blank"
                     rel="noopener noreferrer"
                     dir="ltr"
                   >
-                    {websiteHost(app.officialWebsite)} <span aria-hidden="true">↗</span>
+                    {websiteHost(officialWebsite)} <span aria-hidden="true">↗</span>
                   </a>
                 </dd>
               </div>
