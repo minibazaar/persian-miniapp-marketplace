@@ -154,14 +154,55 @@ function doubleHex(value: number): string {
   return buffer.toString('hex');
 }
 
+const INTEGER_TYPES = new Set([
+  'integer', 'int', 'int4', 'smallint', 'int2', 'serial', 'serial4',
+  'tinyint', 'mediumint',
+]);
+const BIGINT_TYPES = new Set(['bigint', 'int8', 'bigserial', 'serial8']);
+const FLOAT_TYPES = new Set(['real', 'float', 'float4', 'double precision', 'float8', 'double']);
+const DECIMAL_TYPES = new Set(['numeric', 'decimal', 'money']);
+
 /**
  * Type-tagged canonical form. Integers unify across JS number /
  * Int32 / Long / bigint (so a source INTEGER and its replica Int32
  * checksum identically), while floats, decimals, strings, dates and
  * binary stay distinct.
+ *
+ * `sourceType` matters across the MongoDB read-back boundary: the
+ * driver promotes BSON Int32/Double/small Long to plain JS numbers by
+ * default, so an integer-valued DOUBLE PRECISION column (apps.rating
+ * defaults to 0) is a Double before the write and the number 0 after
+ * it. Without the declared type those canonicalize as float vs int
+ * and verification fails on identical data (production, 15 Dec 2026).
+ * The declared type pins the numeric family on both sides.
  */
-export function canonicalValue(value: unknown): string {
+export function canonicalValue(value: unknown, sourceType = ''): string {
   if (value === null || value === undefined) return 'null';
+  const type = sourceType.toLowerCase();
+  if (FLOAT_TYPES.has(type) && (value instanceof Double || typeof value === 'number')) {
+    return `float:${doubleHex(value instanceof Double ? value.valueOf() : value)}`;
+  }
+  if (
+    DECIMAL_TYPES.has(type) &&
+    (value instanceof Decimal128 || typeof value === 'string' || typeof value === 'number')
+  ) {
+    try {
+      return `decimal:${Decimal128.fromString(String(value)).toString()}`;
+    } catch {
+      // Fall through to the generic form; a malformed decimal still
+      // checksums deterministically and will mismatch honestly.
+    }
+  }
+  if (
+    (INTEGER_TYPES.has(type) || BIGINT_TYPES.has(type)) &&
+    (value instanceof Int32 ||
+      value instanceof Long ||
+      typeof value === 'bigint' ||
+      (typeof value === 'number' && Number.isInteger(value)) ||
+      (typeof value === 'string' && /^-?\d+$/.test(value)))
+  ) {
+    return `int:${BigInt(value.toString()).toString()}`;
+  }
   if (typeof value === 'boolean') return `bool:${value}`;
   if (typeof value === 'bigint') return `int:${value.toString()}`;
   if (value instanceof Int32) return `int:${value.valueOf()}`;
@@ -173,10 +214,17 @@ export function canonicalValue(value: unknown): string {
   }
   if (typeof value === 'string') return `str:${JSON.stringify(value)}`;
   if (value instanceof Date) return `date:${value.toISOString()}`;
-  if (value instanceof Binary || value instanceof Uint8Array) {
-    return `bin:${Buffer.from(value as Uint8Array).toString('base64')}`;
+  if (value instanceof Binary) {
+    // Buffer.from(binary) is empty: Binary is not a byte view of its
+    // payload. Its `buffer` is.
+    return `bin:${Buffer.from(value.buffer).subarray(0, value.length()).toString('base64')}`;
   }
-  if (Array.isArray(value)) return `arr:[${value.map(canonicalValue).join(',')}]`;
+  if (value instanceof Uint8Array) {
+    return `bin:${Buffer.from(value).toString('base64')}`;
+  }
+  if (Array.isArray(value)) {
+    return `arr:[${value.map((item) => canonicalValue(item)).join(',')}]`;
+  }
   if (typeof value === 'object') {
     const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) =>
       a < b ? -1 : a > b ? 1 : 0,
@@ -199,7 +247,8 @@ export function rowChecksum(
   data: Record<string, unknown>,
 ): string {
   const parts = table.columns.map(
-    (column) => `${column.name}:${column.type}=${canonicalValue(data[column.name] ?? null)}`,
+    (column) =>
+      `${column.name}:${column.type}=${canonicalValue(data[column.name] ?? null, column.type)}`,
   );
   return sha256(`${table.name}\n${parts.join('\n')}`);
 }
@@ -213,14 +262,6 @@ export function tableChecksum(fingerprint: string, rowChecksumsById: Map<string,
 // Value encoding: source value + declared type -> BSON value
 // ---------------------------------------------------------------------
 
-const INTEGER_TYPES = new Set([
-  'integer', 'int', 'int4', 'smallint', 'int2', 'serial', 'serial4',
-  'tinyint', 'mediumint',
-]);
-const BIGINT_TYPES = new Set(['bigint', 'int8', 'bigserial', 'serial8']);
-const FLOAT_TYPES = new Set(['real', 'float', 'float4', 'double precision', 'float8', 'double']);
-const DECIMAL_TYPES = new Set(['numeric', 'decimal', 'money']);
-
 export function encodeValue(value: unknown, sourceType: string): unknown {
   if (value === null || value === undefined) return null;
   const type = sourceType.toLowerCase();
@@ -233,7 +274,10 @@ export function encodeValue(value: unknown, sourceType: string): unknown {
         ? new Int32(value)
         : Long.fromNumber(value);
     }
-    return Number.isInteger(value) ? new Int32(value) : new Double(value);
+    if (!Number.isInteger(value)) return new Double(value);
+    return value >= -2_147_483_648 && value <= 2_147_483_647
+      ? new Int32(value)
+      : Long.fromNumber(value);
   }
   if (typeof value === 'string') {
     // node-pg returns BIGINT and NUMERIC as strings to avoid loss.
@@ -384,6 +428,11 @@ export class MongoReplicationTarget implements ReplicationTarget {
           serverSelectionTimeoutMS: 10_000,
           connectTimeoutMS: 10_000,
           maxPoolSize: 5,
+          // Keep BSON wrappers (Int32/Long/Double/Decimal128) on
+          // read-back so verification sees the stored types, not the
+          // driver's promoted JS numbers. Canonical checksums are
+          // type-aware either way; this is the second guard.
+          promoteValues: false,
         });
         await this.client.connect();
         return this.client;
@@ -539,8 +588,11 @@ export class MongoReplicationService implements MongoReplication {
             const checksum = rowChecksum(table, data);
             let id: string;
             if (table.primaryKey.length > 0) {
+              const columnType = new Map(table.columns.map((c) => [c.name, c.type]));
               id = sha256(
-                `${table.name}\n${table.primaryKey.map((k) => `${k}=${canonicalValue(data[k])}`).join('\n')}`,
+                `${table.name}\n${table.primaryKey
+                  .map((k) => `${k}=${canonicalValue(data[k], columnType.get(k) ?? '')}`)
+                  .join('\n')}`,
               );
             } else {
               // No PK: identity is the row content plus an occurrence

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
-import { Decimal128, Double, Int32, Long, type Document } from 'mongodb';
+import { BSON, Binary, Decimal128, Double, Int32, Long, type Document } from 'mongodb';
 import { createApp } from './app.js';
 import { loadConfig, type Config } from './config.js';
 import type { PgQueryFn } from './db.js';
@@ -31,6 +31,20 @@ class FakeTarget implements ReplicationTarget {
   manifests = new Map<string, Document>();
   corruptOnRead = false;
 
+  /**
+   * When true, documents pass through real BSON serialization with the
+   * MongoDB driver's default value promotion (Int32/Double/small Long
+   * read back as plain JS numbers), exactly as production read-back
+   * behaves. The plain in-memory fake preserves wrapper instances and
+   * cannot catch canonicalization drift across that boundary.
+   */
+  constructor(private readonly bsonRoundTrip = false) {}
+
+  private roundTrip<T>(doc: T): T {
+    if (!this.bsonRoundTrip) return doc;
+    return BSON.deserialize(BSON.serialize(doc as Document)) as T;
+  }
+
   private collection(name: string): Map<string, ReplicaDocument> {
     let existing = this.collections.get(name);
     if (!existing) {
@@ -46,7 +60,7 @@ class FakeTarget implements ReplicationTarget {
 
   async upsertBatch(name: string, docs: ReplicaDocument[]): Promise<void> {
     const collection = this.collection(name);
-    for (const doc of docs) collection.set(doc._id, doc);
+    for (const doc of docs) collection.set(doc._id, this.roundTrip(doc));
   }
 
   async deleteStale(name: string, table: string, keepIds: ReadonlySet<string>): Promise<number> {
@@ -74,7 +88,7 @@ class FakeTarget implements ReplicationTarget {
   }
 
   async writeManifest(name: string, manifest: Document): Promise<void> {
-    this.manifests.set(`${name}:${String(manifest._id)}`, manifest);
+    this.manifests.set(`${name}:${String(manifest._id)}`, this.roundTrip(manifest));
   }
 
   async close(): Promise<void> {}
@@ -106,6 +120,33 @@ test('encodeValue preserves BSON types; canonicalValue unifies integers', () => 
     canonicalValue({ b: 1, a: [true, null] }),
     canonicalValue({ a: [true, null], b: 1 }),
   );
+
+  // Declared type pins the numeric family across MongoDB read-back,
+  // where BSON Double/Int32/small Long promote to plain JS numbers.
+  // Integer-valued DOUBLE PRECISION (apps.rating = 0) was the
+  // production verify failure.
+  assert.equal(canonicalValue(new Double(0), 'double precision'), canonicalValue(0, 'double precision'));
+  assert.equal(canonicalValue(new Double(5), 'real'), canonicalValue(5, 'real'));
+  assert.notEqual(canonicalValue(0, 'double precision'), canonicalValue(0, 'integer'));
+  assert.equal(canonicalValue(Long.fromNumber(42), 'bigint'), canonicalValue(42, 'bigint'));
+  assert.equal(canonicalValue('42', 'bigint'), canonicalValue(42, 'bigint'));
+  assert.equal(
+    canonicalValue(Decimal128.fromString('12.3400'), 'numeric'),
+    canonicalValue('12.3400', 'numeric'),
+  );
+  assert.notEqual(
+    canonicalValue(Decimal128.fromString('12.3400'), 'numeric'),
+    canonicalValue(Decimal128.fromString('12.34'), 'numeric'),
+  );
+  // Binary checksums cover the payload, not an empty view of it.
+  assert.equal(
+    canonicalValue(new Binary(Buffer.from([1, 2, 255]))),
+    canonicalValue(Buffer.from([1, 2, 255])),
+  );
+  assert.notEqual(
+    canonicalValue(new Binary(Buffer.from([1, 2]))),
+    canonicalValue(new Binary(Buffer.from([1, 3]))),
+  );
 });
 
 test('sqlite: replicates every table with verified counts/checksums, no data in result', async () => {
@@ -115,7 +156,7 @@ test('sqlite: replicates every table with verified counts/checksums, no data in 
       "INSERT INTO users (email, password_hash, display_name, created_at) VALUES (?, ?, ?, ?)",
       ['person@example.com', 'hash-must-not-leak', 'Person', '2026-12-15T00:00:00.000Z'],
     );
-    const target = new FakeTarget();
+    const target = new FakeTarget(true);
     const progressPhases: string[] = [];
     const result = await serviceFor(store, target).run((p) => progressPhases.push(p.phase));
 
@@ -138,7 +179,8 @@ test('sqlite: replicates every table with verified counts/checksums, no data in 
     // Types/ids preserved in the replica documents.
     const appDocs = [...(target.collections.get('replica_apps')?.values() ?? [])];
     assert.ok(appDocs.length > 10);
-    assert.ok(appDocs[0].data.id instanceof Int32);
+    // BSON round-trip promotes Int32 to a plain number on read-back.
+    assert.equal(typeof appDocs[0].data.id, 'number');
     assert.equal(typeof appDocs[0].data.slug, 'string');
     assert.equal(appDocs[0]._replica.columnTypes.slug, 'text');
     assert.deepEqual(appDocs[0]._replica.primaryKey, { id: appDocs[0].data.id });
@@ -225,9 +267,16 @@ test('pg: inventory + bigint preservation against PGlite', async () => {
   });
   try {
     await store.authDb().exec(
-      "UPDATE apps SET owner_tg_id = 1234567890123456789 WHERE slug = 'kalameh'",
+      "UPDATE apps SET owner_tg_id = 1234567890123456789, rating = 5 WHERE slug = 'kalameh'",
     );
-    const target = new FakeTarget();
+    // Integer-valued DOUBLE PRECISION (the apps.rating default is 0)
+    // plus a small BIGINT and NULLs: the exact production shape whose
+    // checksum drifted when MongoDB promoted BSON Double/Long/Int32
+    // back to plain JS numbers on read-back.
+    await store.authDb().exec(
+      "UPDATE apps SET rating = 0, owner_tg_id = 42, verified_until = NULL, pending_edit = NULL WHERE slug <> 'kalameh'",
+    );
+    const target = new FakeTarget(true);
     const result = await serviceFor(store, target).run();
     assert.equal(result.sourceMode, 'pg');
     assert.equal(result.verified, true);
