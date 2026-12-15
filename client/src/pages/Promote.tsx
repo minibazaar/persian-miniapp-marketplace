@@ -52,7 +52,7 @@ function parsePackage(value: string | null): PackageId {
 
 export function PromotePage() {
   const { locale, t, lp, packageName, serverMessage, errorMessage } = useI18n();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [apps, setApps] = useState<MarketplaceApp[]>([]);
   const [packages, setPackages] = useState<PromotionPackage[]>([]);
   const [slots, setSlots] = useState<SlotsInfo | null>(null);
@@ -125,15 +125,22 @@ export function PromotePage() {
   const subscriptionActive =
     selectedSubscription?.status === 'active' || selectedSubscription?.status === 'past_due';
 
-  // Persist the subscription checkout memo returned by Stripe so the
-  // portal (manage/cancel) stays reachable from this browser.
+  // The subscription portal proof now rides an HttpOnly cookie set
+  // by the server at checkout creation (15 Dec Medium audit: a memo
+  // in localStorage is stealable by any future XSS). Strip any
+  // ?memo= from the Stripe return URL immediately and purge the
+  // legacy localStorage copy.
   useEffect(() => {
-    const memo = searchParams.get('memo');
-    if (stripeBillingReturn && memo && selectedAppSlug) {
+    if (searchParams.has('memo')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('memo');
+      setSearchParams(next, { replace: true });
+    }
+    if (selectedAppSlug) {
       try {
-        window.localStorage.setItem(subMemoKey(selectedAppSlug, selectedPackage), memo);
+        window.localStorage.removeItem(subMemoKey(selectedAppSlug, selectedPackage));
       } catch {
-        // Storage unavailable; portal button simply stays hidden.
+        // Storage unavailable; nothing to purge.
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -209,6 +216,8 @@ export function PromotePage() {
     resetPaymentState();
   }
 
+  // Legacy pre-cookie memo, sent once so the server can migrate it
+  // into the HttpOnly cookie; purged after a successful portal call.
   function storedSubMemo(): string {
     if (!selectedApp) return '';
     try {
@@ -221,7 +230,6 @@ export function PromotePage() {
   async function handleManageSubscription() {
     if (!selectedApp) return;
     const memo = storedSubMemo();
-    if (!memo) return;
     setWorking(true);
     setError('');
     try {
@@ -230,6 +238,11 @@ export function PromotePage() {
         packageId: selectedPackage,
         memo,
       });
+      try {
+        window.localStorage.removeItem(subMemoKey(selectedApp.slug, selectedPackage));
+      } catch {
+        // Already purged.
+      }
       openExternalCheckout(url);
     } catch (err) {
       setError(errorMessage(err, 'promote.errPortal'));
@@ -285,16 +298,6 @@ export function PromotePage() {
       setStripeResult(result);
       setPayment(result.payment);
       setMessage(serverMessage(result.messageFa));
-      if (effectiveBilling === 'monthly') {
-        try {
-          window.localStorage.setItem(
-            subMemoKey(selectedApp.slug, selectedPackage),
-            result.payment.memo,
-          );
-        } catch {
-          // Storage unavailable; portal button simply stays hidden.
-        }
-      }
       openExternalCheckout(result.checkoutUrl);
     } catch (err) {
       setError(errorMessage(err, effectiveBilling === 'monthly' ? 'promote.errSubCheckout' : 'submit.errCardCheckout'));
@@ -473,7 +476,7 @@ export function PromotePage() {
                 <> {t('promote.subCancelAtPeriodEnd')}</>
               )}
             </p>
-            {subscriptionActive && storedSubMemo() && (
+            {subscriptionActive && (
               <button className="button button-secondary" type="button" onClick={handleManageSubscription} disabled={working}>
                 {t('promote.subManage')}
               </button>

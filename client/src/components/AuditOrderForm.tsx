@@ -75,7 +75,10 @@ const STATUS_KEYS: Record<AuditOrder['status'], MessageKey> = {
 
 function savedOrder(): { id: string; memo: string } {
   try {
-    const raw = window.localStorage.getItem(ORDER_STORAGE_KEY);
+    // Memo is a proof-of-purchase credential: sessionStorage only
+    // (15 Dec Medium audit), and purge any legacy localStorage copy.
+    window.localStorage.removeItem(ORDER_STORAGE_KEY);
+    const raw = window.sessionStorage.getItem(ORDER_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as { id?: number; memo?: string };
       if (parsed.id && parsed.memo) return { id: String(parsed.id), memo: parsed.memo };
@@ -202,7 +205,7 @@ export function AuditOrderForm() {
       setStatusMemo(created.order.memo);
       setStatusOrder(created.order);
       try {
-        window.localStorage.setItem(
+        window.sessionStorage.setItem(
           ORDER_STORAGE_KEY,
           JSON.stringify({ id: created.order.id, memo: created.order.memo }),
         );

@@ -85,7 +85,7 @@ test('stripe endpoints are inert (503) when Stripe is not configured', async () 
 
     const portalRes = await fetch(`${server.baseUrl}/api/payments/stripe-portal`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-minibazaar-csrf': '1' },
       body: JSON.stringify({ appSlug: 'kalameh', packageId: 'featured', memo: 'x' }),
     });
     assert.equal(portalRes.status, 503);

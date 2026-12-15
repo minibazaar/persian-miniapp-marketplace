@@ -159,6 +159,16 @@ export interface Config {
    * IPs are never stored even when unset. Never log this value.
    */
   analyticsSalt: string;
+  /**
+   * Shared secret the Cloudflare Pages proxy sends as
+   * x-proxy-secret (PROXY_SHARED_SECRET). When set, X-Forwarded-For
+   * is trusted for rate limiting only on requests carrying it, so
+   * direct-to-Render callers cannot spoof forwarding headers to
+   * mint fresh rate-limit identities. Empty = legacy behaviour
+   * (trust one proxy hop) until the secret is set on both the
+   * Pages project and Render. Never log this value.
+   */
+  proxySharedSecret?: string;
 }
 
 /** True when card payments can be created (Stripe secret key present). */
@@ -225,6 +235,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       '[minibazaar] ADMIN_TOKEN is shorter than 32 characters; use a long random token',
     );
   }
+  if ((env.PROXY_SHARED_SECRET ?? '').trim() && (env.PROXY_SHARED_SECRET ?? '').trim().length < 32) {
+    console.warn('[minibazaar] PROXY_SHARED_SECRET is shorter than 32 characters; use a long random secret');
+  }
   if ((env.STRIPE_SECRET_KEY ?? '').trim() && !(env.STRIPE_WEBHOOK_SECRET ?? '').trim()) {
     console.warn('[minibazaar] STRIPE_SECRET_KEY set without STRIPE_WEBHOOK_SECRET; card settlement via webhook is disabled');
   }
@@ -268,6 +281,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     webhookSecret,
     adminToken,
     analyticsSalt,
+    proxySharedSecret: (env.PROXY_SHARED_SECRET ?? '').trim(),
     googleSafeBrowsingKey: (env.GOOGLE_SAFE_BROWSING_KEY ?? '').trim(),
     stripeSecretKey: (env.STRIPE_SECRET_KEY ?? '').trim(),
     stripeWebhookSecret: (env.STRIPE_WEBHOOK_SECRET ?? '').trim(),

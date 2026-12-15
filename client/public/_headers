@@ -1,8 +1,11 @@
 # Security + cache headers (audit 13 Dec 2026).
 # No X-Frame-Options: the site is embedded as a Telegram Mini App,
 # so framing is governed by CSP frame-ancestors instead.
-# CSP enforcing (promoted 13 Dec 2026 audit fix): inline critical
-# CSS/scripts are allowed via 'unsafe-inline'; script/frame/connect
+# CSP enforcing (promoted 13 Dec 2026 audit fix; script
+# 'unsafe-inline' removed 15 Dec Medium audit fix — shells carry
+# no inline executable scripts, only JSON-LD/data blocks and
+# external SDKs; style 'unsafe-inline' remains for the inlined
+# critical CSS and provider widgets); script/frame/connect
 # sources enumerate Telegram (SDK + oauth), Google Identity, Apple
 # ID, PayPal checkout SDK (incl. sandbox), YouTube/Vimeo embeds and
 # the Render API. Developer-supplied media hosts are covered by
@@ -13,7 +16,7 @@
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org https://accounts.google.com https://appleid.cdn-apple.com https://www.paypal.com https://www.sandbox.paypal.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; media-src 'self' https:; connect-src 'self' https://minibazaar-server.onrender.com https://accounts.google.com https://appleid.apple.com https://www.paypal.com https://www.sandbox.paypal.com https://*.paypal.com; frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://oauth.telegram.org https://accounts.google.com https://appleid.apple.com https://www.paypal.com https://www.sandbox.paypal.com; frame-ancestors 'self' https://web.telegram.org https://telegram.org; base-uri 'self'; object-src 'none'; form-action 'self' https://www.paypal.com https://www.sandbox.paypal.com
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://telegram.org https://accounts.google.com https://appleid.cdn-apple.com https://www.paypal.com https://www.sandbox.paypal.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; media-src 'self' https:; connect-src 'self' https://minibazaar-server.onrender.com https://accounts.google.com https://appleid.apple.com https://www.paypal.com https://www.sandbox.paypal.com https://*.paypal.com; frame-src https://www.youtube-nocookie.com https://player.vimeo.com https://oauth.telegram.org https://accounts.google.com https://appleid.apple.com https://www.paypal.com https://www.sandbox.paypal.com; frame-ancestors 'self' https://web.telegram.org https://telegram.org; script-src-attr 'none'; base-uri 'self'; object-src 'none'; form-action 'self' https://www.paypal.com https://www.sandbox.paypal.com
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 /app-icons/*

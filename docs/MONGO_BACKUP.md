@@ -23,10 +23,10 @@ code: `server/src/mongo-primary.ts` (`MongoPrimaryService`), tests:
   junk. Restore is one admin call under maintenance freeze.
 - **Does not protect against:** Atlas cluster/database loss,
   account compromise, or deletion of the whole database — primary
-  and backups share one M0 cluster. The independent copy remains
-  PostgreSQL via reverse-sync (stale by post-cutover writes; see
-  rollback in `docs/MONGO_PRIMARY.md`). A paid Atlas backup tier or
-  an off-cluster export is the upgrade path if that risk matters;
+  and backups share one M0 cluster. That gap is covered by the
+  off-cluster copy below: a daily snapshot into the existing
+  PostgreSQL (independent provider, $0), verified against the
+  snapshot. A paid Atlas backup tier remains an optional upgrade;
   the $500 Inspire credits cover a future tier, no payment method is
   on file, and nothing here starts billing.
 - **Not included:** `app_embeddings` (regenerable — re-run semantic
@@ -73,6 +73,14 @@ Registered in `server/src/app.ts` beside the other
 - `POST /api/admin/mongodb-primary/backup/restore` —
   `{ "runId": "...", "confirm": "restore-mongo-backup:<runId>" }`,
   maintenance freeze required.
+- `POST /api/admin/mongodb-primary/off-cluster-copy` —
+  `{ "confirm": "off-cluster-copy-mongo-to-pg" }`: snapshot-reads
+  Mongo (transaction when available, labelled fallback otherwise),
+  upserts + delete-syncs into PostgreSQL in one PG transaction,
+  and verifies PG read-back counts/checksums against the snapshot.
+  No maintenance freeze (copy, not a rollback flip; live writes
+  after the snapshot land in the next daily copy). This keeps the
+  PostgreSQL rollback target current instead of stale.
 - `POST /api/admin/mongodb-primary/retention` — dry-run by default;
   delete needs `{ "dryRun": false, "confirm": "prune-mongo-event-retention" }`.
 - `GET /api/admin/mongodb-primary/diagnostics`
@@ -101,7 +109,9 @@ Once the endpoints above are deployed, schedule **daily**:
    in parallel (the service refuses, but retries just add noise).
    A quiet hour (e.g. ~03:10 Tehran) keeps snapshot reads fast.
 
-Weekly: `POST .../backup/verify` for the latest run
+Daily after the backup: `scripts/mongo-backup.mjs
+--off-cluster-copy` (same admin-token handling; non-zero exit when
+the copy does not verify). Weekly: `POST .../backup/verify` for the latest run
 (`scripts/mongo-backup.mjs --verify=<runId>`) and a retention
 dry-run (`scripts/mongo-backup.mjs --retention-dry-run`) reviewed
 before any actual prune. Do **not** schedule restore drills against

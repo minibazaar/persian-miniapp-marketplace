@@ -14,7 +14,7 @@
  *
  * Nothing in this module logs tokens or secrets.
  */
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import type { Config } from './config.js';
 
@@ -498,6 +498,39 @@ export function validateInitData(
 export interface RateLimitOptions {
   windowMs: number;
   max: number;
+  /** Rate-limit identity; defaults to req.ip. */
+  keyFn?: (req: Request) => string;
+}
+
+/** Length-normalized timing-safe secret comparison. */
+export function secretEquals(provided: string, expected: string): boolean {
+  if (!provided || !expected) return false;
+  const a = createHash('sha256').update(provided).digest();
+  const b = createHash('sha256').update(expected).digest();
+  return timingSafeEqual(a, b);
+}
+
+/**
+ * Client IP trusted for rate limiting / analytics.
+ *
+ * The Pages proxy attests the real client IP in X-Forwarded-For,
+ * but the Render origin is directly reachable, so a direct caller
+ * could spoof that header and mint fresh rate-limit identities.
+ * When a proxy shared secret is configured, the forwarded IP
+ * (req.ip under trust-proxy=1) is honoured only on requests
+ * carrying the matching x-proxy-secret header (the proxy strips
+ * any client-supplied copy and sets its own); direct callers fall
+ * back to their socket address. Without a configured secret the
+ * legacy req.ip behaviour is kept so existing deployments do not
+ * collapse all proxied users onto Cloudflare egress IPs before
+ * the secret is rolled out on both sides.
+ */
+export function trustedClientIp(req: Request, proxySharedSecret?: string): string {
+  const secret = (proxySharedSecret ?? '').trim();
+  if (secret && !secretEquals(req.header('x-proxy-secret') ?? '', secret)) {
+    return req.socket.remoteAddress ?? 'unknown';
+  }
+  return req.ip ?? req.socket.remoteAddress ?? 'unknown';
 }
 
 /**
@@ -523,7 +556,7 @@ export function createRateLimiter(options: RateLimitOptions) {
         hits.delete(oldest);
       }
     }
-    const key = req.ip ?? req.socket.remoteAddress ?? 'unknown';
+    const key = options.keyFn ? options.keyFn(req) : (req.ip ?? req.socket.remoteAddress ?? 'unknown');
     const now = Date.now();
     const windowStart = now - options.windowMs;
     const recent = (hits.get(key) ?? []).filter((ts) => ts > windowStart);

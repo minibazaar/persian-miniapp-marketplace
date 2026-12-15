@@ -7,7 +7,12 @@
 // caller mint a fresh rate-limit identity per request). The only
 // forwarding facts forwarded are the ones Cloudflare itself
 // attests: cf-connecting-ip becomes the single XFF entry.
-function sanitizedHeaders(request) {
+// The origin is directly reachable, so XFF alone is spoofable
+// there: when PROXY_SHARED_SECRET is set on this Pages project
+// (and the same value on Render), the proxy attests itself with
+// x-proxy-secret and the origin trusts XFF only with that header.
+// Any client-supplied copy is stripped below, never forwarded.
+function sanitizedHeaders(request, env) {
   const headers = new Headers();
   for (const [name, value] of request.headers) {
     const lower = name.toLowerCase();
@@ -15,6 +20,7 @@ function sanitizedHeaders(request) {
       lower === 'host' ||
       lower === 'forwarded' ||
       lower === 'x-real-ip' ||
+      lower === 'x-proxy-secret' ||
       lower.startsWith('cf-') ||
       lower.startsWith('x-forwarded-')
     ) {
@@ -26,6 +32,10 @@ function sanitizedHeaders(request) {
   if (clientIp) headers.set('x-forwarded-for', clientIp);
   headers.set('x-forwarded-proto', 'https');
   headers.set('x-forwarded-host', new URL(request.url).host);
+  const proxySecret = typeof env?.PROXY_SHARED_SECRET === 'string'
+    ? env.PROXY_SHARED_SECRET.trim()
+    : '';
+  if (proxySecret) headers.set('x-proxy-secret', proxySecret);
   return headers;
 }
 
@@ -34,7 +44,7 @@ export async function onRequest(context) {
   const path = Array.isArray(params.path) ? params.path.join('/') : params.path || '';
   const url = new URL(request.url);
   const target = `https://minibazaar-server.onrender.com/api/${path}${url.search}`;
-  const headers = sanitizedHeaders(request);
+  const headers = sanitizedHeaders(request, context.env);
   const init = { method: request.method, headers, redirect: 'manual' };
   if (!['GET', 'HEAD'].includes(request.method)) {
     init.body = await request.arrayBuffer();

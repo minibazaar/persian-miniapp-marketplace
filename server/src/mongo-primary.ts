@@ -51,6 +51,7 @@ import {
 
 export const FORCE_IMPORT_CONFIRM = 'overwrite-live-mongo-primary';
 export const REVERSE_SYNC_CONFIRM = 'reverse-sync-mongo-to-pg';
+export const OFF_CLUSTER_COPY_CONFIRM = 'off-cluster-copy-mongo-to-pg';
 export const RETENTION_CONFIRM = 'prune-mongo-event-retention';
 
 /**
@@ -110,6 +111,21 @@ export interface ReverseSyncResult {
   totalUpserted: number;
   totalDeleted: number;
   parity: ParityResult;
+}
+
+export interface OffClusterCopyResult {
+  checkedAt: string;
+  consistency: BackupConsistency;
+  tables: Array<{
+    table: string;
+    upserted: number;
+    deleted: number;
+    verified: boolean;
+  }>;
+  totalUpserted: number;
+  totalDeleted: number;
+  /** PG read-back counts+checksums match the Mongo snapshot. */
+  verified: boolean;
 }
 
 export interface PrimaryStatus {
@@ -285,6 +301,14 @@ export interface MongoPrimary {
     /** Caller asserts MAINTENANCE_MODE freeze is active. Required. */
     maintenanceConfirmed?: boolean;
   }): Promise<ReverseSyncResult>;
+  /**
+   * Off-cluster copy (15 Dec Medium audit): snapshot-read Mongo
+   * and write the existing PostgreSQL in one PG transaction, then
+   * verify PG read-back against the snapshot. Unlike reverseSync
+   * (a rollback flip) this needs no maintenance freeze: live
+   * writes after the snapshot simply land in the next daily copy.
+   */
+  offClusterCopy(options: { confirm?: string }): Promise<OffClusterCopyResult>;
   createBackup(options?: {
     keep?: number;
     consistency?: 'snapshot-if-available' | 'per-table';
@@ -759,7 +783,21 @@ export class MongoPrimaryService implements MongoPrimary {
     for (const table of MONGO_TABLES) {
       mongoRowsByTable.set(table.name, await this.readMongoRows(table));
     }
+    const tables = await this.writeRowsToPg(sqlDb, mongoRowsByTable);
+    const parity = await this.parity();
+    return {
+      tables,
+      totalUpserted: tables.reduce((sum, table) => sum + table.upserted, 0),
+      totalDeleted: tables.reduce((sum, table) => sum + table.deleted, 0),
+      parity,
+    };
+  }
 
+  /** Upsert + delete-sync rows into PostgreSQL in one transaction. */
+  private async writeRowsToPg(
+    sqlDb: Db,
+    mongoRowsByTable: Map<string, SqlRow[]>,
+  ): Promise<ReverseSyncResult['tables']> {
     const tables: ReverseSyncResult['tables'] = [];
     await sqlDb.transaction(async (tx) => {
       for (const table of MONGO_TABLES) {
@@ -819,14 +857,77 @@ export class MongoPrimaryService implements MongoPrimary {
         tables.push({ table: table.name, upserted: rows.length, deleted });
       }
     });
+    return tables;
+  }
 
-    const parity = await this.parity();
-    return {
-      tables,
-      totalUpserted: tables.reduce((sum, table) => sum + table.upserted, 0),
-      totalDeleted: tables.reduce((sum, table) => sum + table.deleted, 0),
-      parity,
-    };
+  async offClusterCopy(options: {
+    confirm?: string;
+  }): Promise<OffClusterCopyResult> {
+    if (options.confirm !== OFF_CLUSTER_COPY_CONFIRM) {
+      throw new Error('mongo_primary_off_cluster_confirm_mismatch');
+    }
+    const sqlDb = this.requireSqlDb();
+    if (sqlDb.mode !== 'pg') {
+      throw new Error('mongo_primary_off_cluster_requires_pg');
+    }
+    this.requireDatabase();
+    if (this.backupRunning) throw new Error('mongo_primary_backup_in_progress');
+    this.backupRunning = true;
+    try {
+      // Snapshot-consistent read when a transaction runner is
+      // available (production); per-table fallback is labelled.
+      let entries: Array<{ table: string; docs: Document[]; checksum: string }>;
+      let consistency: BackupConsistency;
+      const runner = this.options.transactionRunner;
+      if (runner) {
+        try {
+          entries = await runner(async (session) => this.readBackupSource(session));
+          consistency = 'snapshot';
+        } catch {
+          entries = await this.readBackupSource();
+          consistency = 'per-table-fallback';
+        }
+      } else {
+        entries = await this.readBackupSource();
+        consistency = 'per-table';
+      }
+      const rowsByTable = new Map<string, SqlRow[]>();
+      const snapshotChecksums = new Map<string, string>();
+      for (const table of MONGO_TABLES) {
+        const entry = entries.find((candidate) => candidate.table === table.name);
+        const rows = (entry?.docs ?? []).map((doc) => primaryDocToRow(table, doc));
+        rowsByTable.set(table.name, rows);
+        snapshotChecksums.set(table.name, checksumRows(table, rows));
+      }
+      const written = await this.writeRowsToPg(sqlDb, rowsByTable);
+      // Verify the independent copy: PG read-back must match the
+      // snapshot counts + checksums exactly (live Mongo writes
+      // after the snapshot do not affect this comparison).
+      const tables: OffClusterCopyResult['tables'] = [];
+      for (const table of MONGO_TABLES) {
+        const pgRows = await this.readSqlRows(sqlDb, table);
+        const verified =
+          pgRows.length === (rowsByTable.get(table.name)?.length ?? 0) &&
+          checksumRows(table, pgRows) === snapshotChecksums.get(table.name);
+        const write = written.find((candidate) => candidate.table === table.name);
+        tables.push({
+          table: table.name,
+          upserted: write?.upserted ?? 0,
+          deleted: write?.deleted ?? 0,
+          verified,
+        });
+      }
+      return {
+        checkedAt: this.now().toISOString(),
+        consistency,
+        tables,
+        totalUpserted: tables.reduce((sum, table) => sum + table.upserted, 0),
+        totalDeleted: tables.reduce((sum, table) => sum + table.deleted, 0),
+        verified: tables.every((table) => table.verified),
+      };
+    } finally {
+      this.backupRunning = false;
+    }
   }
 
   // -----------------------------------------------------------------

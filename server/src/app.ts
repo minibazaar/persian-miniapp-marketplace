@@ -37,6 +37,7 @@ import {
 import {
   checkUrlsSafety,
   createRateLimiter,
+  trustedClientIp,
   extractUrls,
   isValidBotLink,
   isValidTelegramUsername,
@@ -78,6 +79,7 @@ import {
   DuplicateReviewError,
   DuplicateUsernameError,
   normalizeUsername,
+  SLOT_RESERVATION_MS,
   SlotFullError,
   type MiniBazaarStore,
 } from './store.js';
@@ -487,20 +489,25 @@ export function createApp(
   app.use(express.json({ limit: '256kb' }));
 
   const HOUR_MS = 60 * 60 * 1000;
-  const submissionRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 3 });
-  const paymentRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 10 });
-  const upvoteRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 30 });
-  const clickRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 120 });
-  const scamCheckRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 60 });
+  // Rate-limit identity: forwarded IP only when the Pages proxy
+  // attests it with the shared secret (see trustedClientIp).
+  const clientIp = (req: Request): string =>
+    trustedClientIp(req, config.proxySharedSecret);
+  const ipKey = { keyFn: clientIp };
+  const submissionRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 3, ...ipKey });
+  const paymentRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 10, ...ipKey });
+  const upvoteRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 30, ...ipKey });
+  const clickRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 120, ...ipKey });
+  const scamCheckRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 60, ...ipKey });
   // Reads (stored checks, stats, developer pages) get a lighter limit.
-  const scamCheckReadRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 300 });
-  const helpfulRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 60 });
+  const scamCheckReadRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 300, ...ipKey });
+  const helpfulRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 60, ...ipKey });
   // Semantic queries call Voyage; cap provider spend per IP. Cache
   // hits below do not consume this budget, and exhausting it falls
   // back to lexical search instead of failing public search.
   const semanticHits = new Map<string, number[]>();
   const semanticBudgetAvailable = (req: Request): boolean => {
-    const key = req.ip ?? req.socket.remoteAddress ?? 'unknown';
+    const key = clientIp(req);
     const now = Date.now();
     const recent = (semanticHits.get(key) ?? []).filter((ts) => ts > now - HOUR_MS);
     if (recent.length >= 300) {
@@ -521,9 +528,9 @@ export function createApp(
     deps.mongoReplication ?? createMongoReplication(config, store.replicationDb());
   const mongoPrimary =
     deps.mongoPrimary ?? createMongoPrimary(config, store.replicationDb());
-  const scamReportRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 5 });
-  const appReportRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 5 });
-  const reviewRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 5 });
+  const scamReportRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 5, ...ipKey });
+  const appReportRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 5, ...ipKey });
+  const reviewRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 5, ...ipKey });
 
   // CORS fails closed: only allowlisted origins (config.corsOrigins,
   // which always contains the production defaults) are reflected.
@@ -600,7 +607,7 @@ export function createApp(
    */
   function visitorHash(req: Request): string {
     return createHmac('sha256', config.analyticsSalt)
-      .update(`${req.ip ?? ''}|${req.header('user-agent') ?? ''}`)
+      .update(`${clientIp(req)}|${req.header('user-agent') ?? ''}`)
       .digest('hex');
   }
 
@@ -714,12 +721,65 @@ export function createApp(
    * recheck (store.createPayment) into the same 409 slot_full the
    * pre-check returns. Null means the response was already sent.
    */
+  // Slot-griefing guard (15 Dec Medium audit): checkout creation is
+  // unauthenticated, so one IP may hold at most one fresh premium
+  // slot reservation at a time and create at most 3 slot checkouts
+  // per hour. In-memory is adequate for the single Render instance;
+  // a restart merely resets the window. Non-slot packages and
+  // fast-track are unaffected.
+  const slotReservationsByIp = new Map<string, number>();
+  const slotCreationsByIp = new Map<string, number[]>();
+  function slotGuardReject(req: Request): boolean {
+    const now = Date.now();
+    const ip = clientIp(req);
+    const heldUntil = slotReservationsByIp.get(ip) ?? 0;
+    if (heldUntil > now) return true;
+    if (heldUntil) slotReservationsByIp.delete(ip);
+    const recent = (slotCreationsByIp.get(ip) ?? []).filter(
+      (ts) => now - ts < HOUR_MS,
+    );
+    slotCreationsByIp.set(ip, recent);
+    return recent.length >= 3;
+  }
+  function slotGuardRecord(req: Request): void {
+    const now = Date.now();
+    const ip = clientIp(req);
+    slotReservationsByIp.set(ip, now + SLOT_RESERVATION_MS);
+    const recent = (slotCreationsByIp.get(ip) ?? []).filter(
+      (ts) => now - ts < HOUR_MS,
+    );
+    recent.push(now);
+    slotCreationsByIp.set(ip, recent);
+    while (slotReservationsByIp.size > 10_000) {
+      const oldest = slotReservationsByIp.keys().next().value;
+      if (oldest === undefined) break;
+      slotReservationsByIp.delete(oldest);
+    }
+    while (slotCreationsByIp.size > 10_000) {
+      const oldest = slotCreationsByIp.keys().next().value;
+      if (oldest === undefined) break;
+      slotCreationsByIp.delete(oldest);
+    }
+  }
+
   async function createPaymentOrSlotFull(
+    req: Request,
     res: Response,
     input: Parameters<MiniBazaarStore['createPayment']>[0],
   ): Promise<Awaited<ReturnType<MiniBazaarStore['createPayment']>> | null> {
+    const isSlot = input.packageId === 'hero' || input.packageId === 'category-top';
+    if (isSlot && slotGuardReject(req)) {
+      res.setHeader('Retry-After', String(Math.ceil(SLOT_RESERVATION_MS / 1000)));
+      res.status(429).json({
+        error: 'slot_reservation_limit',
+        messageFa: 'یک رزرو فعال برای اسلات دارید یا تعداد تلاش‌ها زیاد است. لطفاً چند دقیقه دیگر دوباره تلاش کنید.',
+      });
+      return null;
+    }
     try {
-      return await store.createPayment(input);
+      const payment = await store.createPayment(input);
+      if (isSlot) slotGuardRecord(req);
+      return payment;
     } catch (error) {
       if (error instanceof SlotFullError) {
         res.status(409).json({
@@ -922,7 +982,7 @@ export function createApp(
   // -------------------------------------------------------------------
 
   const auth = new AuthStore(store.authDb());
-  const authRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 30 });
+  const authRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 30, ...ipKey });
   // Per-account login lockout (in-memory): 10 failures / 15 min per
   // email, independent of source IP (credential-stuffing bound).
   const loginFailures = new Map<string, number[]>();
@@ -942,7 +1002,7 @@ export function createApp(
       loginFailures.delete(oldest);
     }
   };
-  const authStrictRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 10 });
+  const authStrictRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 10, ...ipKey });
   const SESSION_COOKIE = 'mb_session';
 
   function sessionTokenFromRequest(req: Request): string {
@@ -961,6 +1021,53 @@ export function createApp(
     res.setHeader(
       'Set-Cookie',
       `${SESSION_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`,
+    );
+  }
+
+  // Subscription portal proof-of-purchase: the checkout memo used
+  // to live in localStorage, where any future XSS could steal a
+  // durable credential. It now rides an HttpOnly cookie set at
+  // subscription-checkout creation (map appSlug|packageId -> memo,
+  // path-scoped to the payments API, CSRF header still required on
+  // the portal POST). The portal endpoint still accepts a legacy
+  // memo in the body once and migrates it into the cookie.
+  const PORTAL_PROOF_COOKIE = 'mb_portal_proof';
+  function portalProofFromRequest(req: Request): Record<string, string> {
+    const cookie = req.header('cookie') ?? '';
+    for (const part of cookie.split(';')) {
+      const [name, ...rest] = part.trim().split('=');
+      if (name !== PORTAL_PROOF_COOKIE) continue;
+      try {
+        const parsed = JSON.parse(decodeURIComponent(rest.join('='))) as unknown;
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          const out: Record<string, string> = {};
+          for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+            if (typeof value === 'string' && value.length <= 160) out[key] = value;
+          }
+          return out;
+        }
+      } catch {
+        return {};
+      }
+    }
+    return {};
+  }
+  function setPortalProofCookie(
+    req: Request,
+    res: Response,
+    appSlug: string,
+    packageId: string,
+    memo: string,
+  ): void {
+    const proofs = portalProofFromRequest(req);
+    proofs[`${appSlug}|${packageId}`] = memo;
+    // Bound cookie size: keep at most the 8 most recent proofs.
+    const entries = Object.entries(proofs).slice(-8);
+    const value = encodeURIComponent(JSON.stringify(Object.fromEntries(entries)));
+    const maxAge = 180 * 24 * 60 * 60;
+    res.setHeader(
+      'Set-Cookie',
+      `${PORTAL_PROOF_COOKIE}=${value}; Path=/api/payments; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`,
     );
   }
 
@@ -2501,7 +2608,7 @@ export function createApp(
       const demo = !config.botToken;
       const memo = makePaymentMemo(memoSubject, pkg.id, 'stars');
       const invoicePayload = buildStarsInvoicePayloadFor(displayName, pkg, memo);
-      let payment = await createPaymentOrSlotFull(res, {
+      let payment = await createPaymentOrSlotFull(req, res, {
         appSlug,
         submissionId,
         packageId: pkg.id,
@@ -2567,7 +2674,7 @@ export function createApp(
 
       const wallet = tonWalletForConfig(config);
       const memo = makePaymentMemo(memoSubject, pkg.id, 'ton');
-      const payment = await createPaymentOrSlotFull(res, {
+      const payment = await createPaymentOrSlotFull(req, res, {
         appSlug,
         submissionId,
         packageId: pkg.id,
@@ -2619,7 +2726,7 @@ export function createApp(
       const { pkg, appSlug, submissionId, memoSubject, displayName } = resolution.resolved;
 
       const memo = makePaymentMemo(memoSubject, pkg.id, 'stripe');
-      let payment = await createPaymentOrSlotFull(res, {
+      let payment = await createPaymentOrSlotFull(req, res, {
         appSlug,
         submissionId,
         packageId: pkg.id,
@@ -2695,7 +2802,7 @@ export function createApp(
       }
 
       const memo = makePaymentMemo(memoSubject, pkg.id, 'paypal');
-      let payment = await createPaymentOrSlotFull(res, {
+      let payment = await createPaymentOrSlotFull(req, res, {
         appSlug,
         submissionId,
         packageId: pkg.id,
@@ -2923,7 +3030,7 @@ export function createApp(
       }
 
       const memo = makePaymentMemo(memoSubject, pkg.id, 'stripe');
-      let payment = await createPaymentOrSlotFull(res, {
+      let payment = await createPaymentOrSlotFull(req, res, {
         appSlug,
         submissionId: null,
         packageId: pkg.id,
@@ -2947,6 +3054,7 @@ export function createApp(
         });
         if (!session.url) throw new Error('Stripe Checkout session has no URL');
         payment = await store.updatePayment(payment.id, { providerRef: session.id }) ?? payment;
+        setPortalProofCookie(req, res, appSlug, pkg.id, memo);
         res.status(201).json({
           ok: true,
           demo: false,
@@ -2982,6 +3090,12 @@ export function createApp(
     '/api/payments/stripe-portal',
     paymentRateLimit,
     asyncHandler(async (req, res) => {
+      // Portal proof may ride the HttpOnly cookie (ambient), so the
+      // custom CSRF header is mandatory here.
+      if (!csrfOk(req)) {
+        res.status(403).json({ error: 'csrf', messageFa: 'درخواست معتبر نیست.' });
+        return;
+      }
       if (!stripeEnabled(config)) {
         res.status(503).json({
           error: 'stripe_not_configured',
@@ -2991,7 +3105,11 @@ export function createApp(
       }
       const body = (req.body ?? {}) as Record<string, unknown>;
       const appSlug = cleanText(body.appSlug, 160);
-      const memo = cleanText(body.memo, 160);
+      const memo =
+        cleanText(body.memo, 160) ||
+        (isPackageId(body.packageId)
+          ? (portalProofFromRequest(req)[`${appSlug}|${body.packageId}`] ?? '')
+          : '');
       if (!appSlug || !isPackageId(body.packageId) || !memo) {
         res.status(400).json({ error: 'invalid_request', messageFa: 'درخواست معتبر نیست.' });
         return;
@@ -3012,6 +3130,9 @@ export function createApp(
         res.status(409).json({ error: 'portal_unavailable', messageFa: 'مدیریت اشتراک در حال حاضر ممکن نیست.' });
         return;
       }
+      // Migrate a legacy body memo into the HttpOnly cookie so the
+      // client can purge it from localStorage for good.
+      setPortalProofCookie(req, res, appSlug, body.packageId, memo);
       try {
         const session = await createStripePortalSession(config, subscription.stripeCustomerId);
         res.json({ ok: true, url: session.url });
@@ -4880,7 +5001,7 @@ export function createApp(
   // ---------------------------------------------------------------------
   const adminFailures = new Map<string, number[]>();
   const adminGuard = (req: Request, res: Response, next: NextFunction): void => {
-    const adminKey = req.ip ?? 'unknown';
+    const adminKey = clientIp(req);
     const nowMs = Date.now();
     const recentFails = (adminFailures.get(adminKey) ?? []).filter((ts) => nowMs - ts < HOUR_MS);
     if (recentFails.length >= 30) {
@@ -5301,6 +5422,30 @@ export function createApp(
           `[minibazaar] mongo reverse-sync done: ${result.totalUpserted} upserted, ${result.totalDeleted} deleted, parity=${result.parity.match}`,
         );
         res.json({ ok: result.parity.match, ...result });
+      } catch (error) {
+        mongoPrimaryError(res, error);
+      }
+    }),
+  );
+
+  // Off-cluster copy (15 Dec Medium audit): snapshot Mongo into
+  // the existing PostgreSQL so a cluster loss still leaves an
+  // independent, verified copy. No maintenance freeze: this is a
+  // copy, not a rollback flip. Schedule daily after the backup.
+  app.post(
+    '/api/admin/mongodb-primary/off-cluster-copy',
+    adminGuard,
+    asyncHandler(async (req, res) => {
+      const body = (req.body ?? {}) as { confirm?: unknown };
+      try {
+        const result = await mongoPrimary.offClusterCopy({
+          confirm: typeof body.confirm === 'string' ? body.confirm : undefined,
+        });
+        console.log(
+          `[minibazaar] mongo off-cluster copy done: ${result.totalUpserted} upserted, ` +
+            `${result.totalDeleted} deleted, consistency=${result.consistency}, verified=${result.verified}`,
+        );
+        res.json({ ok: result.verified, ...result });
       } catch (error) {
         mongoPrimaryError(res, error);
       }

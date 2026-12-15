@@ -77,6 +77,18 @@ try {
     const result = await call('POST', '/api/admin/mongodb-primary/backup/verify', { runId });
     console.log(`verify ${runId}: verified=${result.verified} tables=${result.tables?.length ?? 0}`);
     if (!result.verified) process.exit(1);
+  } else if (args.includes('--off-cluster-copy')) {
+    const result = await call('POST', '/api/admin/mongodb-primary/off-cluster-copy', {
+      confirm: 'off-cluster-copy-mongo-to-pg',
+    });
+    console.log(
+      `off-cluster copy: consistency=${result.consistency} upserted=${result.totalUpserted} ` +
+        `deleted=${result.totalDeleted} verified=${result.verified}`,
+    );
+    if (!result.verified) {
+      console.error('Off-cluster copy did not verify against the snapshot.');
+      process.exit(1);
+    }
   } else if (args.includes('--retention-dry-run')) {
     const result = await call('POST', '/api/admin/mongodb-primary/retention', { dryRun: true });
     for (const table of result.tables ?? []) {

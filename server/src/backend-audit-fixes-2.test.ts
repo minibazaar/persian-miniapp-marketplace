@@ -335,7 +335,7 @@ test('H2: verify-ton/demo/PayPal/audit responses are public DTOs only', async ()
 
 // ------------------------------------------------------------------ H3
 
-test('H3: pending slot reservation expires after 20 minutes', async () => {
+test('H3: pending slot reservation expires after 10 minutes', async () => {
   await withStore(async (store) => {
     const apps = await store.listApps({});
     const { remaining } = (await store.slotAvailability()).hero;
@@ -351,7 +351,7 @@ test('H3: pending slot reservation expires after 20 minutes', async () => {
         demo: false,
       });
       await rootDb.run('UPDATE payments SET created_at = ? WHERE id = ?', [
-        new Date(Date.now() - 21 * 60 * 1000).toISOString(),
+        new Date(Date.now() - 11 * 60 * 1000).toISOString(),
         payment.id,
       ]);
     }

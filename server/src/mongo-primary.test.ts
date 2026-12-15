@@ -7,6 +7,7 @@ import { FakeMongoDatabase } from './mongo-fake.js';
 import {
   FORCE_IMPORT_CONFIRM,
   MongoPrimaryService,
+  OFF_CLUSTER_COPY_CONFIRM,
   REVERSE_SYNC_CONFIRM,
 } from './mongo-primary.js';
 import {
@@ -267,6 +268,18 @@ test('mongo primary: reverse-sync to PostgreSQL restores rows and sequences', as
     });
     assert.equal(result.parity.match, true, JSON.stringify(result.parity.tables.filter((t) => !t.match)));
     assert.ok(result.totalDeleted >= 1);
+
+    // Off-cluster copy: no maintenance freeze needed (copy, not a
+    // flip), confirm-gated, and PG read-back verifies vs snapshot.
+    await assert.rejects(
+      () => reversePrimary.offClusterCopy({ confirm: 'nope' }),
+      /off_cluster_confirm_mismatch/,
+    );
+    const copy = await reversePrimary.offClusterCopy({
+      confirm: OFF_CLUSTER_COPY_CONFIRM,
+    });
+    assert.equal(copy.verified, true, JSON.stringify(copy.tables.filter((t) => !t.verified)));
+    assert.ok(copy.totalUpserted > 0);
 
     const payment = await pgStore.getPaymentByMemo('memo-mongo-only');
     assert.equal(payment?.status, 'paid');

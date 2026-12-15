@@ -628,12 +628,14 @@ function rowToDevSubscription(row: SqlRow): DevSubscriptionRow {
 
 /**
  * How long a pending slot checkout reserves premium inventory.
- * 20 minutes covers a normal Stars/Stripe/PayPal/TON checkout;
+ * 10 minutes covers a normal Stars/Stripe/PayPal/TON checkout
+ * (shortened from 20 in the 15 Dec Medium audit fix: unauthenticated
+ * checkout creation must not squat scarce slots for long);
  * longer windows let a handful of abandoned intents squat the
  * 3 hero / 2 category-top slots. Settlement after the window
  * still grants when capacity remains (confirm-time recheck).
  */
-export const SLOT_RESERVATION_MS = 20 * 60 * 1000;
+export const SLOT_RESERVATION_MS = 10 * 60 * 1000;
 /** Pending payments older than this can no longer settle. */
 export const PAYMENT_PENDING_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -2858,7 +2860,7 @@ export class MiniBazaarStore {
 
   /**
    * Raw slot inventory: active holders + fresh pending reservations
-   * (20-minute reserve window), as distinct app slugs. Two parallel
+   * (10-minute reserve window), as distinct app slugs. Two parallel
    * queries; counts are derived in JS (MongoDB adapter friendly).
    * `excludeReservedSlug` drops one app's own reservations (used at
    * payment confirmation, where the payer's own pending rows must
@@ -3070,7 +3072,7 @@ export class MiniBazaarStore {
           Boolean(payment.appSlug);
         if (isSlot) {
           // Capacity recheck at settlement, atomic with the grant:
-          // a pending intent older than the 20-minute reservation
+          // a pending intent older than the 10-minute reservation
           // window may have lost its slot to a newer checkout.
           // The common slot-lock write makes concurrent slot
           // transactions conflict/retry instead of overselling.
