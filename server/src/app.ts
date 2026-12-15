@@ -1633,10 +1633,12 @@ export function createApp(
     '/api/apps/:slug',
     asyncHandler(async (req, res) => {
       const slug = routeParam(req.params.slug);
+      const startedAt = performance.now();
       const [appId, user] = await Promise.all([
         store.appIdBySlug(slug),
         sessionUser(req).catch(() => null),
       ]);
+      const lookupMs = performance.now() - startedAt;
       if (appId === null) {
         res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
         return;
@@ -1644,6 +1646,7 @@ export function createApp(
       // Record the app-page view (deduped per visitor for 30 min).
       // Analytics must never break the page: failures are swallowed
       // and the detail response proceeds without the event.
+      const viewStartedAt = performance.now();
       try {
         await store.recordAppView({
           appId,
@@ -1653,11 +1656,19 @@ export function createApp(
       } catch {
         /* view recording is best-effort */
       }
+      const viewMs = performance.now() - viewStartedAt;
+      const detailStartedAt = performance.now();
       const appDetail = await store.getApp(slug);
+      const detailMs = performance.now() - detailStartedAt;
       if (!appDetail) {
         res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
         return;
       }
+      // Phase timings for latency audits (no visitor data).
+      res.setHeader(
+        'Server-Timing',
+        `lookup;dur=${lookupMs.toFixed(1)}, view;dur=${viewMs.toFixed(1)}, detail;dur=${detailMs.toFixed(1)}`,
+      );
       res.json({ app: appDetail });
     }),
   );

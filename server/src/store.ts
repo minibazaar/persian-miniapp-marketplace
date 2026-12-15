@@ -756,6 +756,13 @@ export class MiniBazaarStore {
     securityVersion: number;
   } | null = null;
   private catalogCacheInflight: Promise<AppRow[]> | null = null;
+  /**
+   * Own-process view/click dedupe hits (key -> expiry ms). The DB
+   * probe remains authoritative for a visitor this process has not
+   * confirmed recently; repeats (refresh, warm re-measure, double
+   * tap) skip a cross-region Mongo round-trip on the detail path.
+   */
+  private eventDedupeCache = new Map<string, number>();
   /** Keyed in-process mutexes (slot reservation, duplicate guards). */
   private locks = new Map<string, Promise<void>>();
 
@@ -871,6 +878,29 @@ export class MiniBazaarStore {
   /** Drops the catalog snapshot after a catalog-content write. */
   private invalidateCatalog(): void {
     this.catalogCache = null;
+  }
+
+  /**
+   * Replaces one row in the catalog snapshot after a targeted
+   * write (bot re-verification, admin security re-check) instead
+   * of dropping the whole snapshot. The boot bot sweep touches
+   * every app; invalidating per app meant every detail/similar
+   * request during the sweep paid a full catalog refetch from
+   * Atlas (live detail regressed to 3-4s after each deploy while
+   * the sweep ran). Patching keeps trust state exact and immediate
+   * for the touched app and leaves the rest of the snapshot warm.
+   * Returns false when there is no usable snapshot row to patch
+   * (caller falls back to invalidation if a snapshot exists).
+   */
+  private patchCatalogSnapshot(app: AppRow): boolean {
+    const cache = this.catalogCache;
+    if (!cache || cache.securityVersion !== this.securityCacheGeneration) {
+      return false;
+    }
+    const index = cache.value.findIndex((entry) => entry.id === app.id);
+    if (index < 0) return false;
+    cache.value[index] = app;
+    return true;
   }
 
   private effectiveCatalogCacheTtlMs(): number {
@@ -1520,6 +1550,13 @@ export class MiniBazaarStore {
   private async scanAppRow(row: SqlRow, trigger: string, scannedAt?: string): Promise<void> {
     const app = rowToApp(row, await this.securityContext());
     await this.recordSecurityScan(app.id, app.security, trigger, scannedAt);
+    // Reflect the new scan count/date (and any badge change) in the
+    // snapshot row immediately; only drop the snapshot when the app
+    // is not in it (e.g. just listed) so no stale trust is served.
+    if (this.catalogCache) {
+      const refreshed = rowToApp(row, await this.securityContext());
+      if (!this.patchCatalogSnapshot(refreshed)) this.invalidateCatalog();
+    }
   }
 
   /**
@@ -1878,12 +1915,20 @@ export class MiniBazaarStore {
     input: { appId: number; visitorHash: string; userId: number | null; at?: Date },
   ): Promise<boolean> {
     const at = input.at ?? new Date();
+    const dedupeKey = `${table}:${input.appId}:${input.visitorHash}`;
+    const dedupedUntil = this.eventDedupeCache.get(dedupeKey);
+    if (dedupedUntil !== undefined && dedupedUntil > at.getTime()) {
+      return false;
+    }
     const dedupeCutoff = new Date(at.getTime() - 30 * 60 * 1000).toISOString();
     const recent = await this.db.get(
       `SELECT id FROM ${table} WHERE app_id = ? AND visitor_hash = ? AND created_at >= ? LIMIT 1`,
       [input.appId, input.visitorHash, dedupeCutoff],
     );
-    if (recent) return false;
+    if (recent) {
+      this.rememberEventDedupe(dedupeKey, at);
+      return false;
+    }
     await this.db.run(
       `INSERT INTO ${table} (app_id, visitor_hash, user_id, created_at) VALUES (?, ?, ?, ?)`,
       [input.appId, input.visitorHash, input.userId, at.toISOString()],
@@ -1908,7 +1953,25 @@ export class MiniBazaarStore {
       }
       totals.set(input.appId, entry);
     }
+    this.rememberEventDedupe(dedupeKey, at);
     return true;
+  }
+
+  /** Bounded own-process dedupe memory (see eventDedupeCache). */
+  private rememberEventDedupe(key: string, at: Date): void {
+    if (this.eventDedupeCache.size >= 10_000) {
+      const now = Date.now();
+      for (const [entryKey, expiry] of this.eventDedupeCache) {
+        if (expiry <= now) this.eventDedupeCache.delete(entryKey);
+      }
+      // Still full of live entries: drop oldest-inserted first.
+      while (this.eventDedupeCache.size >= 10_000) {
+        const oldest = this.eventDedupeCache.keys().next().value;
+        if (oldest === undefined) break;
+        this.eventDedupeCache.delete(oldest);
+      }
+    }
+    this.eventDedupeCache.set(key, at.getTime() + 30 * 60 * 1000);
   }
 
   /** Records an app-page view (app-detail API fetch). See recordAppEvent. */
@@ -2310,8 +2373,11 @@ export class MiniBazaarStore {
     // A Bot-API re-verification is a green-check re-run: record it
     // in the append-only scan history with the refreshed badge.
     const row = await this.appRow('lower(username) = ?', [normalizeUsername(username)]);
+    // scanAppRow patches the snapshot row in place. Do NOT
+    // invalidate the whole catalog here: the boot sweep calls this
+    // for every app, and per-app invalidation forced every detail
+    // request during the sweep to refetch the full catalog.
     if (row) await this.scanAppRow(row, 'bot-refresh');
-    this.invalidateCatalog();
   }
 
   /** True when the username appears in scam_reports (the blocklist). */
