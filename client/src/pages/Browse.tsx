@@ -750,11 +750,15 @@ export function BrowsePage() {
       </p>
 
       <div className="browse-toolbar" aria-busy={loading || semanticPending}>
-        <p>
-          {loading
+        {/* While the hybrid search is still in flight the lexical
+            count is provisional (it can jump, e.g. 3 -> 33, when the
+            semantic slugs land). Show "searching" instead of
+            asserting a count that is about to mutate; the lexical
+            results below stay visible in the meantime. */}
+        <p aria-live="polite">
+          {loading || semanticPending
             ? t('browse.searching')
             : t('browse.results', { count: formatNumber(locale, visibleApps.length + sponsoredApps.length) })}
-          {!loading && semanticPending ? ` · ${t('browse.searching')}` : ''}
         </p>
         <div className="browse-controls">
           <label>
@@ -771,7 +775,7 @@ export function BrowsePage() {
 
       {loading && <LoadingState message={t('browse.loading')} />}
       {!loading && error && <ErrorState message={error} onRetry={() => setReloadKey((key) => key + 1)} />}
-      {!loading && !error && visibleApps.length === 0 && sponsoredApps.length === 0 && (
+      {!loading && !semanticPending && !error && visibleApps.length === 0 && sponsoredApps.length === 0 && (
         <div className="browse-empty">
           <h2>{t('browse.emptyTitle')}</h2>
           <p>{t('browse.empty')}</p>

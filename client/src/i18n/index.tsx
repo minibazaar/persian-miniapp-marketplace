@@ -48,7 +48,7 @@ const DICTS: Partial<Record<Locale, Record<MessageKey, string>>> & {
 let faRestLoaded = false;
 let serverMessages: typeof import('./server-messages') | null = null;
 
-function loadFaRest(onReady: () => void): void {
+function loadFaRest(onReady: () => void, attempt = 0): void {
   if (faRestLoaded) {
     onReady();
     return;
@@ -61,19 +61,32 @@ function loadFaRest(onReady: () => void): void {
       onReady();
     })
     .catch(() => {
-      /* keep fa-core fallback; lazy pages stay gated on dictReady */
+      // One retry, then open the gate on the fa-core fallback: a
+      // failed chunk must never leave DictGate pages on the loading
+      // card forever (blank main on a flaky connection).
+      if (attempt === 0) {
+        window.setTimeout(() => loadFaRest(onReady, 1), 1000);
+      } else {
+        faRestLoaded = true;
+        onReady();
+      }
     });
 }
 
 /** Routes whose strings live in fa-rest (submit/pricing/guides…). */
-const FA_REST_ROUTE = /^\/(ar\/|en\/)?(finder|trust|submit|my-apps|rules|promote|pricing|admin|about|audit|guides|persian-mini-apps|arabic-mini-apps|compare|account|settings)(\/|$)/;
+// Every DictGate route in App.tsx must appear here: a gated route
+// missing from this list (signin/contact/privacy/trending/… were)
+// waited for the 6s idle warmup below, showing the loading card
+// for six seconds on a direct load. frontend.test.mjs guards the
+// App.tsx <-> this-regex correspondence.
+const FA_REST_ROUTE = /^\/(ar\/|en\/)?(finder|trust|submit|my-apps|rules|promote|pricing|admin|about|contact|privacy|audit|guides|persian-mini-apps|arabic-mini-apps|compare|trending|rankings|reviews|developers|signin|account|settings)(\/|$)/;
 
 const dictLoaders: Record<Exclude<Locale, 'fa'>, () => Promise<Record<MessageKey, string>>> = {
   ar: () => import('./ar').then((m) => m.ar),
   en: () => import('./en').then((m) => m.en),
 };
 
-function ensureDict(locale: Locale, onReady: () => void): void {
+function ensureDict(locale: Locale, onReady: () => void, attempt = 0): void {
   if (locale === 'fa' || DICTS[locale]) return;
   void dictLoaders[locale]()
     .then((dict) => {
@@ -81,7 +94,15 @@ function ensureDict(locale: Locale, onReady: () => void): void {
       onReady();
     })
     .catch(() => {
-      /* keep fa fallback */
+      // Retry once, then mark the locale loaded-but-empty so
+      // dictReady opens on the fa fallback instead of gating lazy
+      // pages behind the loading card forever.
+      if (attempt === 0) {
+        window.setTimeout(() => ensureDict(locale, onReady, 1), 1000);
+      } else {
+        DICTS[locale] = {} as Record<MessageKey, string>;
+        onReady();
+      }
     });
 }
 

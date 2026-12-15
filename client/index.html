@@ -39,7 +39,10 @@
     <title>مینی‌بازار · ميني بازار | بازار مینی‌اپ برای کاربران ایرانی و عربی</title>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- Neutral skeleton: first paint is never a blank page while JS
+         loads. Prerender replaces this with route content; React
+         replaces it on boot. -->
+    <div id="root"><main class="container page-main" aria-busy="true"><div class="state-card"><p>در حال بارگذاری…</p></div></main></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

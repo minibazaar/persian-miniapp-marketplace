@@ -6,7 +6,8 @@ import { ErrorState, LoadingState } from '../components/States';
 import { useI18n } from '../i18n';
 import { useNoIndex } from '../lib/auth';
 import type { MessageKey } from '../i18n/fa';
-import { ApiError, fetchCheckBySlug, postScamCheck } from '../lib/api';
+import { ApiError, fetchApp, fetchCheckBySlug, postScamCheck } from '../lib/api';
+import { localizedName } from '../lib/lang';
 import { formatDateLocale, formatNumber } from '../lib/format';
 import type { CheckFactorSeverity, CheckVerdict, ScamCheckV2 } from '../types';
 
@@ -55,6 +56,7 @@ export function CheckResultPage() {
   const [state, setState] = useState<'loading' | 'ready' | 'notfound' | 'running' | 'error'>('loading');
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
+  const [catalogName, setCatalogName] = useState('');
   // Unknown-username soft-404 shell must never be indexed (audit 13 Dec).
   useNoIndex(state === 'notfound');
 
@@ -79,6 +81,25 @@ export function CheckResultPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // catalogMatch.name is the Persian catalog name; on EN/AR pages
+  // resolve the app's localized name instead of showing Persian.
+  const catalogSlug = result?.catalogMatch?.slug;
+  useEffect(() => {
+    setCatalogName('');
+    if (!catalogSlug || locale === 'fa') return;
+    let cancelled = false;
+    fetchApp(catalogSlug)
+      .then((app) => {
+        if (!cancelled) setCatalogName(localizedName(app, locale));
+      })
+      .catch(() => {
+        /* fall back to the catalog name below */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [catalogSlug, locale]);
 
   async function runCheck() {
     setState('running');
@@ -212,11 +233,11 @@ export function CheckResultPage() {
         <section className="check-catalog-card" aria-labelledby="check-catalog-title">
           <h2 id="check-catalog-title">{t('check.catalogTitle')}</h2>
           <p>
-            {t('check.catalogText', { name: result.catalogMatch.name })}{' '}
+            {t('check.catalogText', { name: catalogName || result.catalogMatch.name })}{' '}
             {result.catalogMatch.greenCheck && <GreenCheckBadge />}
           </p>
           <Link className="button button-primary" to={lp(`/app/${result.catalogMatch.slug}`)}>
-            {t('scam.viewApp', { name: result.catalogMatch.name })}
+            {t('scam.viewApp', { name: catalogName || result.catalogMatch.name })}
           </Link>
         </section>
       )}

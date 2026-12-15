@@ -110,11 +110,13 @@ function esc(value) {
 }
 
 function truncate(value, max) {
-  const text = String(value ?? '').replace(/\s+/g, ' ').trim();
+  // Collapse ASCII whitespace only: ZWNJ (U+200C) is meaningful in
+  // Persian/Arabic words and must survive truncation.
+  const text = String(value ?? '').replace(/[ \t\r\n\f\v]+/g, ' ').trim();
   if (text.length <= max) return text;
   const cut = text.slice(0, max - 1);
   const lastSpace = cut.lastIndexOf(' ');
-  return `${(lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
+  return `${(lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).replace(/[\u200c\s]+$/u, '')}…`;
 }
 
 function faNumber(n) {
@@ -236,6 +238,9 @@ function slimApp(app, index, locale = 'fa') {
     ...(locale === 'ar' ? { nameAr: app.nameAr || '' } : {}),
     shortFa: app.shortFa,
     ...(locale === 'ar' ? { shortAr: app.shortAr || '' } : {}),
+    ...(locale === 'en'
+      ? { shortEn: app.shortEn || (app.descriptionEn ? truncate(app.descriptionEn, 140) : '') }
+      : {}),
     category: app.category,
     iconEmoji: app.iconEmoji,
     iconColor: app.iconColor,
@@ -424,7 +429,9 @@ function buildShell({ path, title, description: rawDescription, body, jsonLd = [
       return `href="${pathPart}/${rest.join('')}"`;
     });
   html = html.replace(
-    '<div id="root"></div>',
+    // Vite hoists the module script into <head>; #root is the last
+    // element in <body>, so anchor on </body> (not the script tag).
+    /<div id="root">[\s\S]*?(?=<\/body>)/,
     `<div id="root">${STATIC_STYLE}<main class="seo-static">${canonHrefs(body)}</main><footer class="seo-static">${canonHrefs(footerLinks(locale))}</footer></div>`,
   );
   // Per-route critical CSS: swap the full inline sheet the Vite
@@ -1111,21 +1118,22 @@ function categoryChips(locale) {
 function footerLinks(locale) {
   const prefix = localePrefix(locale);
   const copy = LINK_COPY[locale];
-  const categoryLinks = topCategoriesForLocale(locale)
+  // Mirror the React Footer: quick access first, then categories
+  // (locale count desc, slug tie-break, thin <5 categories omitted),
+  // then top apps — so hydration does not reshuffle the footer.
+  const categoryLinks = [...categoriesForLocale(locale)]
+    .filter((cat) => appsInCategoryForLocale(cat.name, locale).length >= 5)
+    .sort(
+      (a, b) =>
+        appsInCategoryForLocale(b.name, locale).length - appsInCategoryForLocale(a.name, locale).length ||
+        a.slug.localeCompare(b.slug),
+    )
     .map((cat) => `<li><a href="${prefix}/category/${cat.slug}">${esc(copy.categoryApps(categoryDisplayName(cat, locale)))}</a></li>`)
     .join('\n');
   const appLinks = topAppsForLocale(locale)
     .map((app) => `<li><a href="${prefix}/app/${app.slug}">${esc(appDisplayName(app, locale))}</a></li>`)
     .join('\n');
   return `
-<h2>${esc(copy.categories)}</h2>
-<ul>
-${categoryLinks}
-</ul>
-<h2>${esc(copy.topApps)}</h2>
-<ul>
-${appLinks}
-</ul>
 <h2>${esc(copy.quickAccess)}</h2>
 <ul>
 <li><a href="${prefix}/browse">${esc(copy.browse)}</a></li>
@@ -1145,6 +1153,14 @@ ${appLinks}
 <li><a href="${prefix}/audit">${esc(copy.audit)}</a></li>
 <li><a href="${prefix}/pricing">${esc(copy.pricing)}</a></li>
 <li><a href="${prefix}/submit">${esc(copy.submit)}</a></li>
+</ul>
+<h2>${esc(copy.categories)}</h2>
+<ul>
+${categoryLinks}
+</ul>
+<h2>${esc(copy.topApps)}</h2>
+<ul>
+${appLinks}
 </ul>`;
 }
 
@@ -4425,7 +4441,11 @@ ${devCategories.length ? `<h2>${esc(c.category)}</h2>\n<ul>\n${devCategories.map
       locale,
       title: c.searchTitle,
       description: c.searchTitle,
-      body: `<h1>${esc(c.searchTitle)}</h1>\n<p><a href="${prefix}/browse">${locale === 'ar' ? 'جميع التطبيقات المصغّرة' : locale === 'en' ? 'All Mini Apps' : 'همه مینی‌اپ‌ها'}</a> · <a href="${prefix}/charts">${esc(c.charts)}</a></p>`,
+      // Direct search deep links (/search?q=…) paint this shell
+      // first: a bare heading read as a blank main. The loading
+      // line is honest (results are query-specific and render on
+      // boot from the embedded catalog snapshot).
+      body: `<h1>${esc(c.searchTitle)}</h1>\n<p aria-busy="true">${locale === 'ar' ? 'جارٍ التحميل…' : locale === 'en' ? 'Loading…' : 'در حال بارگذاری…'}</p>\n<p><a href="${prefix}/browse">${locale === 'ar' ? 'جميع التطبيقات المصغّرة' : locale === 'en' ? 'All Mini Apps' : 'همه مینی‌اپ‌ها'}</a> · <a href="${prefix}/charts">${esc(c.charts)}</a></p>`,
       robots: 'noindex,follow',
     }),
   );

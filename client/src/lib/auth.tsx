@@ -119,6 +119,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [applySession, mergeWishlist]);
 
+  // Remember (locally only) whether a session existed, so the
+  // header can reserve the right-sized placeholder while /me runs
+  // instead of the sign-in button popping in and shifting layout.
+  useEffect(() => {
+    if (loading) return;
+    try {
+      if (user) window.localStorage.setItem('minibazaar-signed-in', '1');
+      else window.localStorage.removeItem('minibazaar-signed-in');
+    } catch {
+      /* storage unavailable */
+    }
+  }, [loading, user]);
+
   // Keep the server wishlist in step with local toggles while signed in.
   useEffect(() => {
     if (!user) {

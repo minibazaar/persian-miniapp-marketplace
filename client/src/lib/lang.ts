@@ -97,27 +97,40 @@ export function localizedName(app: MarketplaceApp, locale: Locale): string {
 
 /** First ~140 chars of a text, trimmed at a word boundary with an ellipsis. */
 function excerpt(text: string, max = 140): string {
-  const clean = text.trim().replace(/\s+/g, ' ');
+  // Collapse ASCII whitespace only: ZWNJ (U+200C) is meaningful in
+  // Persian/Arabic words and must never be treated as a space.
+  const clean = text.trim().replace(/[ \t\r\n\f\v]+/g, ' ');
   if (clean.length <= max) return clean;
   const cut = clean.slice(0, max);
   const lastSpace = cut.lastIndexOf(' ');
-  return `${(lastSpace > 0 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
+  return `${(lastSpace > 0 ? cut.slice(0, lastSpace) : cut).replace(/[\u200c\s]+$/u, '')}…`;
 }
 
+/**
+ * Short/description text in the UI language only — no cross-language
+ * fallback (same rule as localizedFeatures). The slim list DTO
+ * strips descriptionEn and shortEn is empty catalog-wide, so EN
+ * cards used to render the Persian shortFa under an English UI.
+ * Callers show detail.summaryNotLocalized /
+ * detail.descriptionNotLocalized when this returns '' — never
+ * invented translations of app claims.
+ */
 export function localizedShort(app: MarketplaceApp, locale: Locale): string {
-  if (locale === 'ar') return app.shortAr || app.shortFa;
+  if (locale === 'ar') {
+    if (app.shortAr) return app.shortAr;
+    return app.descriptionAr ? excerpt(app.descriptionAr) : '';
+  }
   if (locale === 'en') {
     if (app.shortEn) return app.shortEn;
-    if (app.descriptionEn) return excerpt(app.descriptionEn);
-    return app.shortFa || app.shortAr || '';
+    return app.descriptionEn ? excerpt(app.descriptionEn) : '';
   }
-  return app.shortFa || app.shortAr || '';
+  return app.shortFa || '';
 }
 
 export function localizedDescription(app: MarketplaceApp, locale: Locale): string {
-  if (locale === 'ar') return app.descriptionAr || app.descriptionFa;
-  if (locale === 'en') return app.descriptionEn || app.descriptionFa;
-  return app.descriptionFa || app.descriptionAr || '';
+  if (locale === 'ar') return app.descriptionAr || '';
+  if (locale === 'en') return app.descriptionEn || '';
+  return app.descriptionFa || '';
 }
 
 /**
@@ -141,7 +154,8 @@ export function hasAnyFeatures(app: MarketplaceApp): boolean {
 
 /** One-line editorial reason for an Editor's Choice pick ('' when none). */
 export function localizedEditorNote(app: MarketplaceApp, locale: Locale): string {
-  if (locale === 'ar') return app.editorNoteAr || app.editorNoteFa || app.editorNoteEn || '';
-  if (locale === 'en') return app.editorNoteEn || app.editorNoteFa || app.editorNoteAr || '';
-  return app.editorNoteFa || app.editorNoteEn || app.editorNoteAr || '';
+  // UI language only, like short/description/features above.
+  if (locale === 'ar') return app.editorNoteAr || '';
+  if (locale === 'en') return app.editorNoteEn || '';
+  return app.editorNoteFa || '';
 }

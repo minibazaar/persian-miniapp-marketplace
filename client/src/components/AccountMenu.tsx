@@ -33,7 +33,29 @@ export function AccountMenu() {
   }, [open]);
 
   if (loading) {
-    return <span className="account-menu-loading" aria-hidden="true" />;
+    // Reserve the exact box the resolved control will occupy so the
+    // sign-in button / avatar does not pop in and shift the header.
+    // A local hint from the last session picks avatar-sized vs
+    // sign-in-sized; the placeholder itself is inert and hidden
+    // from assistive tech.
+    let wasSignedIn = false;
+    try {
+      wasSignedIn = window.localStorage.getItem('minibazaar-signed-in') === '1';
+    } catch {
+      /* storage unavailable */
+    }
+    if (wasSignedIn) {
+      return <span className="account-menu-loading account-menu-loading-avatar" aria-hidden="true" />;
+    }
+    return (
+      <span className="header-signin account-menu-loading" aria-hidden="true">
+        <svg className="header-signin-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+          <circle cx="12" cy="8" r="3.6" />
+          <path d="M4.5 20c1.2-3.4 4-5 7.5-5s6.3 1.6 7.5 5" />
+        </svg>
+        <span className="header-signin-label">{t('nav.signIn')}</span>
+      </span>
+    );
   }
 
   if (!user) {

@@ -264,7 +264,7 @@ export function HomePage() {
                   <AppIcon app={heroFeaturedApp} className="phone-app-icon phone-featured-icon" />
                   <span className="phone-featured-copy">
                     <strong>{localizedName(heroFeaturedApp, locale)}</strong>
-                    <small>{localizedShort(heroFeaturedApp, locale)}</small>
+                    <small>{localizedShort(heroFeaturedApp, locale) || t('detail.summaryNotLocalized')}</small>
                   </span>
                 </Link>
               ) : (

@@ -104,7 +104,7 @@ export function DeveloperPage() {
       </Link>
       <div className="page-heading">
         <span className="section-kicker">{t('developer.kicker')}</span>
-        <h1>{profile.name}</h1>
+        <h1><bdi>{profile.name}</bdi></h1>
         <p>
           {profile.verified ? (
             <span className="developer-badge verified" title={t('developer.verifiedTitle')}>
@@ -151,7 +151,7 @@ export function DeveloperPage() {
             return (
               <Link key={summary.slug} className="app-card" to={lp(`/app/${summary.slug}`)}>
                 <div className="app-card-heading">
-                  <h3>{locale === 'en' ? summary.nameEn || summary.nameFa : summary.nameFa}</h3>
+                  <h3><bdi>{locale === 'en' ? summary.nameEn || summary.nameFa : summary.nameFa}</bdi></h3>
                   <span className="app-username" dir="ltr">@{summary.username}</span>
                 </div>
                 <p className="app-short">{summary.category}</p>

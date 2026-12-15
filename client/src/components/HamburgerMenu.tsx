@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { createPortal } from 'react-dom';
 import { useI18n, type Locale } from '../i18n';
 
 /**
@@ -95,6 +96,7 @@ export function HamburgerMenu() {
   const [expanded, setExpanded] = useState<number>(0);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLElement>(null);
   const groups = buildGroups(locale, lp);
   const menuLabel = locale === 'fa' ? 'منو' : locale === 'ar' ? 'القائمة' : 'Menu';
   const closeLabel = locale === 'fa' ? 'بستن منو' : locale === 'ar' ? 'إغلاق القائمة' : 'Close menu';
@@ -102,17 +104,38 @@ export function HamburgerMenu() {
   useEffect(() => {
     if (!open) return;
     closeRef.current?.focus();
+    const previousOverflow = document.body.style.overflow;
+    const previousHtmlOverflow = document.documentElement.style.overflow;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setOpen(false);
         buttonRef.current?.focus();
+        return;
+      }
+      if (event.key !== 'Tab' || !drawerRef.current) return;
+      const focusable = Array.from(
+        drawerRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.offsetParent !== null);
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
       }
     };
     document.addEventListener('keydown', onKey);
     document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = '';
+      document.body.style.overflow = previousOverflow;
+      document.documentElement.style.overflow = previousHtmlOverflow;
     };
   }, [open]);
 
@@ -132,10 +155,10 @@ export function HamburgerMenu() {
         <span aria-hidden="true" />
       </button>
 
-      {open && (
+      {open && createPortal(
         <>
           <div className="hamburger-overlay" onClick={() => setOpen(false)} aria-hidden="true" />
-          <aside id="hamburger-drawer" className="hamburger-drawer" aria-label={menuLabel}>
+          <aside ref={drawerRef} id="hamburger-drawer" className="hamburger-drawer" role="dialog" aria-modal="true" aria-label={menuLabel}>
             <div className="hamburger-drawer-head">
               <strong>{menuLabel}</strong>
               <button
@@ -179,7 +202,8 @@ export function HamburgerMenu() {
               })}
             </nav>
           </aside>
-        </>
+        </>,
+        document.body,
       )}
     </>
   );

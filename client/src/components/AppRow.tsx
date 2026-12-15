@@ -42,13 +42,15 @@ export function AppRow({ app, rank, metric }: { app: MarketplaceApp; rank?: numb
           <AppIcon app={app} size="md" />
           <span className="app-row-copy">
             <span className="app-row-name">
-              {name}
+              <bdi>{name}</bdi>
               {app.security?.greenCheck && <GreenCheckBadge compact />}
               <DeveloperBadge app={app} compact />
               <SlotBadge app={app} />
             </span>
             <span className="app-row-meta">
-              {categoryNameByFa(app.category)}
+              {categoryNameByFa(app.category).trim().toLowerCase() !== name.trim().toLowerCase()
+                ? categoryNameByFa(app.category)
+                : null}
               {metric ? <> · {metric}</> : null}
             </span>
             <span className="app-row-rating">

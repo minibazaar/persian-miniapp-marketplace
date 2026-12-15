@@ -257,9 +257,13 @@ export function AppCard({ app, featured = false }: { app: MarketplaceApp; featur
         <AppIcon app={app} size={featured ? 'lg' : 'md'} />
         <div className="app-card-heading">
           <div className="app-name-row">
-            <h3>{localizedName(app, locale)}</h3>
+            <h3><bdi>{localizedName(app, locale)}</bdi></h3>
             {app.security?.greenCheck && <GreenCheckBadge compact />}
-            {app.verified && <span className="verified-dot" title={t('common.verified')} aria-label={t('common.verified')}>✓</span>}
+            {app.verified && (
+              <span className="verified-dot" title={t('common.verified')} aria-label={t('common.verified')}>
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              </span>
+            )}
           </div>
           <span className="app-username" dir="ltr">@{app.username}</span>
         </div>
@@ -272,13 +276,17 @@ export function AppCard({ app, featured = false }: { app: MarketplaceApp; featur
         <WishlistButton slug={app.slug} className="app-card-wishlist" />
       </div>
 
-      <p className="app-short">{localizedShort(app, locale)}</p>
+      <p className="app-short">{localizedShort(app, locale) || t('detail.summaryNotLocalized')}</p>
 
       <div className="app-card-meta">
         <SecurityStatusBadge app={app} />
         <DeveloperBadge app={app} compact />
         <SlotBadge app={app} />
-        <span className="chip">{categoryNameByFa(app.category)}</span>
+        {/* Hide the category chip when it repeats the app title
+            verbatim (Admin Tools app in the Admin Tools category). */}
+        {categoryNameByFa(app.category).trim().toLowerCase() !== localizedName(app, locale).trim().toLowerCase() && (
+          <span className="chip">{categoryNameByFa(app.category)}</span>
+        )}
         <span className="chip chip-soft">{app.isMiniApp ? t('common.miniApp') : t('common.bot')}</span>
         <LanguageBadges app={app} />
         <OriginBadge origin={app.origin} />
@@ -314,7 +322,7 @@ export function AppCard({ app, featured = false }: { app: MarketplaceApp; featur
 
       <div className="app-card-footer">
         <ReviewSummary app={app} compact />
-        <span className="app-updated" title={t('common.lastUpdated')}>↻ {formatDateLocale(locale, app.updatedAt)}</span>
+        <span className="app-updated" title={t('common.lastUpdated')}>{formatDateLocale(locale, app.updatedAt)}</span>
       </div>
     </Link>
   );

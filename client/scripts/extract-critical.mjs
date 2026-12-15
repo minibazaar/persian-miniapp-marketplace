@@ -57,6 +57,13 @@ function collectClasses(files) {
     }
     // Quoted class strings inside className={...} expressions
     // (ternaries etc.), e.g. {compact ? 'badge compact' : 'badge'}.
+    // The [^}]* scan stops at the first closing brace, which misses
+    // function classNames — NavLink's
+    // className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
+    // lost .nav-link entirely, so header links painted with zero
+    // padding/gap until the full sheet arrived. Also scan every
+    // quoted string that is purely class-shaped (message keys carry
+    // dots, routes carry slashes, so both are excluded by shape).
     for (const match of source.matchAll(/className=\{([^}]*)\}/g)) {
       for (const q of match[1].matchAll(/'([^']+)'|"([^"]+)"/g)) {
         const raw = q[1] ?? q[2] ?? '';
@@ -65,13 +72,33 @@ function collectClasses(files) {
         }
       }
     }
+    // Windowed scan after each className={ : catches nested-brace
+    // function classNames without collecting every quoted word in
+    // the file (that ballooned the critical sheets ~2x).
+    for (const match of source.matchAll(/className=\{/g)) {
+      const window = source.slice(match.index, match.index + 240);
+      for (const q of window.matchAll(/'([a-zA-Z][\w-]*(?: [a-zA-Z][\w-]*)*)'|"([a-zA-Z][\w-]*(?: [a-zA-Z][\w-]*)*)"/g)) {
+        const raw = q[1] ?? q[2] ?? '';
+        for (const cls of raw.split(/\s+/)) classes.add(cls);
+      }
+    }
   }
   return classes;
 }
 
 const BASE_FILES = FIRST_PAINT_FILES.filter(([f]) => !f.startsWith('pages/'));
+// Sign-in/account are deep-linkable first paints too (middleware
+// serves them the generic shell): without their styles in the base
+// critical sheet the form rendered tiny/side-by-side until the full
+// stylesheet landed. They ride in the base group (the group those
+// shells get) rather than every group.
+const ACCOUNT_FILES = [
+  ['pages/SignIn.tsx', Infinity],
+  ['components/ProviderButtons.tsx', Infinity],
+  ['pages/Account.tsx', Infinity],
+];
 const GROUPS = {
-  base: BASE_FILES,
+  base: [...BASE_FILES, ...ACCOUNT_FILES],
   home: [...BASE_FILES, ['pages/Home.tsx', Infinity]],
   app: [...BASE_FILES, ['pages/AppDetail.tsx', 620], ['components/DataSafety.tsx', Infinity]],
   list: [
@@ -89,7 +116,7 @@ const GROUPS = {
 const groupClasses = Object.fromEntries(
   Object.entries(GROUPS).map(([name, files]) => [name, collectClasses(files)]),
 );
-const criticalClasses = collectClasses(FIRST_PAINT_FILES);
+const criticalClasses = collectClasses([...FIRST_PAINT_FILES, ...ACCOUNT_FILES]);
 
 const css = readFileSync(join(srcDir, 'styles.css'), 'utf8');
 

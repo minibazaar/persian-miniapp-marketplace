@@ -231,7 +231,12 @@ export function ProviderButtons({ onDone }: { onDone: () => void }) {
         )}
       </div>
 
-      {config?.googleClientId ? (
+      {/* Reserve the Google slot while the auth config is still
+          loading: swapping the "coming soon" note for the button
+          when config lands shifted the whole form. */}
+      {!config ? (
+        <div className="google-button-slot" aria-hidden="true" />
+      ) : config.googleClientId ? (
         <div className="google-button-slot" ref={googleRef} />
       ) : (
         <p className="provider-note">{t('account.googleSoon')}</p>

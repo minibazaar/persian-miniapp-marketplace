@@ -5,9 +5,8 @@ import { SocialLinks } from './SocialLinks';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/fa';
 import { fetchApps } from '../lib/api';
-import { appSupportsLang, localizedName } from '../lib/lang';
+import { appSupportsLang, localizedName, nativeTier } from '../lib/lang';
 import { getPrerenderData } from '../lib/prerender';
-import { byTrustScore } from '../lib/catalog';
 import type { MarketplaceApp } from '../types';
 
 /** Catalog category slugs (i18n keys `cat.<slug>.name`); the embedded
@@ -49,18 +48,32 @@ export function Footer() {
     // and browse filters, but leave footer navigation until they grow.
     const pool = embedded?.apps ?? [];
     if (!pool.length || !embedded?.categories?.length) return slugs;
-    return slugs.filter((slug) => {
+    // Same deterministic order as the prerendered static footer
+    // (locale count desc, slug tie-break) so hydration does not
+    // reshuffle the columns.
+    const countFor = (slug: string) => {
       const cat = embedded.categories?.find((c) => c.slug === slug);
-      if (!cat) return true;
-      return pool.filter((app) => app.category === cat.name && appSupportsLang(app, locale)).length >= 5;
-    });
+      if (!cat) return Number.MAX_SAFE_INTEGER;
+      return pool.filter((app) => app.category === cat.name && appSupportsLang(app, locale)).length;
+    };
+    return slugs
+      .filter((slug) => countFor(slug) >= 5)
+      .sort((a, b) => countFor(b) - countFor(a) || a.localeCompare(b));
   }, [embedded, locale]);
 
   const topApps = useMemo(() => {
     const pool = embedded?.apps ?? fetchedApps ?? [];
+    // Mirror prerender.mjs topAppsForLocale exactly (native tier,
+    // real review count, slug) so the static footer and the
+    // hydrated footer list the same apps in the same order.
     return pool
       .filter((app) => appSupportsLang(app, locale))
-      .sort(byTrustScore(locale))
+      .sort(
+        (a, b) =>
+          nativeTier(a, locale) - nativeTier(b, locale) ||
+          (b.reviewCount || 0) - (a.reviewCount || 0) ||
+          a.slug.localeCompare(b.slug),
+      )
       .slice(0, 6);
   }, [embedded, fetchedApps, locale]);
 
@@ -168,7 +181,7 @@ export function Footer() {
           <h3>{t('browse.topApps')}</h3>
           {topApps.map((app) => (
             <Link key={app.slug} to={lp(`/app/${app.slug}`)}>
-              {localizedName(app, locale)}
+              <bdi>{localizedName(app, locale)}</bdi>
             </Link>
           ))}
           <Link to={lp('/charts')}>{t('nav.charts')}</Link>

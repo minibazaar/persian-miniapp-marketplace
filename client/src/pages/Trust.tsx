@@ -4,7 +4,7 @@ import { ScamMiniWidget } from '../components/ScamMiniWidget';
 import { LoadingState } from '../components/States';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/fa';
-import { fetchApps, fetchScamStats, fetchStats, fetchTrustStats } from '../lib/api';
+import { fetchApps, fetchScamStats, fetchTrustStats } from '../lib/api';
 import { getPrerenderData } from '../lib/prerender';
 import { formatDateLocale, formatNumber } from '../lib/format';
 import type { SecurityStepKey } from '../types';
@@ -36,7 +36,11 @@ export function TrustPage() {
     const embedded = getPrerenderData();
     if (!embedded?.trustStats && !embedded?.stats) return null;
     return {
-      appsScreened: embedded.trustStats?.appsScreened ?? embedded.stats?.apps ?? null,
+      // Screened = submissions screened before listing (server
+      // intake counter); it can legitimately be below the green-
+      // check count, which covers the whole seeded catalog.
+      // Never fall back to the listed-apps total here.
+      appsScreened: embedded.trustStats?.appsScreened ?? null,
       scamsRejected: embedded.trustStats?.scamsRejected ?? embedded.scamStats?.scamsFlagged ?? null,
       checksRun: embedded.trustStats?.checksRun ?? embedded.scamStats?.checksRun ?? null,
       greenCheckCount:
@@ -70,7 +74,7 @@ export function TrustPage() {
       };
       try {
         const trust = await fetchTrustStats();
-        next.appsScreened = trust.appsScreened ?? trust.apps ?? null;
+        next.appsScreened = trust.appsScreened ?? null;
         next.scamsRejected = trust.scamsRejected ?? trust.scamsFlagged ?? null;
         next.checksRun = trust.checksRun ?? null;
         next.greenCheckCount = trust.greenCheckCount ?? null;
@@ -88,14 +92,6 @@ export function TrustPage() {
           next.scamsRejected = next.scamsRejected ?? scam.scamsFlagged;
         } catch {
           /* counters stay partial; the page still explains the system */
-        }
-      }
-      if (next.appsScreened === null) {
-        try {
-          const stats = await fetchStats();
-          next.appsScreened = stats.apps;
-        } catch {
-          /* ignore */
         }
       }
       if (next.greenCheckCount === null) {

@@ -318,7 +318,7 @@ export function DevelopersPage() {
           <div className="developer-grid">
             {developers.map((developer) => (
               <Link key={developer.slug} className="developer-card" to={lp(`/developer/${encodeURIComponent(developer.slug)}`)}>
-                <strong>{developer.name}</strong>
+                <strong><bdi>{developer.name}</bdi></strong>
                 {developer.verified ? (
                   <span className="developer-badge verified">
                     <span aria-hidden="true">✓</span> {t('developer.verified')}

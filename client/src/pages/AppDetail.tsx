@@ -110,7 +110,6 @@ export function AppDetailPage() {
     if (embeddedApp) {
       setApp(embeddedApp);
       setVoted(window.localStorage.getItem(`minibazaar-voted-${embeddedApp.slug}`) === '1');
-      recordRecent(embeddedApp.slug);
     } else {
       setLoading(true);
     }
@@ -120,7 +119,6 @@ export function AppDetailPage() {
         if (cancelled) return;
         setApp(detail);
         setVoted(window.localStorage.getItem(`minibazaar-voted-${detail.slug}`) === '1');
-        recordRecent(detail.slug);
       })
       .catch((err: unknown) => {
         if (!cancelled && !embeddedApp) setError(errorMessage(err, 'detail.loadError'));
@@ -133,6 +131,15 @@ export function AppDetailPage() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reloadKey, slug]);
+
+  // Recently-viewed: record only after a short dwell on the page,
+  // once per slug, so instant click-throughs do not prepopulate
+  // the home rail with apps the user never actually looked at.
+  useEffect(() => {
+    if (!app?.slug) return;
+    const timer = window.setTimeout(() => recordRecent(app.slug), 1500);
+    return () => window.clearTimeout(timer);
+  }, [app?.slug]);
 
   // TDR funnel: product view, then evidence section actually seen.
   useEffect(() => {
@@ -592,10 +599,10 @@ export function AppDetailPage() {
           <p className="detail-english" dir="ltr">{app.nameEn || app.nameFa} · @{app.username}</p>
           <p className="detail-developer-line">
             {t('detail.infoDeveloper')}:{' '}
-            <Link to={lp(`/developer/${encodeURIComponent(developer.slug)}`)}>{developer.name}</Link>{' '}
+            <Link to={lp(`/developer/${encodeURIComponent(developer.slug)}`)}><bdi>{developer.name}</bdi></Link>{' '}
             <FollowDeveloperButton slug={developer.slug} followerCount={developerFollowerCount} />
           </p>
-          <p className="detail-short">{localizedShort(app, locale)}</p>
+          <p className="detail-short">{localizedShort(app, locale) || t('detail.summaryNotLocalized')}</p>
           <div className="detail-metrics">
             <ReviewSummary app={app} />
             {/* Real MiniBazaar-measured view/click counts. Hidden while
@@ -664,8 +671,6 @@ export function AppDetailPage() {
                 alt={t('detail.screenshotAlt', { name: appName })}
                 loading="lazy"
                 decoding="async"
-                width={270}
-                height={480}
               />
             </button>
           ))}
@@ -739,7 +744,7 @@ export function AppDetailPage() {
         <article className="detail-content">
           <section>
             <h2>{t('detail.aboutApp')}</h2>
-            <p>{localizedDescription(app, locale)}</p>
+            <p>{localizedDescription(app, locale) || t('detail.descriptionNotLocalized')}</p>
             {locale !== 'en' && app.descriptionEn && localizedDescription(app, locale) !== app.descriptionEn && (
               <p className="detail-english-desc" dir="ltr">{app.descriptionEn}</p>
             )}
@@ -1020,7 +1025,7 @@ export function AppDetailPage() {
             <div>
               <dt>{t('detail.infoDeveloper')}</dt>
               <dd>
-                <Link to={lp(`/developer/${encodeURIComponent(developer.slug)}`)}>{developer.name}</Link>{' '}
+                <Link to={lp(`/developer/${encodeURIComponent(developer.slug)}`)}><bdi>{developer.name}</bdi></Link>{' '}
                 <DeveloperBadge app={app} compact />
               </dd>
             </div>
@@ -1104,7 +1109,7 @@ export function AppDetailPage() {
             <div>
               <span className="section-kicker">{t('developer.kicker')}</span>
               <h2>
-                <Link to={lp(`/developer/${encodeURIComponent(developer.slug)}`)}>{developer.name}</Link>
+                <Link to={lp(`/developer/${encodeURIComponent(developer.slug)}`)}><bdi>{developer.name}</bdi></Link>
               </h2>
             </div>
           </div>

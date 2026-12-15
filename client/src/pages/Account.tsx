@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AppCard } from '../components/AppCard';
+import { LoadingState } from '../components/States';
 import { ProviderButtons } from '../components/ProviderButtons';
 import { useI18n, type Locale } from '../i18n';
 import { Avatar, useAuth, useNoIndex } from '../lib/auth';
@@ -82,7 +83,15 @@ export function AccountPage() {
     };
   }, []);
 
-  if (!user) return null;
+  // Never a blank main while the session check runs (or while the
+  // signed-out redirect above is in flight): show the loading card.
+  if (!user) {
+    return (
+      <main className="container page-main">
+        <LoadingState message={t('common.loading')} />
+      </main>
+    );
+  }
 
   const recentApps = recentSlugs
     .map((slug) => catalog.find((app) => app.slug === slug))
@@ -336,7 +345,13 @@ export function SettingsPage() {
     if (user) setName(user.displayName);
   }, [user]);
 
-  if (!user) return null;
+  if (!user) {
+    return (
+      <main className="container page-main">
+        <LoadingState message={t('common.loading')} />
+      </main>
+    );
+  }
 
   const saveName = async (event: React.FormEvent) => {
     event.preventDefault();

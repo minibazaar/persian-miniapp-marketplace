@@ -46,7 +46,8 @@ for (const [name, mw] of middlewares) {
       assert.equal(res.status, 200, path);
       assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow', path);
       assert.match(res.headers.get('cache-control'), /no-store/, path);
-      assert.match(await res.text(), /shell/, path);
+      // Neutralized shell: brand title, never the home static body.
+      assert.match(await res.text(), /مینی‌بازار|ميني بازار|MiniBazaar/, path);
     }
   });
 
@@ -197,4 +198,223 @@ test('duplicate language filter option removed', () => {
   const browse = read(join(clientDir, 'src/pages/Browse.tsx'));
   assert.match(browse, /filter\(\(code\) => code !== locale\)/);
   assert.match(browse, /filter\.langDefault/);
+});
+
+test('hamburger drawer portals to body above bottom nav, traps focus', () => {
+  const menu = read(join(clientDir, 'src/components/HamburgerMenu.tsx'));
+  assert.match(menu, /createPortal\(/);
+  assert.match(menu, /document\.body/);
+  assert.match(menu, /aria-modal="true"/);
+  assert.match(menu, /event\.key !== 'Tab'/);
+  assert.match(menu, /document\.documentElement\.style\.overflow = 'hidden'/);
+  const header = read(join(clientDir, 'src/components/Header.tsx'));
+  // Menu must not live inside .site-header (backdrop-filter containing block).
+  assert.ok(header.indexOf('<HamburgerMenu />') < header.indexOf('<header className="site-header">'));
+  assert.match(header, /shortLabels/);
+  const css = read(join(clientDir, 'src/styles.css'));
+  assert.match(css, /\.hamburger-drawer \{[^}]*z-index: 1000;[^}]*height: 100dvh;/s);
+  assert.match(css, /\.mobile-nav-link small \{[^}]*white-space: nowrap;/s);
+});
+
+/* --- First-paint / deep-link stability (15 Dec 2026) --- */
+
+test('every DictGate route triggers immediate fa-rest load', () => {
+  const app = read(join(clientDir, 'src/App.tsx'));
+  const i18n = read(join(clientDir, 'src/i18n/index.tsx'));
+  const regexLine = i18n.match(/const FA_REST_ROUTE = \/\^\\\/\(ar\\\/\|en\\\/\)\?\(([^)]+)\)/);
+  assert.ok(regexLine, 'FA_REST_ROUTE not found');
+  const covered = new Set(regexLine[1].split('|'));
+  // Routes wrapped in <DictGate> in App.tsx (path="x" element={<DictGate>).
+  const gated = [...app.matchAll(/path="([a-z-]+)(?:\/[^"]*)?" element=\{<DictGate>/g)].map((m) => m[1]);
+  assert.ok(gated.length >= 15, `gated routes found: ${gated.length}`);
+  for (const route of gated) {
+    assert.ok(covered.has(route), `DictGate route /${route} missing from FA_REST_ROUTE (6s loading card)`);
+  }
+  assert.ok(covered.has('signin'));
+});
+
+test('dictionary chunk failure cannot gate pages forever', () => {
+  const i18n = read(join(clientDir, 'src/i18n/index.tsx'));
+  assert.match(i18n, /loadFaRest\(onReady, 1\)/);
+  assert.match(i18n, /ensureDict\(locale, onReady, 1\)/);
+});
+
+test('full CSS applies promptly and immediately on non-home routes', () => {
+  const load = read(join(clientDir, 'src/lib/loadFullCss.ts'));
+  assert.ok(!load.includes('8000'), '8s deferral must not return');
+  assert.match(load, /requestIdleCallback\(\(\) => loadFullCss\(\), \{ timeout: 1000 \}\)/);
+  const app = read(join(clientDir, 'src/App.tsx'));
+  assert.match(app, /FullCssOnNavigate/);
+  assert.match(app, /if \(bare !== '\/'\) loadFullCss\(\)/);
+});
+
+test('deep-link route chunks preload in parallel with dictionary', () => {
+  const main = read(join(clientDir, 'src/main.tsx'));
+  assert.match(main, /preloadRouteChunk/);
+  for (const page of ['Browse', 'SignIn', 'Account', 'AppDetail']) {
+    assert.ok(main.includes(`import('./pages/${page}')`), page);
+  }
+});
+
+test('critical CSS carries nav-link padding, desktop gap, sign-in form', () => {
+  const home = read(join(clientDir, 'src/critical-home.css'));
+  assert.match(home, /\.nav-link\{padding:/);
+  assert.match(home, /\.desktop-nav\{gap:6px\}/);
+  const base = read(join(clientDir, 'src/critical-base.css'));
+  assert.match(base, /\.signin-card/);
+  assert.match(base, /\.provider-buttons/);
+  assert.match(base, /\.email-auth-form/);
+  const css = read(join(clientDir, 'src/styles.css'));
+  assert.match(css, /@media \(min-width: 1025px\) \{\s*\.desktop-nav \{ gap: 6px; \}/);
+});
+
+test('search count is not asserted while semantic search is pending', () => {
+  const browse = read(join(clientDir, 'src/pages/Browse.tsx'));
+  assert.match(browse, /loading \|\| semanticPending\s*\n?\s*\? t\('browse\.searching'\)/);
+  assert.match(browse, /!semanticPending && !error && visibleApps\.length === 0/);
+});
+
+test('account/settings show loading card, never blank main', () => {
+  const account = read(join(clientDir, 'src/pages/Account.tsx'));
+  assert.ok(!account.includes('if (!user) return null'));
+  assert.equal((account.match(/<LoadingState message=\{t\('common\.loading'\)\} \/>/g) || []).length, 2);
+});
+
+test('header sign-in placeholder reserves the resolved box', () => {
+  const menu = read(join(clientDir, 'src/components/AccountMenu.tsx'));
+  assert.match(menu, /header-signin account-menu-loading/);
+  assert.match(menu, /minibazaar-signed-in/);
+  const auth = read(join(clientDir, 'src/lib/auth.tsx'));
+  assert.match(auth, /localStorage\.setItem\('minibazaar-signed-in', '1'\)/);
+  const provider = read(join(clientDir, 'src/components/ProviderButtons.tsx'));
+  assert.match(provider, /!config \? \(\s*<div className="google-button-slot" aria-hidden="true" \/>/);
+});
+
+test('private/SPA shell is neutralized, not the home static body', async () => {
+  // Realistic built shape: Vite hoists the module script into
+  // <head>; #root is last in <body>, followed by mb-prerender.
+  const homeShell =
+    '<!doctype html><html lang="fa" dir="rtl"><head><title>home</title>' +
+    '<script type="module" crossorigin src="/assets/index.js"></script>' +
+    '<script type="application/ld+json">{"@type":"WebSite"}</script></head><body>' +
+    '<div id="root"><style>.seo-static{}</style><main class="seo-static"><h1>HOME BODY</h1></main>' +
+    '<footer class="seo-static">links</footer></div>' +
+    '<script id="mb-prerender" type="application/json">{"apps":[]}</script></body></html>';
+  for (const [, mw] of middlewares) {
+    const ctx = {
+      request: new Request('https://minibazaar.app/en/signin'),
+      next: async () => new Response('x', { status: 404 }),
+      env: {
+        ASSETS: {
+          fetch: async () =>
+            new Response(homeShell, { status: 200, headers: { 'content-type': 'text/html' } }),
+        },
+      },
+    };
+    const res = await mw.onRequest(ctx);
+    const body = await res.text();
+    assert.equal(res.status, 200);
+    assert.ok(!body.includes('HOME BODY'), 'home static body must not paint on /signin');
+    assert.ok(!body.includes('mb-prerender'), 'home embedded data must not ship to /signin');
+    assert.ok(!body.includes('application/ld+json'), 'home JSON-LD must not ship to /signin');
+    assert.match(body, /<html lang="en" dir="ltr">/);
+    assert.match(body, /aria-busy="true"/);
+    assert.match(body, /Loading…/);
+    assert.match(body, /type="module"/, 'module script must survive neutralization');
+  }
+});
+
+test('index shell has a skeleton and prerender replaces it', () => {
+  const index = read(join(clientDir, 'index.html'));
+  assert.match(index, /id="root"><main class="container page-main" aria-busy="true">/);
+  const prerender = read(join(clientDir, 'scripts/prerender.mjs'));
+  assert.ok(prerender.includes('(?=<\\/body>)'), 'prerender root replace anchors on </body>');
+});
+
+/* --- Audit fixes 15 Dec 2026 (trust/catalog/RTL pass) --- */
+
+test('trust screened counter is submissions, never the listed total', () => {
+  const trust = read(join(clientDir, 'src/pages/Trust.tsx'));
+  assert.ok(!trust.includes('embedded.stats?.apps'), 'no listed-total fallback for screened');
+  assert.ok(!trust.includes('trust.apps ??'), 'no listed-total fallback for screened');
+  assert.ok(!trust.includes('fetchStats'), 'screened never reads /api/stats apps');
+  assert.match(read(join(clientDir, 'src/i18n/en.ts')), /'trust\.statScreened': 'submissions screened before listing'/);
+  assert.ok(!read(join(clientDir, 'src/i18n/en.ts')).includes('apps screened (full catalog)'));
+});
+
+test('EN/AR catalog subtitle does not say Persian', () => {
+  assert.match(read(join(clientDir, 'src/i18n/en.ts')), /'browse\.subtitle': 'Sort Mini Apps and bots/);
+  const ar = read(join(clientDir, 'src/i18n/ar.ts'));
+  assert.ok(!/'browse\.subtitle': '[^']*الفارسية/.test(ar));
+});
+
+test('card short/description never fall back across languages', () => {
+  const lang = read(join(clientDir, 'src/lib/lang.ts'));
+  assert.ok(!lang.includes('return app.shortFa || app.shortAr'), 'EN short must not fall back to Persian');
+  assert.ok(!/localizedDescription[\s\S]*?descriptionEn \|\| app\.descriptionFa/.test(lang));
+  assert.match(lang, /summaryNotLocalized|no cross-language/);
+  for (const file of ['src/i18n/fa.ts', 'src/i18n/ar.ts', 'src/i18n/en.ts']) {
+    const text = read(join(clientDir, file));
+    assert.ok(text.includes("'detail.summaryNotLocalized'"), file);
+    assert.ok(text.includes("'detail.descriptionNotLocalized'"), file);
+  }
+  assert.match(read(join(clientDir, 'src/components/AppCard.tsx')), /summaryNotLocalized/);
+  // Prerendered EN shells carry a real English short.
+  assert.match(read(join(clientDir, 'scripts/prerender.mjs')), /shortEn: app\.shortEn \|\| \(app\.descriptionEn/);
+});
+
+test('developer/app names are bidi-isolated; duplicate category hidden', () => {
+  assert.match(read(join(clientDir, 'src/pages/AppDetail.tsx')), /<bdi>\{developer\.name\}<\/bdi>/);
+  assert.match(read(join(clientDir, 'src/pages/Developer.tsx')), /<bdi>\{profile\.name\}<\/bdi>/);
+  assert.match(read(join(clientDir, 'src/components/AppCard.tsx')), /<bdi>\{localizedName\(app, locale\)\}<\/bdi>/);
+  // Admin Tools app in Admin Tools category: chip/meta suppressed.
+  assert.match(read(join(clientDir, 'src/components/AppCard.tsx')), /categoryNameByFa\(app\.category\)\.trim\(\)\.toLowerCase\(\) !== localizedName/);
+  assert.match(read(join(clientDir, 'src/components/AppRow.tsx')), /categoryNameByFa\(app\.category\)\.trim\(\)\.toLowerCase\(\) !== name/);
+});
+
+test('no heart glyph in vote copy; wishlist heart is SVG', () => {
+  for (const file of ['src/i18n/fa.ts', 'src/i18n/ar.ts', 'src/i18n/en.ts']) {
+    assert.ok(!read(join(clientDir, file)).includes('♥'), file);
+  }
+  assert.match(read(join(clientDir, 'src/components/WishlistButton.tsx')), /<svg/);
+});
+
+test('category pill rail, screenshot contain, RTL letter-spacing CSS', () => {
+  const css = read(join(clientDir, 'src/styles.css'));
+  const section = css.slice(css.indexOf('Audit fixes 15 Dec 2026 (trust/catalog/RTL pass)'));
+  assert.match(section, /\.category-chips \{[^}]*scroll-padding-inline/);
+  assert.match(section, /\.screenshot-item img \{[^}]*object-fit: contain/);
+  assert.match(section, /\[dir='rtl'\] h1[\s\S]*?letter-spacing: normal/);
+  assert.ok(!section.includes('.hamburger'), 'appended section stays out of hamburger/mobile-nav');
+  assert.ok(!section.includes('.mobile-nav'), 'appended section stays out of hamburger/mobile-nav');
+});
+
+test('ZWNJ survives excerpt/truncate whitespace collapsing', () => {
+  const lang = read(join(clientDir, 'src/lib/lang.ts'));
+  assert.match(lang, /replace\(\/\[ \\t\\r\\n\\f\\v\]\+\/g, ' '\)/);
+  const prerender = read(join(clientDir, 'scripts/prerender.mjs'));
+  assert.match(prerender, /ZWNJ \(U\+200C\) is meaningful/);
+});
+
+test('footer order/sorts mirror between prerender and React', () => {
+  const prerender = read(join(clientDir, 'scripts/prerender.mjs'));
+  const footerFn = prerender.slice(prerender.indexOf('function footerLinks'));
+  assert.ok(footerFn.indexOf('copy.quickAccess') < footerFn.indexOf('copy.categories'));
+  assert.ok(footerFn.indexOf('copy.categories') < footerFn.indexOf('copy.topApps'));
+  const footer = read(join(clientDir, 'src/components/Footer.tsx'));
+  assert.match(footer, /nativeTier\(a, locale\) - nativeTier\(b, locale\)/);
+  assert.match(footer, /countFor\(b\) - countFor\(a\) \|\| a\.localeCompare\(b\)/);
+});
+
+test('recently viewed records only after dwell, once per slug', () => {
+  const detail = read(join(clientDir, 'src/pages/AppDetail.tsx'));
+  assert.match(detail, /setTimeout\(\(\) => recordRecent\(app\.slug\), 1500\)/);
+  assert.equal((detail.match(/recordRecent\(/g) || []).length, 1);
+});
+
+test('scam result resolves localized catalog name', () => {
+  const check = read(join(clientDir, 'src/pages/CheckResult.tsx'));
+  assert.match(check, /fetchApp\(catalogSlug\)/);
+  assert.match(check, /localizedName\(app, locale\)/);
+  assert.ok(!check.includes("{ name: result.catalogMatch.name }"));
 });

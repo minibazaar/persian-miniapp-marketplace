@@ -29,13 +29,52 @@ const APPS_ALIAS = {
   '/en/apps/': '/en/search/',
 };
 
+const SKELETON_TEXT = {
+  fa: 'در حال بارگذاری…',
+  ar: 'جارٍ التحميل…',
+  en: 'Loading…',
+};
+
+/**
+ * dist/index.html is the prerendered HOME shell: serving it verbatim
+ * for /signin, /account, /settings or an unknown /app/<slug> painted
+ * the home page's static body (and embedded home data) first, then
+ * React replaced it — the mixed/blank first paint in the 15 Dec
+ * audit. Strip the static body + embedded snapshot and serve a
+ * neutral, locale-correct loading skeleton instead; the client
+ * router renders the real page into #root on boot.
+ */
+function neutralizeShell(html, pathname) {
+  const locale = pathname.startsWith('/ar/') || pathname === '/ar'
+    ? 'ar'
+    : pathname.startsWith('/en/') || pathname === '/en'
+      ? 'en'
+      : 'fa';
+  const dir = locale === 'en' ? 'ltr' : 'rtl';
+  const skeleton =
+    `<div id="root"><main class="container page-main" aria-busy="true">` +
+    `<div class="state-card"><p>${SKELETON_TEXT[locale]}</p></div></main></div>`;
+  let out = html.replace(/<html lang="[^"]*" dir="[^"]*"/, `<html lang="${locale}" dir="${dir}"`);
+  out = out.replace(/<title>[^<]*<\/title>/, `<title>${locale === 'en' ? 'MiniBazaar' : locale === 'ar' ? 'ميني بازار' : 'مینی‌بازار'}</title>`);
+  // Vite hoists the module script into <head>; #root runs to the
+  // embedded-data script / </body> at the end of the document.
+  out = out.replace(/<div id="root">[\s\S]*?(?=<script id="mb-prerender"|<\/body>)/, `${skeleton}\n    `);
+  out = out.replace(/<script id="mb-prerender" type="application\/json">[\s\S]*?<\/script>/, '');
+  out = out.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, '');
+  return out;
+}
+
 async function serveShell(context, { privateRoute = false } = {}) {
   const shell = await context.env.ASSETS.fetch(new URL('/index.html', context.request.url));
-  if (!privateRoute) return shell;
+  const { pathname } = new URL(context.request.url);
+  const body = neutralizeShell(await shell.text(), pathname);
   const headers = new Headers(shell.headers);
-  headers.set('x-robots-tag', 'noindex, nofollow');
-  headers.set('cache-control', 'private, no-store');
-  return new Response(shell.body, { status: 200, headers });
+  headers.delete('content-length');
+  if (privateRoute) {
+    headers.set('x-robots-tag', 'noindex, nofollow');
+    headers.set('cache-control', 'private, no-store');
+  }
+  return new Response(body, { status: 200, headers });
 }
 
 export async function onRequest(context) {

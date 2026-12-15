@@ -20,6 +20,16 @@ function present<T>(key: string, value: T | null | undefined | false | 0 | ''): 
   return value ? { [key]: value as T } : {};
 }
 
+/** Card summary fallback: excerpt the existing long description in the
+ *  same language (never cross-language) when no short line is stored. */
+function excerpt(text: string | null | undefined): string {
+  const clean = (text ?? '').replace(/\s+/g, ' ').trim();
+  if (clean.length <= 160) return clean;
+  const cut = clean.slice(0, 160);
+  const lastSpace = cut.lastIndexOf(' ');
+  return `${(lastSpace > 80 ? cut.slice(0, lastSpace) : cut).trim()}…`;
+}
+
 /** Maps one full catalog row to its slim list representation. */
 export function toAppListItem(app: AppRow): AppListItem {
   const failedSteps = app.security.steps.filter((step) => !step.passed).map((step) => step.key);
@@ -33,8 +43,8 @@ export function toAppListItem(app: AppRow): AppListItem {
     link: app.link,
     category: app.category,
     shortFa: app.shortFa,
-    ...present('shortEn', app.shortEn),
-    ...present('shortAr', app.shortAr),
+    ...present('shortEn', app.shortEn || excerpt(app.descriptionEn)),
+    ...present('shortAr', app.shortAr || excerpt(app.descriptionAr)),
     descriptionFa: '',
     descriptionEn: '',
     descriptionAr: '',

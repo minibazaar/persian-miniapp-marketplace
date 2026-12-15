@@ -5,6 +5,7 @@ import { Header } from './components/Header';
 import { LoadingState, WakingBanner } from './components/States';
 import { I18nProvider, useI18n } from './i18n';
 import { AuthProvider } from './lib/auth';
+import { loadFullCss } from './lib/loadFullCss';
 import { HomePage } from './pages/Home';
 
 // Code-split: every non-home page loads on demand, keeping the
@@ -78,6 +79,22 @@ function DictGate({ children }: { children: React.ReactNode }) {
 function AppsAliasRedirect() {
   const { lp } = useI18n();
   return <Navigate to={lp('/search')} replace />;
+}
+
+/**
+ * Lazy pages (sign-in, account, browse, …) use styles that are not
+ * all in the critical sheet. On any non-home route — a deep link or
+ * an in-app transition — apply the prefetched full stylesheet
+ * immediately instead of waiting for the idle schedule, so the page
+ * never paints unstyled/broken and then snaps into shape.
+ */
+function FullCssOnNavigate() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const bare = pathname.replace(/^\/(ar|en)(?=\/|$)/, '') || '/';
+    if (bare !== '/') loadFullCss();
+  }, [pathname]);
+  return null;
 }
 
 function ScrollToTop() {
@@ -171,6 +188,7 @@ export default function App() {
       <AuthProvider>
       <div className="app-shell">
         <ScrollToTop />
+        <FullCssOnNavigate />
         <SkipLink />
         <Header />
         <div id="main-content" tabIndex={-1}>

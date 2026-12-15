@@ -493,7 +493,7 @@ function GuideCatalogList({ slug }: { slug: GuideSlug }) {
           <div className="guide-rank-wrap" key={app.id}>
             {isPaid(app) && <span className="paid-chip">{t('guides.common.paidLabel')}</span>}
             <AppCard app={app} featured={isPaid(app)} />
-            <p className="guide-app-oneliner">{guideOneLiner(app, locale)}</p>
+            <p className="guide-app-oneliner">{guideOneLiner(app, locale) || t('detail.summaryNotLocalized')}</p>
           </div>
         ))}
       </div>
