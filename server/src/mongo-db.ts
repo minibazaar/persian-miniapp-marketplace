@@ -140,10 +140,16 @@ export type MongoTransactionRunner = <T>(
 ) => Promise<T>;
 
 export function isDuplicateKeyError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const candidate = error as {
+    code?: unknown;
+    errorResponse?: { code?: unknown };
+    message?: unknown;
+  };
   return (
-    typeof error === 'object' &&
-    error !== null &&
-    (error as { code?: unknown }).code === 11000
+    candidate.code === 11000 ||
+    candidate.errorResponse?.code === 11000 ||
+    (typeof candidate.message === 'string' && candidate.message.includes('E11000'))
   );
 }
 
@@ -272,15 +278,16 @@ export async function ensurePrimarySchema(database: MongoDatabaseLike): Promise<
   for (const extra of [PRIMARY_META_COLLECTION, SEQUENCES_COLLECTION]) {
     if (!existing.has(extra)) await database.createCollection(extra);
   }
-  // Initialize missing identity sequences above the current max id so
-  // a database populated by import (or by hand) never re-allocates a
-  // live id. Existing sequence documents are left untouched.
+  // Repair identity sequences to at least the current max id on every
+  // boot. A sequence document can predate an import (created while the
+  // primary collections were still empty) or otherwise lag imported
+  // rows; leaving it untouched would re-allocate a live id and crash
+  // the first boot insert with a duplicate-key error. $max only ever
+  // raises the sequence, so a healthy sequence is unchanged.
   const sequences = database.collection(SEQUENCES_COLLECTION);
   for (const table of MONGO_TABLES) {
     const identity = identityColumn(table);
     if (!identity) continue;
-    const existingSeq = await sequences.find({ _id: table.name }).toArray();
-    if (existingSeq.length > 0) continue;
     const top = await database
       .collection(table.name)
       .aggregate([{ $group: { _id: null, max: { $max: `$${identity.name}` } } }])
@@ -288,7 +295,7 @@ export async function ensurePrimarySchema(database: MongoDatabaseLike): Promise<
     const max = top.length > 0 ? bsonToJs(top[0].max) : null;
     await sequences.updateMany(
       { _id: table.name },
-      { $setOnInsert: { value: Long.fromNumber(typeof max === 'number' ? max : 0) } },
+      { $max: { value: Long.fromNumber(typeof max === 'number' ? max : 0) } },
       { upsert: true },
     );
   }
@@ -1557,14 +1564,75 @@ export class MongoDb implements Db {
   // -- INSERT ---------------------------------------------------------
 
   private async allocateId(table: MongoTable): Promise<number> {
-    const doc = await this.collection(SEQUENCES_COLLECTION).findOneAndUpdate(
-      { _id: table.name },
-      { $inc: { value: Long.fromNumber(1) } },
-      { upsert: true, returnDocument: 'after', ...this.writeOptions() },
-    );
-    const value = doc ? bsonToJs(doc.value) : null;
-    if (typeof value !== 'number') throw new Error(`mongo_sequence_failed:${table.name}`);
-    return value;
+    const identity = identityColumn(table);
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      const doc = await this.collection(SEQUENCES_COLLECTION).findOneAndUpdate(
+        { _id: table.name },
+        { $inc: { value: Long.fromNumber(1) } },
+        { upsert: true, returnDocument: 'after', ...this.writeOptions() },
+      );
+      const value = doc ? bsonToJs(doc.value) : null;
+      if (typeof value !== 'number') throw new Error(`mongo_sequence_failed:${table.name}`);
+      if (!identity) return value;
+      // A lagging sequence (e.g. created before an import populated
+      // the table) must never hand out a live id: detect the collision
+      // here, repair the sequence to the imported max, and retry
+      // instead of crashing the insert on a duplicate key.
+      const existing = await this.collection(table.name)
+        .find(
+          {
+            $or: [
+              { [identity.name]: coerceColumnValue(identity, value) },
+              { _id: primaryDocId(table, { [identity.name]: value }) },
+            ],
+          },
+          { limit: 1, ...this.writeOptions() },
+        )
+        .toArray();
+      if (existing.length === 0) return value;
+      const top = await this.collection(table.name)
+        .aggregate(
+          [{ $group: { _id: null, max: { $max: `$${identity.name}` } } }],
+          this.writeOptions(),
+        )
+        .toArray();
+      const max = top.length > 0 ? bsonToJs(top[0].max) : null;
+      await this.bumpSequence(table, typeof max === 'number' ? max : value);
+    }
+    throw new Error(`mongo_sequence_failed:${table.name}`);
+  }
+
+  /**
+   * True when a document already occupies this row's deterministic
+   * _id, primary key, or any non-null unique column. Imported rows
+   * may carry a non-deterministic _id (or vice versa), so all three
+   * are checked — INSERT OR IGNORE must be a no-op for an existing
+   * row, never a duplicate-key crash at boot.
+   */
+  private async hasInsertConflict(
+    table: MongoTable,
+    row: Record<string, unknown>,
+    doc: Document,
+  ): Promise<boolean> {
+    const filters: Document[] = [{ _id: doc._id }];
+    const pk = primaryKeyColumns(table);
+    if (pk.length > 0 && pk.every((column) => row[column.name] !== null && row[column.name] !== undefined)) {
+      filters.push(
+        Object.fromEntries(
+          pk.map((column) => [column.name, coerceColumnValue(column, row[column.name])]),
+        ),
+      );
+    }
+    for (const column of table.columns) {
+      if (!column.unique) continue;
+      const value = row[column.name];
+      if (value === null || value === undefined) continue;
+      filters.push({ [column.name]: coerceColumnValue(column, value) });
+    }
+    const existing = await this.collection(table.name)
+      .find({ $or: filters }, { limit: 1, ...this.writeOptions() })
+      .toArray();
+    return existing.length > 0;
   }
 
   private async bumpSequence(table: MongoTable, id: number): Promise<void> {
@@ -1592,11 +1660,13 @@ export class MongoDb implements Db {
 
     const identity = identityColumn(table);
     let allocatedId = 0;
+    let identityAllocated = false;
     if (identity) {
       const provided = row[identity.name];
       if (provided === null || provided === undefined) {
         allocatedId = await this.allocateId(table);
         row[identity.name] = allocatedId;
+        identityAllocated = true;
       } else {
         allocatedId = Number(provided);
         await this.bumpSequence(table, allocatedId);
@@ -1612,19 +1682,48 @@ export class MongoDb implements Db {
         throw new Error(`mongo_not_null:${table.name}.${column.name}`);
       }
     }
-    const doc = rowToPrimaryDoc(table, row);
+    let doc = rowToPrimaryDoc(table, row);
 
     if (statement.onConflict) {
       return this.runUpsert(statement, ctx, table, row, doc, allocatedId);
     }
 
-    try {
-      await this.collection(table.name).insertOne(doc, this.writeOptions());
-    } catch (error) {
-      if (statement.orIgnore && isDuplicateKeyError(error)) {
-        return { changes: 0, lastInsertRowid: 0 };
+    // INSERT OR IGNORE over an imported/existing row is a no-op.
+    // Pre-check instead of relying solely on catching E11000: the
+    // existing document may carry a different _id than the
+    // deterministic one computed here (import/upsert history), and
+    // inside a transaction a duplicate-key error would abort it.
+    if (statement.orIgnore && (await this.hasInsertConflict(table, row, doc))) {
+      return { changes: 0, lastInsertRowid: 0 };
+    }
+
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        await this.collection(table.name).insertOne(doc, this.writeOptions());
+        break;
+      } catch (error) {
+        if (statement.orIgnore && isDuplicateKeyError(error)) {
+          return { changes: 0, lastInsertRowid: 0 };
+        }
+        // Allocated identity collided with an imported row despite
+        // the sequence checks (concurrent import/boot race): repair
+        // by allocating the next free id and retry, rather than
+        // crashing startup. Explicit-id inserts still fail loudly.
+        if (
+          identity &&
+          identityAllocated &&
+          isDuplicateKeyError(error) &&
+          attempt < 3 &&
+          this.session === undefined
+        ) {
+          allocatedId = await this.allocateId(table);
+          row[identity.name] = allocatedId;
+          doc = rowToPrimaryDoc(table, row);
+          if (await this.hasInsertConflict(table, row, doc)) continue;
+          continue;
+        }
+        throw error;
       }
-      throw error;
     }
     return { changes: 1, lastInsertRowid: identity ? allocatedId : 0 };
   }
@@ -1649,6 +1748,9 @@ export class MongoDb implements Db {
 
     if (conflict.assignments.length === 0) {
       // ON CONFLICT DO NOTHING
+      if (await this.hasInsertConflict(table, row, doc)) {
+        return { changes: 0, lastInsertRowid: 0 };
+      }
       try {
         await this.collection(table.name).insertOne(doc, this.writeOptions());
         return { changes: 1, lastInsertRowid: allocatedId };
@@ -1690,7 +1792,14 @@ export class MongoDb implements Db {
     }
     const setOnInsert: Document = {};
     for (const [key, value] of Object.entries(doc)) {
-      if (key === '_id') continue;
+      // Keep the deterministic _id on the insert path. Omitting it
+      // let MongoDB generate an ObjectId, so later inserts for the
+      // same primary key computed a different _id and collided on
+      // the PK index instead of matching the existing document.
+      if (key === '_id') {
+        setOnInsert._id = value;
+        continue;
+      }
       if (assigned.has(key) && !(key in inc)) continue;
       if (key in inc) {
         // findOneAndUpdate applies $setOnInsert and $inc together on

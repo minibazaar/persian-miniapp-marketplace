@@ -317,8 +317,14 @@ export class MongoPrimaryService implements MongoPrimary {
           row[column.name] =
             data[column.name] === undefined ? column.default : bsonToJs(data[column.name]);
         }
+        // Use the adapter's deterministic _id (from mongo-schema PK),
+        // not the replica document's _id. The replica id is verified
+        // above, but it is derived from the SQL source's PK/type
+        // metadata; if that ever differs from mongo-schema, copying
+        // it would leave primary documents whose _id the adapter
+        // never computes, so boot INSERT OR IGNORE / upserts for an
+        // existing row collide instead of matching it.
         const doc = rowToPrimaryDoc(table, row);
-        doc._id = replicaDoc._id;
         docs.push(doc);
         rows.push(row);
         if (identity) {

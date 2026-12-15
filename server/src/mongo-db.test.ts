@@ -211,6 +211,76 @@ test('mongo adapter: unique conflicts, insert-ignore, upsert, nullable unique', 
   assert.equal(nullEmails.length, 3);
 });
 
+test('mongo adapter: imported rows with legacy _id and lagging sequence do not crash boot inserts', async () => {
+  // Production cutover crash: imported primary documents already
+  // existed (store_meta row with a non-deterministic _id: 1) and an
+  // identity sequence lagged the imported max id, so the first boot
+  // INSERT OR IGNORE / identity insert hit E11000 duplicate key.
+  const fake = new FakeMongoDatabase();
+  await fake.collection('store_meta').insertOne({
+    _id: 1,
+    key: 'intake_counters_since',
+    value: '2026-12-01T00:00:00.000Z',
+  });
+  await fake.collection('payments').insertOne({
+    _id: 1,
+    id: new Int32(1),
+    app_slug: 'kalameh',
+    package: 'hero',
+    method: 'stars',
+    amount: new Int32(1000),
+    currency: 'XTR',
+    memo: 'memo-imported',
+    status: 'paid',
+    created_at: '2026-12-01T00:00:00.000Z',
+  });
+  // Sequence document predating the import, still at 0.
+  await fake.collection('_sequences').insertOne({ _id: 'payments', value: Long.fromNumber(0) });
+
+  const db = await createMongoDb({
+    databaseLike: fake,
+    transactionRunner: fake.transactionRunner,
+  });
+
+  // Boot seed pattern: existing store_meta marker is a no-op.
+  const ignored = await db.run(
+    "INSERT OR IGNORE INTO store_meta (key, value) VALUES ('intake_counters_since', ?)",
+    ['2026-12-15T00:00:00.000Z'],
+  );
+  assert.equal(ignored.changes, 0);
+  const marker = await db.get(
+    "SELECT value FROM store_meta WHERE key = 'intake_counters_since'",
+  );
+  assert.equal(marker?.value, '2026-12-01T00:00:00.000Z');
+
+  // Identity allocation continues above the imported max, not at 1.
+  const inserted = await db.run(
+    `INSERT INTO payments (app_slug, package, method, amount, currency, memo, status, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, 'pending', ?)`,
+    ['kalameh', 'hero', 'stars', 1000, 'XTR', 'memo-after-import', '2026-12-15T00:00:00.000Z'],
+  );
+  assert.equal(inserted.changes, 1);
+  assert.equal(inserted.lastInsertRowid, 2);
+
+  // Upsert insert path stores the deterministic _id, so a later
+  // INSERT OR IGNORE for the same PK matches instead of colliding.
+  await db.run(
+    'INSERT INTO trust_counters (key, value) VALUES (?, 1) ON CONFLICT(key) DO UPDATE SET value = trust_counters.value + 1',
+    ['checks'],
+  );
+  const counterDocs = fake.documents('trust_counters');
+  assert.equal(counterDocs.length, 1);
+  assert.equal(
+    counterDocs[0]._id,
+    rowToPrimaryDoc(mongoTable('trust_counters'), { key: 'checks', value: 1 })._id,
+  );
+  const counterIgnored = await db.run(
+    'INSERT OR IGNORE INTO trust_counters (key, value) VALUES (?, ?)',
+    ['checks', 99],
+  );
+  assert.equal(counterIgnored.changes, 0);
+});
+
 test('mongo adapter: conditional state transitions report matched changes', async () => {
   const { db } = await fakeMongoDb();
   const payment = await db.run(
