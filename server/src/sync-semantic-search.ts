@@ -20,7 +20,9 @@ if (!semantic.enabled) {
     bootSeedSnapshot: config.dbMode === 'pg',
   });
   try {
-    const result = await semantic.sync(await store.listApps({}));
+    const result = await semantic.sync(await store.listApps({}), (progress) => {
+      console.error(JSON.stringify({ progress }));
+    });
     console.log(JSON.stringify({ ok: true, ...result }));
   } finally {
     await store.close();

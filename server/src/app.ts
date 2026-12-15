@@ -76,7 +76,14 @@ import {
 import { APP_REPORT_REASON_CATEGORIES, normalizeUsername, type MiniBazaarStore } from './store.js';
 import { touchesProfileFields, validateProfileEdit } from './app-profile.js';
 import { toAppListItem } from './app-list.js';
-import { createSemanticSearch, sanitizeSemanticError, type SemanticSearch } from './semantic-search.js';
+import {
+  createSemanticSearch,
+  sanitizeSemanticError,
+  type SemanticDiagnostic,
+  type SemanticSearch,
+  type SemanticSyncProgress,
+  type SemanticSyncResult,
+} from './semantic-search.js';
 import { parseTelegramUsername, SCAM_REPORT_CATEGORIES } from './scam-risk.js';
 import type {
   AppOrigin,
@@ -4381,8 +4388,38 @@ export function createApp(
   );
 
   // Semantic-search index sync. Admin-only; embeds changed listings
-  // into Atlas and prunes stale slugs. Public search keeps working
-  // lexically before, during, and after this runs.
+  // into Atlas and prunes stale slugs. Voyage's no-payment tier
+  // (3 RPM / 10K TPM) makes a full sync take minutes, so POST only
+  // starts a background job (202) and GET .../status reports it;
+  // a synchronous request would hit proxy/HTTP timeouts. Public
+  // search keeps working lexically before, during, and after.
+  interface SemanticSyncJob {
+    status: 'idle' | 'running' | 'succeeded' | 'failed';
+    startedAt: string | null;
+    finishedAt: string | null;
+    progress: SemanticSyncProgress | null;
+    result: SemanticSyncResult | null;
+    diagnostic: SemanticDiagnostic | null;
+  }
+  const semanticSyncJob: SemanticSyncJob = {
+    status: 'idle',
+    startedAt: null,
+    finishedAt: null,
+    progress: null,
+    result: null,
+    diagnostic: null,
+  };
+  const semanticSyncStatusBody = () => ({
+    ok: semanticSyncJob.status !== 'failed',
+    enabled: semanticSearch.enabled,
+    status: semanticSyncJob.status,
+    startedAt: semanticSyncJob.startedAt,
+    finishedAt: semanticSyncJob.finishedAt,
+    progress: semanticSyncJob.progress,
+    result: semanticSyncJob.result,
+    diagnostic: semanticSyncJob.diagnostic,
+  });
+
   app.post(
     '/api/admin/semantic-search/sync',
     adminGuard,
@@ -4394,21 +4431,43 @@ export function createApp(
         });
         return;
       }
-      try {
-        const result = await semanticSearch.sync(await store.listApps({}));
-        res.json({ ok: true, ...result });
-      } catch (error) {
-        // Admin-only route: return/log a sanitized diagnostic so
-        // Atlas/Voyage failures are debuggable without leaking the
-        // Mongo URI, Voyage key, or admin token.
-        const diagnostic = sanitizeSemanticError(error);
-        console.error('[minibazaar] semantic search sync failed:', JSON.stringify(diagnostic));
-        res.status(502).json({
-          error: 'semantic_search_sync_failed',
-          messageFa: 'همگام‌سازی جست‌وجوی معنایی ناموفق بود.',
-          diagnostic,
-        });
+      if (semanticSyncJob.status === 'running') {
+        res.status(202).json({ ...semanticSyncStatusBody(), alreadyRunning: true });
+        return;
       }
+      semanticSyncJob.status = 'running';
+      semanticSyncJob.startedAt = new Date().toISOString();
+      semanticSyncJob.finishedAt = null;
+      semanticSyncJob.progress = null;
+      semanticSyncJob.result = null;
+      semanticSyncJob.diagnostic = null;
+      void (async () => {
+        try {
+          const result = await semanticSearch.sync(await store.listApps({}), (progress) => {
+            semanticSyncJob.progress = progress;
+          });
+          semanticSyncJob.result = result;
+          semanticSyncJob.status = 'succeeded';
+        } catch (error) {
+          // Admin-only: sanitized diagnostic only, never the Mongo
+          // URI, Voyage key, or admin token.
+          const diagnostic = sanitizeSemanticError(error);
+          console.error('[minibazaar] semantic search sync failed:', JSON.stringify(diagnostic));
+          semanticSyncJob.diagnostic = diagnostic;
+          semanticSyncJob.status = 'failed';
+        } finally {
+          semanticSyncJob.finishedAt = new Date().toISOString();
+        }
+      })();
+      res.status(202).json({ ...semanticSyncStatusBody(), alreadyRunning: false });
+    }),
+  );
+
+  app.get(
+    '/api/admin/semantic-search/sync/status',
+    adminGuard,
+    asyncHandler(async (_req, res) => {
+      res.json(semanticSyncStatusBody());
     }),
   );
 

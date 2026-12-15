@@ -110,6 +110,13 @@ export interface Config {
   mongodbDatabase: string;
   mongodbCollection: string;
   semanticMinScore: number;
+  /** Voyage free/no-payment limits are 3 RPM + 10K TPM; sync pacing defaults stay below both. */
+  semanticSyncBatchSize: number;
+  semanticSyncMaxBatchChars: number;
+  semanticSyncDelayMs: number;
+  semanticSyncMaxRetries: number;
+  semanticSyncRetryBaseDelayMs: number;
+  semanticQueryCooldownMs: number;
   /** Google OAuth Web client ID (GOOGLE_CLIENT_ID). Public; empty = Google sign-in disabled. */
   googleClientId: string;
   /** Apple Services ID (APPLE_CLIENT_ID). Empty = Sign in with Apple disabled. */
@@ -152,6 +159,11 @@ function envInt(name: string, fallback: number): number {
   if (!raw) return fallback;
   const parsed = Number.parseInt(raw, 10);
   return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function clampedEnvInt(env: NodeJS.ProcessEnv, name: string, fallback: number, min: number, max: number): number {
+  const parsed = Number.parseInt(env[name] ?? '', 10);
+  return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
 }
 
 /** Production site + Vite dev server (client/vite.config.ts, port 5173). */
@@ -229,6 +241,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       const parsed = Number.parseFloat(env.SEMANTIC_MIN_SCORE ?? '0.35');
       return Number.isFinite(parsed) ? Math.min(1, Math.max(0, parsed)) : 0.35;
     })(),
+    semanticSyncBatchSize: clampedEnvInt(env, 'SEMANTIC_SYNC_BATCH_SIZE', 12, 1, 64),
+    semanticSyncMaxBatchChars: clampedEnvInt(env, 'SEMANTIC_SYNC_MAX_BATCH_CHARS', 7_000, 1_000, 100_000),
+    semanticSyncDelayMs: clampedEnvInt(env, 'SEMANTIC_SYNC_DELAY_MS', 21_000, 0, 300_000),
+    semanticSyncMaxRetries: clampedEnvInt(env, 'SEMANTIC_SYNC_MAX_RETRIES', 5, 0, 10),
+    semanticSyncRetryBaseDelayMs: clampedEnvInt(env, 'SEMANTIC_SYNC_RETRY_BASE_DELAY_MS', 21_000, 0, 300_000),
+    semanticQueryCooldownMs: clampedEnvInt(env, 'SEMANTIC_QUERY_COOLDOWN_MS', 60_000, 0, 3_600_000),
     googleClientId: (env.GOOGLE_CLIENT_ID ?? '').trim(),
     appleClientId: (env.APPLE_CLIENT_ID ?? '').trim(),
     resendApiKey: (env.RESEND_API_KEY ?? '').trim(),

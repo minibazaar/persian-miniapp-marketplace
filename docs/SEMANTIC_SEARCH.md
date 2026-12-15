@@ -41,6 +41,12 @@ before (client + server lexical matching, fa/ar/en).
 | `MONGODB_DATABASE` | no | `minibazaar` | |
 | `MONGODB_COLLECTION` | no | `app_embeddings` | |
 | `SEMANTIC_MIN_SCORE` | no | `0.35` | Cosine threshold for semantic-only hits. |
+| `SEMANTIC_SYNC_BATCH_SIZE` | no | `12` | Max listings per Voyage document request. |
+| `SEMANTIC_SYNC_MAX_BATCH_CHARS` | no | `7000` | Max embedding-text chars per request (approx. token guard); long listings shrink batches. |
+| `SEMANTIC_SYNC_DELAY_MS` | no | `21000` | Delay between document requests (<3 RPM). |
+| `SEMANTIC_SYNC_MAX_RETRIES` | no | `5` | Retries per batch on 429/502/503/504. |
+| `SEMANTIC_SYNC_RETRY_BASE_DELAY_MS` | no | `21000` | Exponential backoff base; `Retry-After` wins when larger. |
+| `SEMANTIC_QUERY_COOLDOWN_MS` | no | `60000` | After a query-embedding 429, public search is lexical-only for this long. |
 
 Never put these in the client build or commit real values.
 
@@ -55,25 +61,48 @@ Never put these in the client build or commit real values.
    (`minibazaar-server`); `render.yaml` already declares the names.
    Redeploy the server.
 4. Sync embeddings (creates the collection + vector index; index
-   builds asynchronously, usually under a few minutes):
+   builds asynchronously). Sync runs as a **background job** —
+   Voyage's no-payment tier (3 RPM / 10K TPM, even with free
+   tokens) means ~150 listings take several minutes of paced
+   batches, far beyond an HTTP timeout:
 
    ```bash
+   # Start (202; alreadyRunning:true if a job is in flight)
    curl -X POST https://<server>/api/admin/semantic-search/sync \
-     -H "x-admin-token: <ADMIN_TOKEN>"
+     -H "x-admin-token: $ADMIN_TOKEN"
+   # Poll until status is "succeeded" or "failed"
+   curl https://<server>/api/admin/semantic-search/sync/status \
+     -H "x-admin-token: $ADMIN_TOKEN"
    ```
 
-   Or locally with the same env: `npm run sync:semantic --workspace=server`.
-   Sync is incremental (content-hash skip) and prunes removed apps;
-   re-run after bulk catalog edits. Response reports
-   `total/embedded/unchanged/deleted/index`.
+   Status reports `startedAt/finishedAt`, live `progress`
+   (`phase/total/changed/embedded/batchesCompleted/batchesTotal`),
+   the final `result` (`total/embedded/unchanged/deleted/index`),
+   or a sanitized `diagnostic` on failure. Or locally with the
+   same env: `npm run sync:semantic --workspace=server` (progress
+   to stderr). Sync is incremental (content-hash skip; batches
+   already stored survive a later failure) and prunes removed
+   apps; re-run after bulk catalog edits.
 5. Verify: `GET /api/apps?search=مدیریت گروه` should return
    `search.mode: "hybrid"` once the index is ready; before that it
    returns lexical results with `mode: "lexical"`.
 
 ## Cost/rate guardrails
 
-- Query embeddings are cached 60s per exact query (app-list cache)
-  and capped at 300 uncached semantic queries/IP/hour; beyond that,
-  lexical fallback. Catalog sync embeds only changed listings.
+- **No-payment Voyage limits (3 RPM / 10K TPM)** apply even though
+  the 200M free tokens cover cost; the 429 message asks for a
+  payment method to unlock standard limits. Defaults therefore
+  pace sync batches ≥21s apart, cap each request at 12 listings /
+  7,000 chars of capped trilingual text (≤2,400 chars/listing),
+  and retry 429s with exponential backoff honoring `Retry-After`.
+  Only raise `SEMANTIC_SYNC_*` pacing after adding a payment
+  method. A full ~150-listing sync takes roughly 5–10 minutes.
+- Query embeddings are cached 60s per exact query (service cache +
+  app-list cache) and capped at 300 uncached semantic
+  queries/IP/hour. During a sync, and for
+  `SEMANTIC_QUERY_COOLDOWN_MS` after a query 429, public search is
+  lexical-only instead of competing for the 3 RPM budget; any
+  provider failure likewise falls back to lexical. Catalog sync
+  embeds only changed listings.
 - Rollback: unset `VOYAGE_API_KEY` or `MONGODB_URI` and redeploy —
   search returns to pure lexical with no data loss.

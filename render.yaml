@@ -24,3 +24,15 @@ services:
         value: voyage-4-lite
       - key: MONGODB_URI
         sync: false
+      - key: SEMANTIC_SYNC_BATCH_SIZE
+        value: "12"
+      - key: SEMANTIC_SYNC_MAX_BATCH_CHARS
+        value: "7000"
+      - key: SEMANTIC_SYNC_DELAY_MS
+        value: "21000"
+      - key: SEMANTIC_SYNC_MAX_RETRIES
+        value: "5"
+      - key: SEMANTIC_SYNC_RETRY_BASE_DELAY_MS
+        value: "21000"
+      - key: SEMANTIC_QUERY_COOLDOWN_MS
+        value: "60000"

@@ -83,12 +83,61 @@ export interface VectorStore {
   close(): Promise<void>;
 }
 
+export interface SemanticSyncProgress {
+  phase: 'preparing' | 'embedding' | 'indexing' | 'pruning' | 'done';
+  total: number;
+  changed: number;
+  embedded: number;
+  batchesCompleted: number;
+  batchesTotal: number;
+}
+
 export interface SemanticSearch {
   readonly enabled: boolean;
   readonly model: string;
   search(query: string, limit?: number): Promise<SemanticHit[] | null>;
-  sync(apps: AppRow[]): Promise<SemanticSyncResult>;
+  sync(
+    apps: AppRow[],
+    onProgress?: (progress: SemanticSyncProgress) => void,
+  ): Promise<SemanticSyncResult>;
   close(): Promise<void>;
+}
+
+export interface SemanticSearchOptions {
+  /** Max listings per Voyage document request (default 12). */
+  syncBatchSize?: number;
+  /** Approx. token guard: max embedding-text chars per request. */
+  syncMaxBatchChars?: number;
+  /** Minimum delay between document requests (default 21s = <3 RPM). */
+  syncDelayMs?: number;
+  syncMaxRetries?: number;
+  syncRetryBaseDelayMs?: number;
+  /** After a query 429, serve lexical only for this long. */
+  queryCooldownMs?: number;
+  queryCacheTtlMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
+  random?: () => number;
+}
+
+export function parseRetryAfterMs(value: string | null, nowMs = Date.now()): number | undefined {
+  if (!value) return undefined;
+  const seconds = Number(value.trim());
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.ceil(seconds * 1000);
+  const dateMs = Date.parse(value);
+  return Number.isFinite(dateMs) ? Math.max(0, dateMs - nowMs) : undefined;
+}
+
+function errorCode(error: unknown): string | number | undefined {
+  if (!error || typeof error !== 'object') return undefined;
+  const record = error as Record<string, unknown>;
+  return typeof record.code === 'number' || typeof record.code === 'string' ? record.code : undefined;
+}
+
+function errorRetryAfterMs(error: unknown): number | undefined {
+  if (!error || typeof error !== 'object') return undefined;
+  const value = (error as Record<string, unknown>).retryAfterMs;
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : undefined;
 }
 
 type FetchFn = typeof fetch;
@@ -145,7 +194,10 @@ export class VoyageEmbedder implements EmbeddingProvider {
         } catch { detail = body; }
       } catch { /* status alone is enough */ }
       const error = new Error(`voyage_embeddings_http_${response.status}${detail ? `: ${detail}` : ''}`);
-      Object.assign(error, { code: response.status });
+      Object.assign(error, {
+        code: response.status,
+        retryAfterMs: parseRetryAfterMs(response.headers.get('retry-after')),
+      });
       throw error;
     }
     const payload = (await response.json()) as {
@@ -334,30 +386,32 @@ export class MongoVectorStore implements VectorStore {
 
 /** Trilingual document text; labels help cross-language retrieval. */
 export function appEmbeddingText(app: AppRow): string {
+  // Per-field caps keep every language represented while bounding
+  // tokens: Voyage's no-payment tier allows only 10K TPM, so a few
+  // 12K-char listings in one batch would 429 the whole sync.
+  const cap = (value: string, max: number) => value.trim().slice(0, max);
   const parts = [
-    app.nameFa,
-    app.nameEn,
-    app.nameAr,
+    cap(app.nameFa, 160),
+    cap(app.nameEn, 160),
+    cap(app.nameAr, 160),
     `@${app.username.replace(/^@/, '')}`,
-    app.category,
-    app.developer,
-    app.shortFa,
-    app.shortEn,
-    app.shortAr,
-    app.descriptionFa,
-    app.descriptionEn,
-    app.descriptionAr,
-    ...app.featuresFa,
-    ...app.featuresEn,
-    ...app.featuresAr,
-    app.editorNoteFa,
-    app.editorNoteEn,
-    app.editorNoteAr,
-    app.languages,
+    cap(app.category, 120),
+    cap(app.developer, 120),
+    cap(app.shortFa, 500),
+    cap(app.shortEn, 500),
+    cap(app.shortAr, 500),
+    cap(app.descriptionFa, 700),
+    cap(app.descriptionEn, 700),
+    cap(app.descriptionAr, 700),
+    ...app.featuresFa.slice(0, 8).map((feature) => cap(feature, 160)),
+    ...app.featuresEn.slice(0, 8).map((feature) => cap(feature, 160)),
+    ...app.featuresAr.slice(0, 8).map((feature) => cap(feature, 160)),
+    cap(app.editorNoteFa, 300),
+    cap(app.editorNoteEn, 300),
+    cap(app.editorNoteAr, 300),
+    cap(app.languages, 120),
   ];
-  return [...new Set(parts.map((part) => part.trim()).filter(Boolean))]
-    .join('\n')
-    .slice(0, 12_000);
+  return [...new Set(parts.filter(Boolean))].join('\n').slice(0, 2_400);
 }
 
 export function embeddingContentHash(text: string, model: string, dimensions: number): string {
@@ -368,6 +422,19 @@ export function embeddingContentHash(text: string, model: string, dimensions: nu
 
 export class SemanticSearchService implements SemanticSearch {
   readonly enabled: boolean;
+  private readonly syncBatchSize: number;
+  private readonly syncMaxBatchChars: number;
+  private readonly syncDelayMs: number;
+  private readonly syncMaxRetries: number;
+  private readonly syncRetryBaseDelayMs: number;
+  private readonly queryCooldownMs: number;
+  private readonly queryCacheTtlMs: number;
+  private readonly sleep: (ms: number) => Promise<void>;
+  private readonly now: () => number;
+  private readonly random: () => number;
+  private syncActive = false;
+  private queryCooldownUntil = 0;
+  private readonly queryCache = new Map<string, { expiresAt: number; hits: SemanticHit[] }>();
 
   constructor(
     private readonly embedder: EmbeddingProvider | null,
@@ -375,78 +442,178 @@ export class SemanticSearchService implements SemanticSearch {
     readonly model: string,
     private readonly dimensions: number,
     private readonly minScore: number,
+    options: SemanticSearchOptions = {},
   ) {
     this.enabled = Boolean(embedder && vectors);
+    const clamp = (value: number | undefined, fallback: number, min: number, max: number) =>
+      value !== undefined && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
+    this.syncBatchSize = Math.floor(clamp(options.syncBatchSize, 12, 1, 64));
+    this.syncMaxBatchChars = Math.floor(clamp(options.syncMaxBatchChars, 7_000, 1_000, 100_000));
+    this.syncDelayMs = clamp(options.syncDelayMs, 21_000, 0, 300_000);
+    this.syncMaxRetries = Math.floor(clamp(options.syncMaxRetries, 5, 0, 10));
+    this.syncRetryBaseDelayMs = clamp(options.syncRetryBaseDelayMs, 21_000, 0, 300_000);
+    this.queryCooldownMs = clamp(options.queryCooldownMs, 60_000, 0, 3_600_000);
+    this.queryCacheTtlMs = clamp(options.queryCacheTtlMs, 60_000, 0, 3_600_000);
+    this.sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+    this.now = options.now ?? Date.now;
+    this.random = options.random ?? Math.random;
   }
 
   async search(query: string, limit = 50): Promise<SemanticHit[] | null> {
     const clean = query.trim().slice(0, 300);
     if (!this.enabled || !clean) return null;
+    // Reserve the tiny 3 RPM budget for an in-flight sync, and stop
+    // hammering Voyage after a query 429; lexical search covers both.
+    if (this.syncActive || this.queryCooldownUntil > this.now()) return null;
+    const boundedLimit = Math.max(1, Math.min(limit, 100));
+    const cacheKey = `${boundedLimit}\0${clean.toLocaleLowerCase()}`;
+    const cached = this.queryCache.get(cacheKey);
+    if (cached && cached.expiresAt > this.now()) return [...cached.hits];
     try {
       const [vector] = await this.embedder!.embed([clean], 'query');
       const hits = await this.vectors!.search(vector, {
         model: this.model,
-        limit: Math.max(1, Math.min(limit, 100)),
+        limit: boundedLimit,
       });
-      return hits.filter((hit) => hit.score >= this.minScore);
-    } catch {
+      const filtered = hits.filter((hit) => hit.score >= this.minScore);
+      if (this.queryCacheTtlMs > 0) {
+        if (this.queryCache.size >= 256) this.queryCache.clear();
+        this.queryCache.set(cacheKey, {
+          expiresAt: this.now() + this.queryCacheTtlMs,
+          hits: filtered,
+        });
+      }
+      return filtered;
+    } catch (error) {
+      if (errorCode(error) === 429) {
+        this.queryCooldownUntil =
+          this.now() + Math.max(this.queryCooldownMs, errorRetryAfterMs(error) ?? 0);
+      }
       // Public search must never fail because an optional provider
       // or Atlas is unavailable. Details stay out of client output.
       return null;
     }
   }
 
-  async sync(apps: AppRow[]): Promise<SemanticSyncResult> {
-    if (!this.enabled) throw new Error('semantic_search_disabled');
-    const existing = await this.vectors!.existingHashes(this.model);
-    const prepared = apps.map((app) => {
-      const text = appEmbeddingText(app);
-      return {
-        app,
-        text,
-        hash: embeddingContentHash(text, this.model, this.dimensions),
-      };
-    });
-    const changed = prepared.filter((item) => existing.get(item.app.slug) !== item.hash);
-
-    for (let offset = 0; offset < changed.length; offset += 64) {
-      const batch = changed.slice(offset, offset + 64);
-      const embeddings = await this.embedder!.embed(
-        batch.map((item) => item.text),
-        'document',
-      );
-      await this.vectors!.upsert(
-        batch.map((item, indexInBatch) => ({
-          slug: item.app.slug,
-          embedding: embeddings[indexInBatch],
-          contentHash: item.hash,
-          model: this.model,
-          dimensions: this.dimensions,
-          category: item.app.category,
-          origin: item.app.origin,
-          languages: item.app.languages
-            .split(',')
-            .map((language) => language.trim().toLowerCase())
-            .filter(Boolean),
-          updatedAt: new Date(),
-        })),
-      );
+  private async embedDocumentsWithRetry(texts: string[]): Promise<number[][]> {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return await this.embedder!.embed(texts, 'document');
+      } catch (error) {
+        const code = errorCode(error);
+        const retryable = code === 429 || code === 502 || code === 503 || code === 504;
+        if (!retryable || attempt >= this.syncMaxRetries) throw error;
+        const exponential = this.syncRetryBaseDelayMs * 2 ** attempt;
+        const jitter = Math.floor(this.random() * 1_000);
+        const delay = Math.min(
+          300_000,
+          Math.max(this.syncDelayMs, errorRetryAfterMs(error) ?? 0, exponential) + jitter,
+        );
+        console.error(
+          '[minibazaar] semantic sync embedding retry:',
+          JSON.stringify({ ...sanitizeSemanticError(error), attempt: attempt + 1, delayMs: delay }),
+        );
+        if (delay > 0) await this.sleep(delay);
+      }
     }
+  }
 
-    const index = await this.vectors!.ensureIndex(this.dimensions);
-    const deleted = await this.vectors!.deleteStale(
-      this.model,
-      prepared.map((item) => item.app.slug),
-    );
-    return {
-      total: apps.length,
-      embedded: changed.length,
-      unchanged: apps.length - changed.length,
-      deleted,
-      model: this.model,
-      dimensions: this.dimensions,
-      index,
-    };
+  async sync(
+    apps: AppRow[],
+    onProgress?: (progress: SemanticSyncProgress) => void,
+  ): Promise<SemanticSyncResult> {
+    if (!this.enabled) throw new Error('semantic_search_disabled');
+    if (this.syncActive) {
+      throw Object.assign(new Error('semantic_search_sync_already_running'), { code: 409 });
+    }
+    this.syncActive = true;
+    try {
+      const existing = await this.vectors!.existingHashes(this.model);
+      const prepared = apps.map((app) => {
+        const text = appEmbeddingText(app);
+        return { app, text, hash: embeddingContentHash(text, this.model, this.dimensions) };
+      });
+      const changed = prepared.filter((item) => existing.get(item.app.slug) !== item.hash);
+
+      // Adaptive batches: at most syncBatchSize listings AND at most
+      // syncMaxBatchChars of text, so long listings shrink the batch
+      // instead of blowing the 10K TPM no-payment limit.
+      const batches: Array<typeof changed> = [];
+      let batch: typeof changed = [];
+      let batchChars = 0;
+      for (const item of changed) {
+        if (
+          batch.length > 0 &&
+          (batch.length >= this.syncBatchSize || batchChars + item.text.length > this.syncMaxBatchChars)
+        ) {
+          batches.push(batch);
+          batch = [];
+          batchChars = 0;
+        }
+        batch.push(item);
+        batchChars += item.text.length;
+      }
+      if (batch.length > 0) batches.push(batch);
+
+      let embedded = 0;
+      const report = (phase: SemanticSyncProgress['phase'], batchesCompleted: number) =>
+        onProgress?.({
+          phase,
+          total: apps.length,
+          changed: changed.length,
+          embedded,
+          batchesCompleted,
+          batchesTotal: batches.length,
+        });
+      report('embedding', 0);
+
+      for (let index = 0; index < batches.length; index += 1) {
+        // Pace document calls below 3 RPM (21s apart by default).
+        // The first call goes immediately; retries pace themselves.
+        if (index > 0 && this.syncDelayMs > 0) await this.sleep(this.syncDelayMs);
+        const current = batches[index];
+        const embeddings = await this.embedDocumentsWithRetry(current.map((item) => item.text));
+        await this.vectors!.upsert(
+          current.map((item, indexInBatch) => ({
+            slug: item.app.slug,
+            embedding: embeddings[indexInBatch],
+            contentHash: item.hash,
+            model: this.model,
+            dimensions: this.dimensions,
+            category: item.app.category,
+            origin: item.app.origin,
+            languages: item.app.languages
+              .split(',')
+              .map((language) => language.trim().toLowerCase())
+              .filter(Boolean),
+            updatedAt: new Date(),
+          })),
+        );
+        embedded += current.length;
+        report('embedding', index + 1);
+      }
+
+      report('indexing', batches.length);
+      const index = await this.vectors!.ensureIndex(this.dimensions);
+      report('pruning', batches.length);
+      const deleted = await this.vectors!.deleteStale(
+        this.model,
+        prepared.map((item) => item.app.slug),
+      );
+      this.queryCache.clear();
+      report('done', batches.length);
+      return {
+        total: apps.length,
+        embedded: changed.length,
+        unchanged: apps.length - changed.length,
+        deleted,
+        model: this.model,
+        dimensions: this.dimensions,
+        index,
+      };
+    } finally {
+      this.syncActive = false;
+    }
   }
 
   async close(): Promise<void> {
@@ -475,5 +642,13 @@ export function createSemanticSearch(config: Config): SemanticSearchService {
     config.voyageModel,
     config.voyageDimensions,
     config.semanticMinScore,
+    {
+      syncBatchSize: config.semanticSyncBatchSize,
+      syncMaxBatchChars: config.semanticSyncMaxBatchChars,
+      syncDelayMs: config.semanticSyncDelayMs,
+      syncMaxRetries: config.semanticSyncMaxRetries,
+      syncRetryBaseDelayMs: config.semanticSyncRetryBaseDelayMs,
+      queryCooldownMs: config.semanticQueryCooldownMs,
+    },
   );
 }
