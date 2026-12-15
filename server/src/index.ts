@@ -4,6 +4,7 @@ import { setTelegramWebhook } from './payments.js';
 import { verifyBotExists } from './security.js';
 import { captureError, initSentry } from './sentry.js';
 import { createStore } from './store.js';
+import { createSemanticSearch } from './semantic-search.js';
 
 const config = loadConfig();
 initSentry(config.sentryDsn);
@@ -33,7 +34,8 @@ if (store.bootSeedReport) {
     `[minibazaar] pg boot seed failed (${store.bootSeedError}); fell back to seed catalog`,
   );
 }
-const app = createApp(config, store);
+const semanticSearch = createSemanticSearch(config);
+const app = createApp(config, store, { semanticSearch });
 
 const server = app.listen(config.port, () => {
   console.log(`[minibazaar] server listening on http://localhost:${config.port}`);
@@ -88,8 +90,8 @@ const server = app.listen(config.port, () => {
 function shutdown(signal: string): void {
   console.log(`[minibazaar] ${signal} received; shutting down`);
   server.close(() => {
-    void store
-      .close()
+    void Promise.allSettled([store.close(), semanticSearch.close()])
+      .then(() => undefined)
       .catch(() => {})
       .finally(() => process.exit(0));
   });

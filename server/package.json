@@ -2,6 +2,7 @@
   "dependencies": {
     "@sentry/node": "^11.26.0",
     "express": "^5.1.0",
+    "mongodb": "^7.10.0",
     "pg": "^8.23.1",
     "stripe": "^23.3.0"
   },
@@ -20,6 +21,7 @@
     "build": "tsc",
     "dev": "tsx watch src/index.ts",
     "start": "node dist/index.js",
+    "sync:semantic": "tsx src/sync-semantic-search.ts",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test src/*.test.ts"
   },

@@ -244,6 +244,18 @@ export async function fetchApps(options: {
   return data.apps;
 }
 
+/**
+ * Hybrid search order from the server (lexical matches first, then
+ * semantic-only matches when Voyage/Atlas are configured). Returns
+ * slugs only; Browse already holds the catalog. Throws on network
+ * failure so callers can keep instant client-side lexical search.
+ */
+export async function fetchSearchSlugs(query: string): Promise<string[]> {
+  const params = new URLSearchParams({ search: query });
+  const data = await request<{ apps: MarketplaceApp[] }>(`/api/apps?${params.toString()}`);
+  return data.apps.map((app) => app.slug);
+}
+
 export async function fetchApp(slug: string): Promise<AppDetail> {
   const data = await request<{ app: AppDetail }>(`/api/apps/${encodeURIComponent(slug)}`);
   return data.app;

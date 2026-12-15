@@ -97,6 +97,19 @@ export interface Config {
   dbMode: 'sqlite' | 'pg';
   /** PostgreSQL connection string (DATABASE_URL). Empty in sqlite mode. */
   databaseUrl: string;
+  /**
+   * Optional semantic-search sidecar. Both VOYAGE_API_KEY and
+   * MONGODB_URI are required; missing either leaves lexical search
+   * unchanged. The primary catalog DB is never migrated to MongoDB.
+   */
+  voyageApiKey: string;
+  voyageModel: string;
+  voyageDimensions: number;
+  voyageApiBaseUrl: string;
+  mongodbUri: string;
+  mongodbDatabase: string;
+  mongodbCollection: string;
+  semanticMinScore: number;
   /** Google OAuth Web client ID (GOOGLE_CLIENT_ID). Public; empty = Google sign-in disabled. */
   googleClientId: string;
   /** Apple Services ID (APPLE_CLIENT_ID). Empty = Sign in with Apple disabled. */
@@ -200,6 +213,22 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     webacyApiBaseUrl: (env.WEBACY_API_BASE_URL ?? 'https://api.webacy.com').trim().replace(/\/+$/, ''),
     dbMode: (env.DB_MODE ?? '').trim().toLowerCase() === 'pg' ? 'pg' : 'sqlite',
     databaseUrl: (env.DATABASE_URL ?? '').trim(),
+    voyageApiKey: (env.VOYAGE_API_KEY ?? '').trim(),
+    voyageModel: (env.VOYAGE_MODEL ?? 'voyage-4-lite').trim() || 'voyage-4-lite',
+    voyageDimensions: [256, 512, 1024, 2048].includes(
+      Number.parseInt(env.VOYAGE_DIMENSIONS ?? '1024', 10),
+    )
+      ? Number.parseInt(env.VOYAGE_DIMENSIONS ?? '1024', 10)
+      : 1024,
+    voyageApiBaseUrl: (env.VOYAGE_API_BASE_URL ?? '').trim().replace(/\/+$/, ''),
+    mongodbUri: (env.MONGODB_URI ?? '').trim(),
+    mongodbDatabase: (env.MONGODB_DATABASE ?? 'minibazaar').trim() || 'minibazaar',
+    mongodbCollection:
+      (env.MONGODB_COLLECTION ?? 'app_embeddings').trim() || 'app_embeddings',
+    semanticMinScore: (() => {
+      const parsed = Number.parseFloat(env.SEMANTIC_MIN_SCORE ?? '0.35');
+      return Number.isFinite(parsed) ? Math.min(1, Math.max(0, parsed)) : 0.35;
+    })(),
     googleClientId: (env.GOOGLE_CLIENT_ID ?? '').trim(),
     appleClientId: (env.APPLE_CLIENT_ID ?? '').trim(),
     resendApiKey: (env.RESEND_API_KEY ?? '').trim(),

@@ -76,6 +76,7 @@ import {
 import { APP_REPORT_REASON_CATEGORIES, normalizeUsername, type MiniBazaarStore } from './store.js';
 import { touchesProfileFields, validateProfileEdit } from './app-profile.js';
 import { toAppListItem } from './app-list.js';
+import { createSemanticSearch, type SemanticSearch } from './semantic-search.js';
 import { parseTelegramUsername, SCAM_REPORT_CATEGORIES } from './scam-risk.js';
 import type {
   AppOrigin,
@@ -298,6 +299,8 @@ export interface AppDeps {
   ) => Promise<void>;
   /** Mock PayPal HTTP transport for tests; production uses fetch. */
   paypalFetch?: PayPalFetchFn;
+  /** Mock semantic search for tests; production builds from env config. */
+  semanticSearch?: SemanticSearch;
 }
 
 export function createApp(
@@ -346,6 +349,24 @@ export function createApp(
   // Reads (stored checks, stats, developer pages) get a lighter limit.
   const scamCheckReadRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 300 });
   const helpfulRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 60 });
+  // Semantic queries call Voyage; cap provider spend per IP. Cache
+  // hits below do not consume this budget, and exhausting it falls
+  // back to lexical search instead of failing public search.
+  const semanticHits = new Map<string, number[]>();
+  const semanticBudgetAvailable = (req: Request): boolean => {
+    const key = req.ip ?? req.socket.remoteAddress ?? 'unknown';
+    const now = Date.now();
+    const recent = (semanticHits.get(key) ?? []).filter((ts) => ts > now - HOUR_MS);
+    if (recent.length >= 300) {
+      semanticHits.set(key, recent);
+      return false;
+    }
+    recent.push(now);
+    semanticHits.set(key, recent);
+    if (semanticHits.size > 10_000) semanticHits.clear();
+    return true;
+  };
+  const semanticSearch = deps.semanticSearch ?? createSemanticSearch(config);
   const scamReportRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 5 });
   const appReportRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 5 });
   const reviewRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 5 });
@@ -1249,8 +1270,32 @@ export function createApp(
         res.type('application/json').send(cached.body);
         return;
       }
-      const rows = await store.listApps(options);
-      const body = JSON.stringify({ apps: full ? rows : rows.map(toAppListItem) });
+      const lexicalRows = await store.listApps(options);
+      let rows = lexicalRows;
+      let searchMode: 'lexical' | 'hybrid' = 'lexical';
+      const query = options.search?.trim() ?? '';
+      if (query && semanticSearch.enabled && semanticBudgetAvailable(req)) {
+        const hits = await semanticSearch.search(query, 50);
+        if (hits) {
+          searchMode = 'hybrid';
+          const universe = await store.listApps({ ...options, search: undefined });
+          const bySlug = new Map(universe.map((app) => [app.slug, app]));
+          const seen = new Set(lexicalRows.map((app) => app.slug));
+          rows = [
+            ...lexicalRows,
+            ...hits.flatMap((hit) => {
+              const app = bySlug.get(hit.slug);
+              if (!app || seen.has(hit.slug)) return [];
+              seen.add(hit.slug);
+              return [app];
+            }),
+          ];
+        }
+      }
+      const body = JSON.stringify({
+        apps: full ? rows : rows.map(toAppListItem),
+        ...(query ? { search: { mode: searchMode, semantic: searchMode === 'hybrid' } } : {}),
+      });
       if (appListCache.size >= APP_LIST_CACHE_MAX_ENTRIES) {
         // Bound memory: drop expired entries, then oldest first.
         const now = Date.now();
@@ -4332,6 +4377,32 @@ export function createApp(
         source: 'admin-sentry-test',
       });
       res.json({ ok: true, sent: Boolean(config.sentryDsn) });
+    }),
+  );
+
+  // Semantic-search index sync. Admin-only; embeds changed listings
+  // into Atlas and prunes stale slugs. Public search keeps working
+  // lexically before, during, and after this runs.
+  app.post(
+    '/api/admin/semantic-search/sync',
+    adminGuard,
+    asyncHandler(async (_req, res) => {
+      if (!semanticSearch.enabled) {
+        res.status(503).json({
+          error: 'semantic_search_disabled',
+          messageFa: 'جست‌وجوی معنایی در این سرور فعال نیست.',
+        });
+        return;
+      }
+      try {
+        const result = await semanticSearch.sync(await store.listApps({}));
+        res.json({ ok: true, ...result });
+      } catch {
+        res.status(502).json({
+          error: 'semantic_search_sync_failed',
+          messageFa: 'همگام‌سازی جست‌وجوی معنایی ناموفق بود.',
+        });
+      }
     }),
   );
 

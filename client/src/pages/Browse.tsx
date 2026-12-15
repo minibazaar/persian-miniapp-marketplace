@@ -4,7 +4,7 @@ import { AppCard } from '../components/AppCard';
 import { ErrorState, LoadingState } from '../components/States';
 import { useI18n } from '../i18n';
 import type { MessageKey } from '../i18n/fa';
-import { fetchApps, fetchCategories } from '../lib/api';
+import { fetchApps, fetchCategories, fetchSearchSlugs } from '../lib/api';
 import {
   MIN_VISIBLE_CATEGORY_APPS,
   MERGED_CATEGORY_SLUGS,
@@ -113,6 +113,9 @@ export function BrowsePage() {
   const [loading, setLoading] = useState(() => !embedded?.apps?.length);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
+  // Server hybrid-search slugs for the URL query. Null = not loaded
+  // or unavailable; instant lexical matching below still applies.
+  const [semanticOrder, setSemanticOrder] = useState<{ query: string; slugs: string[] } | null>(null);
   const debounceRef = useRef<number | null>(null);
 
   useEffect(() => setSearchInput(query), [query]);
@@ -120,6 +123,25 @@ export function BrowsePage() {
   useEffect(() => {
     if (query.trim()) trackDiscovery({ eventType: 'discovery', source: 'search' }, locale);
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query]);
+
+  useEffect(() => {
+    const clean = query.trim();
+    if (clean.length < 2) {
+      setSemanticOrder(null);
+      return;
+    }
+    let cancelled = false;
+    fetchSearchSlugs(clean)
+      .then((slugs) => {
+        if (!cancelled) setSemanticOrder({ query: clean, slugs });
+      })
+      .catch(() => {
+        if (!cancelled) setSemanticOrder(null);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [query]);
 
   useEffect(() => {
@@ -293,12 +315,20 @@ export function BrowsePage() {
     return apps.filter((app) => appSupportsLang(app, locale));
   }, [apps, langFilter, locale]);
 
+  const semanticSlugs = useMemo(
+    () =>
+      semanticOrder && semanticOrder.query === searchInput.trim()
+        ? new Set(semanticOrder.slugs)
+        : null,
+    [semanticOrder, searchInput],
+  );
+
   const filteredApps = useMemo(
     () =>
       poolApps.filter(
         (app) =>
           (!activeCategoryNames || activeCategoryNames.has(app.category)) &&
-          matchesQuery(app, searchInput) &&
+          (matchesQuery(app, searchInput) || semanticSlugs?.has(app.slug)) &&
           (!greenCheckOnly || app.security?.greenCheck) &&
           (!collectionUseful || app.usefulPick === true) &&
           (!collectionFreeNoPay || app.hasPayments === 'no') &&
@@ -321,6 +351,7 @@ export function BrowsePage() {
       poolApps,
       activeCategoryNames,
       searchInput,
+      semanticSlugs,
       greenCheckOnly,
       collectionUseful,
       collectionFreeNoPay,
@@ -362,11 +393,22 @@ export function BrowsePage() {
     } else if (sort === 'name') {
       const nameOf = (app: MarketplaceApp) => localizedName(app, locale);
       sorted.sort((a, b) => nameOf(a).localeCompare(nameOf(b), locale === 'en' ? 'en' : locale));
+    } else if (semanticOrder && semanticOrder.query === searchInput.trim()) {
+      // Default sort + active query: server hybrid order (lexical
+      // first, semantic-only after); unranked lexical hits keep
+      // trust order behind ranked results.
+      const rank = new Map(semanticOrder.slugs.map((slug, index) => [slug, index]));
+      sorted.sort(
+        (a, b) =>
+          (rank.get(a.slug) ?? Number.MAX_SAFE_INTEGER) -
+            (rank.get(b.slug) ?? Number.MAX_SAFE_INTEGER) ||
+          byTrustScore(locale)(a, b),
+      );
     } else {
       sorted.sort(byTrustScore(locale));
     }
     return sorted;
-  }, [filteredApps, sponsoredIds, sort, locale]);
+  }, [filteredApps, sponsoredIds, sort, locale, semanticOrder, searchInput]);
 
   const visibleCategories = useMemo(
     () =>
