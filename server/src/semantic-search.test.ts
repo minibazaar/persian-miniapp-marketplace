@@ -5,6 +5,8 @@ import { loadConfig, type Config } from './config.js';
 import {
   SemanticSearchService,
   VoyageEmbedder,
+  cosineSimilarity,
+  sanitizeSemanticError,
   appEmbeddingText,
   embeddingContentHash,
   voyageBaseUrl,
@@ -218,4 +220,55 @@ test('GET /api/apps?search= is hybrid when semantic is on, lexical when off/fail
   } finally {
     await lexical.close();
   }
+});
+
+
+test('sanitizeSemanticError redacts URIs, keys and passwords but keeps code', () => {
+  const error = Object.assign(new Error('bad auth mongodb+srv://user:s3cret@host/db key al-abcdefghijklmnop password=hunter2'), { code: 8000, name: 'MongoServerError' });
+  const diagnostic = sanitizeSemanticError(error);
+  assert.equal(diagnostic.name, 'MongoServerError');
+  assert.equal(diagnostic.code, 8000);
+  assert.ok(!diagnostic.message.includes('s3cret'));
+  assert.ok(!diagnostic.message.includes('al-abcdefghijklmnop'));
+  assert.ok(!diagnostic.message.includes('hunter2'));
+  assert.ok(diagnostic.message.includes('[redacted'));
+});
+
+test('cosineSimilarity exact fallback scoring', () => {
+  assert.equal(cosineSimilarity([1, 0], [1, 0]), 1);
+  assert.equal(cosineSimilarity([1, 0], [0, 1]), 0);
+  assert.equal(cosineSimilarity([1], [1, 0]), 0);
+});
+
+test('sync still stores embeddings when vector index is unavailable (M0)', async () => {
+  const store = await createStore(':memory:');
+  try {
+    const apps = (await store.listApps({})).slice(0, 2);
+    const vectors = new FakeVectors();
+    vectors.ensureIndex = async () => 'unavailable:AtlasError';
+    const service = new SemanticSearchService(new FakeEmbedder(), vectors, 'voyage-4-lite', 3, 0.35);
+    const result = await service.sync(apps);
+    assert.equal(result.index, 'unavailable:AtlasError');
+    assert.equal(result.embedded, 2);
+    assert.equal(vectors.docs.size, 2);
+  } finally { await store.close(); }
+});
+
+test('admin sync failure returns sanitized diagnostic only', async () => {
+  const semantic: SemanticSearch = {
+    enabled: true, model: 'voyage-4-lite',
+    async search() { return null; },
+    async sync() { throw Object.assign(new Error('voyage_embeddings_http_401: invalid key al-abcdefghijklmnop mongodb+srv://u:p@h/db'), { code: 401 }); },
+    async close() {},
+  };
+  const server = await startServer(testConfig({ adminToken: 'test-admin' }), semantic);
+  try {
+    const response = await fetch(`${server.baseUrl}/api/admin/semantic-search/sync`, { method: 'POST', headers: { 'x-admin-token': 'test-admin' } });
+    assert.equal(response.status, 502);
+    const json = await response.json() as { error: string; diagnostic: { code: number; message: string } };
+    assert.equal(json.error, 'semantic_search_sync_failed');
+    assert.equal(json.diagnostic.code, 401);
+    assert.ok(!JSON.stringify(json).includes('al-abcdefghijklmnop'));
+    assert.ok(!JSON.stringify(json).includes('u:p@h'));
+  } finally { await server.close(); }
 });

@@ -22,7 +22,12 @@ before (client + server lexical matching, fa/ar/en).
 - Storage: Atlas database `minibazaar`, collection
   `app_embeddings`, vector index `app_embeddings_vector`
   (cosine, filter fields: model/category/origin/languages).
-  Queries use exact `$vectorSearch` (catalog is small).
+  Queries use exact `$vectorSearch` when the index is queryable.
+  On M0/shared tiers or with a readWrite-only DB user, index
+  list/create may be unavailable: sync still stores embeddings
+  (index reported as `unavailable:<code>`) and search falls back
+  to exact in-process cosine over at most 5,000 stored vectors
+  (60s cache), so semantic search works without Atlas Search.
 
 ## Environment variables (server only)
 

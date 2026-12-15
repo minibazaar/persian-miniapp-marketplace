@@ -76,7 +76,7 @@ import {
 import { APP_REPORT_REASON_CATEGORIES, normalizeUsername, type MiniBazaarStore } from './store.js';
 import { touchesProfileFields, validateProfileEdit } from './app-profile.js';
 import { toAppListItem } from './app-list.js';
-import { createSemanticSearch, type SemanticSearch } from './semantic-search.js';
+import { createSemanticSearch, sanitizeSemanticError, type SemanticSearch } from './semantic-search.js';
 import { parseTelegramUsername, SCAM_REPORT_CATEGORIES } from './scam-risk.js';
 import type {
   AppOrigin,
@@ -4397,10 +4397,16 @@ export function createApp(
       try {
         const result = await semanticSearch.sync(await store.listApps({}));
         res.json({ ok: true, ...result });
-      } catch {
+      } catch (error) {
+        // Admin-only route: return/log a sanitized diagnostic so
+        // Atlas/Voyage failures are debuggable without leaking the
+        // Mongo URI, Voyage key, or admin token.
+        const diagnostic = sanitizeSemanticError(error);
+        console.error('[minibazaar] semantic search sync failed:', JSON.stringify(diagnostic));
         res.status(502).json({
           error: 'semantic_search_sync_failed',
           messageFa: 'همگام‌سازی جست‌وجوی معنایی ناموفق بود.',
+          diagnostic,
         });
       }
     }),

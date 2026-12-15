@@ -19,6 +19,32 @@ export interface SemanticHit {
   score: number;
 }
 
+export interface SemanticDiagnostic {
+  name: string;
+  code?: string | number;
+  message: string;
+}
+
+const SECRET_PATTERNS: Array<[RegExp, string]> = [
+  [/mongodb(?:\+srv)?:\/\/[^\s"']+/gi, '[redacted-mongodb-uri]'],
+  [/\b(?:al|pa)-[A-Za-z0-9_-]{8,}\b/g, '[redacted-api-key]'],
+  [/(authorization\s*[:=]\s*bearer\s+)[^\s"']+/gi, '$1[redacted]'],
+  [/((?:api[_-]?key|password|passwd|secret|token)\s*[:=]\s*)[^\s,"'}]+/gi, '$1[redacted]'],
+  [/(\b[a-z][a-z0-9+.-]*:\/\/[^\s\/@:]+:)[^\s\/@]+@/gi, '$1[redacted]@'],
+];
+
+export function sanitizeSemanticError(error: unknown): SemanticDiagnostic {
+  const record = error && typeof error === 'object' ? error as Record<string, unknown> : {};
+  const rawName = error instanceof Error ? error.name : typeof record.name === 'string' ? record.name : 'Error';
+  const name = /^[A-Za-z][A-Za-z0-9_.-]{0,80}$/.test(rawName) ? rawName : 'Error';
+  const rawCode = record.code ?? record.codeName ?? record.status;
+  const code = typeof rawCode === 'number' || (typeof rawCode === 'string' && /^[A-Za-z0-9_.-]{1,80}$/.test(rawCode)) ? rawCode : undefined;
+  let message = error instanceof Error ? error.message : typeof record.message === 'string' ? record.message : String(error ?? 'unknown error');
+  for (const [pattern, replacement] of SECRET_PATTERNS) message = message.replace(pattern, replacement);
+  message = message.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 500) || 'unknown error';
+  return code === undefined ? { name, message } : { name, code, message };
+}
+
 export interface SemanticSyncResult {
   total: number;
   embedded: number;
@@ -104,9 +130,23 @@ export class VoyageEmbedder implements EmbeddingProvider {
       signal: AbortSignal.timeout(inputType === 'query' ? 8_000 : 30_000),
     });
     if (!response.ok) {
-      // Never include the response body: providers can echo request
-      // metadata, and the key must never reach logs or API clients.
-      throw new Error(`voyage_embeddings_http_${response.status}`);
+      // Include only a short sanitized provider detail for the
+      // admin diagnostic; sanitizeSemanticError redacts any key/URI
+      // a provider might echo before it reaches logs or clients.
+      let detail = '';
+      try {
+        const body = await response.text();
+        try {
+          const parsed = JSON.parse(body) as Record<string, unknown>;
+          const nested = parsed.error && typeof parsed.error === 'object' ? parsed.error as Record<string, unknown> : parsed;
+          detail = [nested.code, nested.type, nested.message, parsed.detail]
+            .filter((value): value is string => typeof value === 'string')
+            .join(' ');
+        } catch { detail = body; }
+      } catch { /* status alone is enough */ }
+      const error = new Error(`voyage_embeddings_http_${response.status}${detail ? `: ${detail}` : ''}`);
+      Object.assign(error, { code: response.status });
+      throw error;
     }
     const payload = (await response.json()) as {
       data?: Array<{ embedding?: unknown; index?: unknown }>;
@@ -132,9 +172,20 @@ export class VoyageEmbedder implements EmbeddingProvider {
 
 const VECTOR_INDEX = 'app_embeddings_vector';
 
+export function cosineSimilarity(a: number[], b: number[]): number {
+  if (a.length !== b.length || a.length === 0) return 0;
+  let dot = 0, normA = 0, normB = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    if (!Number.isFinite(a[i]) || !Number.isFinite(b[i])) return 0;
+    dot += a[i] * b[i]; normA += a[i] * a[i]; normB += b[i] * b[i];
+  }
+  return normA && normB ? dot / (Math.sqrt(normA) * Math.sqrt(normB)) : 0;
+}
+
 export class MongoVectorStore implements VectorStore {
   private client: MongoClient | null = null;
   private collectionPromise: Promise<Collection<Document>> | null = null;
+  private fallbackCache: { model: string; expiresAt: number; docs: Array<{ slug: string; embedding: number[] }> } | null = null;
 
   constructor(
     private readonly uri: string,
@@ -161,70 +212,78 @@ export class MongoVectorStore implements VectorStore {
   }
 
   async ensureIndex(dimensions: number): Promise<string> {
-    const collection = await this.collection();
-    const indexes = await collection.listSearchIndexes().toArray();
-    const existing = indexes.find((index) => index.name === VECTOR_INDEX) as
-      | { name: string; queryable?: boolean }
-      | undefined;
-    if (existing) {
-      return existing.queryable ? 'ready' : 'building';
+    try {
+      const collection = await this.collection();
+      const indexes = await collection.listSearchIndexes().toArray();
+      const existing = indexes.find((index) => index.name === VECTOR_INDEX) as
+        | { name: string; queryable?: boolean }
+        | undefined;
+      if (existing) return existing.queryable ? 'ready' : 'building';
+      await collection.createSearchIndex({
+        name: VECTOR_INDEX,
+        type: 'vectorSearch',
+        definition: {
+          fields: [
+            { type: 'vector', path: 'embedding', numDimensions: dimensions, similarity: 'cosine' },
+            { type: 'filter', path: 'model' },
+            { type: 'filter', path: 'category' },
+            { type: 'filter', path: 'origin' },
+            { type: 'filter', path: 'languages' },
+          ],
+        },
+      });
+      return 'building';
+    } catch (error) {
+      // M0/shared tiers and a readWrite-only DB user may not be able
+      // to list/create Atlas Search indexes. Embeddings are still
+      // stored and searched exactly in-process (see search()).
+      const diagnostic = sanitizeSemanticError(error);
+      console.error('[minibazaar] semantic vector index unavailable; using exact cosine fallback:', JSON.stringify(diagnostic));
+      return `unavailable:${diagnostic.code ?? diagnostic.name}`;
     }
-    await collection.createSearchIndex({
-      name: VECTOR_INDEX,
-      type: 'vectorSearch',
-      definition: {
-        fields: [
-          {
-            type: 'vector',
-            path: 'embedding',
-            numDimensions: dimensions,
-            similarity: 'cosine',
-          },
-          { type: 'filter', path: 'model' },
-          { type: 'filter', path: 'category' },
-          { type: 'filter', path: 'origin' },
-          { type: 'filter', path: 'languages' },
-        ],
-      },
-    });
-    return 'building';
   }
-
   async search(
     vector: number[],
     options: { model: string; limit: number },
   ): Promise<SemanticHit[]> {
     const collection = await this.collection();
-    const rows = await collection
-      .aggregate([
-        {
-          $vectorSearch: {
-            index: VECTOR_INDEX,
-            path: 'embedding',
-            queryVector: vector,
-            // Catalog is small; exact search avoids ANN recall
-            // surprises while Atlas still owns storage/indexing.
-            exact: true,
-            limit: options.limit,
-            filter: { model: { $eq: options.model } },
-          },
-        },
-        {
-          $project: {
-            _id: 0,
-            slug: 1,
-            score: { $meta: 'vectorSearchScore' },
-          },
-        },
-      ])
-      .toArray();
-    return rows.flatMap((row) =>
-      typeof row.slug === 'string' && typeof row.score === 'number'
-        ? [{ slug: row.slug, score: row.score }]
-        : [],
-    );
+    try {
+      const rows = await collection.aggregate([
+        { $vectorSearch: { index: VECTOR_INDEX, path: 'embedding', queryVector: vector, exact: true, limit: options.limit, filter: { model: { $eq: options.model } } } },
+        { $project: { _id: 0, slug: 1, score: { $meta: 'vectorSearchScore' } } },
+      ]).toArray();
+      const hits = rows.flatMap((row) => typeof row.slug === 'string' && typeof row.score === 'number' ? [{ slug: row.slug, score: row.score }] : []);
+      if (hits.length > 0) return hits;
+      // Empty can mean the index is absent/building on M0; verify
+      // with the exact fallback instead of silently returning none.
+    } catch (error) {
+      console.error('[minibazaar] $vectorSearch unavailable; using exact cosine fallback:', JSON.stringify(sanitizeSemanticError(error)));
+    }
+    return this.exactCosineSearch(collection, vector, options);
   }
 
+  private async exactCosineSearch(
+    collection: Collection<Document>,
+    vector: number[],
+    options: { model: string; limit: number },
+  ): Promise<SemanticHit[]> {
+    const now = Date.now();
+    if (!this.fallbackCache || this.fallbackCache.model !== options.model || this.fallbackCache.expiresAt <= now) {
+      const rows = await collection
+        .find({ model: options.model }, { projection: { _id: 0, slug: 1, embedding: 1 } })
+        .limit(5_000)
+        .toArray();
+      this.fallbackCache = {
+        model: options.model,
+        expiresAt: now + 60_000,
+        docs: rows.flatMap((row) => typeof row.slug === 'string' && Array.isArray(row.embedding) ? [{ slug: row.slug, embedding: row.embedding as number[] }] : []),
+      };
+    }
+    return this.fallbackCache.docs
+      .map((doc) => ({ slug: doc.slug, score: cosineSimilarity(vector, doc.embedding) }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, options.limit);
+  }
   async existingHashes(model: string): Promise<Map<string, string>> {
     const collection = await this.collection();
     const rows = await collection
@@ -252,6 +311,7 @@ export class MongoVectorStore implements VectorStore {
       })),
       { ordered: false },
     );
+    this.fallbackCache = null;
   }
 
   async deleteStale(model: string, keepSlugs: string[]): Promise<number> {
@@ -260,6 +320,7 @@ export class MongoVectorStore implements VectorStore {
       model,
       slug: { $nin: keepSlugs },
     });
+    this.fallbackCache = null;
     return result.deletedCount;
   }
 
@@ -337,7 +398,6 @@ export class SemanticSearchService implements SemanticSearch {
 
   async sync(apps: AppRow[]): Promise<SemanticSyncResult> {
     if (!this.enabled) throw new Error('semantic_search_disabled');
-    const index = await this.vectors!.ensureIndex(this.dimensions);
     const existing = await this.vectors!.existingHashes(this.model);
     const prepared = apps.map((app) => {
       const text = appEmbeddingText(app);
@@ -373,6 +433,7 @@ export class SemanticSearchService implements SemanticSearch {
       );
     }
 
+    const index = await this.vectors!.ensureIndex(this.dimensions);
     const deleted = await this.vectors!.deleteStale(
       this.model,
       prepared.map((item) => item.app.slug),
