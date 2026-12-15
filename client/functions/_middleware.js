@@ -16,6 +16,27 @@
 // localized catalog route instead of 404ing. _redirects carries the
 // same rules; this copy fires even if redirect processing order
 // changes (the /fa/* rescue rule would otherwise eat /fa/apps first).
+//
+// SEO neutralization (audit 15 Dec 2026, P1): the fallback shell is
+// the prerendered HOME page. Serving it verbatim for an unknown or
+// newly approved /app/<slug>, /developer/<slug> or /check/<username>
+// claimed the home canonical + hreflang set, index,follow robots and
+// the home OG/Twitter cards — every such URL looked like a duplicate
+// of the homepage. The _redirects rewrites (/app/* /index.html 200)
+// mean context.next() usually answers these with a 200 home shell,
+// not a 404, so a 200 HTML response under an SPA prefix whose
+// canonical does not match the requested path is treated as the
+// fallback shell and neutralized: no canonical, no hreflang, no home
+// description/OG/Twitter, robots noindex,nofollow in the shell meta.
+// A real 404 for unknown slugs would need a live API lookup at the
+// edge (Render cold starts would 404 or stall newly approved apps),
+// so this is the conservative route: the shell itself is noindex
+// with no canonical, and the client flips meta to index + self
+// canonical only when the app/developer/check actually resolves
+// (unknown slugs keep the client's noindex state). No X-Robots-Tag
+// header on the SPA fallback for the same reason — a header cannot
+// be flipped by the client and would keep new apps out of the index
+// until the next prerender build. Private routes keep the header.
 const SPA_PREFIX = /^\/(ar\/|en\/)?(account|settings|signin|app|check|developer)(\/|$)/;
 const PRIVATE_ROUTE = /^\/(ar\/|en\/)?(account|settings|signin)\/?$/;
 const APPS_ALIAS = {
@@ -35,6 +56,61 @@ const SKELETON_TEXT = {
   en: 'Loading…',
 };
 
+const BRAND = {
+  fa: 'مینی‌بازار',
+  ar: 'ميني بازار',
+  en: 'MiniBazaar',
+};
+
+const OG_LOCALE = {
+  fa: 'fa_IR',
+  ar: 'ar_AR',
+  en: 'en_US',
+};
+
+function localeOf(pathname) {
+  if (pathname.startsWith('/ar/') || pathname === '/ar') return 'ar';
+  if (pathname.startsWith('/en/') || pathname === '/en') return 'en';
+  return 'fa';
+}
+
+// One <link>/<meta> tag, tolerating quoted attribute values that
+// contain '>' and any attribute order/quoting style.
+const HEAD_TAG = /<(link|meta)\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
+
+function parseAttrs(tag) {
+  const attrs = {};
+  const pattern = /([a-zA-Z][a-zA-Z0-9-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g;
+  let match;
+  while ((match = pattern.exec(tag)) !== null) {
+    attrs[match[1].toLowerCase()] = match[2] ?? match[3] ?? match[4] ?? '';
+  }
+  return attrs;
+}
+
+/** Canonical pathname claimed by an HTML document, or null. */
+function canonicalPathname(html, baseUrl) {
+  for (const match of html.matchAll(HEAD_TAG)) {
+    if (match[1].toLowerCase() !== 'link') continue;
+    const attrs = parseAttrs(match[0]);
+    const rel = (attrs.rel || '').toLowerCase().split(/\s+/);
+    if (!rel.includes('canonical') || !attrs.href) continue;
+    try {
+      const url = new URL(attrs.href, baseUrl);
+      // A canonical on another host never describes this request.
+      return url.host === new URL(baseUrl).host ? url.pathname : null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function withTrailingSlash(pathname) {
+  if (pathname === '/' || pathname.endsWith('/')) return pathname;
+  return `${pathname}/`;
+}
+
 /**
  * dist/index.html is the prerendered HOME shell: serving it verbatim
  * for /signin, /account, /settings or an unknown /app/<slug> painted
@@ -43,19 +119,63 @@ const SKELETON_TEXT = {
  * audit. Strip the static body + embedded snapshot and serve a
  * neutral, locale-correct loading skeleton instead; the client
  * router renders the real page into #root on boot.
+ *
+ * The head is neutralized the same way: canonical, hreflang
+ * alternates, description and every og:/twitter:/article: tag from
+ * the home shell are removed and replaced with a brand-only set
+ * (robots noindex,nofollow; no canonical, no og:url/description/
+ * image). The client meta stack then owns the tags for the real
+ * route — index + self canonical for a resolved app/developer/
+ * check, noindex for an unknown slug or a private page.
  */
 function neutralizeShell(html, pathname) {
-  const locale = pathname.startsWith('/ar/') || pathname === '/ar'
-    ? 'ar'
-    : pathname.startsWith('/en/') || pathname === '/en'
-      ? 'en'
-      : 'fa';
+  const locale = localeOf(pathname);
   const dir = locale === 'en' ? 'ltr' : 'rtl';
+  const brand = BRAND[locale];
   const skeleton =
     `<div id="root"><main class="container page-main" aria-busy="true">` +
     `<div class="state-card"><p>${SKELETON_TEXT[locale]}</p></div></main></div>`;
   let out = html.replace(/<html lang="[^"]*" dir="[^"]*"/, `<html lang="${locale}" dir="${dir}"`);
-  out = out.replace(/<title>[^<]*<\/title>/, `<title>${locale === 'en' ? 'MiniBazaar' : locale === 'ar' ? 'ميني بازار' : 'مینی‌بازار'}</title>`);
+  out = out.replace(/<title>[^<]*<\/title>/, `<title>${brand}</title>`);
+  out = out.replace(HEAD_TAG, (tag, kind) => {
+    const attrs = parseAttrs(tag);
+    if (kind.toLowerCase() === 'link') {
+      const rel = (attrs.rel || '').toLowerCase().split(/\s+/);
+      if (rel.includes('canonical')) return '';
+      if (rel.includes('alternate') && 'hreflang' in attrs) return '';
+      return tag;
+    }
+    const name = (attrs.name || attrs.property || '').toLowerCase();
+    if (
+      name === 'description' ||
+      name === 'robots' ||
+      name === 'keywords' ||
+      name.startsWith('og:') ||
+      name.startsWith('twitter:') ||
+      name.startsWith('article:')
+    ) {
+      return '';
+    }
+    return tag;
+  });
+  const neutralMeta =
+    `<meta name="robots" content="noindex,nofollow" />\n` +
+    `    <meta property="og:type" content="website" />\n` +
+    `    <meta property="og:site_name" content="${brand}" />\n` +
+    `    <meta property="og:locale" content="${OG_LOCALE[locale]}" />\n` +
+    `    <meta property="og:title" content="${brand}" />\n` +
+    `    <meta name="twitter:card" content="summary" />\n` +
+    `    <meta name="twitter:site" content="@minibazaarapp" />\n` +
+    `    <meta name="twitter:title" content="${brand}" />`;
+  if (/<meta\s+charset=[^>]*>/i.test(out)) {
+    out = out.replace(/(<meta\s+charset=[^>]*>)/i, `$1\n    ${neutralMeta}`);
+  } else if (/<head[^>]*>/i.test(out)) {
+    out = out.replace(/(<head[^>]*>)/i, `$1\n    ${neutralMeta}`);
+  } else if (/<title>/i.test(out)) {
+    out = out.replace(/<title>/i, `${neutralMeta}\n    <title>`);
+  } else {
+    out = `${neutralMeta}\n${out}`;
+  }
   // Vite hoists the module script into <head>; #root runs to the
   // embedded-data script / </body> at the end of the document.
   out = out.replace(/<div id="root">[\s\S]*?(?=<script id="mb-prerender"|<\/body>)/, `${skeleton}\n    `);
@@ -64,15 +184,29 @@ function neutralizeShell(html, pathname) {
   return out;
 }
 
-async function serveShell(context, { privateRoute = false } = {}) {
-  const shell = await context.env.ASSETS.fetch(new URL('/index.html', context.request.url));
+async function serveShell(context, { privateRoute = false, shellHtml = null, shellHeaders = null } = {}) {
   const { pathname } = new URL(context.request.url);
-  const body = neutralizeShell(await shell.text(), pathname);
-  const headers = new Headers(shell.headers);
+  let html = shellHtml;
+  let headers;
+  if (html === null) {
+    const shell = await context.env.ASSETS.fetch(new URL('/index.html', context.request.url));
+    html = await shell.text();
+    headers = new Headers(shell.headers);
+  } else {
+    headers = new Headers(shellHeaders || undefined);
+  }
+  const body = neutralizeShell(html, pathname);
   headers.delete('content-length');
+  // The body no longer matches the home shell's validator.
+  headers.delete('etag');
   if (privateRoute) {
     headers.set('x-robots-tag', 'noindex, nofollow');
     headers.set('cache-control', 'private, no-store');
+  } else {
+    // Revalidate so a slug that gains a prerendered shell (or a new
+    // deploy's hashed assets) is picked up instead of a cached
+    // neutral shell. No X-Robots-Tag here: see the header comment.
+    headers.set('cache-control', 'public, max-age=0, must-revalidate');
   }
   return new Response(body, { status: 200, headers });
 }
@@ -80,18 +214,20 @@ async function serveShell(context, { privateRoute = false } = {}) {
 export async function onRequest(context) {
   const url = new URL(context.request.url);
   const { pathname } = url;
+  const method = context.request.method;
 
   const alias = APPS_ALIAS[pathname];
   if (alias) {
     return Response.redirect(new URL(`${alias}${url.search}`, url), 301);
   }
 
-  if (PRIVATE_ROUTE.test(pathname)) {
+  if (PRIVATE_ROUTE.test(pathname) && (method === 'GET' || method === 'HEAD')) {
     return serveShell(context, { privateRoute: true });
   }
 
   const response = await context.next();
   if (!SPA_PREFIX.test(pathname)) return response;
+  if (method !== 'GET' && method !== 'HEAD') return response;
   if (response.status === 404) return serveShell(context);
   // Pages canonicalisation can also answer a bare SPA path with a
   // redirect home; rescue those, but let real trailing-slash
@@ -102,6 +238,20 @@ export async function onRequest(context) {
       const target = new URL(location, url);
       if (['/', '/ar/', '/en/'].includes(target.pathname)) return serveShell(context);
     }
+    return response;
   }
-  return response;
+  if (response.status !== 200 || method !== 'GET') return response;
+  const contentType = response.headers.get('content-type') || '';
+  if (!contentType.includes('text/html')) return response;
+  // A prerendered shell for this exact route claims its own
+  // canonical and passes through untouched. Anything else under an
+  // SPA prefix is the _redirects rewrite serving the home shell
+  // (unknown/new app, developer or check slug): neutralize it
+  // instead of letting it claim the home canonical/index.
+  const html = await response.clone().text();
+  const canonical = canonicalPathname(html, url);
+  if (canonical !== null && withTrailingSlash(canonical) === withTrailingSlash(pathname)) {
+    return response;
+  }
+  return serveShell(context, { shellHtml: html, shellHeaders: response.headers });
 }

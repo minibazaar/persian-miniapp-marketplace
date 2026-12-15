@@ -3,7 +3,13 @@ services:
     name: minibazaar-server
     runtime: node
     plan: free
-    buildCommand: npm install && npm run build --workspace=server
+    # npm ci installs the exact committed lockfile (npm install could
+    # silently resolve newer versions than CI tested). Prune after
+    # the TypeScript build drops devDependencies (typescript/tsx/
+    # types) from the runtime image; verified in a clean copy:
+    # npm ci + build + prune + boot + /api/health all pass, and the
+    # next deploy's npm ci reinstalls dev deps for the build.
+    buildCommand: npm ci && npm run build --workspace=server && npm prune --omit=dev
     startCommand: npm run start --workspace=server
     envVars:
       - key: NODE_VERSION

@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const clientDir = join(here, '..');
@@ -18,6 +18,11 @@ const read = (path) => readFileSync(path, 'utf8');
 const middlewares = [
   ['functions/_middleware.js', await import(join(repoDir, 'functions/_middleware.js'))],
   ['client/functions/_middleware.js', await import(join(clientDir, 'functions/_middleware.js'))],
+];
+
+const badgeFunctions = [
+  ['functions/badge/[[path]].js', await import(pathToFileURL(join(repoDir, 'functions/badge/[[path]].js')))],
+  ['client/functions/badge/[[path]].js', await import(pathToFileURL(join(clientDir, 'functions/badge/[[path]].js')))],
 ];
 
 function mockContext(path, nextResponse) {
@@ -489,7 +494,8 @@ test('detail duplicates removed; sign-in inputs have localized placeholders', ()
   assert.match(detail, /otherCategory\.trim\(\)\.toLowerCase\(\) === otherName/);
   const provider = read(join(clientDir, 'src/components/ProviderButtons.tsx'));
   for (const key of ['emailPlaceholder', 'passwordPlaceholder', 'displayNamePlaceholder']) {
-    assert.match(provider, new RegExp(`placeholder=\\{t\\('account\\.${key}'\\)\\}`));
+    // passwordPlaceholder sits in a rotating/new-password ternary.
+    assert.match(provider, new RegExp(`placeholder=\\{[\\s\\S]{0,200}?t\\('account\\.${key}'\\)`));
     for (const locale of ['en', 'fa', 'ar']) {
       const dict = read(join(clientDir, `src/i18n/${locale}.ts`));
       assert.match(dict, new RegExp(`'account\\.${key}':`));
@@ -640,4 +646,244 @@ test('404 single h1; manifest icons; payload quick wins', () => {
   const footer = read(join(clientDir, 'src/components/Footer.tsx'));
   assert.match(footer, /fetchApps\(\{ lang: locale, sort: 'top', limit: 24 \}\)/);
   assert.match(footer, /embedded\?\.footer\?\.topApps/);
+});
+
+/* --- Middleware SEO neutralization + badge cache (15 Dec 2026) --- */
+
+// Realistic prerendered home shell: same head shape prerender.mjs
+// emits for dist/index.html (index robots with preview directives,
+// home canonical + hreflang set, full OG/Twitter), with a few tags
+// deliberately attribute-reordered / single-quoted so the
+// neutralization cannot rely on one exact spelling.
+const HOME_SHELL =
+  '<!doctype html><html lang="fa" dir="rtl"><head>' +
+  '<meta charset="UTF-8" />' +
+  '<meta name="google-site-verification" content="verify-token" />' +
+  '<meta name="viewport" content="width=device-width, initial-scale=1.0" />' +
+  '<meta\n  name="description"\n  content="HOME DESCRIPTION"\n/>' +
+  '<meta content="index,follow,max-image-preview:large,max-snippet:-1" name="robots" />' +
+  '<link href="https://minibazaar.app/" rel="canonical" />' +
+  "<link rel='alternate' hreflang='fa' href='https://minibazaar.app/' />" +
+  '<link rel="alternate" hreflang="ar" href="https://minibazaar.app/ar/" />' +
+  '<link rel="alternate" hreflang="en" href="https://minibazaar.app/en/" />' +
+  '<link rel="alternate" hreflang="x-default" href="https://minibazaar.app/" />' +
+  '<meta property="og:type" content="website" />' +
+  '<meta property="og:site_name" content="مینی‌بازار · ميني بازار" />' +
+  '<meta property="og:locale" content="fa_IR" />' +
+  '<meta property="og:locale:alternate" content="ar_AR" />' +
+  '<meta content="HOME OG TITLE" property="og:title" />' +
+  '<meta property="og:description" content="HOME OG DESCRIPTION" />' +
+  '<meta property="og:image" content="https://minibazaar.app/og-image.png" />' +
+  '<meta property="og:image:alt" content="HOME OG TITLE" />' +
+  '<meta property="og:image:width" content="1280" />' +
+  '<meta property="og:url" content="https://minibazaar.app/" />' +
+  '<meta name="twitter:card" content="summary_large_image" />' +
+  '<meta name="twitter:site" content="@minibazaarapp" />' +
+  '<meta name="twitter:title" content="HOME TWITTER TITLE" />' +
+  '<meta name="twitter:description" content="HOME TWITTER DESCRIPTION" />' +
+  '<meta name="twitter:image" content="https://minibazaar.app/og-image.png" />' +
+  '<title>HOME TITLE</title>' +
+  '<script type="module" crossorigin src="/assets/index-abc.js"></script>' +
+  '<script type="application/ld+json">{"@type":"WebSite"}</script>' +
+  '</head><body>' +
+  '<div id="root"><main class="seo-static"><h1>HOME BODY</h1></main></div>' +
+  '<script id="mb-prerender" type="application/json">{"apps":[]}</script>' +
+  '</body></html>';
+
+function shellContext(path, nextResponse, shell = HOME_SHELL) {
+  return {
+    request: new Request(`https://minibazaar.app${path}`),
+    next: async () => nextResponse,
+    env: {
+      ASSETS: {
+        fetch: async () =>
+          new Response(shell, {
+            status: 200,
+            headers: { 'content-type': 'text/html', etag: '"home-etag"' },
+          }),
+      },
+    },
+  };
+}
+
+function assertNeutralShell(body, path) {
+  assert.ok(!/rel=["']canonical["']/.test(body), `${path}: no canonical`);
+  assert.ok(!body.includes('hreflang'), `${path}: no hreflang`);
+  assert.ok(!body.includes('og:url'), `${path}: no og:url`);
+  assert.ok(!body.includes('og:description'), `${path}: no og:description`);
+  assert.ok(!body.includes('og:image'), `${path}: no og:image`);
+  assert.ok(!body.includes('twitter:description'), `${path}: no twitter:description`);
+  assert.ok(!body.includes('twitter:image'), `${path}: no twitter:image`);
+  assert.ok(!/name=["']description["']/.test(body), `${path}: no description`);
+  assert.equal((body.match(/name="robots"/g) || []).length, 1, `${path}: one robots meta`);
+  assert.match(body, /<meta name="robots" content="noindex,nofollow" \/>/, path);
+  assert.ok(!body.includes('index,follow'), `${path}: never home index robots`);
+  for (const home of ['HOME TITLE', 'HOME DESCRIPTION', 'HOME OG', 'HOME TWITTER', 'HOME BODY', 'mb-prerender', 'application/ld+json']) {
+    assert.ok(!body.includes(home), `${path}: ${home} must not ship`);
+  }
+  // Brand-only social scaffolding survives; verification + the
+  // module script are untouched.
+  assert.match(body, /property="og:site_name"/, path);
+  assert.match(body, /name="twitter:site" content="@minibazaarapp"/, path);
+  assert.match(body, /google-site-verification/, path);
+  assert.match(body, /type="module"/, path);
+  assert.match(body, /aria-busy="true"/, path);
+}
+
+for (const [name, mw] of middlewares) {
+  test(`${name}: SPA fallback shell claims no home canonical/index`, async () => {
+    // The _redirects rewrite answers unknown/new slugs with a 200
+    // home shell (not a 404): canonical mismatch must neutralize it.
+    const rewrite = () =>
+      new Response(HOME_SHELL, {
+        status: 200,
+        headers: { 'content-type': 'text/html', etag: '"home-etag"' },
+      });
+    const cases = [
+      ['/app/new-slug', 'fa', 'rtl'],
+      ['/en/app/new-slug/', 'en', 'ltr'],
+      ['/ar/developer/new-dev', 'ar', 'rtl'],
+      ['/check/somebot', 'fa', 'rtl'],
+      ['/en/check/somebot/', 'en', 'ltr'],
+      ['/developer/new-dev/', 'fa', 'rtl'],
+    ];
+    for (const [path, lang, dir] of cases) {
+      const res = await mw.onRequest(shellContext(path, rewrite()));
+      assert.equal(res.status, 200, path);
+      const body = await res.text();
+      assertNeutralShell(body, path);
+      assert.match(body, new RegExp(`<html lang="${lang}" dir="${dir}">`), path);
+      // No X-Robots-Tag: the client flips the meta to index + self
+      // canonical when the slug resolves; a header would block new
+      // apps until the next prerender build.
+      assert.equal(res.headers.get('x-robots-tag'), null, path);
+      assert.match(res.headers.get('cache-control'), /must-revalidate/, path);
+      assert.equal(res.headers.get('etag'), null, path);
+    }
+    // 404 from Pages (no rewrite match) takes the same neutral path.
+    const res = await mw.onRequest(
+      shellContext('/app/ghost', new Response('404', { status: 404 })),
+    );
+    assert.equal(res.status, 200);
+    assertNeutralShell(await res.text(), '/app/ghost');
+  });
+
+  test(`${name}: prerendered app/developer/check shells pass untouched`, async () => {
+    for (const path of ['/app/kalameh/', '/en/developer/nima/', '/check/kalamehbot/']) {
+      const shell = HOME_SHELL.replace(
+        '<link href="https://minibazaar.app/" rel="canonical" />',
+        `<link rel="canonical" href="https://minibazaar.app${path}" />`,
+      );
+      const res = await mw.onRequest(
+        shellContext(
+          path,
+          new Response(shell, {
+            status: 200,
+            headers: { 'content-type': 'text/html', etag: '"page-etag"' },
+          }),
+        ),
+      );
+      assert.equal(res.status, 200, path);
+      assert.equal(await res.text(), shell, `${path}: byte-identical pass-through`);
+      assert.equal(res.headers.get('etag'), '"page-etag"', path);
+    }
+    // Bare path whose canonical carries the trailing slash is the
+    // same page, not the home fallback.
+    const bare = HOME_SHELL.replace(
+      '<link href="https://minibazaar.app/" rel="canonical" />',
+      '<link rel="canonical" href="https://minibazaar.app/app/kalameh/" />',
+    );
+    const res = await mw.onRequest(
+      shellContext('/app/kalameh', new Response(bare, { status: 200, headers: { 'content-type': 'text/html' } })),
+    );
+    assert.equal(await res.text(), bare);
+  });
+
+  test(`${name}: private shell head is neutralized too`, async () => {
+    const res = await mw.onRequest(
+      shellContext('/en/signin', new Response(null, { status: 308, headers: { location: '/' } })),
+    );
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow');
+    assert.match(res.headers.get('cache-control'), /no-store/);
+    assertNeutralShell(await res.text(), '/en/signin');
+  });
+}
+
+test('both badge copies stay identical', () => {
+  assert.equal(
+    read(join(repoDir, 'functions/badge/[[path]].js')),
+    read(join(clientDir, 'functions/badge/[[path]].js')),
+  );
+});
+
+for (const [name, badge] of badgeFunctions) {
+  test(`${name}: badge cache headers by status`, async () => {
+    const originalFetch = globalThis.fetch;
+    try {
+      const cases = [
+        [200, 'public, max-age=300, must-revalidate'],
+        [404, 'no-store'],
+        [500, 'no-store'],
+        [302, 'no-store'],
+      ];
+      for (const [status, cache] of cases) {
+        let target = null;
+        globalThis.fetch = async (url) => {
+          target = url;
+          return new Response(status === 200 ? '<svg/>' : 'err', {
+            status,
+            headers: {
+              'content-type': 'image/svg+xml',
+              'cache-control': 'public, max-age=9999',
+              etag: '"badge-etag"',
+            },
+          });
+        };
+        const res = await badge.onRequest({
+          request: new Request('https://minibazaar.app/badge/kalameh.svg?lang=en'),
+          params: { path: ['kalameh.svg'] },
+        });
+        assert.equal(res.status, status);
+        assert.equal(res.headers.get('cache-control'), cache, `status ${status}`);
+        assert.match(target, /\/api\/badge\/kalameh\.svg\?lang=en$/);
+      }
+      const method = await badge.onRequest({
+        request: new Request('https://minibazaar.app/badge/kalameh.svg', { method: 'POST' }),
+        params: { path: ['kalameh.svg'] },
+      });
+      assert.equal(method.status, 405);
+      assert.equal(method.headers.get('cache-control'), 'no-store');
+      assert.equal(method.headers.get('allow'), 'GET, HEAD');
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+}
+
+test('signed-in password rotation sends currentPassword with localized labels', () => {
+  const provider = read(join(clientDir, 'src/components/ProviderButtons.tsx'));
+  // Only a signed-in account that already has a password rotates;
+  // fresh registration and login never collect/send the field.
+  assert.match(provider, /const rotatingPassword = Boolean\(user\?\.hasPassword\);/);
+  assert.match(provider, /emailMode === 'register' && rotatingPassword/);
+  assert.match(provider, /rotatingPassword \? currentPassword : undefined/);
+  assert.match(provider, /autoComplete="current-password"/);
+  const api = read(join(clientDir, 'src/lib/api.ts'));
+  assert.match(api, /currentPassword\?: string/);
+  assert.match(api, /\.\.\.\(currentPassword \? \{ currentPassword \} : \{\}\)/);
+  for (const key of [
+    'account.currentPassword',
+    'account.currentPasswordPlaceholder',
+    'account.newPassword',
+    'account.newPasswordPlaceholder',
+    'server.err.current_password_required',
+  ]) {
+    for (const locale of ['en', 'fa', 'ar']) {
+      assert.ok(read(join(clientDir, `src/i18n/${locale}.ts`)).includes(`'${key}':`), `${locale} ${key}`);
+    }
+    const faRuntime =
+      read(join(clientDir, 'src/i18n/fa-core.ts')) + read(join(clientDir, 'src/i18n/fa-rest.ts'));
+    assert.ok(faRuntime.includes(`'${key}':`), `fa runtime ${key}`);
+  }
 });

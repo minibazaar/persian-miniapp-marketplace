@@ -3,9 +3,12 @@
 // Cloudflare Pages _redirects cannot proxy to an external origin
 // (200 rewrites are same-site only), so this Function does it —
 // same pattern as functions/api/[[path]].js. Query string (?lang=)
-// is preserved; status, content-type (image/svg+xml) and the
-// server's Cache-Control pass through untouched, so unknown slugs
-// stay an honest 404.
+// is preserved; status and content-type (image/svg+xml) pass
+// through untouched, so unknown slugs stay an honest 404. Cache
+// headers are set here, not inherited: a valid badge may cache
+// briefly, an error must not (a cached 404 would keep hiding a
+// badge after the app is approved, and a cached 5xx would pin a
+// transient outage into every embed).
 // Header hygiene: the origin trusts one proxy hop and rate-limits
 // on X-Forwarded-For, so client-supplied forwarding headers must
 // never pass through (spoofable cf-*/x-forwarded-* would let a
@@ -37,7 +40,10 @@ function sanitizedHeaders(request) {
 export async function onRequest(context) {
   const { request, params } = context;
   if (!['GET', 'HEAD'].includes(request.method)) {
-    return new Response('Method Not Allowed', { status: 405 });
+    return new Response('Method Not Allowed', {
+      status: 405,
+      headers: { allow: 'GET, HEAD', 'cache-control': 'no-store' },
+    });
   }
   const path = Array.isArray(params.path) ? params.path.join('/') : params.path || '';
   if (path === 'ai' || path.startsWith('ai/')) {
@@ -51,7 +57,12 @@ export async function onRequest(context) {
   out.delete('content-encoding');
   out.delete('content-length');
   // Dynamic status: keep browser/edge caching short so a downgrade
-  // shows up quickly (server already sends max-age=300).
-  out.set('cache-control', 'public, max-age=300, must-revalidate');
+  // shows up quickly. Only a valid badge (200) is cacheable; 404
+  // and every other status are no-store so approval/outage
+  // recovery is never masked by a cached error.
+  out.set(
+    'cache-control',
+    resp.status === 200 ? 'public, max-age=300, must-revalidate' : 'no-store',
+  );
   return new Response(resp.body, { status: resp.status, headers: out });
 }

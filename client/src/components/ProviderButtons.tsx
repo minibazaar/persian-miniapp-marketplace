@@ -59,13 +59,17 @@ function loadScript(src: string): Promise<void> {
  */
 export function ProviderButtons({ onDone }: { onDone: () => void }) {
   const { t, locale, errorMessage } = useI18n();
-  const { config, loading, applySession } = useAuth();
+  const { config, loading, applySession, user } = useAuth();
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [emailMode, setEmailMode] = useState<'login' | 'register'>('login');
-  const [email, setEmail] = useState('');
+  // Prefill the account email when linking/rotating from the
+  // account page: the server refuses a different email for an
+  // account that already has one.
+  const [email, setEmail] = useState(user?.email ?? '');
   const [password, setPassword] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const googleRef = useRef<HTMLDivElement>(null);
   const googleButtonRef = useRef<HTMLDivElement>(null);
@@ -74,6 +78,10 @@ export function ProviderButtons({ onDone }: { onDone: () => void }) {
   const [googleReady, setGoogleReady] = useState(false);
   const telegramRef = useRef<HTMLDivElement>(null);
   const inTelegram = getTelegramInitData() !== null;
+  // Signed in with an existing password: the register form is a
+  // password rotation, and the server requires the current
+  // password (current_password_required) before replacing it.
+  const rotatingPassword = Boolean(user?.hasPassword);
 
   const finish = async (run: () => Promise<{ user: Parameters<typeof applySession>[0] }>) => {
     setBusy(true);
@@ -215,7 +223,12 @@ export function ProviderButtons({ onDone }: { onDone: () => void }) {
     event.preventDefault();
     void finish(() =>
       emailMode === 'register'
-        ? registerWithEmail(email, password, displayName)
+        ? registerWithEmail(
+            email,
+            password,
+            displayName,
+            rotatingPassword ? currentPassword : undefined,
+          )
         : loginWithEmail(email, password),
     );
   };
@@ -347,14 +360,36 @@ export function ProviderButtons({ onDone }: { onDone: () => void }) {
             dir="ltr"
           />
         </label>
+        {emailMode === 'register' && rotatingPassword ? (
+          <label>
+            <span>{t('account.currentPassword')}</span>
+            <input
+              type="password"
+              value={currentPassword}
+              onChange={(event) => setCurrentPassword(event.target.value)}
+              autoComplete="current-password"
+              placeholder={t('account.currentPasswordPlaceholder')}
+              required
+              dir="ltr"
+            />
+          </label>
+        ) : null}
         <label>
-          <span>{t('account.password')}</span>
+          <span>
+            {emailMode === 'register' && rotatingPassword
+              ? t('account.newPassword')
+              : t('account.password')}
+          </span>
           <input
             type="password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             autoComplete={emailMode === 'register' ? 'new-password' : 'current-password'}
-            placeholder={t('account.passwordPlaceholder')}
+            placeholder={
+              emailMode === 'register' && rotatingPassword
+                ? t('account.newPasswordPlaceholder')
+                : t('account.passwordPlaceholder')
+            }
             required
             minLength={8}
             dir="ltr"

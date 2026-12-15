@@ -776,8 +776,21 @@ export function loginWithApple(idToken: string, name?: string): Promise<AuthSess
   return authPost('/api/auth/apple', { idToken, user: name ? { name } : undefined });
 }
 
-export function registerWithEmail(email: string, password: string, displayName: string): Promise<AuthSessionResult> {
-  return authPost('/api/auth/email/register', { email, password, displayName });
+export function registerWithEmail(
+  email: string,
+  password: string,
+  displayName: string,
+  currentPassword?: string,
+): Promise<AuthSessionResult> {
+  // Signed-in rotation: the server requires the current password
+  // before replacing an existing one (a hijacked session alone must
+  // not lock the owner out), so forward it when the form collected it.
+  return authPost('/api/auth/email/register', {
+    email,
+    password,
+    displayName,
+    ...(currentPassword ? { currentPassword } : {}),
+  });
 }
 
 export function loginWithEmail(email: string, password: string): Promise<AuthSessionResult> {
