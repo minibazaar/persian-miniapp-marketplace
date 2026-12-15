@@ -4,7 +4,7 @@ import { createStore } from './store.js';
 
 /**
  * One-off/maintenance sync: npm run sync:semantic --workspace=server
- * Reads the primary catalog (SQLite/PostgreSQL per DB_MODE) and
+ * Reads the primary catalog (SQLite/PostgreSQL/MongoDB per DB_MODE) and
  * upserts Voyage embeddings into MongoDB Atlas. Requires
  * VOYAGE_API_KEY + MONGODB_URI in the environment.
  */
@@ -17,6 +17,11 @@ if (!semantic.enabled) {
   const store = await createStore({
     mode: config.dbMode,
     databaseUrl: config.databaseUrl,
+    mongodbUri: config.mongodbUri,
+    mongodbDatabase: config.mongodbDatabase,
+    // Reading the catalog for embedding sync must not mark the
+    // primary live; only the server entrypoint boot does that.
+    mongoMarkLive: false,
     bootSeedSnapshot: config.dbMode === 'pg',
   });
   try {

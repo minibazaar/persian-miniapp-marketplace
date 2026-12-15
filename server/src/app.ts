@@ -93,6 +93,10 @@ import {
   type ReplicationProgress,
   type ReplicationResult,
 } from './mongo-replication.js';
+import {
+  createMongoPrimary,
+  type MongoPrimary,
+} from './mongo-primary.js';
 import type {
   AppOrigin,
   AppReportReasonCategory,
@@ -318,6 +322,8 @@ export interface AppDeps {
   semanticSearch?: SemanticSearch;
   /** Mock MongoDB replication for tests; production builds from env config. */
   mongoReplication?: MongoReplication;
+  /** Mock MongoDB primary tooling for tests; production builds from env config. */
+  mongoPrimary?: MongoPrimary;
 }
 
 export function createApp(
@@ -386,6 +392,8 @@ export function createApp(
   const semanticSearch = deps.semanticSearch ?? createSemanticSearch(config);
   const mongoReplication =
     deps.mongoReplication ?? createMongoReplication(config, store.replicationDb());
+  const mongoPrimary =
+    deps.mongoPrimary ?? createMongoPrimary(config, store.replicationDb());
   const scamReportRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 5 });
   const appReportRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 5 });
   const reviewRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 5 });
@@ -4564,6 +4572,95 @@ export function createApp(
     adminGuard,
     asyncHandler(async (_req, res) => {
       res.json(replicationStatusBody());
+    }),
+  );
+
+
+  // MongoDB primary cutover tooling (docs/MONGO_PRIMARY.md). All
+  // admin-guarded; responses carry counts/checksums only. Import and
+  // reverse-sync are synchronous: catalog-scale data completes in
+  // seconds, and the caller needs the verified result before the
+  // next cutover step.
+  const mongoPrimaryError = (res: Response, error: unknown): void => {
+    const message = error instanceof Error ? error.message : 'mongo_primary_failed';
+    const code = message.split(':')[0];
+    const status = code === 'mongo_primary_disabled'
+      ? 503
+      : code.includes('confirm_mismatch')
+        ? 400
+        : code.startsWith('mongo_primary_')
+          ? 409
+          : 500;
+    console.error('[minibazaar] mongo primary operation failed:', code);
+    res.status(status).json({ error: code });
+  };
+
+  app.get(
+    '/api/admin/mongodb-primary/status',
+    adminGuard,
+    asyncHandler(async (_req, res) => {
+      try {
+        res.json({ ok: true, dbMode: config.dbMode, ...(await mongoPrimary.status()) });
+      } catch (error) {
+        mongoPrimaryError(res, error);
+      }
+    }),
+  );
+
+  app.post(
+    '/api/admin/mongodb-primary/import',
+    adminGuard,
+    asyncHandler(async (req, res) => {
+      const body = (req.body ?? {}) as {
+        mode?: unknown;
+        force?: unknown;
+        confirm?: unknown;
+      };
+      try {
+        const result = await mongoPrimary.importFromReplica({
+          mode: body.mode === 'initial' || body.mode === 'refresh' ? body.mode : undefined,
+          force: body.force === true,
+          confirm: typeof body.confirm === 'string' ? body.confirm : undefined,
+        });
+        console.log(
+          `[minibazaar] mongo primary import verified: ${result.totalRows} rows from run ${result.sourceRunId}`,
+        );
+        res.json({ ok: true, ...result });
+      } catch (error) {
+        mongoPrimaryError(res, error);
+      }
+    }),
+  );
+
+  app.post(
+    '/api/admin/mongodb-primary/parity',
+    adminGuard,
+    asyncHandler(async (_req, res) => {
+      try {
+        const result = await mongoPrimary.parity();
+        res.json({ ok: result.match, ...result });
+      } catch (error) {
+        mongoPrimaryError(res, error);
+      }
+    }),
+  );
+
+  app.post(
+    '/api/admin/mongodb-primary/reverse-sync',
+    adminGuard,
+    asyncHandler(async (req, res) => {
+      const body = (req.body ?? {}) as { confirm?: unknown };
+      try {
+        const result = await mongoPrimary.reverseSync({
+          confirm: typeof body.confirm === 'string' ? body.confirm : undefined,
+        });
+        console.log(
+          `[minibazaar] mongo reverse-sync done: ${result.totalUpserted} upserted, ${result.totalDeleted} deleted, parity=${result.parity.match}`,
+        );
+        res.json({ ok: result.parity.match, ...result });
+      } catch (error) {
+        mongoPrimaryError(res, error);
+      }
     }),
   );
 

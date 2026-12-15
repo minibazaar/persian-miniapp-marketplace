@@ -12,6 +12,13 @@ import { createStore } from './store.js';
  * counts/checksums only, never row data.
  */
 const config = loadConfig();
+if (config.dbMode === 'mongo') {
+  console.error(
+    'DB_MODE=mongo: SQL->Mongo replication is disabled (Mongo is primary). ' +
+      'Use reverse-sync for rollback: npm run mongo:primary -- reverse-sync --confirm=reverse-sync-mongo-to-pg',
+  );
+  process.exit(1);
+}
 const store = await createStore({
   mode: config.dbMode,
   databaseUrl: config.databaseUrl,

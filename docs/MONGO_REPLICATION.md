@@ -1,10 +1,12 @@
 # MongoDB replica of the primary database (phase 1)
 
 Verified copy of **all** MiniBazaar site data in MongoDB Atlas.
-The primary SQLite/PostgreSQL database (`DB_MODE`) stays
-authoritative for every read and write; nothing in the app reads the
-replica yet. This is the rollback/backup copy and the evidence base
-for a possible later primary migration — it is **not** a cutover.
+While `DB_MODE` is `sqlite`/`pg`, the SQL database stays authoritative
+for every read and write and nothing in the app reads the replica.
+The replica is the import source for the MongoDB primary migration —
+see `docs/MONGO_PRIMARY.md` for the adapter, cutover and rollback
+runbook. In `DB_MODE=mongo` this SQL→Mongo replication is disabled
+(Mongo is primary; use reverse-sync for rollback).
 
 ## What gets copied
 

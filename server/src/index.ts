@@ -6,6 +6,7 @@ import { captureError, initSentry } from './sentry.js';
 import { createStore } from './store.js';
 import { createSemanticSearch } from './semantic-search.js';
 import { createMongoReplication } from './mongo-replication.js';
+import { createMongoPrimary } from './mongo-primary.js';
 
 const config = loadConfig();
 initSentry(config.sentryDsn);
@@ -22,6 +23,11 @@ process.on('uncaughtException', (error: Error) => {
 const store = await createStore({
   mode: config.dbMode,
   databaseUrl: config.databaseUrl,
+  mongodbUri: config.mongodbUri,
+  mongodbDatabase: config.mongodbDatabase,
+  // Booting with DB_MODE=mongo is the cutover: mark the primary live
+  // so a later replica import cannot silently overwrite it.
+  mongoMarkLive: config.dbMode === 'mongo',
   // Fresh PostgreSQL boots self-seed from data/live-snapshot.json;
   // a non-empty catalog is never overwritten.
   bootSeedSnapshot: config.dbMode === 'pg',
@@ -37,14 +43,17 @@ if (store.bootSeedReport) {
 }
 const semanticSearch = createSemanticSearch(config);
 const mongoReplication = createMongoReplication(config, store.replicationDb());
-const app = createApp(config, store, { semanticSearch, mongoReplication });
+const mongoPrimary = createMongoPrimary(config, store.replicationDb());
+const app = createApp(config, store, { semanticSearch, mongoReplication, mongoPrimary });
 
 const server = app.listen(config.port, () => {
   console.log(`[minibazaar] server listening on http://localhost:${config.port}`);
   console.log(
     config.dbMode === 'pg'
       ? '[minibazaar] PostgreSQL database (DB_MODE=pg)'
-      : '[minibazaar] SQLite database: server/data/minibazaar.db',
+      : config.dbMode === 'mongo'
+        ? `[minibazaar] MongoDB primary database (DB_MODE=mongo, db=${config.mongodbDatabase})`
+        : '[minibazaar] SQLite database: server/data/minibazaar.db',
   );
 
   // Green-check upkeep: re-verify every listed bot against the Bot API

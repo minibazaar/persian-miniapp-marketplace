@@ -389,6 +389,12 @@ export class SqlReplicationSource implements ReplicationSource {
   readonly mode: 'sqlite' | 'pg';
 
   constructor(private readonly db: Db) {
+    if (db.mode === 'mongo') {
+      // SQL -> Mongo replication only makes sense while SQL is the
+      // primary. In DB_MODE=mongo use reverse-sync (mongo-primary.ts)
+      // to copy Mongo primary data back to PostgreSQL for rollback.
+      throw new Error('mongo_replication_requires_sql_primary');
+    }
     this.mode = db.mode;
   }
 
@@ -734,7 +740,7 @@ export class MongoReplicationService implements MongoReplication {
 }
 
 export function createMongoReplication(config: Config, db: Db): MongoReplicationService {
-  const enabled = Boolean(config.mongodbUri);
+  const enabled = Boolean(config.mongodbUri) && db.mode !== 'mongo';
   return new MongoReplicationService(
     enabled ? new SqlReplicationSource(db) : null,
     enabled ? new MongoReplicationTarget(config.mongodbUri, config.mongodbDatabase) : null,

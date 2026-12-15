@@ -24,7 +24,8 @@
     "sync:semantic": "tsx src/sync-semantic-search.ts",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test src/*.test.ts",
-    "replicate:mongo": "tsx src/replicate-mongo.ts"
+    "replicate:mongo": "tsx src/replicate-mongo.ts",
+    "mongo:primary": "tsx src/mongo-cutover.ts"
   },
   "type": "module",
   "version": "0.1.0"

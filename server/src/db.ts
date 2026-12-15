@@ -3,7 +3,8 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 
 /**
- * Thin async database layer over SQLite (default) and PostgreSQL.
+ * Thin async database layer over SQLite (default), PostgreSQL and
+ * MongoDB (DB_MODE=mongo, see mongo-db.ts).
  *
  * The store writes SQLite-flavored SQL (`?` placeholders). The PG
  * implementation translates placeholders to `$n`, `INSERT OR IGNORE`
@@ -12,7 +13,7 @@ const require = createRequire(import.meta.url);
  * working. API-visible behavior is identical in both modes.
  */
 
-export type DbMode = 'sqlite' | 'pg';
+export type DbMode = 'sqlite' | 'pg' | 'mongo';
 export type SqlRow = Record<string, unknown>;
 export type SqlParam = string | number | null;
 
@@ -319,9 +320,24 @@ export interface DbOptions {
   /** Test hook: build a PgDb around an injected query function. */
   pgQueryFn?: PgQueryFn;
   pgCloseFn?: () => Promise<void>;
+  /** MongoDB primary (DB_MODE=mongo): connection string, never logged. */
+  mongodbUri?: string;
+  mongodbDatabase?: string;
+  /** Test hooks: injected MongoDB surface + transaction runner. */
+  mongoDatabaseLike?: import('./mongo-db.js').MongoDatabaseLike;
+  mongoTransactionRunner?: import('./mongo-db.js').MongoTransactionRunner;
+  mongoCloseFn?: () => Promise<void>;
+  /** Mark _primary_meta live on boot (production entrypoint only). */
+  mongoMarkLive?: boolean;
 }
 
 export function createDb(options: DbOptions): Db {
+  if (options.mode === 'mongo') {
+    // MongoDB connect + schema ensure is async; createStore routes
+    // DB_MODE=mongo through createMongoDb instead. Fail loudly here
+    // rather than silently falling back to SQLite.
+    throw new Error('DB_MODE=mongo requires async createMongoDb (via createStore)');
+  }
   if (options.mode === 'pg') {
     if (options.pgQueryFn) return new PgDb(options.pgQueryFn, options.pgCloseFn);
     if (!options.databaseUrl) {

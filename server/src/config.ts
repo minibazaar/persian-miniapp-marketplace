@@ -92,15 +92,21 @@ export interface Config {
   /**
    * Database backend (DB_MODE). 'sqlite' (default) keeps the
    * historical ephemeral file; 'pg' uses DATABASE_URL (Enzonic
-   * PostgreSQL pooler). Flipping back to 'sqlite' is the rollback.
+   * PostgreSQL pooler); 'mongo' makes MongoDB Atlas the primary
+   * read/write database (MONGODB_URI required, fails closed when
+   * missing). An unrecognized non-empty DB_MODE throws at startup —
+   * a typo during cutover must never silently become SQLite.
+   * Rollback from mongo is reverse-sync + DB_MODE=pg
+   * (docs/MONGO_PRIMARY.md).
    */
-  dbMode: 'sqlite' | 'pg';
+  dbMode: 'sqlite' | 'pg' | 'mongo';
   /** PostgreSQL connection string (DATABASE_URL). Empty in sqlite mode. */
   databaseUrl: string;
   /**
-   * Optional semantic-search sidecar. Both VOYAGE_API_KEY and
-   * MONGODB_URI are required; missing either leaves lexical search
-   * unchanged. The primary catalog DB is never migrated to MongoDB.
+   * Semantic-search sidecar + MongoDB replica/primary. Semantic
+   * search needs VOYAGE_API_KEY + MONGODB_URI; missing either leaves
+   * lexical search unchanged. With DB_MODE=mongo the same
+   * MONGODB_URI/MONGODB_DATABASE also serve the primary collections.
    */
   voyageApiKey: string;
   voyageModel: string;
@@ -227,7 +233,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     siteUrl: (env.SITE_URL ?? 'https://minibazaar.app').trim().replace(/\/+$/, ''),
     webacyApiKey: (env.WEBACY_API_KEY ?? env.Webacy_api_key ?? '').trim(),
     webacyApiBaseUrl: (env.WEBACY_API_BASE_URL ?? 'https://api.webacy.com').trim().replace(/\/+$/, ''),
-    dbMode: (env.DB_MODE ?? '').trim().toLowerCase() === 'pg' ? 'pg' : 'sqlite',
+    dbMode: ((): Config['dbMode'] => {
+      const raw = (env.DB_MODE ?? '').trim().toLowerCase();
+      if (raw === '' || raw === 'sqlite') return 'sqlite';
+      if (raw === 'pg' || raw === 'mongo') return raw;
+      throw new Error(`Unknown DB_MODE "${raw}": expected sqlite, pg or mongo`);
+    })(),
     databaseUrl: (env.DATABASE_URL ?? '').trim(),
     voyageApiKey: (env.VOYAGE_API_KEY ?? '').trim(),
     voyageModel: (env.VOYAGE_MODEL ?? 'voyage-4-lite').trim() || 'voyage-4-lite',

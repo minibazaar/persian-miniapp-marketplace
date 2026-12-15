@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createDb, type Db, type DbOptions, type SqlRow } from './db.js';
+import { createMongoDb } from './mongo-db.js';
 import { MIGRATED_COLUMNS, PG_SCHEMA, POST_MIGRATION_INDEXES, SQLITE_SCHEMA } from './schema.js';
 import { CATEGORIES } from './categories.js';
 import { CATEGORY_TOP_SLOT_LIMIT, DEV_PRO_PASS_DAYS, HERO_SLOT_LIMIT, SUBSCRIPTION_PERIOD_DAYS } from './packages.js';
@@ -735,6 +736,8 @@ export class MiniBazaarStore {
   }
 
   private async init(options: StoreCreateOptions): Promise<void> {
+    // MongoDB: the CREATE TABLE/INDEX statements ensure the primary
+    // collections + indexes from mongo-schema.ts metadata.
     await this.db.exec(this.db.mode === 'pg' ? PG_SCHEMA : SQLITE_SCHEMA);
     await this.ensureColumns();
     await this.bootSeedFromSnapshot(options);
@@ -777,8 +780,13 @@ export class MiniBazaarStore {
     await this.db.exec("UPDATE apps SET updated_at = created_at WHERE updated_at = ''");
     // Profile enrichment backfill: last_updated_at starts at the
     // last recorded content edit (updated_at, else creation time).
+    // Two column-to-column updates (equivalent to the former CASE
+    // form, and inside the MongoDB adapter's supported SQL subset).
     await this.db.exec(
-      "UPDATE apps SET last_updated_at = CASE WHEN updated_at <> '' THEN updated_at ELSE created_at END WHERE last_updated_at = ''",
+      "UPDATE apps SET last_updated_at = updated_at WHERE last_updated_at = '' AND updated_at <> ''",
+    );
+    await this.db.exec(
+      "UPDATE apps SET last_updated_at = created_at WHERE last_updated_at = ''",
     );
     await this.backfillAppProfile();
     // Grandfather owners linked before the ownership challenge
@@ -947,9 +955,16 @@ export class MiniBazaarStore {
   private async purgeSeedMetrics(): Promise<void> {
     await this.db.exec('UPDATE apps SET monthly_users = 0 WHERE monthly_users <> 0');
     await this.db.exec('UPDATE apps SET rating = 0 WHERE rating <> 0');
-    await this.db.exec(
-      'UPDATE apps SET upvotes = (SELECT COUNT(*) FROM app_upvotes WHERE app_upvotes.app_slug = apps.slug)',
-    );
+    await this.db.exec('UPDATE apps SET upvotes = 0 WHERE upvotes <> 0');
+    const voteRows = (await this.db.query(
+      'SELECT app_slug, COUNT(*) AS count FROM app_upvotes GROUP BY app_slug',
+    )) as SqlRow[];
+    for (const row of voteRows) {
+      await this.db.run('UPDATE apps SET upvotes = ? WHERE slug = ?', [
+        number(row.count),
+        text(row.app_slug),
+      ]);
+    }
   }
 
   /**
@@ -1138,22 +1153,42 @@ export class MiniBazaarStore {
   }
 
   /**
-   * App rows joined with their approved-review aggregate, so rowToApp can
-   * derive the displayed rating (review average when reviews exist, the
-   * curated seed rating otherwise).
+   * App rows merged with their approved-review aggregate, so rowToApp
+   * can derive the displayed rating (review average when reviews
+   * exist, the curated seed rating otherwise). Two simple queries
+   * merged in JS instead of a LEFT JOIN, so the same code runs on
+   * SQLite, PostgreSQL and the MongoDB primary adapter.
    */
-  private static APP_SELECT = `
-    SELECT a.*,
-      COALESCE(r.review_count, 0) AS review_count,
-      r.review_avg AS review_avg
-    FROM apps a
-    LEFT JOIN (
-      SELECT app_slug, COUNT(*) AS review_count, AVG(rating) AS review_avg
-      FROM reviews
-      WHERE status = 'approved'
-      GROUP BY app_slug
-    ) r ON r.app_slug = a.slug
-  `;
+  private async appRows(
+    where = '',
+    params: Array<string | number | null> = [],
+    orderBy = '',
+  ): Promise<SqlRow[]> {
+    const rows = (await this.db.query(
+      `SELECT * FROM apps${where ? ` WHERE ${where}` : ''}${orderBy ? ` ORDER BY ${orderBy}` : ''}`,
+      params,
+    )) as SqlRow[];
+    if (rows.length === 0) return rows;
+    const reviewRows = (await this.db.query(
+      `SELECT app_slug, COUNT(*) AS review_count, AVG(rating) AS review_avg
+       FROM reviews WHERE status = 'approved' GROUP BY app_slug`,
+    )) as SqlRow[];
+    const bySlug = new Map(reviewRows.map((row) => [text(row.app_slug), row]));
+    for (const row of rows) {
+      const aggregate = bySlug.get(text(row.slug));
+      row.review_count = aggregate ? number(aggregate.review_count) : 0;
+      row.review_avg = aggregate ? aggregate.review_avg : null;
+    }
+    return rows;
+  }
+
+  private async appRow(
+    where: string,
+    params: Array<string | number | null>,
+  ): Promise<SqlRow | undefined> {
+    const rows = await this.appRows(where, params);
+    return rows[0];
+  }
 
   /** Live green-check inputs: report counts, scan history, catalog names. */
   private async securityContext(): Promise<SecurityContext> {
@@ -1273,15 +1308,16 @@ export class MiniBazaarStore {
    * untouched.
    */
   private async backfillSecurityScans(): Promise<void> {
-    const missing = await this.db.query(
-      `SELECT a.id FROM apps a
-       LEFT JOIN security_scans s ON s.app_id = a.id
-       WHERE s.id IS NULL`,
-    ) as SqlRow[];
+    const appIdRows = (await this.db.query('SELECT id FROM apps')) as SqlRow[];
+    const scannedRows = (await this.db.query(
+      'SELECT app_id, COUNT(*) AS count FROM security_scans GROUP BY app_id',
+    )) as SqlRow[];
+    const scannedIds = new Set(scannedRows.map((row) => number(row.app_id)));
+    const missing = appIdRows.filter((row) => !scannedIds.has(number(row.id)));
     if (missing.length === 0) return;
     const security = await this.securityContext();
     for (const entry of missing) {
-      const row = await this.db.get(`${MiniBazaarStore.APP_SELECT} WHERE a.id = ?`, [number(entry.id)]) as SqlRow | undefined;
+      const row = await this.appRow('id = ?', [number(entry.id)]);
       if (!row) continue;
       const app = rowToApp(row, security);
       await this.recordSecurityScan(app.id, app.security, 'backfill', app.updatedAt || app.createdAt);
@@ -1330,13 +1366,13 @@ export class MiniBazaarStore {
   }
 
   private async allApps(): Promise<AppRow[]> {
-    const rows = await this.db.query(MiniBazaarStore.APP_SELECT) as SqlRow[];
+    const rows = await this.appRows();
     const security = await this.securityContext();
     return rows.map((row) => rowToApp(row, security));
   }
 
   private async appRowBySlug(slug: string): Promise<SqlRow | undefined> {
-    return await this.db.get(`${MiniBazaarStore.APP_SELECT} WHERE a.slug = ?`, [slug]) as SqlRow | undefined;
+    return this.appRow('slug = ?', [slug]);
   }
 
   async listApps(options: { search?: string; category?: string; sort?: SortMode; supportsPersian?: boolean; lang?: string; origin?: 'iran' | 'global' } = {}): Promise<AppRow[]> {
@@ -1546,13 +1582,15 @@ export class MiniBazaarStore {
 
   /** All-time recorded view/click totals for one app. */
   async appEventCounts(appId: number): Promise<{ views: number; clicks: number }> {
-    const row = await this.db.get(
-      `SELECT
-         (SELECT COUNT(*) FROM app_views WHERE app_id = ?) AS views,
-         (SELECT COUNT(*) FROM app_clicks WHERE app_id = ?) AS clicks`,
-      [appId, appId],
-    ) as SqlRow;
-    return { views: number(row.views), clicks: number(row.clicks) };
+    const views = (await this.db.get(
+      'SELECT COUNT(*) AS count FROM app_views WHERE app_id = ?',
+      [appId],
+    )) as SqlRow;
+    const clicks = (await this.db.get(
+      'SELECT COUNT(*) AS count FROM app_clicks WHERE app_id = ?',
+      [appId],
+    )) as SqlRow;
+    return { views: number(views.count), clicks: number(clicks.count) };
   }
 
   /**
@@ -1563,24 +1601,32 @@ export class MiniBazaarStore {
   async devAnalytics(tgUserId: number, now: Date = new Date()): Promise<DevAppAnalytics[]> {
     const since7d = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
     const since30d = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
-    const rows = await this.db.query(
-      `SELECT a.id AS app_id, a.slug, a.name_fa, a.name_en, a.username,
-         (SELECT COUNT(*) FROM app_views v WHERE v.app_id = a.id AND v.created_at >= ?) AS views_7d,
-         (SELECT COUNT(*) FROM app_views v WHERE v.app_id = a.id AND v.created_at >= ?) AS views_30d,
-         (SELECT COUNT(*) FROM app_clicks c WHERE c.app_id = a.id AND c.created_at >= ?) AS clicks_7d,
-         (SELECT COUNT(*) FROM app_clicks c WHERE c.app_id = a.id AND c.created_at >= ?) AS clicks_30d
-       FROM apps a
-       WHERE a.owner_tg_id = ?
-       ORDER BY a.created_at DESC`,
-      [since7d, since30d, since7d, since30d, tgUserId],
-    ) as SqlRow[];
-    const conversion = (clicks: number, views: number): number | null =>
-      views > 0 ? round1((clicks / views) * 100) : null;
+    const rows = (await this.db.query(
+      `SELECT id AS app_id, slug, name_fa, name_en, username
+       FROM apps WHERE owner_tg_id = ? ORDER BY created_at DESC`,
+      [tgUserId],
+    )) as SqlRow[];
+    const windowCounts = async (table: 'app_views' | 'app_clicks') => {
+      const grouped = (await this.db.query(
+        `SELECT app_id,
+           COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) AS c7,
+           COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) AS c30
+         FROM ${table} WHERE created_at >= ? GROUP BY app_id`,
+        [since7d, since30d, since30d],
+      )) as SqlRow[];
+      return new Map(grouped.map((row) => [number(row.app_id), row]));
+    };
+    const views = await windowCounts('app_views');
+    const clicks = await windowCounts('app_clicks');
+    const conversion = (clickCount: number, viewCount: number): number | null =>
+      viewCount > 0 ? round1((clickCount / viewCount) * 100) : null;
     return rows.map((row) => {
-      const views7d = number(row.views_7d);
-      const views30d = number(row.views_30d);
-      const clicks7d = number(row.clicks_7d);
-      const clicks30d = number(row.clicks_30d);
+      const viewRow = views.get(number(row.app_id));
+      const clickRow = clicks.get(number(row.app_id));
+      const views7d = viewRow ? number(viewRow.c7) : 0;
+      const views30d = viewRow ? number(viewRow.c30) : 0;
+      const clicks7d = clickRow ? number(clickRow.c7) : 0;
+      const clicks30d = clickRow ? number(clickRow.c30) : 0;
       return {
         appId: number(row.app_id),
         slug: text(row.slug),
@@ -1603,19 +1649,29 @@ export class MiniBazaarStore {
     const since30d = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
     const slaCutoff = new Date(now.getTime() - 48 * 60 * 60 * 1000).toISOString();
 
-    const events = await this.db.get(
-      `SELECT
-         (SELECT COUNT(*) FROM app_views WHERE created_at >= ?) AS views_7d,
-         (SELECT COUNT(*) FROM app_views WHERE created_at >= ?) AS views_30d,
-         (SELECT COUNT(*) FROM app_clicks WHERE created_at >= ?) AS clicks_7d,
-         (SELECT COUNT(*) FROM app_clicks WHERE created_at >= ?) AS clicks_30d`,
-      [since7d, since30d, since7d, since30d],
-    ) as SqlRow;
-    const catalog = await this.db.get(
-      `SELECT COUNT(*) AS total_apps,
-         COUNT(DISTINCT CASE WHEN owner_tg_id IS NOT NULL AND owner_tg_id > 0 THEN owner_tg_id END) AS active_developers
-       FROM apps`,
-    ) as SqlRow;
+    const eventCount = async (table: 'app_views' | 'app_clicks', since: string) => {
+      const row = (await this.db.get(
+        `SELECT COUNT(*) AS count FROM ${table} WHERE created_at >= ?`,
+        [since],
+      )) as SqlRow;
+      return number(row.count);
+    };
+    const events = {
+      views_7d: await eventCount('app_views', since7d),
+      views_30d: await eventCount('app_views', since30d),
+      clicks_7d: await eventCount('app_clicks', since7d),
+      clicks_30d: await eventCount('app_clicks', since30d),
+    };
+    const catalogRow = (await this.db.get(
+      'SELECT COUNT(*) AS total_apps FROM apps',
+    )) as SqlRow;
+    const ownerRows = (await this.db.query(
+      'SELECT owner_tg_id FROM apps WHERE owner_tg_id IS NOT NULL AND owner_tg_id > 0',
+    )) as SqlRow[];
+    const catalog = {
+      total_apps: number(catalogRow.total_apps),
+      active_developers: new Set(ownerRows.map((row) => number(row.owner_tg_id))).size,
+    };
     const queue = await this.db.get(
       `SELECT COUNT(*) AS pending_total,
          COALESCE(SUM(CASE WHEN created_at < ? THEN 1 ELSE 0 END), 0) AS pending_over_48h,
@@ -1628,29 +1684,41 @@ export class MiniBazaarStore {
     // Finder use) that go on to view the evidence/trust section of a
     // product AND open that same product, in that order, within the
     // window. Baseline starts 13 Dec 2026; nothing is backfilled.
+    const discoveryRows = (await this.db.query(
+      'SELECT session_hash, event_type, product_kind, product_slug, created_at FROM discovery_events',
+    )) as SqlRow[];
     const tdrFor = async (since: string) => {
-      const row = await this.db.get(
-        `SELECT
-           (SELECT COUNT(DISTINCT session_hash) FROM discovery_events
-             WHERE event_type = 'discovery' AND created_at >= ?) AS sessions,
-           (SELECT COUNT(DISTINCT d.session_hash) FROM discovery_events d
-             WHERE d.event_type = 'discovery' AND d.created_at >= ?
-               AND EXISTS (
-                 SELECT 1 FROM discovery_events e
-                 JOIN discovery_events o
-                   ON o.session_hash = e.session_hash
-                  AND o.event_type = 'open_click'
-                  AND o.product_kind = e.product_kind
-                  AND o.product_slug = e.product_slug
-                  AND o.created_at >= e.created_at
-                 WHERE e.session_hash = d.session_hash
-                   AND e.event_type = 'evidence_view'
-                   AND e.created_at >= d.created_at
-               )) AS evidence_opens`,
-        [since, since],
-      ) as SqlRow;
-      const sessions = number(row.sessions);
-      const evidenceOpens = number(row.evidence_opens);
+      const bySession = new Map<string, SqlRow[]>();
+      for (const row of discoveryRows) {
+        const key = text(row.session_hash);
+        const list = bySession.get(key) ?? [];
+        list.push(row);
+        bySession.set(key, list);
+      }
+      let sessions = 0;
+      let evidenceOpens = 0;
+      for (const events of bySession.values()) {
+        const discoveries = events.filter(
+          (row) => text(row.event_type) === 'discovery' && text(row.created_at) >= since,
+        );
+        if (discoveries.length === 0) continue;
+        sessions += 1;
+        const qualified = discoveries.some((discovery) =>
+          events.some(
+            (evidence) =>
+              text(evidence.event_type) === 'evidence_view' &&
+              text(evidence.created_at) >= text(discovery.created_at) &&
+              events.some(
+                (open) =>
+                  text(open.event_type) === 'open_click' &&
+                  text(open.product_kind) === text(evidence.product_kind) &&
+                  text(open.product_slug) === text(evidence.product_slug) &&
+                  text(open.created_at) >= text(evidence.created_at),
+              ),
+          ),
+        );
+        if (qualified) evidenceOpens += 1;
+      }
       return {
         sessions,
         evidenceOpens,
@@ -1816,10 +1884,7 @@ export class MiniBazaarStore {
     await this.db.run('UPDATE apps SET bot_verified = ? WHERE lower(username) = ?', [verified ? 1 : 0, normalizeUsername(username)]);
     // A Bot-API re-verification is a green-check re-run: record it
     // in the append-only scan history with the refreshed badge.
-    const row = await this.db.get(
-      `${MiniBazaarStore.APP_SELECT} WHERE lower(a.username) = ?`,
-      [normalizeUsername(username)],
-    ) as SqlRow | undefined;
+    const row = await this.appRow('lower(username) = ?', [normalizeUsername(username)]);
     if (row) await this.scanAppRow(row, 'bot-refresh');
   }
 
@@ -2181,14 +2246,32 @@ export class MiniBazaarStore {
     // intents expire and stop counting (no permanent squatting).
     const reserveSince = new Date(Date.now() - 60 * 60 * 1000).toISOString();
     const heroRow = await this.db.get('SELECT COUNT(*) AS count FROM apps WHERE hero_until > ?', [nowIso]) as SqlRow;
-    const heroReservedRow = await this.db.get(
-      `SELECT COUNT(DISTINCT p.app_slug) AS count FROM payments p
-       JOIN apps a ON a.slug = p.app_slug
-       WHERE p.package = 'hero' AND p.status = 'pending' AND p.created_at > ?
-         AND (a.hero_until IS NULL OR a.hero_until <= ?)`,
-      [reserveSince, nowIso],
-    ) as SqlRow;
-    const heroActive = number(heroRow.count) + number(heroReservedRow.count);
+    // Reserved slots: distinct pending-payment app slugs whose app
+    // does not already hold the slot (former payments JOIN apps,
+    // merged in JS for the MongoDB primary adapter).
+    const pendingPayments = (await this.db.query(
+      `SELECT app_slug, package FROM payments
+       WHERE status = 'pending' AND created_at > ? AND package IN ('hero', 'category-top')`,
+      [reserveSince],
+    )) as SqlRow[];
+    const appSlotRows = (await this.db.query(
+      'SELECT slug, category, hero_until, category_top_until FROM apps',
+    )) as SqlRow[];
+    const appBySlug = new Map(appSlotRows.map((row) => [text(row.slug), row]));
+    const reservedSlugs = (packageId: string, untilColumn: string): Set<string> => {
+      const slugs = new Set<string>();
+      for (const payment of pendingPayments) {
+        if (text(payment.package) !== packageId) continue;
+        const app = appBySlug.get(text(payment.app_slug));
+        if (!app) continue;
+        const until = app[untilColumn];
+        if (until === null || until === undefined || text(until) <= nowIso) {
+          slugs.add(text(payment.app_slug));
+        }
+      }
+      return slugs;
+    };
+    const heroActive = number(heroRow.count) + reservedSlugs('hero', 'hero_until').size;
 
     const categoryRows = await this.db.query(
         'SELECT category, COUNT(*) AS count FROM apps WHERE category_top_until > ? GROUP BY category',
@@ -2196,17 +2279,11 @@ export class MiniBazaarStore {
     const activeByCategory = new Map(
       categoryRows.map((row) => [text(row.category), number(row.count)]),
     );
-    const categoryReservedRows = await this.db.query(
-      `SELECT a.category AS category, COUNT(DISTINCT p.app_slug) AS count
-       FROM payments p JOIN apps a ON a.slug = p.app_slug
-       WHERE p.package = 'category-top' AND p.status = 'pending' AND p.created_at > ?
-         AND (a.category_top_until IS NULL OR a.category_top_until <= ?)
-       GROUP BY a.category`,
-      [reserveSince, nowIso],
-    ) as SqlRow[];
-    for (const row of categoryReservedRows) {
-      const key = text(row.category);
-      activeByCategory.set(key, (activeByCategory.get(key) ?? 0) + number(row.count));
+    for (const slug of reservedSlugs('category-top', 'category_top_until')) {
+      const app = appBySlug.get(slug);
+      if (!app) continue;
+      const key = text(app.category);
+      activeByCategory.set(key, (activeByCategory.get(key) ?? 0) + 1);
     }
 
     return {
@@ -2761,19 +2838,23 @@ export class MiniBazaarStore {
   async devAnalyticsPro(tgUserId: number, now: Date = new Date()): Promise<DevAppAnalytics[]> {
     const base = await this.devAnalytics(tgUserId, now);
     const since90d = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000).toISOString();
-    const rows = await this.db.query(
-      `SELECT a.id AS app_id,
-         (SELECT COUNT(*) FROM app_views v WHERE v.app_id = a.id AND v.created_at >= ?) AS views_90d,
-         (SELECT COUNT(*) FROM app_clicks c WHERE c.app_id = a.id AND c.created_at >= ?) AS clicks_90d
-       FROM apps a WHERE a.owner_tg_id = ?`,
-      [since90d, since90d, tgUserId],
-    ) as SqlRow[];
-    const byId = new Map(rows.map((row) => [number(row.app_id), row]));
-    const totalViews90d = rows.reduce((sum, row) => sum + number(row.views_90d), 0);
+    const groupedCounts = async (table: 'app_views' | 'app_clicks') => {
+      const grouped = (await this.db.query(
+        `SELECT app_id, COUNT(*) AS count FROM ${table}
+         WHERE created_at >= ? GROUP BY app_id`,
+        [since90d],
+      )) as SqlRow[];
+      return new Map(grouped.map((row) => [number(row.app_id), number(row.count)]));
+    };
+    const viewsByApp = await groupedCounts('app_views');
+    const clicksByApp = await groupedCounts('app_clicks');
+    const totalViews90d = base.reduce(
+      (sum, app) => sum + (viewsByApp.get(app.appId) ?? 0),
+      0,
+    );
     return base.map((app) => {
-      const row = byId.get(app.appId);
-      const views90d = row ? number(row.views_90d) : 0;
-      const clicks90d = row ? number(row.clicks_90d) : 0;
+      const views90d = viewsByApp.get(app.appId) ?? 0;
+      const clicks90d = clicksByApp.get(app.appId) ?? 0;
       return {
         ...app,
         views90d,
@@ -2795,7 +2876,7 @@ export class MiniBazaarStore {
       createdAt: text(row.created_at),
     }));
 
-    const appRow = await this.db.get(`${MiniBazaarStore.APP_SELECT} WHERE lower(a.username) = ? LIMIT 1`, [username]) as SqlRow | undefined;
+    const appRow = await this.appRow('lower(username) = ?', [username]);
     const app = appRow ? rowToApp(appRow, await this.securityContext()) : undefined;
     const appSummary = app
       ? {
@@ -2957,15 +3038,40 @@ export class MiniBazaarStore {
   // App reports (against listed apps) + reporter points
   // -------------------------------------------------------------------
 
-  private static APP_REPORT_SELECT = `
-    SELECT r.*, a.name_fa AS app_name_fa, a.name_en AS app_name_en
-    FROM app_reports r
-    LEFT JOIN apps a ON a.slug = r.app_slug
-  `;
+  /**
+   * App-report rows merged with the reported app's names (former
+   * LEFT JOIN apps, merged in JS for the MongoDB primary adapter).
+   */
+  private async appReportRows(
+    where = '',
+    params: Array<string | number | null> = [],
+    orderBy = '',
+    limit?: number,
+  ): Promise<SqlRow[]> {
+    const rows = (await this.db.query(
+      `SELECT * FROM app_reports${where ? ` WHERE ${where}` : ''}` +
+        `${orderBy ? ` ORDER BY ${orderBy}` : ''}${limit ? ` LIMIT ${limit}` : ''}`,
+      params,
+    )) as SqlRow[];
+    if (rows.length === 0) return rows;
+    const slugs = [...new Set(rows.map((row) => text(row.app_slug)))];
+    const placeholders = slugs.map(() => '?').join(', ');
+    const appRows = (await this.db.query(
+      `SELECT slug, name_fa, name_en FROM apps WHERE slug IN (${placeholders})`,
+      slugs,
+    )) as SqlRow[];
+    const bySlug = new Map(appRows.map((row) => [text(row.slug), row]));
+    for (const row of rows) {
+      const app = bySlug.get(text(row.app_slug));
+      row.app_name_fa = app ? app.name_fa : null;
+      row.app_name_en = app ? app.name_en : null;
+    }
+    return rows;
+  }
 
   async getAppReport(id: number): Promise<AppReportRow | null> {
-    const row = await this.db.get(`${MiniBazaarStore.APP_REPORT_SELECT} WHERE r.id = ?`, [id]) as SqlRow | undefined;
-    return row ? rowToAppReport(row) : null;
+    const rows = await this.appReportRows('id = ?', [id]);
+    return rows[0] ? rowToAppReport(rows[0]) : null;
   }
 
   /**
@@ -2983,11 +3089,13 @@ export class MiniBazaarStore {
     const app = await this.db.get('SELECT slug, username FROM apps WHERE slug = ?', [input.appSlug]) as SqlRow | undefined;
     if (!app) return null;
     if (input.userId !== null) {
-      const existing = await this.db.get(
-        `${MiniBazaarStore.APP_REPORT_SELECT} WHERE r.user_id = ? AND r.app_slug = ? AND r.status = 'pending' ORDER BY r.id ASC LIMIT 1`,
+      const existingRows = await this.appReportRows(
+        "user_id = ? AND app_slug = ? AND status = 'pending'",
         [input.userId, input.appSlug],
-      ) as SqlRow | undefined;
-      if (existing) return { report: rowToAppReport(existing), deduped: true };
+        'id ASC',
+        1,
+      );
+      if (existingRows[0]) return { report: rowToAppReport(existingRows[0]), deduped: true };
     }
     const result = await this.db.run(
       `INSERT INTO app_reports (app_slug, username, user_id, reason_category, details, status, created_at)
@@ -3007,16 +3115,10 @@ export class MiniBazaarStore {
   }
 
   async listAppReports(status: AppReportStatus | 'all'): Promise<AppReportRow[]> {
-    const rows = (
+    const rows =
       status === 'all'
-        ? await this.db.query(
-            `${MiniBazaarStore.APP_REPORT_SELECT} ORDER BY r.created_at DESC, r.id DESC LIMIT 200`,
-          )
-        : await this.db.query(
-            `${MiniBazaarStore.APP_REPORT_SELECT} WHERE r.status = ? ORDER BY r.created_at DESC, r.id DESC LIMIT 200`,
-            [status],
-          )
-    ) as SqlRow[];
+        ? await this.appReportRows('', [], 'created_at DESC, id DESC', 200)
+        : await this.appReportRows('status = ?', [status], 'created_at DESC, id DESC', 200);
     return rows.map(rowToAppReport);
   }
 
@@ -3071,10 +3173,12 @@ export class MiniBazaarStore {
   /** A reporter's own reports (newest first) plus their points balance. */
   async accountReports(userId: number): Promise<{ points: number; reports: AccountReport[] }> {
     const userRow = await this.db.get('SELECT reporter_points FROM users WHERE id = ?', [userId]) as SqlRow | undefined;
-    const rows = await this.db.query(
-      `${MiniBazaarStore.APP_REPORT_SELECT} WHERE r.user_id = ? ORDER BY r.created_at DESC, r.id DESC LIMIT 200`,
+    const rows = await this.appReportRows(
+      'user_id = ?',
       [userId],
-    ) as SqlRow[];
+      'created_at DESC, id DESC',
+      200,
+    );
     return {
       points: userRow ? number(userRow.reporter_points) : 0,
       reports: rows.map((row) => {
@@ -3099,13 +3203,19 @@ export class MiniBazaarStore {
    * demo entries are excluded — they exist only as check examples.
    */
   async listScamWarnings(limit = 30): Promise<ScamWarning[]> {
-    const rows = await this.db.query(
-        `SELECT username, category, reason, created_at,
-                (SELECT COUNT(*) FROM scam_reports s2 WHERE lower(s2.username) = lower(s.username)) AS report_count
-         FROM scam_reports s
-         ORDER BY created_at DESC
-         LIMIT 200`,
-      ) as SqlRow[];
+    const rows = (await this.db.query(
+      `SELECT username, category, reason, created_at
+       FROM scam_reports ORDER BY created_at DESC LIMIT 200`,
+    )) as SqlRow[];
+    const countRows = (await this.db.query(
+      'SELECT lower(username) AS username, COUNT(*) AS count FROM scam_reports GROUP BY lower(username)',
+    )) as SqlRow[];
+    const reportCounts = new Map(
+      countRows.map((row) => [text(row.username), number(row.count)]),
+    );
+    for (const row of rows) {
+      row.report_count = reportCounts.get(text(row.username).toLowerCase()) ?? 0;
+    }
     const seen = new Set<string>();
     const warnings: ScamWarning[] = [];
     for (const row of rows) {
@@ -3145,11 +3255,16 @@ export class MiniBazaarStore {
   }
 
   async getReview(id: number): Promise<ReviewRow | null> {
-    const row = await this.db.get(
-        `SELECT r.*, (SELECT COUNT(*) FROM review_helpful h WHERE h.review_id = r.id) AS helpful_count
-         FROM reviews r WHERE r.id = ?`,
-      [id]) as SqlRow | undefined;
-    return row ? rowToReview(row) : null;
+    const row = (await this.db.get('SELECT * FROM reviews WHERE id = ?', [id])) as
+      | SqlRow
+      | undefined;
+    if (!row) return null;
+    const helpful = (await this.db.get(
+      'SELECT COUNT(*) AS count FROM review_helpful WHERE review_id = ?',
+      [id],
+    )) as SqlRow;
+    row.helpful_count = number(helpful.count);
+    return rowToReview(row);
   }
 
   /**
@@ -3161,13 +3276,30 @@ export class MiniBazaarStore {
     slug: string,
     userId?: number | null,
   ): Promise<{ reviews: ReviewRow[]; count: number; average: number | null }> {
-    const rows = await this.db.query(
-        `SELECT r.*, (SELECT COUNT(*) FROM review_helpful h WHERE h.review_id = r.id) AS helpful_count,
-           (SELECT COUNT(*) FROM review_helpful h WHERE h.review_id = r.id AND h.user_id = ?) AS voted_by_me
-         FROM reviews r
-         WHERE r.app_slug = ? AND r.status = 'approved'
-         ORDER BY helpful_count DESC, r.created_at DESC, r.id DESC`,
-      [userId ?? -1, slug]) as SqlRow[];
+    const rows = (await this.db.query(
+      `SELECT * FROM reviews WHERE app_slug = ? AND status = 'approved'`,
+      [slug],
+    )) as SqlRow[];
+    const helpfulRows = (await this.db.query(
+      `SELECT review_id, COUNT(*) AS count,
+         COALESCE(SUM(CASE WHEN user_id = ? THEN 1 ELSE 0 END), 0) AS voted_by_me
+       FROM review_helpful GROUP BY review_id`,
+      [userId ?? -1],
+    )) as SqlRow[];
+    const helpfulByReview = new Map(
+      helpfulRows.map((row) => [number(row.review_id), row]),
+    );
+    for (const row of rows) {
+      const helpful = helpfulByReview.get(number(row.id));
+      row.helpful_count = helpful ? number(helpful.count) : 0;
+      row.voted_by_me = helpful ? number(helpful.voted_by_me) : 0;
+    }
+    rows.sort(
+      (a, b) =>
+        number(b.helpful_count) - number(a.helpful_count) ||
+        text(b.created_at).localeCompare(text(a.created_at)) ||
+        number(b.id) - number(a.id),
+    );
     const reviews = rows.map(rowToReview);
     const average =
       reviews.length > 0
@@ -3205,16 +3337,14 @@ export class MiniBazaarStore {
   }
 
   async listAppsByOwner(tgUserId: number): Promise<AppOwnerView[]> {
-    const rows = await this.db.query(`${MiniBazaarStore.APP_SELECT} WHERE a.owner_tg_id = ? ORDER BY a.created_at DESC`, [tgUserId]) as SqlRow[];
+    const rows = await this.appRows('owner_tg_id = ?', [tgUserId], 'created_at DESC');
     const security = await this.securityContext();
     return rows.map((row) => rowToOwnerView(row, security));
   }
 
   /** Apps with a developer edit waiting for admin review, oldest first. */
   async listPendingEdits(): Promise<AppOwnerView[]> {
-    const rows = await this.db.query(
-        `${MiniBazaarStore.APP_SELECT} WHERE a.pending_edit IS NOT NULL ORDER BY a.updated_at ASC`,
-      ) as SqlRow[];
+    const rows = await this.appRows('pending_edit IS NOT NULL', [], 'updated_at ASC');
     const security = await this.securityContext();
     return rows.map((row) => rowToOwnerView(row, security));
   }
@@ -3985,6 +4115,17 @@ export async function createStore(
   const mode = typeof options === 'string' ? 'sqlite' : (options.mode ?? 'sqlite');
   if (mode === 'sqlite' && sqlitePath !== ':memory:') {
     mkdirSync(dirname(sqlitePath), { recursive: true });
+  }
+  if (mode === 'mongo' && typeof options !== 'string') {
+    const db = await createMongoDb({
+      uri: options.mongodbUri,
+      database: options.mongodbDatabase,
+      databaseLike: options.mongoDatabaseLike,
+      transactionRunner: options.mongoTransactionRunner,
+      closeFn: options.mongoCloseFn,
+      markLive: options.mongoMarkLive,
+    });
+    return MiniBazaarStore.create(db, options);
   }
   const db = createDb({
     mode,

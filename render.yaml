@@ -22,8 +22,14 @@ services:
         sync: false
       - key: VOYAGE_MODEL
         value: voyage-4-lite
+      - key: DB_MODE
+        sync: false
+      - key: DATABASE_URL
+        sync: false
       - key: MONGODB_URI
         sync: false
+      - key: MONGODB_DATABASE
+        value: minibazaar
       - key: MONGODB_REPLICA_PREFIX
         value: replica_
       - key: MONGODB_REPLICA_BATCH_SIZE
