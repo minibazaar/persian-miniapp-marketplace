@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-build:
+    name: Typecheck, tests and client build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install (exact lockfile)
+        run: npm ci
+      - name: Typecheck (client + server)
+        run: npm run typecheck
+      - name: Server tests
+        run: npm test --workspace=server
+      - name: Frontend tests
+        run: npm run test:frontend --workspace=client
+      - name: i18n parity (fa/ar/en + fa runtime chunks)
+        run: npm run test:i18n --workspace=client
+      - name: Build client (includes prerender)
+        run: npm run build:client
+      - name: Build server (Render build command)
+        run: npm run build --workspace=server
+
+  audit:
+    name: npm audit (high and above)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install (exact lockfile)
+        run: npm ci
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
