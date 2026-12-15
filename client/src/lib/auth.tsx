@@ -45,7 +45,19 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
-  const [config, setConfig] = useState<AuthConfig | null>(null);
+  // Public provider config (bot username, Google client id) is
+  // cached locally so sign-in slots render immediately on repeat
+  // visits instead of a spinner while /auth/config loads; the
+  // fresh config still replaces it in the background.
+  const [config, setConfig] = useState<AuthConfig | null>(() => {
+    try {
+      const raw = window.localStorage.getItem('minibazaar-auth-config');
+      const parsed = raw ? (JSON.parse(raw) as AuthConfig) : null;
+      return parsed && typeof parsed === 'object' && 'telegramLoginEnabled' in parsed ? parsed : null;
+    } catch {
+      return null;
+    }
+  });
   const mergedForRef = useRef<number | null>(null);
 
   const mergeWishlist = useCallback(async (userId: number) => {
@@ -95,7 +107,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // check — that left empty provider slots on first paint.
         void fetchAuthConfig()
           .then((cfg) => {
-            if (!cancelled) setConfig(cfg);
+            if (!cancelled) {
+              setConfig(cfg);
+              try {
+                window.localStorage.setItem('minibazaar-auth-config', JSON.stringify(cfg));
+              } catch {
+                /* storage unavailable */
+              }
+            }
           })
           .catch(() => undefined);
         const me = await fetchMe().catch(() => null);

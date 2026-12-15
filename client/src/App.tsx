@@ -16,6 +16,7 @@ import {
 } from './lib/page-meta';
 import type { MessageKey } from './i18n/fa';
 import { HomePage } from './pages/Home';
+import { NotFoundPage } from './pages/NotFound';
 
 // Code-split: every non-home page loads on demand, keeping the
 // first paint (home + catalog) light.
@@ -57,7 +58,6 @@ const WishlistPage = lazy(() => import('./pages/Wishlist').then((m) => ({ defaul
 const SignInPage = lazy(() => import('./pages/SignIn').then((m) => ({ default: m.SignInPage })));
 const AccountPage = lazy(() => import('./pages/Account').then((m) => ({ default: m.AccountPage })));
 const SettingsPage = lazy(() => import('./pages/Account').then((m) => ({ default: m.SettingsPage })));
-const NotFoundPage = lazy(() => import('./pages/NotFound').then((m) => ({ default: m.NotFoundPage })));
 
 function LazyFallback() {
   const { t } = useI18n();

@@ -276,8 +276,8 @@ test('critical CSS carries nav-link padding, desktop gap, sign-in form', () => {
 
 test('search count is not asserted while semantic search is pending', () => {
   const browse = read(join(clientDir, 'src/pages/Browse.tsx'));
-  assert.match(browse, /loading \|\| semanticPending\s*\n?\s*\? t\('browse\.searching'\)/);
-  assert.match(browse, /!semanticPending && !error && visibleApps\.length === 0/);
+  assert.match(browse, /loading \|\| searchPending\s*\n?\s*\? t\('browse\.searching'\)/);
+  assert.match(browse, /!searchPending && !error && visibleApps\.length === 0/);
 });
 
 test('account/settings show loading card, never blank main', () => {
@@ -364,7 +364,7 @@ test('card short/description never fall back across languages', () => {
     assert.ok(text.includes("'detail.summaryNotLocalized'"), file);
     assert.ok(text.includes("'detail.descriptionNotLocalized'"), file);
   }
-  assert.match(read(join(clientDir, 'src/components/AppCard.tsx')), /summaryNotLocalized/);
+  assert.match(read(join(clientDir, 'src/components/AppCard.tsx')), /Summary not available in English yet/);
   // Prerendered EN shells carry a real English short.
   assert.match(read(join(clientDir, 'scripts/prerender.mjs')), /shortEn: app\.shortEn \|\| \(app\.descriptionEn/);
 });
@@ -886,4 +886,30 @@ test('signed-in password rotation sends currentPassword with localized labels', 
       read(join(clientDir, 'src/i18n/fa-core.ts')) + read(join(clientDir, 'src/i18n/fa-rest.ts'));
     assert.ok(faRuntime.includes(`'${key}':`), `fa runtime ${key}`);
   }
+});
+
+test('minor audit: trust wording, search skeleton, localized cards, 404/signin', () => {
+  const browse = read(join(clientDir, 'src/pages/Browse.tsx'));
+  assert.match(browse, /useState\(\(\) => query\.trim\(\)\.length >= 2\)/);
+  assert.match(browse, /browse-search-skeleton/);
+  assert.match(browse, /!searchPending && !error && visibleApps\.length > 0/);
+  assert.match(browse, /displayLocale=\{cardLocale\}/);
+  const card = read(join(clientDir, 'src/components/AppCard.tsx'));
+  assert.match(card, /displayLocale/);
+  const lang = read(join(clientDir, 'src/lib/lang.ts'));
+  assert.match(lang, /locale === 'en'\) return app\.nameEn \|\| identifier/);
+  assert.match(lang, /editorNoteEn/);
+  const prerender = read(join(clientDir, 'scripts/prerender.mjs'));
+  assert.match(prerender, /nameEn: app\.nameEn \|\| ''/);
+  assert.match(prerender, /shortEn: app\.shortEn/);
+  for (const locale of ['en', 'fa', 'ar']) {
+    const dict = read(join(clientDir, `src/i18n/${locale}.ts`));
+    assert.match(dict, /trust\.checkedCatalog.*(?:not a dated per-app review|نه بازبینی تاریخ‌دار|ليس مراجعة مؤرخة)/);
+    assert.match(dict, /trustPanel\.noScanDate.*(?:green check|تیک سبز|العلامة الخضراء)/);
+  }
+  const app = read(join(clientDir, 'src/App.tsx'));
+  assert.match(app, /import \{ NotFoundPage \} from '\.\/pages\/NotFound';/);
+  assert.ok(!app.includes("lazy(() => import('./pages/NotFound')"));
+  const auth = read(join(clientDir, 'src/lib/auth.tsx'));
+  assert.match(auth, /minibazaar-auth-config/);
 });

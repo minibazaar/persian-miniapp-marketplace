@@ -240,8 +240,12 @@ export function AppIcon({
   );
 }
 
-export function AppCard({ app, featured = false }: { app: MarketplaceApp; featured?: boolean }) {
-  const { locale, t, lp, categoryNameByFa } = useI18n();
+export function AppCard({ app, featured = false, displayLocale }: { app: MarketplaceApp; featured?: boolean; displayLocale?: 'fa' | 'ar' | 'en' }) {
+  const { locale: uiLocale, t, lp, categoryNameByFa } = useI18n();
+  // Under an explicit language filter, card title/summary follow
+  // that language (existing localized fields only), not the UI
+  // language — English-filter cards must not show Persian titles.
+  const locale = displayLocale ?? uiLocale;
   const paid = isPaidPlacement(app);
   const editorial = featured && isEditorialPick(app);
   // Non-green explanation on the card: name the check step(s) not
@@ -284,7 +288,7 @@ export function AppCard({ app, featured = false }: { app: MarketplaceApp; featur
         <WishlistButton slug={app.slug} className="app-card-wishlist" />
       </div>
 
-      <p className="app-short">{localizedShort(app, locale) || t('detail.summaryNotLocalized')}</p>
+      <p className="app-short">{localizedShort(app, locale) || (locale === 'en' ? 'Summary not available in English yet.' : locale === 'ar' ? 'الملخص غير متاح بالعربية بعد.' : 'خلاصه فارسی هنوز در دسترس نیست.')}</p>
 
       <div className="app-card-meta">
         <SecurityStatusBadge app={app} />

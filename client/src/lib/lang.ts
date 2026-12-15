@@ -90,9 +90,15 @@ export function siteLanguagesOf(app: MarketplaceApp): string[] {
 }
 
 export function localizedName(app: MarketplaceApp, locale: Locale): string {
-  if (locale === 'ar') return app.nameAr || app.nameFa || app.nameEn || '';
-  if (locale === 'en') return app.nameEn || app.nameFa || app.nameAr || '';
-  return app.nameFa || app.nameAr || app.nameEn || '';
+  // Never present a Persian/Arabic title as an English one (or vice
+  // versa) when the localized field is missing: the Telegram
+  // username/slug is the honest, language-neutral identifier until
+  // a real localized name is recorded. No invented transliteration
+  // of a name we do not actually know.
+  const identifier = app.username ? `@${app.username.replace(/^@/, '')}` : app.slug || '';
+  if (locale === 'ar') return app.nameAr || app.nameEn || identifier;
+  if (locale === 'en') return app.nameEn || identifier;
+  return app.nameFa || identifier;
 }
 
 /** First ~140 chars of a text, trimmed at a word boundary with an ellipsis. */
@@ -118,13 +124,15 @@ function excerpt(text: string, max = 140): string {
 export function localizedShort(app: MarketplaceApp, locale: Locale): string {
   if (locale === 'ar') {
     if (app.shortAr) return app.shortAr;
-    return app.descriptionAr ? excerpt(app.descriptionAr) : '';
+    if (app.descriptionAr) return excerpt(app.descriptionAr);
+    return app.editorNoteAr ? excerpt(app.editorNoteAr) : '';
   }
   if (locale === 'en') {
     if (app.shortEn) return app.shortEn;
-    return app.descriptionEn ? excerpt(app.descriptionEn) : '';
+    if (app.descriptionEn) return excerpt(app.descriptionEn);
+    return app.editorNoteEn ? excerpt(app.editorNoteEn) : '';
   }
-  return app.shortFa || '';
+  return app.shortFa || (app.editorNoteFa ? excerpt(app.editorNoteFa) : '');
 }
 
 export function localizedDescription(app: MarketplaceApp, locale: Locale): string {

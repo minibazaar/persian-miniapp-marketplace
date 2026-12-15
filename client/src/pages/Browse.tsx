@@ -117,7 +117,7 @@ export function BrowsePage() {
   // Server hybrid-search slugs for the URL query. Null = not loaded
   // or unavailable; instant lexical matching below still applies.
   const [semanticOrder, setSemanticOrder] = useState<{ query: string; slugs: string[] } | null>(null);
-  const [semanticPending, setSemanticPending] = useState(false);
+  const [semanticPending, setSemanticPending] = useState(() => query.trim().length >= 2);
   const debounceRef = useRef<number | null>(null);
 
   useEffect(() => setSearchInput(query), [query]);
@@ -521,9 +521,17 @@ export function BrowsePage() {
 
   const title = activeCategory
     ? categoryName(activeCategory.slug, activeCategory.name)
-    : query
-      ? t('browse.searchTitle', { query })
+    : searchInput.trim()
+      ? t('browse.searchTitle', { query: searchInput.trim() })
       : t('browse.title');
+  // A committed/typed search is pending until hybrid results settle
+  // (semanticPending is seeded true for deep links, before the
+  // effect runs). While pending, show a skeleton — never a
+  // provisional unfiltered/lexical list that then mutates.
+  const searchPending =
+    searchInput.trim().length >= 2 &&
+    (loading || semanticPending || searchInput.trim() !== query.trim());
+  const cardLocale = langFilter === 'fa' || langFilter === 'ar' || langFilter === 'en' ? langFilter : locale;
   const subtitle = activeCategory
     ? t(`cat.${activeCategory.slug}.intro` as MessageKey)
     : t('browse.subtitle');
@@ -785,14 +793,14 @@ export function BrowsePage() {
         {t('filter.minRatingNote')} {t('filter.activityNote')}
       </p>
 
-      <div className="browse-toolbar" aria-busy={loading || semanticPending}>
+      <div className="browse-toolbar" aria-busy={loading || searchPending}>
         {/* While the hybrid search is still in flight the lexical
             count is provisional (it can jump, e.g. 3 -> 33, when the
             semantic slugs land). Show "searching" instead of
             asserting a count that is about to mutate; the lexical
             results below stay visible in the meantime. */}
         <p aria-live="polite">
-          {loading || semanticPending
+          {loading || searchPending
             ? t('browse.searching')
             : t('browse.results', { count: formatNumber(locale, visibleApps.length + sponsoredApps.length) })}
         </p>
@@ -809,9 +817,22 @@ export function BrowsePage() {
         </div>
       </div>
 
-      {loading && <LoadingState message={t('browse.loading')} />}
+      {(loading || searchPending) && (
+        <div className="browse-search-skeleton" role="status" aria-label={t('browse.searching')}>
+          <LoadingState message={t('browse.searching')} />
+          <div className="app-grid" aria-hidden="true">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="app-card skeleton-card">
+                <span className="skeleton-block" style={{ width: '55%', height: '1rem' }} />
+                <span className="skeleton-block" style={{ width: '90%', height: '0.8rem' }} />
+                <span className="skeleton-block" style={{ width: '75%', height: '0.8rem' }} />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       {!loading && error && <ErrorState message={error} onRetry={() => setReloadKey((key) => key + 1)} />}
-      {!loading && !semanticPending && !error && visibleApps.length === 0 && sponsoredApps.length === 0 && (
+      {!loading && !searchPending && !error && visibleApps.length === 0 && sponsoredApps.length === 0 && (
         <div className="browse-empty">
           <h2>{t('browse.emptyTitle')}</h2>
           <p>{t('browse.empty')}</p>
@@ -850,25 +871,25 @@ export function BrowsePage() {
               <h3>{t('browse.topApps')}</h3>
               <div className="app-grid">
                 {suggestedApps.map((app) => (
-                  <AppCard key={app.id} app={app} />
+                  <AppCard key={app.id} app={app} displayLocale={cardLocale} />
                 ))}
               </div>
             </>
           )}
         </div>
       )}
-      {!loading && !error && sponsoredApps.length > 0 && (
+      {!loading && !searchPending && !error && sponsoredApps.length > 0 && (
         <section className="sponsored-section" aria-labelledby="sponsored-category-title">
           <h2 id="sponsored-category-title">{t('sponsored.sectionTitle')}</h2>
           <p>{t('sponsored.sectionNote')}</p>
           <div className="app-grid">
-            {sponsoredApps.map((app) => <AppCard key={app.id} app={app} featured />)}
+            {sponsoredApps.map((app) => <AppCard key={app.id} app={app} featured displayLocale={cardLocale} />)}
           </div>
         </section>
       )}
-      {!loading && !error && visibleApps.length > 0 && (
+      {!loading && !searchPending && !error && visibleApps.length > 0 && (
         <div className="app-grid">
-          {visibleApps.map((app) => <AppCard key={app.id} app={app} />)}
+          {visibleApps.map((app) => <AppCard key={app.id} app={app} displayLocale={cardLocale} />)}
         </div>
       )}
 

@@ -242,13 +242,15 @@ function slimApp(app, index, locale = 'fa') {
     id: index + 1,
     slug: app.slug,
     nameFa: app.nameFa,
-    ...(locale === 'en' ? { nameEn: app.nameEn } : {}),
-    ...(locale === 'ar' ? { nameAr: app.nameAr || '' } : {}),
+    // All localized name/short fields in every shell: an explicit
+    // language filter (or client-side language switch) must render
+    // that language's cards on first paint, not Persian titles /
+    // "summary unavailable" until the API refresh lands.
+    nameEn: app.nameEn || '',
+    nameAr: app.nameAr || '',
     shortFa: app.shortFa,
-    ...(locale === 'ar' ? { shortAr: app.shortAr || '' } : {}),
-    ...(locale === 'en'
-      ? { shortEn: app.shortEn || (app.descriptionEn ? truncate(app.descriptionEn, 140) : '') }
-      : {}),
+    shortAr: app.shortAr || (app.descriptionAr ? truncate(app.descriptionAr, 140) : app.editorNoteAr ? truncate(app.editorNoteAr, 140) : ''),
+    shortEn: app.shortEn || (app.descriptionEn ? truncate(app.descriptionEn, 140) : app.editorNoteEn ? truncate(app.editorNoteEn, 140) : ''),
     category: app.category,
     iconEmoji: app.iconEmoji,
     iconColor: app.iconColor,
