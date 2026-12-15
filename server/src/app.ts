@@ -5432,23 +5432,35 @@ export function createApp(
   // the existing PostgreSQL so a cluster loss still leaves an
   // independent, verified copy. No maintenance freeze: this is a
   // copy, not a rollback flip. Schedule daily after the backup.
+  // Async job (15 Dec timeout fix): the first live run outlived
+  // the client's 180s abort, leaving the outcome unknown. POST
+  // starts (or returns the running) job with 202; poll the status
+  // endpoint until state is verified/failed.
   app.post(
     '/api/admin/mongodb-primary/off-cluster-copy',
     adminGuard,
     asyncHandler(async (req, res) => {
       const body = (req.body ?? {}) as { confirm?: unknown };
       try {
-        const result = await mongoPrimary.offClusterCopy({
+        const job = mongoPrimary.startOffClusterCopy({
           confirm: typeof body.confirm === 'string' ? body.confirm : undefined,
         });
         console.log(
-          `[minibazaar] mongo off-cluster copy done: ${result.totalUpserted} upserted, ` +
-            `${result.totalDeleted} deleted, consistency=${result.consistency}, verified=${result.verified}`,
+          `[minibazaar] mongo off-cluster copy job ${job.jobId} state=${job.state}`,
         );
-        res.json({ ok: result.verified, ...result });
+        res.status(202).json({ ok: job.state === 'running', ...job });
       } catch (error) {
         mongoPrimaryError(res, error);
       }
+    }),
+  );
+
+  app.get(
+    '/api/admin/mongodb-primary/off-cluster-copy/status',
+    adminGuard,
+    asyncHandler(async (_req, res) => {
+      const job = mongoPrimary.offClusterCopyStatus();
+      res.json({ ok: job.state === 'verified', ...job });
     }),
   );
 

@@ -128,6 +128,23 @@ export interface OffClusterCopyResult {
   verified: boolean;
 }
 
+/**
+ * Async off-cluster copy job (15 Dec timeout fix): the copy can
+ * outlive a client/proxy timeout, so POST starts a job and the
+ * caller polls status instead of holding one request open. State
+ * is in-memory: after a restart it reports `idle`, and the caller
+ * must treat a vanished job as unknown outcome and re-run (the
+ * copy is idempotent — upsert + delete-sync from a fresh snapshot).
+ */
+export interface OffClusterCopyJobStatus {
+  jobId: string | null;
+  state: 'idle' | 'running' | 'verified' | 'failed';
+  startedAt: string | null;
+  finishedAt: string | null;
+  result: OffClusterCopyResult | null;
+  errorCode: string | null;
+}
+
 export interface PrimaryStatus {
   enabled: boolean;
   database: string;
@@ -309,6 +326,13 @@ export interface MongoPrimary {
    * writes after the snapshot simply land in the next daily copy.
    */
   offClusterCopy(options: { confirm?: string }): Promise<OffClusterCopyResult>;
+  /**
+   * Start the copy as a background job (or return the running
+   * one). Confirm/config errors throw synchronously; copy errors
+   * land in the job status. Poll offClusterCopyStatus().
+   */
+  startOffClusterCopy(options: { confirm?: string }): OffClusterCopyJobStatus;
+  offClusterCopyStatus(): OffClusterCopyJobStatus;
   createBackup(options?: {
     keep?: number;
     consistency?: 'snapshot-if-available' | 'per-table';
@@ -443,6 +467,14 @@ export class MongoPrimaryService implements MongoPrimary {
   private readonly prefix: string;
   private readonly now: () => Date;
   private backupRunning = false;
+  private offClusterJob: OffClusterCopyJobStatus = {
+    jobId: null,
+    state: 'idle',
+    startedAt: null,
+    finishedAt: null,
+    result: null,
+    errorCode: null,
+  };
   private closed = false;
 
   constructor(
@@ -793,7 +825,18 @@ export class MongoPrimaryService implements MongoPrimary {
     };
   }
 
-  /** Upsert + delete-sync rows into PostgreSQL in one transaction. */
+  /**
+   * Upsert + delete-sync rows into PostgreSQL in one transaction.
+   *
+   * Writes are batched multi-row statements (15 Dec timeout fix):
+   * the first live off-cluster copy aborted at the client's 180s
+   * because ~5.7k rows were written one INSERT per row against a
+   * remote PostgreSQL — every row cost a network round-trip.
+   * Chunks are capped by parameter count (PG limit 65535, SQLite
+   * 32766) and row count, so a whole table is a handful of
+   * statements. Rows are deduped by PK first: ON CONFLICT DO
+   * UPDATE cannot touch the same row twice in one statement.
+   */
   private async writeRowsToPg(
     sqlDb: Db,
     mongoRowsByTable: Map<string, SqlRow[]>,
@@ -801,11 +844,14 @@ export class MongoPrimaryService implements MongoPrimary {
     const tables: ReverseSyncResult['tables'] = [];
     await sqlDb.transaction(async (tx) => {
       for (const table of MONGO_TABLES) {
-        const rows = mongoRowsByTable.get(table.name) as SqlRow[];
+        const rawRows = mongoRowsByTable.get(table.name) as SqlRow[];
+        const byPk = new Map<string, SqlRow>();
+        for (const row of rawRows) byPk.set(primaryDocId(table, row), row);
+        const rows = [...byPk.values()];
         const pk = primaryKeyColumns(table);
         const nonPk = table.columns.filter((column) => column.pk === 0);
         const columnNames = table.columns.map((column) => quoteIdentifier(column.name));
-        const placeholders = table.columns.map(() => '?').join(', ');
+        const rowPlaceholders = `(${table.columns.map(() => '?').join(', ')})`;
         const conflictTarget = pk.map((column) => quoteIdentifier(column.name)).join(', ');
         const updateClause =
           nonPk.length > 0
@@ -816,33 +862,55 @@ export class MongoPrimaryService implements MongoPrimary {
                 )
                 .join(', ')}`
             : 'DO NOTHING';
-        const upsertSql =
-          `INSERT INTO ${quoteIdentifier(table.name)} (${columnNames.join(', ')}) ` +
-          `VALUES (${placeholders}) ON CONFLICT (${conflictTarget}) ${updateClause}`;
-        for (const row of rows) {
-          await tx.run(
-            upsertSql,
-            table.columns.map((column) => {
+        const upsertChunkRows = Math.max(
+          1,
+          Math.min(500, Math.floor(9000 / table.columns.length)),
+        );
+        for (let offset = 0; offset < rows.length; offset += upsertChunkRows) {
+          const chunk = rows.slice(offset, offset + upsertChunkRows);
+          const params: Array<string | number | null> = [];
+          for (const row of chunk) {
+            for (const column of table.columns) {
               const value = row[column.name];
-              return value === undefined ? null : (value as string | number | null);
-            }),
+              params.push(value === undefined ? null : (value as string | number | null));
+            }
+          }
+          await tx.run(
+            `INSERT INTO ${quoteIdentifier(table.name)} (${columnNames.join(', ')}) ` +
+              `VALUES ${chunk.map(() => rowPlaceholders).join(', ')} ` +
+              `ON CONFLICT (${conflictTarget}) ${updateClause}`,
+            params,
           );
         }
-        // Delete PostgreSQL rows whose PK no longer exists in Mongo.
+        // Delete PostgreSQL rows whose PK no longer exists in Mongo,
+        // batched the same way (IN list / row-tuple IN).
         const pkColumns = pk.map((column) => quoteIdentifier(column.name)).join(', ');
         const existing = await tx.query(
           `SELECT ${pkColumns} FROM ${quoteIdentifier(table.name)}`,
         );
         const keepIds = new Set(rows.map((row) => primaryDocId(table, row)));
+        const stale = existing.filter(
+          (existingRow) => !keepIds.has(primaryDocId(table, existingRow)),
+        );
         let deleted = 0;
-        for (const existingRow of existing) {
-          if (keepIds.has(primaryDocId(table, existingRow))) continue;
-          const where = pk
-            .map((column) => `${quoteIdentifier(column.name)} = ?`)
-            .join(' AND ');
+        const deleteChunkRows = Math.max(1, Math.min(500, Math.floor(9000 / pk.length)));
+        for (let offset = 0; offset < stale.length; offset += deleteChunkRows) {
+          const chunk = stale.slice(offset, offset + deleteChunkRows);
+          const params: Array<string | number | null> = [];
+          for (const existingRow of chunk) {
+            for (const column of pk) {
+              params.push(existingRow[column.name] as string | number | null);
+            }
+          }
+          const where =
+            pk.length === 1
+              ? `${quoteIdentifier(pk[0].name)} IN (${chunk.map(() => '?').join(', ')})`
+              : `(${pkColumns}) IN (${chunk
+                  .map(() => `(${pk.map(() => '?').join(', ')})`)
+                  .join(', ')})`;
           const result = await tx.run(
             `DELETE FROM ${quoteIdentifier(table.name)} WHERE ${where}`,
-            pk.map((column) => existingRow[column.name] as string | number | null),
+            params,
           );
           deleted += result.changes;
         }
@@ -891,32 +959,35 @@ export class MongoPrimaryService implements MongoPrimary {
         entries = await this.readBackupSource();
         consistency = 'per-table';
       }
+      const entriesByTable = new Map(entries.map((entry) => [entry.table, entry]));
       const rowsByTable = new Map<string, SqlRow[]>();
       const snapshotChecksums = new Map<string, string>();
       for (const table of MONGO_TABLES) {
-        const entry = entries.find((candidate) => candidate.table === table.name);
+        const entry = entriesByTable.get(table.name);
         const rows = (entry?.docs ?? []).map((doc) => primaryDocToRow(table, doc));
         rowsByTable.set(table.name, rows);
         snapshotChecksums.set(table.name, checksumRows(table, rows));
       }
       const written = await this.writeRowsToPg(sqlDb, rowsByTable);
+      const writtenByTable = new Map(written.map((entry) => [entry.table, entry]));
       // Verify the independent copy: PG read-back must match the
       // snapshot counts + checksums exactly (live Mongo writes
       // after the snapshot do not affect this comparison).
-      const tables: OffClusterCopyResult['tables'] = [];
-      for (const table of MONGO_TABLES) {
+      // Read-back is bounded-parallel: 26 sequential full-table
+      // reads against remote PG were part of the 180s timeout.
+      const tables = await mapBatched(MONGO_TABLES, 6, async (table) => {
         const pgRows = await this.readSqlRows(sqlDb, table);
         const verified =
           pgRows.length === (rowsByTable.get(table.name)?.length ?? 0) &&
           checksumRows(table, pgRows) === snapshotChecksums.get(table.name);
-        const write = written.find((candidate) => candidate.table === table.name);
-        tables.push({
+        const write = writtenByTable.get(table.name);
+        return {
           table: table.name,
           upserted: write?.upserted ?? 0,
           deleted: write?.deleted ?? 0,
           verified,
-        });
-      }
+        };
+      });
       return {
         checkedAt: this.now().toISOString(),
         consistency,
@@ -928,6 +999,61 @@ export class MongoPrimaryService implements MongoPrimary {
     } finally {
       this.backupRunning = false;
     }
+  }
+
+  startOffClusterCopy(options: { confirm?: string }): OffClusterCopyJobStatus {
+    if (options.confirm !== OFF_CLUSTER_COPY_CONFIRM) {
+      throw new Error('mongo_primary_off_cluster_confirm_mismatch');
+    }
+    const sqlDb = this.requireSqlDb();
+    if (sqlDb.mode !== 'pg') {
+      throw new Error('mongo_primary_off_cluster_requires_pg');
+    }
+    this.requireDatabase();
+    if (this.offClusterJob.state === 'running') return { ...this.offClusterJob };
+    if (this.backupRunning) throw new Error('mongo_primary_backup_in_progress');
+    const startedAt = this.now();
+    const jobId =
+      `${startedAt.toISOString().replace(/[-:]/g, '').replace(/\..*$/, 'Z')}` +
+      `-${randomBytes(3).toString('hex')}`;
+    this.offClusterJob = {
+      jobId,
+      state: 'running',
+      startedAt: startedAt.toISOString(),
+      finishedAt: null,
+      result: null,
+      errorCode: null,
+    };
+    // Fire-and-forget with the outcome recorded in the job status;
+    // the PG write itself is one transaction, so a failure leaves
+    // the previous copy intact (no partial state to clean up).
+    void this.offClusterCopy({ confirm: OFF_CLUSTER_COPY_CONFIRM }).then(
+      (result) => {
+        this.offClusterJob = {
+          jobId,
+          state: result.verified ? 'verified' : 'failed',
+          startedAt: startedAt.toISOString(),
+          finishedAt: this.now().toISOString(),
+          result,
+          errorCode: result.verified ? null : 'mongo_primary_off_cluster_unverified',
+        };
+      },
+      (error: unknown) => {
+        this.offClusterJob = {
+          jobId,
+          state: 'failed',
+          startedAt: startedAt.toISOString(),
+          finishedAt: this.now().toISOString(),
+          result: null,
+          errorCode: sanitizedErrorCode(error),
+        };
+      },
+    );
+    return { ...this.offClusterJob };
+  }
+
+  offClusterCopyStatus(): OffClusterCopyJobStatus {
+    return { ...this.offClusterJob };
   }
 
   // -----------------------------------------------------------------

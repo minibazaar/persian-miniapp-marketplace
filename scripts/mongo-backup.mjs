@@ -78,17 +78,45 @@ try {
     console.log(`verify ${runId}: verified=${result.verified} tables=${result.tables?.length ?? 0}`);
     if (!result.verified) process.exit(1);
   } else if (args.includes('--off-cluster-copy')) {
-    const result = await call('POST', '/api/admin/mongodb-primary/off-cluster-copy', {
+    // Async job: POST starts it (202), then poll status. The first
+    // live run held one request open and aborted at 180s with the
+    // outcome unknown; polling keeps every request short and the
+    // result explicit. A job that vanishes (server restart =>
+    // state idle / different jobId) is an unknown outcome: fail
+    // loudly so the cron wrapper alerts and the next run re-copies
+    // (the copy is idempotent).
+    const started = await call('POST', '/api/admin/mongodb-primary/off-cluster-copy', {
       confirm: 'off-cluster-copy-mongo-to-pg',
     });
+    const jobId = started.jobId;
+    console.log(`off-cluster copy job ${jobId} state=${started.state}; polling…`);
+    const deadline = Date.now() + 15 * 60 * 1000;
+    let job = started;
+    while (job.state === 'running') {
+      if (Date.now() > deadline) {
+        console.error(`Off-cluster copy job ${jobId} still running after 15 minutes.`);
+        process.exit(1);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+      job = await call('GET', '/api/admin/mongodb-primary/off-cluster-copy/status');
+      if (job.jobId !== jobId) {
+        console.error(
+          `Off-cluster copy job ${jobId} vanished (server restart?); outcome unknown, re-run.`,
+        );
+        process.exit(1);
+      }
+    }
+    const result = job.result;
+    if (job.state !== 'verified' || !result?.verified) {
+      console.error(
+        `Off-cluster copy did not verify (state=${job.state} error=${job.errorCode ?? '-'}).`,
+      );
+      process.exit(1);
+    }
     console.log(
       `off-cluster copy: consistency=${result.consistency} upserted=${result.totalUpserted} ` +
         `deleted=${result.totalDeleted} verified=${result.verified}`,
     );
-    if (!result.verified) {
-      console.error('Off-cluster copy did not verify against the snapshot.');
-      process.exit(1);
-    }
   } else if (args.includes('--retention-dry-run')) {
     const result = await call('POST', '/api/admin/mongodb-primary/retention', { dryRun: true });
     for (const table of result.tables ?? []) {

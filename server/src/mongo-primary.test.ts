@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import type { Document } from 'mongodb';
 import { createDb, type Db, type PgQueryFn } from './db.js';
+import { rowToPrimaryDoc } from './mongo-db.js';
 import { FakeMongoDatabase } from './mongo-fake.js';
+import { MONGO_TABLES } from './mongo-schema.js';
 import {
   FORCE_IMPORT_CONFIRM,
   MongoPrimaryService,
@@ -357,5 +359,95 @@ test('mongo primary: admin endpoints are guarded and run import/parity', async (
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await store.close();
+  }
+});
+
+test('off-cluster copy: batched writes, composite delete, async job status', async () => {
+  const { sqlDb, fake, close } = await seededSqliteWithReplica();
+  const lite = new PGlite();
+  try {
+    const primary = new MongoPrimaryService(fake, sqlDb, { database: 'minibazaar' });
+    await primary.importFromReplica();
+
+    // 1,200 extra scan rows: the old per-row writer needed 1,200
+    // INSERT round-trips for this table alone (180s live timeout).
+    const scansTable = MONGO_TABLES.find((table) => table.name === 'security_scans');
+    assert.ok(scansTable);
+    const appId = Number(fake.documents('apps')[0]?.id ?? 1);
+    await fake.collection('security_scans').bulkWrite(
+      Array.from({ length: 1200 }, (_, index) => ({
+        insertOne: {
+          document: rowToPrimaryDoc(scansTable, {
+            id: 100000 + index,
+            app_id: appId,
+            scanned_at: '2026-12-15T00:00:00.000Z',
+            passed: 1,
+            signals: '{}',
+            trigger: 'recheck',
+          }),
+        },
+      })),
+    );
+
+    let scanInserts = 0;
+    let wishlistDeletes = 0;
+    const queryFn: PgQueryFn = async (sql, params) => {
+      if (/INSERT INTO "security_scans"/.test(sql)) scanInserts += 1;
+      if (/DELETE FROM "user_wishlist"/.test(sql)) wishlistDeletes += 1;
+      if (params.length === 0) {
+        const results = await lite.exec(sql);
+        const last = results[results.length - 1];
+        return {
+          rows: (last?.rows ?? []) as Array<Record<string, unknown>>,
+          rowCount: last?.affectedRows ?? 0,
+        };
+      }
+      const result = await lite.query(sql, params as unknown[]);
+      return {
+        rows: result.rows as Array<Record<string, unknown>>,
+        rowCount: result.affectedRows ?? result.rows.length,
+      };
+    };
+    const pgDb = createDb({ mode: 'pg', pgQueryFn: queryFn });
+    const pgStore = await createStore({ mode: 'pg', pgQueryFn: queryFn, pgCloseFn: async () => {} });
+    await pgDb.exec('DELETE FROM security_scans');
+    await pgDb.exec('DELETE FROM apps');
+    await pgDb.exec('DELETE FROM scam_reports');
+    // Stale composite-PK rows the copy must delete-sync in batch.
+    for (const slug of ['kalameh', 'admin-tools']) {
+      await pgDb.run(
+        'INSERT INTO user_wishlist (user_id, app_slug, created_at) VALUES (?, ?, ?)',
+        [1, slug, '2026-12-01T00:00:00.000Z'],
+      );
+    }
+
+    const copyPrimary = new MongoPrimaryService(fake, pgDb, { database: 'minibazaar' });
+    assert.equal(copyPrimary.offClusterCopyStatus().state, 'idle');
+    assert.throws(
+      () => copyPrimary.startOffClusterCopy({ confirm: 'nope' }),
+      /off_cluster_confirm_mismatch/,
+    );
+    const started = copyPrimary.startOffClusterCopy({ confirm: OFF_CLUSTER_COPY_CONFIRM });
+    assert.equal(started.state, 'running');
+    assert.ok(started.jobId);
+    let job = copyPrimary.offClusterCopyStatus();
+    for (let attempt = 0; attempt < 200 && job.state === 'running'; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      job = copyPrimary.offClusterCopyStatus();
+    }
+    assert.equal(job.state, 'verified', JSON.stringify(job));
+    assert.equal(job.jobId, started.jobId);
+    assert.equal(job.result?.verified, true);
+    const scans = job.result?.tables.find((table) => table.table === 'security_scans');
+    assert.ok((scans?.upserted ?? 0) >= 1200);
+    // Batched: 1,200+ rows in a handful of statements, not 1,200.
+    assert.ok(scanInserts > 0 && scanInserts <= 5, `scanInserts=${scanInserts}`);
+    assert.equal(wishlistDeletes, 1);
+    const wishlist = await pgDb.query('SELECT app_slug FROM user_wishlist');
+    assert.equal(wishlist.length, 0);
+    await pgStore.close();
+  } finally {
+    await lite.close();
+    await close();
   }
 });

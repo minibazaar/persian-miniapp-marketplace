@@ -74,13 +74,21 @@ Registered in `server/src/app.ts` beside the other
   `{ "runId": "...", "confirm": "restore-mongo-backup:<runId>" }`,
   maintenance freeze required.
 - `POST /api/admin/mongodb-primary/off-cluster-copy` —
-  `{ "confirm": "off-cluster-copy-mongo-to-pg" }`: snapshot-reads
+  `{ "confirm": "off-cluster-copy-mongo-to-pg" }`: starts the
+  off-cluster copy as an async job and returns `202` with a
+  `jobId` (or the already-running job). The job snapshot-reads
   Mongo (transaction when available, labelled fallback otherwise),
-  upserts + delete-syncs into PostgreSQL in one PG transaction,
-  and verifies PG read-back counts/checksums against the snapshot.
-  No maintenance freeze (copy, not a rollback flip; live writes
+  upserts + delete-syncs into PostgreSQL in one PG transaction
+  (batched multi-row statements — the first live run timed out at
+  the client's 180s abort with one INSERT per row), and verifies
+  PG read-back counts/checksums against the snapshot. No
+  maintenance freeze (copy, not a rollback flip; live writes
   after the snapshot land in the next daily copy). This keeps the
   PostgreSQL rollback target current instead of stale.
+- `GET /api/admin/mongodb-primary/off-cluster-copy/status` — job
+  state `idle|running|verified|failed` with counts only. Job
+  state is in-memory: after a restart it reports `idle`, so a
+  vanished job is an unknown outcome — re-run (idempotent).
 - `POST /api/admin/mongodb-primary/retention` — dry-run by default;
   delete needs `{ "dryRun": false, "confirm": "prune-mongo-event-retention" }`.
 - `GET /api/admin/mongodb-primary/diagnostics`
@@ -110,8 +118,9 @@ Once the endpoints above are deployed, schedule **daily**:
    A quiet hour (e.g. ~03:10 Tehran) keeps snapshot reads fast.
 
 Daily after the backup: `scripts/mongo-backup.mjs
---off-cluster-copy` (same admin-token handling; non-zero exit when
-the copy does not verify). Weekly: `POST .../backup/verify` for the latest run
+--off-cluster-copy` (same admin-token handling; starts the job,
+polls status every 5s for up to 15 minutes, non-zero exit when
+the copy does not verify or the job vanishes). Weekly: `POST .../backup/verify` for the latest run
 (`scripts/mongo-backup.mjs --verify=<runId>`) and a retention
 dry-run (`scripts/mongo-backup.mjs --retention-dry-run`) reviewed
 before any actual prune. Do **not** schedule restore drills against
