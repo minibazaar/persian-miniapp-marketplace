@@ -68,6 +68,17 @@ const server = app.listen(config.port, () => {
   // 'unknown' (outage) leaves the stored flag untouched. Skipped in
   // maintenance mode because each result appends a security_scans row
   // and would break exact cutover parity.
+  // Pre-warm the catalog/security snapshot so the first visitor
+  // after a deploy does not pay the full Mongo catalog fetch.
+  if (!config.maintenanceMode) {
+    void store.warmCatalogCache().catch((error: unknown) => {
+      console.error(
+        '[minibazaar] catalog warm-up failed:',
+        error instanceof Error ? error.message : error,
+      );
+    });
+  }
+
   if (config.botToken && !config.maintenanceMode) {
     void (async () => {
       let verified = 0;

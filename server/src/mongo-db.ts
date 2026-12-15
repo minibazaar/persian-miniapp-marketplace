@@ -1203,6 +1203,9 @@ interface MongoShared {
   transactionRunner: MongoTransactionRunner | null;
   closeFn: () => Promise<void>;
   ensured: Promise<void> | null;
+  /** Reserved identity-id blocks per table (see allocateId). */
+  idBlocks: Map<string, { next: number; end: number }>;
+  idBlockRefills: Map<string, Promise<void>>;
 }
 
 export interface MongoDbOptions {
@@ -1410,11 +1413,24 @@ export class MongoDb implements Db {
         columnOf(ctx, order.name);
         sort[order.name] = order.dir;
       }
+      // Projection: a non-star SELECT must not transfer whole
+      // documents (apps rows carry trilingual descriptions).
+      // SELECT id ... previously shipped the full app document
+      // cross-region on every detail/scam-check lookup.
+      const projection: Record<string, 0 | 1> | undefined = hasStar
+        ? undefined
+        : { _id: 0 };
+      if (projection) {
+        for (const item of statement.items) {
+          if (item.kind === 'column') projection[item.column as string] = 1;
+        }
+      }
       const docs = await this.collection(table.name)
         .find(filter, {
           ...(Object.keys(sort).length > 0 ? { sort } : {}),
           ...(limit !== undefined ? { limit } : {}),
           ...(offset !== undefined ? { skip: offset } : {}),
+          ...(projection ? { projection } : {}),
           ...this.writeOptions(),
         })
         .toArray();
@@ -1593,7 +1609,53 @@ export class MongoDb implements Db {
 
   // -- INSERT ---------------------------------------------------------
 
+  /**
+   * Identity allocation. Outside a transaction ids are reserved
+   * in blocks of 32 with one atomic $inc, then handed out
+   * locally: previously every insert (each app-page view!)
+   * paid two sequential cross-region round-trips (sequence
+   * $inc + collision probe) before the insert itself. Boot
+   * schema-ensure repairs sequences to the table max, explicit
+   * ids bump the sequence, and a duplicate-key on insert still
+   * repairs + retries (runInsert), so a block can only collide
+   * if rows were imported behind this process's back — handled
+   * by that retry. Gaps after restart/rollback are normal
+   * identity semantics. Inside a transaction the per-id path
+   * below stays: a block refill inside a session could roll
+   * back under ids already handed to other writers.
+   */
   private async allocateId(table: MongoTable): Promise<number> {
+    if (this.session === undefined) {
+      for (;;) {
+        const block = this.shared.idBlocks.get(table.name);
+        if (block && block.next <= block.end) {
+          const value = block.next;
+          block.next += 1;
+          return value;
+        }
+        let refill = this.shared.idBlockRefills.get(table.name);
+        if (!refill) {
+          refill = (async () => {
+            const doc = await this.collection(SEQUENCES_COLLECTION).findOneAndUpdate(
+              { _id: table.name },
+              { $inc: { value: Long.fromNumber(32) } },
+              { upsert: true, returnDocument: 'after' },
+            );
+            const end = doc ? bsonToJs(doc.value) : null;
+            if (typeof end !== 'number') {
+              throw new Error(`mongo_sequence_failed:${table.name}`);
+            }
+            this.shared.idBlocks.set(table.name, { next: end - 31, end });
+          })().finally(() => {
+            if (this.shared.idBlockRefills.get(table.name) === refill) {
+              this.shared.idBlockRefills.delete(table.name);
+            }
+          });
+          this.shared.idBlockRefills.set(table.name, refill);
+        }
+        await refill;
+      }
+    }
     const identity = identityColumn(table);
     for (let attempt = 0; attempt < 10; attempt += 1) {
       const doc = await this.collection(SEQUENCES_COLLECTION).findOneAndUpdate(
@@ -1616,7 +1678,7 @@ export class MongoDb implements Db {
               { _id: primaryDocId(table, { [identity.name]: value }) },
             ],
           },
-          { limit: 1, ...this.writeOptions() },
+          { limit: 1, projection: { _id: 1 }, ...this.writeOptions() },
         )
         .toArray();
       if (existing.length === 0) return value;
@@ -1660,7 +1722,7 @@ export class MongoDb implements Db {
       filters.push({ [column.name]: coerceColumnValue(column, value) });
     }
     const existing = await this.collection(table.name)
-      .find({ $or: filters }, { limit: 1, ...this.writeOptions() })
+      .find({ $or: filters }, { limit: 1, projection: { _id: 1 }, ...this.writeOptions() })
       .toArray();
     return existing.length > 0;
   }
@@ -1746,6 +1808,17 @@ export class MongoDb implements Db {
           attempt < 3 &&
           this.session === undefined
         ) {
+          // Rows landed behind this process (import): drop the
+          // reserved block, repair the sequence to the live max,
+          // then allocate above it instead of walking collisions.
+          this.shared.idBlocks.delete(table.name);
+          if (identity) {
+            const top = await this.collection(table.name)
+              .aggregate([{ $group: { _id: null, max: { $max: `$${identity.name}` } } }])
+              .toArray();
+            const max = top.length > 0 ? bsonToJs(top[0].max) : null;
+            if (typeof max === 'number') await this.bumpSequence(table, max);
+          }
           allocatedId = await this.allocateId(table);
           row[identity.name] = allocatedId;
           doc = rowToPrimaryDoc(table, row);
@@ -2186,7 +2259,10 @@ export function connectMongoDatabase(
     const client = new MongoClient(uri, {
       serverSelectionTimeoutMS: 10_000,
       connectTimeoutMS: 10_000,
-      maxPoolSize: 5,
+      // Security-context refresh fans out 8 parallel queries;
+      // a pool of 5 queued the tail behind cross-region RTTs.
+      maxPoolSize: 10,
+      minPoolSize: 2,
       // Keep BSON wrappers so type round-trips and checksums see the
       // stored types (same guard as the replica target).
       promoteValues: false,
@@ -2224,7 +2300,14 @@ export async function createMongoDb(options: MongoDbOptions): Promise<MongoDb> {
     closeFn = connected.close;
     transactionRunner = createMongoTransactionRunner(connected.client);
   }
-  const db = new MongoDb({ database, transactionRunner, closeFn, ensured: null });
+  const db = new MongoDb({
+    database,
+    transactionRunner,
+    closeFn,
+    ensured: null,
+    idBlocks: new Map(),
+    idBlockRefills: new Map(),
+  });
   await db.ensureSchema();
   if (options.markLive) await db.markLive();
   return db;

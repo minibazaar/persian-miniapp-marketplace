@@ -700,6 +700,17 @@ export interface StoreCreateOptions {
    * the TTL only bounds staleness from other processes.
    */
   securityContextCacheTtlMs?: number;
+  /**
+   * TTL for the in-process materialized catalog snapshot
+   * (allApps). Default: 30s in MongoDB mode, disabled for
+   * SQLite/PostgreSQL where the catalog query is local/cheap.
+   * 0 disables. Trust-relevant writes (reports, listings)
+   * invalidate immediately via invalidateSecurityContext;
+   * other catalog edits lag at most the TTL (the HTTP list
+   * cache already allows 60s). After the TTL the snapshot is
+   * served stale-while-revalidate for up to 3x TTL.
+   */
+  catalogCacheTtlMs?: number;
 }
 
 /** Thrown when a premium slot filled between check and reservation. */
@@ -738,6 +749,13 @@ export class MiniBazaarStore {
   private securityCache: { value: SecurityContext; expiresAt: number } | null = null;
   private securityCacheInflight: Promise<SecurityContext> | null = null;
   private securityCacheGeneration = 0;
+  private catalogCacheTtlMs: number | null = null;
+  private catalogCache: {
+    value: AppRow[];
+    fetchedAt: number;
+    securityVersion: number;
+  } | null = null;
+  private catalogCacheInflight: Promise<AppRow[]> | null = null;
   /** Keyed in-process mutexes (slot reservation, duplicate guards). */
   private locks = new Map<string, Promise<void>>();
 
@@ -779,6 +797,15 @@ export class MiniBazaarStore {
       store.securityCacheTtlMs = Math.max(
         0,
         Math.min(300_000, options.securityContextCacheTtlMs),
+      );
+    }
+    if (
+      options.catalogCacheTtlMs !== undefined &&
+      Number.isFinite(options.catalogCacheTtlMs)
+    ) {
+      store.catalogCacheTtlMs = Math.max(
+        0,
+        Math.min(300_000, options.catalogCacheTtlMs),
       );
     }
     await store.init(options);
@@ -834,6 +861,23 @@ export class MiniBazaarStore {
     this.securityCacheGeneration += 1;
     this.securityCache = null;
     this.securityCacheInflight = null;
+    // Trust state is baked into snapshot rows (green check,
+    // reported status): a report/listing write must drop the
+    // catalog snapshot in the same breath, never serve stale
+    // trust from it.
+    this.catalogCache = null;
+  }
+
+  /** Drops the catalog snapshot after a catalog-content write. */
+  private invalidateCatalog(): void {
+    this.catalogCache = null;
+  }
+
+  private effectiveCatalogCacheTtlMs(): number {
+    if (this.catalogCacheTtlMs !== null) return this.catalogCacheTtlMs;
+    // Only MongoDB pays cross-region round-trips + full-document
+    // transfer for SELECT * over the catalog; SQLite/PG stay live.
+    return this.rootDb.mode === 'mongo' ? 30_000 : 0;
   }
 
   /**
@@ -1543,12 +1587,93 @@ export class MiniBazaarStore {
     });
   }
 
+  /**
+   * Materialized catalog snapshot. Live timings after the audit
+   * fix still showed detail/search at 3.3–4.5s: every call ran
+   * SELECT * over all 150 app documents (no projection, full
+   * trilingual descriptions) from Atlas Frankfurt to Render,
+   * plus the review aggregate, then re-derived every green
+   * check on a throttled free CPU. The catalog changes rarely,
+   * so MongoDB mode serves a 30s in-process snapshot with
+   * stale-while-revalidate (hard expiry 3x TTL); trust writes
+   * invalidate immediately (invalidateSecurityContext) and
+   * view/click totals are overlaid from the live security
+   * cache so counts stay exact for own-process events.
+   * Transaction reads always fetch fresh.
+   */
   private async allApps(): Promise<AppRow[]> {
+    const ttl = this.effectiveCatalogCacheTtlMs();
+    if (ttl <= 0 || this.txContext.getStore()) {
+      return this.fetchAllApps();
+    }
+    const now = Date.now();
+    const cached = this.catalogCache;
+    if (cached && cached.securityVersion === this.securityCacheGeneration) {
+      const age = now - cached.fetchedAt;
+      if (age <= ttl) return this.overlayEventTotals(cached.value);
+      if (age <= ttl * 3) {
+        // Serve stale, refresh once in the background.
+        void this.refreshCatalog().catch(() => {});
+        return this.overlayEventTotals(cached.value);
+      }
+    }
+    return this.overlayEventTotals(await this.refreshCatalog());
+  }
+
+  private refreshCatalog(): Promise<AppRow[]> {
+    if (this.catalogCacheInflight) return this.catalogCacheInflight;
+    const generation = this.securityCacheGeneration;
+    const inflight = this.fetchAllApps()
+      .then((value) => {
+        if (generation === this.securityCacheGeneration) {
+          this.catalogCache = {
+            value,
+            fetchedAt: Date.now(),
+            securityVersion: generation,
+          };
+        }
+        return value;
+      })
+      .finally(() => {
+        if (this.catalogCacheInflight === inflight) {
+          this.catalogCacheInflight = null;
+        }
+      });
+    this.catalogCacheInflight = inflight;
+    return inflight;
+  }
+
+  private async fetchAllApps(): Promise<AppRow[]> {
     const [rows, security] = await this.parallel([
       () => this.appRows(),
       () => this.securityContext(),
     ]);
     return rows.map((row) => rowToApp(row, security));
+  }
+
+  /** Exact own-process view/click totals over snapshot rows. */
+  private overlayEventTotals(rows: AppRow[]): AppRow[] {
+    if (!this.securityCache || this.securityCache.expiresAt <= Date.now()) {
+      return rows;
+    }
+    const totals = this.securityCache.value.eventTotals;
+    for (const row of rows) {
+      const entry = totals.get(row.id);
+      if (!entry) continue;
+      row.viewCount = entry.viewCount;
+      row.clickCount = entry.clickCount;
+      row.views7d = entry.views7d;
+      row.views30d = entry.views30d;
+      row.clicks7d = entry.clicks7d;
+      row.clicks30d = entry.clicks30d;
+    }
+    return rows;
+  }
+
+  /** Pre-warm catalog + security caches at boot (best-effort). */
+  async warmCatalogCache(): Promise<void> {
+    if (this.effectiveCatalogCacheTtlMs() <= 0) return;
+    await this.allApps();
   }
 
   private async appRowBySlug(slug: string): Promise<SqlRow | undefined> {
@@ -1726,6 +1851,17 @@ export class MiniBazaarStore {
 
   /** Lightweight slug → id lookup for event recording (no joins). */
   async appIdBySlug(slug: string): Promise<number | null> {
+    // Warm snapshot answers without a Mongo round-trip; a miss
+    // falls through to the DB so a just-listed app still resolves.
+    const snapshot = this.catalogCache;
+    if (
+      snapshot &&
+      snapshot.securityVersion === this.securityCacheGeneration &&
+      Date.now() - snapshot.fetchedAt <= this.effectiveCatalogCacheTtlMs() * 3
+    ) {
+      const hit = snapshot.value.find((app) => app.slug === slug);
+      if (hit) return hit.id;
+    }
     const row = await this.db.get('SELECT id FROM apps WHERE slug = ?', [slug]) as SqlRow | undefined;
     return row ? number(row.id) : null;
   }
@@ -2039,6 +2175,7 @@ export class MiniBazaarStore {
       }
     }
     await this.db.run('UPDATE apps SET upvotes = upvotes + 1 WHERE slug = ?', [slug]);
+    this.invalidateCatalog();
     const row = await this.appRowBySlug(slug);
     return row ? rowToApp(row, await this.securityContext()) : null;
   }
@@ -2174,6 +2311,7 @@ export class MiniBazaarStore {
     // in the append-only scan history with the refreshed badge.
     const row = await this.appRow('lower(username) = ?', [normalizeUsername(username)]);
     if (row) await this.scanAppRow(row, 'bot-refresh');
+    this.invalidateCatalog();
   }
 
   /** True when the username appears in scam_reports (the blocklist). */
@@ -2886,9 +3024,13 @@ export class MiniBazaarStore {
     // the transaction + slot-lock row covers other processes.
     const isSlotPackage =
       payment.packageId === 'hero' || payment.packageId === 'category-top';
-    return isSlotPackage && payment.appSlug
+    const result = await (isSlotPackage && payment.appSlug
       ? this.withLock('paid-slot', settle)
-      : settle();
+      : settle());
+    // A grant changed catalog placement fields; the snapshot
+    // must not keep serving the pre-payment row.
+    if (result) this.invalidateCatalog();
+    return result;
   }
 
   /**
@@ -2935,6 +3077,7 @@ export class MiniBazaarStore {
         }
       }
     });
+    this.invalidateCatalog();
     return await this.getPayment(id);
   }
 
@@ -3922,6 +4065,7 @@ export class MiniBazaarStore {
   async setReviewStatus(id: number, status: ReviewStatus): Promise<ReviewRow | null> {
     const result = await this.db.run('UPDATE reviews SET status = ? WHERE id = ?', [status, id]);
     if (Number(result.changes) === 0) return null;
+    this.invalidateCatalog();
     return await this.getReview(id);
   }
 
