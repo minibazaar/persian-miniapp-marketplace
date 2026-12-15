@@ -331,6 +331,7 @@ export function ProviderButtons({ onDone }: { onDone: () => void }) {
               value={displayName}
               onChange={(event) => setDisplayName(event.target.value)}
               autoComplete="name"
+              placeholder={t('account.displayNamePlaceholder')}
               maxLength={120}
             />
           </label>
@@ -342,6 +343,7 @@ export function ProviderButtons({ onDone }: { onDone: () => void }) {
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             autoComplete="email"
+            placeholder={t('account.emailPlaceholder')}
             required
             dir="ltr"
           />
@@ -353,6 +355,7 @@ export function ProviderButtons({ onDone }: { onDone: () => void }) {
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             autoComplete={emailMode === 'register' ? 'new-password' : 'current-password'}
+            placeholder={t('account.passwordPlaceholder')}
             required
             minLength={8}
             dir="ltr"

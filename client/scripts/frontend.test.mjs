@@ -476,3 +476,23 @@ test('post-d431891 live failures: malformed API, SW v3, provider, trust', () => 
   const header = read(join(clientDir, 'src/components/Header.tsx'));
   assert.ok(header.indexOf('<div className="container header-inner">') < header.indexOf('<HamburgerMenu />'));
 });
+
+test('detail duplicates removed; sign-in inputs have localized placeholders', () => {
+  const detail = read(join(clientDir, 'src/pages/AppDetail.tsx'));
+  // One green-check trust line (hero) only; the security section
+  // keeps its earned-status line + scan-history date, no repeat.
+  assert.equal((detail.match(/<GreenCheckTrustLine/g) || []).length, 1);
+  // Category never repeats the app name (Admin Tools · Admin Tools)
+  // in the hero chip, document title, or developer-apps chips.
+  assert.match(detail, /categoryNameByFa\(app\.category\)\.trim\(\)\.toLowerCase\(\) !== appName/);
+  assert.match(detail, /categoryLabel\.trim\(\)\.toLowerCase\(\) === name\.trim\(\)\.toLowerCase\(\)/);
+  assert.match(detail, /otherCategory\.trim\(\)\.toLowerCase\(\) === otherName/);
+  const provider = read(join(clientDir, 'src/components/ProviderButtons.tsx'));
+  for (const key of ['emailPlaceholder', 'passwordPlaceholder', 'displayNamePlaceholder']) {
+    assert.match(provider, new RegExp(`placeholder=\\{t\\('account\\.${key}'\\)\\}`));
+    for (const locale of ['en', 'fa', 'ar']) {
+      const dict = read(join(clientDir, `src/i18n/${locale}.ts`));
+      assert.match(dict, new RegExp(`'account\\.${key}':`));
+    }
+  }
+});

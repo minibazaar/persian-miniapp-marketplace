@@ -3216,7 +3216,7 @@ ${faqBody('en', appFaqs('en', app), 'Frequently asked questions')}
       locale: 'en',
       hreflangLocales: appHreflang(app),
       robots: appRobots(app, 'en'),
-      title: `${enName} — ${enCatName} Telegram Mini App | MiniBazaar`,
+      title: enCatName.trim().toLowerCase() === enName.trim().toLowerCase() ? `${enName} — Telegram Mini App | MiniBazaar` : `${enName} — ${enCatName} Telegram Mini App | MiniBazaar`,
       description: truncate(app.descriptionEn || app.shortFa || app.descriptionFa, 160),
       body,
       ogType: 'article',

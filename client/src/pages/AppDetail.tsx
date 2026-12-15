@@ -318,7 +318,10 @@ export function AppDetailPage() {
         : `${window.location.origin}/og-image.png`;
 
     const previousTitle = document.title;
-    document.title = `${name} — ${categoryLabel} | ${t('brand.name')}`;
+    document.title =
+      categoryLabel.trim().toLowerCase() === name.trim().toLowerCase()
+        ? `${name} | ${t('brand.name')}`
+        : `${name} — ${categoryLabel} | ${t('brand.name')}`;
 
     const setMeta = (selector: string, attr: 'content' | 'href', value: string) => {
       const el = document.querySelector<HTMLMetaElement | HTMLLinkElement>(selector);
@@ -568,13 +571,16 @@ export function AppDetailPage() {
         <AppIcon app={app} size="xl" />
         <div className="detail-title">
           <div className="detail-badges">
-            {categorySlugByFa(app.category) ? (
-              <Link className="chip" to={lp(`/category/${categorySlugByFa(app.category)}`)}>
-                {categoryNameByFa(app.category)}
-              </Link>
-            ) : (
-              <span className="chip">{categoryNameByFa(app.category)}</span>
-            )}
+            {/* Hide the category chip when it repeats the app name
+                verbatim (Admin Tools app, Admin Tools category). */}
+            {categoryNameByFa(app.category).trim().toLowerCase() !== appName.trim().toLowerCase() &&
+              (categorySlugByFa(app.category) ? (
+                <Link className="chip" to={lp(`/category/${categorySlugByFa(app.category)}`)}>
+                  {categoryNameByFa(app.category)}
+                </Link>
+              ) : (
+                <span className="chip">{categoryNameByFa(app.category)}</span>
+              ))}
             <span className="chip chip-soft">{app.isMiniApp ? t('detail.miniAppTelegram') : t('detail.botTelegram')}</span>
             <LanguageBadges app={app} />
             <OriginBadge origin={app.origin} />
@@ -806,9 +812,6 @@ export function AppDetailPage() {
                 <>
                   <p className="security-status earned">
                     <GreenCheckBadge /> {t('security.earnedText')}
-                  </p>
-                  <p className="detail-trust-line">
-                    <GreenCheckTrustLine app={app} />
                   </p>
                 </>
               ) : (
@@ -1114,11 +1117,17 @@ export function AppDetailPage() {
             </div>
           </div>
           <div className="app-rail">
-            {developerApps.map((other) => (
-              <Link key={other.slug} className="chip chip-soft" to={lp(`/app/${other.slug}`)}>
-                {locale === 'en' ? other.nameEn || other.nameFa : other.nameFa} · {categoryNameByFa(other.category)}
-              </Link>
-            ))}
+            {developerApps.map((other) => {
+              const otherName = locale === 'en' ? other.nameEn || other.nameFa : other.nameFa;
+              const otherCategory = categoryNameByFa(other.category);
+              return (
+                <Link key={other.slug} className="chip chip-soft" to={lp(`/app/${other.slug}`)}>
+                  {otherCategory.trim().toLowerCase() === otherName.trim().toLowerCase()
+                    ? otherName
+                    : `${otherName} · ${otherCategory}`}
+                </Link>
+              );
+            })}
           </div>
         </section>
       )}
