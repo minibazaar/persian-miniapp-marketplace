@@ -143,6 +143,13 @@ export interface Config {
    * must never grant real packages.
    */
   demoMode: boolean;
+  /**
+   * Maintenance/write-freeze mode (MAINTENANCE_MODE=1 or true). While
+   * enabled, the API returns 503 for every request except GET
+   * /api/health and admin endpoints, so public traffic and provider
+   * webhooks cannot write during a database cutover.
+   */
+  maintenanceMode: boolean;
   /** Sentry DSN (SENTRY_DSN). Empty = error monitoring disabled. */
   sentryDsn: string;
   /**
@@ -274,5 +281,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     telegramBotUsername: (env.TELEGRAM_BOT_USERNAME ?? 'minibazaar_bot').trim().replace(/^@/, ''),
     sentryDsn: (env.SENTRY_DSN ?? '').trim(),
     demoMode: ['1', 'true', 'yes'].includes((env.DEMO_MODE ?? '').trim().toLowerCase()),
+    maintenanceMode: ['1', 'true'].includes(
+      (env.MAINTENANCE_MODE ?? '').trim().toLowerCase(),
+    ),
   };
 }

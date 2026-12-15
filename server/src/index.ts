@@ -30,7 +30,7 @@ const store = await createStore({
   mongoMarkLive: config.dbMode === 'mongo',
   // Fresh PostgreSQL boots self-seed from data/live-snapshot.json;
   // a non-empty catalog is never overwritten.
-  bootSeedSnapshot: config.dbMode === 'pg',
+  bootSeedSnapshot: config.dbMode === 'pg' && !config.maintenanceMode,
 });
 if (store.bootSeedReport) {
   console.log(
@@ -56,11 +56,19 @@ const server = app.listen(config.port, () => {
         : '[minibazaar] SQLite database: server/data/minibazaar.db',
   );
 
+  if (config.maintenanceMode) {
+    console.log(
+      '[minibazaar] MAINTENANCE_MODE enabled: API frozen except health/admin; startup write sweeps skipped',
+    );
+  }
+
   // Green-check upkeep: re-verify every listed bot against the Bot API
   // so the bot_verified step reflects live reality after each deploy.
   // Sequential with a small delay to stay well inside Bot API limits;
-  // 'unknown' (outage) leaves the stored flag untouched.
-  if (config.botToken) {
+  // 'unknown' (outage) leaves the stored flag untouched. Skipped in
+  // maintenance mode because each result appends a security_scans row
+  // and would break exact cutover parity.
+  if (config.botToken && !config.maintenanceMode) {
     void (async () => {
       let verified = 0;
       const tally: Record<string, number> = {};
@@ -86,7 +94,7 @@ const server = app.listen(config.port, () => {
     });
   }
 
-  if (config.botToken && config.publicUrl) {
+  if (config.botToken && config.publicUrl && !config.maintenanceMode) {
     setTelegramWebhook(config)
       .then(() => console.log('[minibazaar] Telegram webhook registered for Stars settlement'))
       .catch((error: unknown) => {

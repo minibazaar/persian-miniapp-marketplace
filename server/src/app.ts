@@ -336,14 +336,6 @@ export function createApp(
   // Behind Render/Netlify-style proxies the first X-Forwarded-For hop is
   // the client; rate limiting keys on req.ip, so trust exactly one hop.
   app.set('trust proxy', 1);
-  // Stripe webhook signatures are computed over the exact raw body, so
-  // that route must bypass the JSON parser below.
-  app.use('/api/payments/stripe-webhook', express.raw({ type: 'application/json', limit: '256kb' }));
-  // PayPal webhook verification posts the parsed event back to PayPal;
-  // the raw body is preserved so the event reaches verification (and
-  // settlement) exactly as delivered.
-  app.use('/api/payments/paypal/webhook', express.raw({ type: 'application/json', limit: '256kb' }));
-  app.use(express.json({ limit: '256kb' }));
 
   // Baseline security headers for the JSON API. Payment, webhook and
   // admin responses additionally opt out of caching entirely.
@@ -362,6 +354,55 @@ export function createApp(
     }
     next();
   });
+
+  // Maintenance/write-freeze for database cutovers. This runs before
+  // body parsing and every route handler, so public reads, writes,
+  // auth, Telegram updates and payment webhooks cannot touch the
+  // database while final replication/import/parity is in progress.
+  // Provider webhooks receive 503 and retry after the freeze. Only
+  // health checks and the already admin-guarded /api/admin/ surface
+  // pass through.
+  if (config.maintenanceMode) {
+    app.use((req, res, next) => {
+      let pathname = req.path;
+      try {
+        pathname = decodeURIComponent(pathname);
+      } catch {
+        pathname = '';
+      }
+      const segments: string[] = [];
+      for (const segment of pathname.split('/')) {
+        if (!segment || segment === '.') continue;
+        if (segment === '..') segments.pop();
+        else segments.push(segment);
+      }
+      const normalizedPath = `/${segments.join('/')}`;
+      const isApiRequest = normalizedPath === '/api' || normalizedPath.startsWith('/api/');
+      const isHealth = req.method === 'GET' && normalizedPath === '/api/health';
+      const isAdmin = normalizedPath.startsWith('/api/admin/');
+      if (!isApiRequest || isHealth || isAdmin) {
+        next();
+        return;
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('Retry-After', '300');
+      res.status(503).json({
+        ok: false,
+        error: 'maintenance',
+        maintenance: true,
+        messageFa: 'مینی‌بازار برای به‌روزرسانی کوتاه در دسترس نیست. لطفاً چند دقیقه دیگر دوباره تلاش کنید.',
+      });
+    });
+  }
+
+  // Stripe webhook signatures are computed over the exact raw body, so
+  // that route must bypass the JSON parser below.
+  app.use('/api/payments/stripe-webhook', express.raw({ type: 'application/json', limit: '256kb' }));
+  // PayPal webhook verification posts the parsed event back to PayPal;
+  // the raw body is preserved so the event reaches verification (and
+  // settlement) exactly as delivered.
+  app.use('/api/payments/paypal/webhook', express.raw({ type: 'application/json', limit: '256kb' }));
+  app.use(express.json({ limit: '256kb' }));
 
   const HOUR_MS = 60 * 60 * 1000;
   const submissionRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 3 });

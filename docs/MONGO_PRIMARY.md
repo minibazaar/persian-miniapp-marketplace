@@ -98,8 +98,10 @@ Known semantic notes:
 | `MONGODB_DATABASE` | Default `minibazaar`. Primary, replica and `app_embeddings` collections share it. |
 | `DATABASE_URL` | PostgreSQL. Keep set during/after cutover: parity and reverse-sync use it even in mongo mode. |
 | `MONGODB_REPLICA_PREFIX` | Default `replica_`. |
+| `MAINTENANCE_MODE` | `1` or `true` freezes the API for cutover: every API request returns 503 maintenance except `GET /api/health` and admin endpoints under `/api/admin/` (admin guard still applies). Public writes and Telegram/Stripe/PayPal webhooks therefore cannot write; providers retry webhooks after the freeze. Startup bot re-verification (which appends `security_scans`) and PG boot seeding are also skipped. |
 
-`render.yaml` declares `DB_MODE`/`DATABASE_URL`/`MONGODB_URI` as
+`render.yaml` declares
+`DB_MODE`/`MAINTENANCE_MODE`/`DATABASE_URL`/`MONGODB_URI` as
 `sync: false` (values live in the Render dashboard only) and
 `MONGODB_DATABASE=minibazaar`. It does **not** set production
 `DB_MODE=mongo`.
@@ -139,11 +141,18 @@ the import (`live: false` until the first mongo-mode server boot).
 
 ## Cutover runbook
 
-Preconditions: this code deployed and healthy with `DB_MODE=pg`;
-`MONGODB_URI` + `DATABASE_URL` present in Render env; Atlas cluster
-reachable from Render.
+Preconditions: `MONGODB_URI` + `DATABASE_URL` present in Render env;
+Atlas cluster reachable from Render. Exact parity requires a write
+freeze: live traffic (and the startup bot sweep) appends rows such as
+`security_scans` during replication/import, so an unfrozen final sync
+can verify cleanly and still mismatch parity seconds later.
 
-1. Verify the pg-mode deploy is healthy (catalog, app detail, admin).
+1. Deploy this code to Render with `DB_MODE=pg` and
+   `MAINTENANCE_MODE=1` in the same env save/deploy. Verify
+   `GET /api/health` is 200, a public catalog request is 503
+   maintenance, and an admin status request works only with the admin
+   token. PostgreSQL is still primary, but public traffic and
+   webhooks can no longer write.
 2. Run a final SQL→Mongo replication
    (`POST /api/admin/mongodb-replication/run`, wait for `verified`).
 3. Import the replica into primary collections
@@ -152,12 +161,13 @@ reachable from Render.
    Require `verified: true`.
 4. Run parity (`POST /api/admin/mongodb-primary/parity`).
    Require `match: true` for every table. **Do not flip on mismatch.**
-5. Immediately set Render `DB_MODE=mongo` and redeploy/restart.
-   Steps 2–5 back-to-back minimize the cutover gap: writes landing in
-   PostgreSQL between the final replication and the flip exist only
-   in PostgreSQL unless reconciled (parity after the flip will show
-   them; reverse-sync would overwrite them — reconcile manually if
-   the gap was not near-zero).
+   If parity mismatches, stay in `DB_MODE=pg` + maintenance, diagnose,
+   and repeat steps 2–4; do not unfreeze between attempts.
+5. Immediately, in one Render env save/deploy, set `DB_MODE=mongo`
+   and remove `MAINTENANCE_MODE` (or set it to `0`). Do not deploy
+   Mongo primary while maintenance is still on unless deliberately
+   extending the freeze, and do not unfreeze PostgreSQL after exact
+   parity has been established.
 6. Smoke test: health/catalog, app detail, lexical + semantic
    search, auth/session, a submission/payment-safe read path, admin
    stats/KPIs, slot availability, reviews. Watch Render logs for
@@ -174,17 +184,23 @@ reachable from Render.
 
 ## Rollback
 
-- **Before any Mongo-primary writes matter:** set `DB_MODE=pg`,
-  redeploy. PostgreSQL still holds the pre-cutover state.
-- **After Mongo-primary writes:** first reverse-sync
+- **Abort before the flip:** while still `DB_MODE=pg` +
+  `MAINTENANCE_MODE=1`, simply remove/disable maintenance and
+  redeploy. PostgreSQL remained primary throughout; the imported
+  Mongo primary is inert and can be refreshed on the next attempt.
+- **Before any Mongo-primary writes matter:** set `DB_MODE=pg` and
+  remove/disable `MAINTENANCE_MODE` in the same env save/deploy.
+  PostgreSQL still holds the pre-cutover state.
+- **After Mongo-primary writes:** first deploy `DB_MODE=mongo` +
+  `MAINTENANCE_MODE=1` to freeze writes while admin endpoints remain
+  available. Then reverse-sync
   (`POST /api/admin/mongodb-primary/reverse-sync` with the confirm
   string, or the CLI). It upserts every Mongo row into PostgreSQL by
   primary key, deletes PostgreSQL rows whose PKs no longer exist in
   Mongo, resets PG identity sequences, and returns a parity result —
-  require `parity.match: true`. Then set `DB_MODE=pg` and redeploy.
-  Writes that land in Mongo *during* reverse-sync are not captured;
-  flip immediately after, or re-run reverse-sync. There is no
-  SQLite rollback target: reverse-sync is PostgreSQL-only, and
+  require `parity.match: true`. Then set `DB_MODE=pg` and
+  remove/disable maintenance in the same env save/deploy. There is
+  no SQLite rollback target: reverse-sync is PostgreSQL-only, and
   rolling back to SQLite would lose Mongo-primary writes.
 
 ## Atlas M0 limits and risks
