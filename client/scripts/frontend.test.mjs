@@ -494,5 +494,15 @@ test('detail duplicates removed; sign-in inputs have localized placeholders', ()
       const dict = read(join(clientDir, `src/i18n/${locale}.ts`));
       assert.match(dict, new RegExp(`'account\\.${key}':`));
     }
+    // Runtime FA loads generated fa-core/fa-rest, never canonical
+    // fa.ts: the placeholder keys must exist in a runtime chunk or
+    // the FA sign-in form renders the raw message key.
+    const faRuntime =
+      read(join(clientDir, 'src/i18n/fa-core.ts')) +
+      read(join(clientDir, 'src/i18n/fa-rest.ts'));
+    assert.match(faRuntime, new RegExp(`'account\\.${key}':`));
   }
+  // check-i18n must keep guarding the generated-chunk partition.
+  const checkI18n = read(join(clientDir, 'scripts/check-i18n.mjs'));
+  assert.match(checkI18n, /missing in fa runtime chunks/);
 });
