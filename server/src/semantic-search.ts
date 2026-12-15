@@ -435,6 +435,7 @@ export class SemanticSearchService implements SemanticSearch {
   private syncActive = false;
   private queryCooldownUntil = 0;
   private readonly queryCache = new Map<string, { expiresAt: number; hits: SemanticHit[] }>();
+  private readonly queryInflight = new Map<string, Promise<SemanticHit[] | null>>();
 
   constructor(
     private readonly embedder: EmbeddingProvider | null,
@@ -462,13 +463,32 @@ export class SemanticSearchService implements SemanticSearch {
   async search(query: string, limit = 50): Promise<SemanticHit[] | null> {
     const clean = query.trim().slice(0, 300);
     if (!this.enabled || !clean) return null;
+    const boundedLimit = Math.max(1, Math.min(limit, 100));
+    const cacheKey = `${boundedLimit}\0${clean.toLocaleLowerCase()}`;
+    // Cached hits cost no Voyage budget: serve them even during a
+    // sync or a 429 cooldown instead of degrading to lexical.
+    const cached = this.queryCache.get(cacheKey);
+    if (cached && cached.expiresAt > this.now()) return [...cached.hits];
     // Reserve the tiny 3 RPM budget for an in-flight sync, and stop
     // hammering Voyage after a query 429; lexical search covers both.
     if (this.syncActive || this.queryCooldownUntil > this.now()) return null;
-    const boundedLimit = Math.max(1, Math.min(limit, 100));
-    const cacheKey = `${boundedLimit}\0${clean.toLocaleLowerCase()}`;
-    const cached = this.queryCache.get(cacheKey);
-    if (cached && cached.expiresAt > this.now()) return [...cached.hits];
+    // Dedupe concurrent identical queries into one Voyage call.
+    const inflight = this.queryInflight.get(cacheKey);
+    if (inflight) return inflight;
+    const run = this.searchUncached(clean, boundedLimit, cacheKey).finally(() => {
+      if (this.queryInflight.get(cacheKey) === run) {
+        this.queryInflight.delete(cacheKey);
+      }
+    });
+    this.queryInflight.set(cacheKey, run);
+    return run;
+  }
+
+  private async searchUncached(
+    clean: string,
+    boundedLimit: number,
+    cacheKey: string,
+  ): Promise<SemanticHit[] | null> {
     try {
       const [vector] = await this.embedder!.embed([clean], 'query');
       const hits = await this.vectors!.search(vector, {

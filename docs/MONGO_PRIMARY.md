@@ -22,7 +22,9 @@ operator sequence below.
   `schema.ts` (PG layout + migrated columns). A drift test fails when
   `schema.ts` changes without updating this file.
 - `server/src/mongo-primary.ts` — import from the verified replica,
-  SQL↔Mongo parity verification, reverse-sync Mongo→PostgreSQL.
+  SQL↔Mongo parity verification, reverse-sync Mongo→PostgreSQL, plus
+  current-data backup/restore, event retention, diagnostics and the
+  transaction self-test (`docs/MONGO_BACKUP.md`).
 - `server/src/mongo-fake.ts` — in-memory fake of the narrow MongoDB
   surface for tests (no mongod binary download). It enforces
   unique/sparse indexes and transaction rollback.
@@ -120,6 +122,14 @@ Responses carry counts/checksums only, never row data.
   checksums, SQL vs Mongo.
 - `POST /api/admin/mongodb-primary/reverse-sync` — body
   `{ "confirm": "reverse-sync-mongo-to-pg" }`. PostgreSQL target only.
+  The service refuses unless the caller asserts the maintenance
+  freeze (`maintenanceConfirmed`, wired from `config.maintenanceMode`);
+  force-overwriting a live primary via import requires the same.
+- Backup / retention / diagnostics / transaction self-test endpoints
+  (`/backup`, `/backup/status`, `/backup/verify`, `/backup/restore`,
+  `/retention`, `/diagnostics`, `/transaction-self-test`) — see
+  `docs/MONGO_BACKUP.md` for endpoints, cron and restore runbook,
+  daily-cron instructions and the restore runbook.
 
 CLI equivalents (same env vars, no deploy/env changes):
 
@@ -172,10 +182,11 @@ can verify cleanly and still mismatch parity seconds later.
    search, auth/session, a submission/payment-safe read path, admin
    stats/KPIs, slot availability, reviews. Watch Render logs for
    `MongoDB primary database (DB_MODE=mongo)` and Atlas metrics.
-   Confirm a transaction-backed flow works on the real cluster
-   (e.g. admin report confirm or a test payment state transition) —
-   multi-document transactions are the one behaviour the fake cannot
-   prove against Atlas M0.
+   Confirm transactions work on the real cluster with
+   `POST /api/admin/mongodb-primary/transaction-self-test` (dedicated
+   `_tx_selftest` document, rollback + commit + cleanup, no product
+   data) — multi-document transactions are the one behaviour the
+   fake cannot prove against Atlas M0.
 7. Keep PostgreSQL untouched as the rollback target. Daily
    SQL→Mongo replication auto-disables in mongo mode (the endpoint
    reports disabled; `replicate:mongo` CLI refuses). Semantic sync
@@ -206,18 +217,22 @@ can verify cleanly and still mismatch parity seconds later.
 ## Atlas M0 limits and risks
 
 - Free M0: 512 MB storage, shared vCPU/RAM, connection and throughput
-  caps, no point-in-time backup. The catalog-scale dataset (thousands
-  of rows) fits comfortably; event tables (`app_views`, `app_clicks`,
-  `discovery_events`, `scam_checks`) are the growth risk — monitor
-  storage and consider rollups/retention before they dominate.
+  caps, no point-in-time backup. Current-data backup is the
+  service-level snapshot in `docs/MONGO_BACKUP.md` (daily, keep 7
+  verified, same cluster — protects against deletes/bad writes, not
+  cluster loss). Event tables (`security_scans` above all, plus
+  `app_views`, `app_clicks`, `discovery_events`, `scam_checks`) are
+  the growth risk; retention pruning is dry-run-first and preserves
+  the latest scan per app (`docs/MONGO_BACKUP.md`).
 - Network access is `0.0.0.0/0` because Render egress IPs are
   dynamic. The database user is read/write scoped to the `minibazaar`
   database only. Narrow the allowlist if static egress becomes
   available; rotate the database password if it ever leaks.
-- Replica + primary + embeddings share one database/cluster: a
-  cluster outage affects primary, backup copy and semantic search
-  together. PostgreSQL retention during the initial period is the
-  independent fallback.
+- Replica + primary + embeddings + backups share one
+  database/cluster: a cluster outage affects all of them together.
+  PostgreSQL (kept current only by reverse-sync under freeze) is the
+  independent fallback; a paid Atlas tier or off-cluster export is
+  the upgrade if cluster-loss risk must be covered.
 - `$500` MongoDB Inspire credits (activated 15 Dec 2026, expire
   15 Dec 2027) cover a future paid tier if M0 limits bite; no payment
   method is on file, so nothing can silently start billing.

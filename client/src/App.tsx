@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect } from 'react';
-import { Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { LoadingState, WakingBanner } from './components/States';
@@ -66,16 +66,18 @@ function LazyFallback() {
 function DictGate({ children }: { children: React.ReactNode }) {
   const { dictReady } = useI18n();
   if (dictReady) return <>{children}</>;
-  // Mount the lazy page hidden so its chunk (and data fetches) load
-  // in parallel with the dictionary; reveal once strings are ready.
-  return (
-    <>
-      <LazyFallback />
-      <div hidden aria-hidden="true">
-        <Suspense fallback={null}>{children}</Suspense>
-      </div>
-    </>
-  );
+  // One stable loading state until the dictionary lands. The page
+  // used to mount hidden underneath (fetching data, mutating counts,
+  // focusable-but-invisible controls) while a spinner showed above
+  // it — staged hydration. main.tsx preloads the dictionary before
+  // first mount, so this gate is normally already open.
+  return <LazyFallback />;
+}
+
+/** Legacy /apps alias -> the real localized catalog (/search). */
+function AppsAliasRedirect() {
+  const { lp } = useI18n();
+  return <Navigate to={lp('/search')} replace />;
 }
 
 function ScrollToTop() {
@@ -99,6 +101,7 @@ function AppRoutes() {
     <Suspense fallback={<LazyFallback />}>
     <Routes>
       <Route index element={<HomePage />} />
+      <Route path="apps" element={<AppsAliasRedirect />} />
       <Route path="search" element={<BrowsePage />} />
       <Route path="browse" element={<BrowsePage />} />
       <Route path="category/:slug" element={<BrowsePage />} />
@@ -172,6 +175,7 @@ export default function App() {
         <Header />
         <div id="main-content" tabIndex={-1}>
         <Routes>
+          <Route path="/fa/apps" element={<Navigate to="/search" replace />} />
           <Route path="/ar/*" element={<AppRoutes />} />
           <Route path="/en/*" element={<AppRoutes />} />
           <Route path="/*" element={<AppRoutes />} />

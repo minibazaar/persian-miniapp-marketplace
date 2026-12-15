@@ -37,6 +37,8 @@ export interface MongoIndex {
   table: string;
   keys: string[];
   unique: boolean;
+  partialFilterExpression?: Record<string, unknown>;
+  collation?: { locale: string; strength: number };
 }
 
 function col(
@@ -395,6 +397,24 @@ export const MONGO_INDEXES: MongoIndex[] = [
   { name: 'idx_dev_subscriptions_user', table: 'dev_subscriptions', keys: ['user_id', 'status'], unique: false },
   { name: 'idx_dev_subscriptions_stripe', table: 'dev_subscriptions', keys: ['stripe_subscription_id'], unique: false },
   { name: 'idx_review_helpful_user', table: 'review_helpful', keys: ['review_id', 'user_id'], unique: false },
+  {
+    name: 'uq_submissions_active_username',
+    table: 'submissions',
+    keys: ['username'],
+    unique: true,
+    partialFilterExpression: { status: { $in: ['pending', 'approved'] } },
+    collation: { locale: 'en', strength: 2 },
+  },
+  {
+    name: 'uq_reviews_app_tg_user',
+    table: 'reviews',
+    keys: ['app_slug', 'tg_user_id'],
+    unique: true,
+    partialFilterExpression: {
+      tg_user_id: { $exists: true },
+      status: { $in: ['pending', 'approved'] },
+    },
+  },
 ];
 
 export const MONGO_TABLE_MAP: ReadonlyMap<string, MongoTable> = new Map(

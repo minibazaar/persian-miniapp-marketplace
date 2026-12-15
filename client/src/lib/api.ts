@@ -115,8 +115,41 @@ export function isServerWaking(): boolean {
   return serverWaking;
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+function sleep(ms: number, signal?: AbortSignal | null): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'));
+      return;
+    }
+    const timer = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(timer);
+        reject(new DOMException('Aborted', 'AbortError'));
+      },
+      { once: true },
+    );
+  });
+}
+
+/**
+ * Per-request controls beyond fetch's RequestInit:
+ * - `retries`: override the GET retry count (semantic search passes 0
+ *   so a slow query is never tripled by auto-retry).
+ * - `waking: false`: background/enhancement fetches (auth probe,
+ *   stats, similar, reviews, semantic re-ranking) must not hold the
+ *   floating "connecting" pill on screen after the page itself has
+ *   loaded or errored — only blocking content fetches drive it.
+ * - `timeoutMs`: per-attempt timeout override.
+ * `signal` (from RequestInit) aborts the whole request, including
+ * retry backoff; an aborted request never retries and never counts
+ * as server-waking.
+ */
+interface RequestOptions extends RequestInit {
+  retries?: number;
+  waking?: boolean;
+  timeoutMs?: number;
 }
 
 // Cookie-only sessions: the HttpOnly mb_session cookie is the sole
@@ -141,12 +174,17 @@ export function setSessionToken(_token: string | null): void {
   }
 }
 
-async function fetchOnce(path: string, init: RequestInit | undefined, initData: string | null): Promise<Response> {
+async function fetchOnce(path: string, init: RequestOptions | undefined, initData: string | null): Promise<Response> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), ATTEMPT_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), init?.timeoutMs ?? ATTEMPT_TIMEOUT_MS);
+  const callerSignal = init?.signal;
+  const onCallerAbort = () => controller.abort();
+  if (callerSignal?.aborted) controller.abort();
+  else callerSignal?.addEventListener('abort', onCallerAbort, { once: true });
+  const { retries: _retries, waking: _waking, timeoutMs: _timeoutMs, ...fetchInit } = init ?? {};
   try {
     return await fetch(`${API_BASE}${path}`, {
-      ...init,
+      ...fetchInit,
       credentials: 'same-origin',
       signal: controller.signal,
       headers: {
@@ -158,15 +196,17 @@ async function fetchOnce(path: string, init: RequestInit | undefined, initData: 
     });
   } finally {
     clearTimeout(timer);
+    callerSignal?.removeEventListener('abort', onCallerAbort);
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(path: string, init?: RequestOptions): Promise<T> {
   // Inside Telegram, every API call carries the signed initData so the
   // server can attribute reviews/submissions and authorize dev edits.
   const initData = getTelegramInitData();
   const method = (init?.method ?? 'GET').toUpperCase();
-  const maxAttempts = method === 'GET' ? GET_MAX_ATTEMPTS : 1;
+  const maxAttempts = method === 'GET' ? (init?.retries ?? GET_MAX_ATTEMPTS - 1) + 1 : 1;
+  const drivesWaking = init?.waking !== false;
 
   let countedAsWaking = false;
   const markWaking = () => {
@@ -175,27 +215,30 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     wakingContributors += 1;
     setServerWaking(true);
   };
-  const wakingTimer = setTimeout(markWaking, WAKING_AFTER_MS);
+  const wakingTimer = drivesWaking ? setTimeout(markWaking, WAKING_AFTER_MS) : null;
 
   try {
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
       let response: Response;
       try {
         response = await fetchOnce(path, init, initData);
-      } catch {
+      } catch (err) {
+        // Caller aborted (superseded search/navigation): stop at
+        // once — no retry, no waking pill, no stale result.
+        if (init?.signal?.aborted) throw err;
         // Network failure or our 25s timeout: the server may still be
         // waking. Retry GETs; mutations fail once, as before.
         if (attempt < maxAttempts) {
-          markWaking();
-          await sleep(RETRY_BACKOFF_MS[attempt - 1] ?? 5_000);
+          if (drivesWaking) markWaking();
+          await sleep(RETRY_BACKOFF_MS[attempt - 1] ?? 5_000, init?.signal);
           continue;
         }
         throw new ApiError('اتصال به سرور مینی‌بازار برقرار نشد. لطفاً دوباره تلاش کنید.', 0);
       }
 
       if (RETRYABLE_STATUSES.has(response.status) && attempt < maxAttempts) {
-        markWaking();
-        await sleep(RETRY_BACKOFF_MS[attempt - 1] ?? 5_000);
+        if (drivesWaking) markWaking();
+        await sleep(RETRY_BACKOFF_MS[attempt - 1] ?? 5_000, init?.signal);
         continue;
       }
 
@@ -212,7 +255,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     // Unreachable: the loop always returns or throws.
     throw new ApiError('اتصال به سرور مینی‌بازار برقرار نشد. لطفاً دوباره تلاش کنید.', 0);
   } finally {
-    clearTimeout(wakingTimer);
+    if (wakingTimer !== null) clearTimeout(wakingTimer);
     if (countedAsWaking) {
       wakingContributors -= 1;
       if (wakingContributors <= 0) {
@@ -250,9 +293,18 @@ export async function fetchApps(options: {
  * slugs only; Browse already holds the catalog. Throws on network
  * failure so callers can keep instant client-side lexical search.
  */
-export async function fetchSearchSlugs(query: string): Promise<string[]> {
+export async function fetchSearchSlugs(query: string, signal?: AbortSignal): Promise<string[]> {
   const params = new URLSearchParams({ search: query });
-  const data = await request<{ apps: MarketplaceApp[] }>(`/api/apps?${params.toString()}`);
+  // Enhancement only (lexical results are already on screen): one
+  // attempt, no auto-retry tripling a slow hybrid search, no waking
+  // pill, and the caller aborts superseded queries so a stale
+  // response can never mutate the result count.
+  const data = await request<{ apps: MarketplaceApp[] }>(`/api/apps?${params.toString()}`, {
+    signal,
+    retries: 0,
+    waking: false,
+    timeoutMs: 15_000,
+  });
   return data.apps.map((app) => app.slug);
 }
 
@@ -281,12 +333,12 @@ export async function upvoteApp(slug: string): Promise<number> {
 
 export async function fetchCategories(supportsPersian = false, lang?: string): Promise<CategorySummary[]> {
   const query = lang ? `?lang=${encodeURIComponent(lang)}` : supportsPersian ? '?supportsPersian=true' : '';
-  const data = await request<{ categories: CategorySummary[] }>(`/api/categories${query}`);
+  const data = await request<{ categories: CategorySummary[] }>(`/api/categories${query}`, { waking: false });
   return data.categories;
 }
 
 export async function fetchStats(): Promise<MarketplaceStats> {
-  return request<MarketplaceStats>('/api/stats');
+  return request<MarketplaceStats>('/api/stats', { waking: false });
 }
 
 export async function submitApp(payload: SubmitPayload): Promise<SubmitResult> {
@@ -327,11 +379,11 @@ export async function fetchCheckBySlug(slug: string): Promise<ScamCheckV2> {
 }
 
 export async function fetchScamStats(): Promise<ScamStats> {
-  return request<ScamStats>('/api/scam-stats');
+  return request<ScamStats>('/api/scam-stats', { waking: false });
 }
 
 export async function fetchTrustStats(): Promise<TrustStats> {
-  return request<TrustStats>('/api/trust-stats');
+  return request<TrustStats>('/api/trust-stats', { waking: false });
 }
 
 /** Developer page data; tolerates {developer, apps} or a flat profile. */
@@ -564,7 +616,7 @@ export async function verifyAuditTon(id: number, memo: string): Promise<AuditOrd
 }
 
 export async function fetchReviews(slug: string): Promise<ReviewsResult> {
-  return request<ReviewsResult>(`/api/apps/${encodeURIComponent(slug)}/reviews`);
+  return request<ReviewsResult>(`/api/apps/${encodeURIComponent(slug)}/reviews`, { waking: false });
 }
 
 export async function postReview(slug: string, payload: ReviewPayload): Promise<ReviewSubmitResult> {
@@ -645,11 +697,11 @@ export async function patchDevApp(slug: string, payload: DevEditPayload): Promis
 // --- Accounts ---------------------------------------------------------------
 
 export async function fetchAuthConfig(): Promise<AuthConfig> {
-  return request<AuthConfig>('/api/auth/config');
+  return request<AuthConfig>('/api/auth/config', { waking: false, retries: 0 });
 }
 
 export async function fetchMe(): Promise<AuthUser | null> {
-  const data = await request<{ user: AuthUser | null }>('/api/auth/me');
+  const data = await request<{ user: AuthUser | null }>('/api/auth/me', { waking: false, retries: 0 });
   return data.user;
 }
 
@@ -762,6 +814,7 @@ export async function mergeServerWishlist(slugs: string[]): Promise<string[]> {
 export async function fetchSimilar(slug: string, locale: string): Promise<MarketplaceApp[]> {
   const data = await request<{ apps: MarketplaceApp[] }>(
     `/api/apps/${encodeURIComponent(slug)}/similar?locale=${encodeURIComponent(locale)}`,
+    { waking: false },
   );
   return data.apps;
 }

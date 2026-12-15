@@ -120,13 +120,23 @@ export function localizedDescription(app: MarketplaceApp, locale: Locale): strin
   return app.descriptionFa || app.descriptionAr || '';
 }
 
+/**
+ * Features in the UI language only. No cross-language fallback:
+ * featuresEn is empty catalog-wide today, so EN detail pages used
+ * to render the Persian feature list under an English heading.
+ * Callers show an honest "not available in this language yet" note
+ * (detail.featuresNotLocalized) when this returns [] but another
+ * language has features — never invented translations of app claims.
+ */
 export function localizedFeatures(app: MarketplaceApp, locale: Locale): string[] {
-  const fa = app.featuresFa ?? [];
-  const ar = app.featuresAr ?? [];
-  const en = app.featuresEn ?? [];
-  if (locale === 'en') return en.length > 0 ? en : fa;
-  if (locale === 'ar') return ar.length > 0 ? ar : en.length > 0 ? en : fa;
-  return fa.length > 0 ? fa : en;
+  if (locale === 'en') return app.featuresEn ?? [];
+  if (locale === 'ar') return app.featuresAr ?? [];
+  return app.featuresFa ?? [];
+}
+
+/** True when features exist in some language (for the honest note). */
+export function hasAnyFeatures(app: MarketplaceApp): boolean {
+  return Boolean(app.featuresFa?.length || app.featuresAr?.length || app.featuresEn?.length);
 }
 
 /** One-line editorial reason for an Editor's Choice pick ('' when none). */

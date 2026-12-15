@@ -85,6 +85,32 @@ function ensureDict(locale: Locale, onReady: () => void): void {
     });
 }
 
+/**
+ * Loads the dictionary the first paint needs BEFORE React mounts
+ * (called from main.tsx with a short timeout race). The prerendered
+ * shell is already in the page locale; without this, mounting React
+ * replaced it with fa-fallback strings until the ar/en (or fa-rest)
+ * chunk arrived — the mixed-language staged hydration in the
+ * 15 Dec audit. Resolves even on failure (fa-core fallback remains).
+ */
+export async function preloadLocaleDict(pathname: string, search: string): Promise<void> {
+  const locale = detectInitialLocale(pathname, search);
+  const jobs: Array<Promise<void>> = [];
+  if (locale !== 'fa' && !DICTS[locale]) {
+    jobs.push(
+      dictLoaders[locale]()
+        .then((dict) => {
+          DICTS[locale] = dict;
+        })
+        .catch(() => undefined),
+    );
+  }
+  if (locale === 'fa' && FA_REST_ROUTE.test(pathname) && !faRestLoaded) {
+    jobs.push(new Promise<void>((resolve) => loadFaRest(resolve)));
+  }
+  await Promise.all(jobs);
+}
+
 export function isLocale(value: string | null | undefined): value is Locale {
   return value === 'fa' || value === 'ar' || value === 'en';
 }

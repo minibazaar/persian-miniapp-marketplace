@@ -2228,3 +2228,80 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
   .hero-chips { flex-wrap: nowrap; max-width: none; gap: 8px; }
   .hero-chip { padding: 8px 13px; font-size: 0.9rem; white-space: nowrap; }
 }
+
+/* Frontend audit fixes (15 Dec 2026): header spacing stability,
+   category-pill scrollbar, connecting-pill dismiss, screenshot
+   placeholder, stable loading card, 360-430px RTL/LTR guards.
+   Appended last so these win over the layered header overrides
+   above; extract-critical.mjs re-syncs the critical sheets. */
+
+/* Header: nav links/CTA/switcher never compress into each other
+   (the intermittent spacing collapse); the nav is the flexible
+   region and clips instead of crushing its links. */
+.header-inner { gap: clamp(8px, 1.6vw, 18px); }
+.desktop-nav { flex: 1 1 auto; justify-content: flex-end; overflow: hidden; }
+.desktop-nav .nav-link { flex: 0 0 auto; }
+.header-cta, .lang-switcher, .account-menu { flex: 0 0 auto; }
+@media (min-width: 1100px) {
+  /* Hamburger is fixed at left:13px/42px wide in every locale;
+     reserve its space at desktop widths too (was 20px, so the
+     brand slid under it until the full sheet loaded). */
+  .header-inner { padding-left: 54px; }
+}
+@media (max-width: 430px) {
+  .header-inner { gap: 5px; padding-left: 46px; }
+  .brand { min-width: 0; }
+  .brand-text strong { font-size: 0.86rem; white-space: nowrap; }
+  .lang-option { min-width: 32px; padding: 3px 4px; }
+  .header-signin { width: 38px; height: 38px; }
+}
+
+/* Category pills + screenshot rail: swipeable, no visible
+   horizontal scrollbar under the pills. */
+.category-chips, .screenshot-gallery {
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-inline: contain;
+}
+.category-chips::-webkit-scrollbar, .screenshot-gallery::-webkit-scrollbar { display: none; }
+.category-chip { flex: 0 0 auto; }
+
+/* Connecting pill dismiss button (44px-ish target, compact pill). */
+.waking-banner { padding-inline-end: 8px; }
+.waking-banner-close {
+  width: 32px; height: 32px; flex: none;
+  display: grid; place-items: center;
+  border: 0; border-radius: 50%;
+  background: var(--surface-2, #f2f7f5); color: var(--muted);
+  font-size: 1.1rem; line-height: 1; cursor: pointer;
+}
+.waking-banner-close:hover { color: var(--ink); }
+@media (max-width: 760px) {
+  /* Keep the pill clear of the fixed mobile bottom nav. */
+  .waking-banner { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* Stable loading card: copy swap (loading -> connecting) must not
+   change the card height and shift the page. */
+.state-card { min-height: 190px; display: grid; place-items: center; align-content: center; }
+
+/* Honest screenshot placeholder (apps without developer-supplied
+   screenshots) + unlocalized-features note. */
+.screenshot-placeholder {
+  display: flex; gap: 16px; align-items: center;
+  padding: 20px; margin-bottom: 8px;
+  border: 1px dashed var(--line); border-radius: var(--radius-lg);
+  background: var(--surface-2, #f7f3ea);
+}
+.screenshot-placeholder-icon { width: 64px; height: 64px; flex: none; border-radius: 18px; font-size: 1.8rem; }
+.screenshot-placeholder h2 { margin: 0 0 4px; font-size: 1.05rem; font-weight: 900; }
+.screenshot-placeholder p { margin: 0; color: var(--muted); line-height: 1.7; }
+.features-not-localized { color: var(--muted); line-height: 1.7; }
+@media (max-width: 430px) {
+  .screenshot-placeholder { padding: 16px; gap: 12px; }
+  .screenshot-placeholder-icon { width: 52px; height: 52px; }
+  /* Hero pool/total stats wrap cleanly at phone widths in RTL+LTR. */
+  .hero-stats span { flex: 1 1 42%; text-align: center; }
+  .browse-filters select { max-width: 100%; }
+  .browse-toolbar p { overflow-wrap: anywhere; }
+}

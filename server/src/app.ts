@@ -73,7 +73,14 @@ import {
   type AuthUser,
   type ProviderIdentity,
 } from './auth.js';
-import { APP_REPORT_REASON_CATEGORIES, normalizeUsername, type MiniBazaarStore } from './store.js';
+import {
+  APP_REPORT_REASON_CATEGORIES,
+  DuplicateReviewError,
+  DuplicateUsernameError,
+  normalizeUsername,
+  SlotFullError,
+  type MiniBazaarStore,
+} from './store.js';
 import { touchesProfileFields, validateProfileEdit } from './app-profile.js';
 import { toAppListItem } from './app-list.js';
 import {
@@ -133,13 +140,31 @@ function parseSort(value: unknown): SortMode {
   return value === 'new' || value === 'users' ? value : 'top';
 }
 
-function parseBoolean(value: unknown): boolean {
-  return value === true || value === 'true' || value === '1';
-}
-
 function parseOrigin(value: unknown): AppOrigin | undefined {
   return value === 'iran' || value === 'global' ? value : undefined;
 }
+
+/**
+ * Strict query-string readers for public catalog filters. Invalid
+ * values are a client error (400), never silently ignored: an
+ * `origin=iranian` typo previously returned the full catalog.
+ * Returns undefined when absent, null when present-but-invalid
+ * (including repeated params, which Express parses as arrays).
+ */
+function queryString(value: unknown): string | undefined | null {
+  if (value === undefined) return undefined;
+  return typeof value === 'string' ? value : null;
+}
+
+function queryBoolean(value: unknown): boolean | undefined | null {
+  const raw = queryString(value);
+  if (raw === undefined || raw === null) return raw;
+  if (raw === 'true' || raw === '1') return true;
+  if (raw === 'false' || raw === '0') return false;
+  return null;
+}
+
+const QUERY_LANG_PATTERN = /^[a-z]{2,3}(-[a-z]{2})?$/i;
 
 type PaymentTarget =
   | { kind: 'app'; appSlug: string; packageId: PackageId }
@@ -343,6 +368,22 @@ export function createApp(
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'no-referrer');
+    // JSON/SVG/CSV API only: nothing may load or frame these
+    // responses. Safe for badge <img> embedding (CSP on an image
+    // response does not restrict the embedding page).
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    );
+    // HSTS only over HTTPS (direct or via the trusted proxy hop);
+    // never pin plain-HTTP local development to HTTPS.
+    const forwardedProto = req.header('x-forwarded-proto')?.split(',')[0]?.trim();
+    if (req.secure || forwardedProto === 'https') {
+      res.setHeader(
+        'Strict-Transport-Security',
+        'max-age=31536000; includeSubDomains',
+      );
+    }
     if (
       req.path.startsWith('/api/payments') ||
       req.path.startsWith('/api/telegram') ||
@@ -593,7 +634,9 @@ export function createApp(
       };
     }
 
-    const appDetail = await store.getApp(target.appSlug);
+    // Light slot-fields lookup: checkout validation never needed
+    // the full detail payload (catalog + similar ranking).
+    const appDetail = await store.appPaymentTarget(target.appSlug);
     const pkg = packageById(target.packageId);
     if (!appDetail || !pkg) {
       return { ok: false, status: 404, error: 'app_not_found', messageFa: 'اپ یا پکیج پیدا نشد.' };
@@ -619,6 +662,29 @@ export function createApp(
         displayName: appDetail.nameFa,
       },
     };
+  }
+
+  /**
+   * Creates a pending payment, translating the atomic slot-capacity
+   * recheck (store.createPayment) into the same 409 slot_full the
+   * pre-check returns. Null means the response was already sent.
+   */
+  async function createPaymentOrSlotFull(
+    res: Response,
+    input: Parameters<MiniBazaarStore['createPayment']>[0],
+  ): Promise<Awaited<ReturnType<MiniBazaarStore['createPayment']>> | null> {
+    try {
+      return await store.createPayment(input);
+    } catch (error) {
+      if (error instanceof SlotFullError) {
+        res.status(409).json({
+          error: 'slot_full',
+          messageFa: 'ظرفیت این اسلات تکمیل است. پس از پایان دوره نمایش فعلی دوباره تلاش کنید.',
+        });
+        return null;
+      }
+      throw error;
+    }
   }
 
   /**
@@ -666,7 +732,7 @@ export function createApp(
 
   type PayPalSettleResult =
     | { ok: true; confirmed: NonNullable<Awaited<ReturnType<MiniBazaarStore['confirmPaidPayment']>>> }
-    | { ok: false; error: 'paypal_amount_mismatch' | 'paypal_verification_failed' };
+    | { ok: false; error: 'paypal_amount_mismatch' | 'paypal_verification_failed' | 'slot_full' };
 
   async function settlePayPalCapture(
     payment: PaymentRow,
@@ -697,6 +763,10 @@ export function createApp(
     }
     const confirmed = await store.confirmPaidPayment(payment.id, facts.captureId);
     if (!confirmed) return { ok: false, error: 'paypal_verification_failed' };
+    // Capacity recheck lost at settlement: captured but not
+    // granted; payment is failed with the capture id recorded for
+    // refund. Never report this as a successful fulfillment.
+    if (confirmed.slotFull) return { ok: false, error: 'slot_full' };
     return { ok: true, confirmed };
   }
 
@@ -1258,10 +1328,11 @@ export function createApp(
             (item): item is string => typeof item === 'string',
           )
         : [];
-      const known: string[] = [];
-      for (const slug of raw.slice(0, 24)) {
-        if ((await store.appIdBySlug(slug)) !== null && !known.includes(slug)) known.push(slug);
-      }
+      const candidates = [...new Set(raw.slice(0, 24))];
+      const knownFlags = await Promise.all(
+        candidates.map(async (slug) => (await store.appIdBySlug(slug)) !== null),
+      );
+      const known = candidates.filter((_, index) => knownFlags[index]);
       res.json({ slugs: await auth.mergeRecent(user.id, known) });
     }),
   );
@@ -1314,69 +1385,144 @@ export function createApp(
   // up to 60s in list responses (detail reads are never cached).
   const APP_LIST_CACHE_TTL_MS = 60_000;
   const APP_LIST_CACHE_MAX_ENTRIES = 64;
-  const appListCache = new Map<string, { expiresAt: number; body: string }>();
+  const appListCache = new Map<
+    string,
+    { expiresAt: number; body: string; securityVersion: number }
+  >();
 
   app.get(
     '/api/apps',
     asyncHandler(async (req, res) => {
+      // Strict filter validation: invalid origin/sort/lang/boolean
+      // values (or repeated params) are 400, never silently
+      // ignored into a full-catalog response. An unknown but
+      // well-formed category/lang simply matches nothing.
+      const invalidFilter = (error: string): void => {
+        res.status(400).json({
+          error,
+          messageFa: 'پارامترهای فیلتر معتبر نیستند.',
+        });
+      };
+      const searchParam = queryString(req.query.search);
+      const categoryParam = queryString(req.query.category);
+      const sortParam = queryString(req.query.sort);
+      const langParam = queryString(req.query.lang);
+      const originParam = queryString(req.query.origin);
+      const supportsPersianParam = queryBoolean(
+        req.query.supportsPersian ?? req.query.persian,
+      );
+      const fullParam = queryBoolean(req.query.full);
+      if (
+        searchParam === null ||
+        categoryParam === null ||
+        sortParam === null ||
+        langParam === null ||
+        originParam === null ||
+        supportsPersianParam === null ||
+        fullParam === null
+      ) {
+        invalidFilter('invalid_filter');
+        return;
+      }
+      if (
+        sortParam !== undefined &&
+        sortParam !== 'top' &&
+        sortParam !== 'new' &&
+        sortParam !== 'users'
+      ) {
+        invalidFilter('invalid_sort');
+        return;
+      }
+      if (originParam !== undefined && !parseOrigin(originParam)) {
+        invalidFilter('invalid_origin');
+        return;
+      }
+      if (langParam !== undefined && !QUERY_LANG_PATTERN.test(langParam)) {
+        invalidFilter('invalid_lang');
+        return;
+      }
       const options = {
-        search: typeof req.query.search === 'string' ? req.query.search : undefined,
-        category: typeof req.query.category === 'string' ? req.query.category : undefined,
-        sort: parseSort(req.query.sort),
-        supportsPersian: parseBoolean(req.query.supportsPersian ?? req.query.persian),
-        lang: typeof req.query.lang === 'string' ? req.query.lang : undefined,
-        origin: parseOrigin(req.query.origin),
+        search: searchParam,
+        category: categoryParam,
+        sort: parseSort(sortParam),
+        supportsPersian: supportsPersianParam ?? false,
+        lang: langParam,
+        origin: parseOrigin(originParam),
       };
       // Default responses are slim list items (app-list.ts);
       // ?full=1 returns complete rows for the SEO prerender
       // refresh, which builds app shells from descriptions,
       // features, screenshots and dataSafety.
-      const full = parseBoolean(req.query.full);
+      const full = fullParam ?? false;
       const cacheKey = JSON.stringify({ ...options, full });
       const cached = appListCache.get(cacheKey);
-      if (cached && cached.expiresAt > Date.now()) {
+      if (
+        cached &&
+        cached.expiresAt > Date.now() &&
+        // A trust-relevant write (report filed/confirmed, new
+        // listing) bumps the store security version and drops
+        // cached list bodies immediately.
+        cached.securityVersion === store.securityContextVersion
+      ) {
         res.type('application/json').send(cached.body);
         return;
       }
-      const lexicalRows = await store.listApps(options);
+      const query = options.search?.trim() ?? '';
+      const semanticAttempted =
+        Boolean(query) && semanticSearch.enabled && semanticBudgetAvailable(req);
+      // One catalog fetch derives both lexical rows and the
+      // semantic universe; the Voyage call runs in parallel with
+      // it instead of after a first listApps + before a second.
+      const [{ lexical: lexicalRows, universe }, hits] = await Promise.all([
+        store.listAppsForSearch(options),
+        semanticAttempted
+          ? semanticSearch.search(query, 50)
+          : Promise.resolve(null),
+      ]);
       let rows = lexicalRows;
       let searchMode: 'lexical' | 'hybrid' = 'lexical';
-      const query = options.search?.trim() ?? '';
-      if (query && semanticSearch.enabled && semanticBudgetAvailable(req)) {
-        const hits = await semanticSearch.search(query, 50);
-        if (hits) {
-          searchMode = 'hybrid';
-          const universe = await store.listApps({ ...options, search: undefined });
-          const bySlug = new Map(universe.map((app) => [app.slug, app]));
-          const seen = new Set(lexicalRows.map((app) => app.slug));
-          rows = [
-            ...lexicalRows,
-            ...hits.flatMap((hit) => {
-              const app = bySlug.get(hit.slug);
-              if (!app || seen.has(hit.slug)) return [];
-              seen.add(hit.slug);
-              return [app];
-            }),
-          ];
-        }
+      if (hits) {
+        searchMode = 'hybrid';
+        const bySlug = new Map(universe.map((app) => [app.slug, app]));
+        const seen = new Set(lexicalRows.map((app) => app.slug));
+        rows = [
+          ...lexicalRows,
+          ...hits.flatMap((hit) => {
+            const app = bySlug.get(hit.slug);
+            if (!app || seen.has(hit.slug)) return [];
+            seen.add(hit.slug);
+            return [app];
+          }),
+        ];
       }
       const body = JSON.stringify({
         apps: full ? rows : rows.map(toAppListItem),
         ...(query ? { search: { mode: searchMode, semantic: searchMode === 'hybrid' } } : {}),
       });
-      if (appListCache.size >= APP_LIST_CACHE_MAX_ENTRIES) {
-        // Bound memory: drop expired entries, then oldest first.
-        const now = Date.now();
-        for (const [key, entry] of appListCache) {
-          if (entry.expiresAt <= now) appListCache.delete(key);
+      // Never cache a lexical fallback while semantic search is
+      // enabled: a Voyage 429/cooldown/budget miss would otherwise
+      // mask hybrid recovery for the full list-cache TTL (and for
+      // other IPs whose budget is not exhausted).
+      const cacheable = !(query && semanticSearch.enabled && searchMode === 'lexical');
+      if (cacheable) {
+        if (appListCache.size >= APP_LIST_CACHE_MAX_ENTRIES) {
+          // Bound memory: drop expired entries, then oldest first.
+          const now = Date.now();
+          for (const [key, entry] of appListCache) {
+            if (entry.expiresAt <= now) appListCache.delete(key);
+          }
+          while (appListCache.size >= APP_LIST_CACHE_MAX_ENTRIES) {
+            const oldest = appListCache.keys().next().value;
+            if (oldest === undefined) break;
+            appListCache.delete(oldest);
+          }
         }
-        while (appListCache.size >= APP_LIST_CACHE_MAX_ENTRIES) {
-          const oldest = appListCache.keys().next().value;
-          if (oldest === undefined) break;
-          appListCache.delete(oldest);
-        }
+        appListCache.set(cacheKey, {
+          expiresAt: Date.now() + APP_LIST_CACHE_TTL_MS,
+          body,
+          securityVersion: store.securityContextVersion,
+        });
       }
-      appListCache.set(cacheKey, { expiresAt: Date.now() + APP_LIST_CACHE_TTL_MS, body });
       res.type('application/json').send(body);
     }),
   );
@@ -1417,7 +1563,10 @@ export function createApp(
     '/api/apps/:slug',
     asyncHandler(async (req, res) => {
       const slug = routeParam(req.params.slug);
-      const appId = await store.appIdBySlug(slug);
+      const [appId, user] = await Promise.all([
+        store.appIdBySlug(slug),
+        sessionUser(req).catch(() => null),
+      ]);
       if (appId === null) {
         res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
         return;
@@ -1426,7 +1575,6 @@ export function createApp(
       // Analytics must never break the page: failures are swallowed
       // and the detail response proceeds without the event.
       try {
-        const user = await sessionUser(req);
         await store.recordAppView({
           appId,
           visitorHash: visitorHash(req),
@@ -1496,12 +1644,9 @@ export function createApp(
     '/api/recommendations',
     asyncHandler(async (req, res) => {
       const user = await sessionUser(req);
-      const favoriteSlugs = user
-        ? await auth.wishlistSlugs(user.id)
-        : parseSlugList(req.query.fav, 24);
-      const recentSlugs = user
-        ? await auth.recentSlugs(user.id)
-        : parseSlugList(req.query.recent, 12);
+      const [favoriteSlugs, recentSlugs] = user
+        ? await Promise.all([auth.wishlistSlugs(user.id), auth.recentSlugs(user.id)])
+        : [parseSlugList(req.query.fav, 24), parseSlugList(req.query.recent, 12)];
       const result = await store.forYouApps(
         { favoriteSlugs, recentSlugs },
         parseLocale(req.query.locale),
@@ -1660,10 +1805,25 @@ export function createApp(
   );
 
   app.get('/api/categories', asyncHandler(async (req, res) => {
+    const langParam = queryString(req.query.lang);
+    const supportsPersianParam = queryBoolean(
+      req.query.supportsPersian ?? req.query.persian,
+    );
+    if (
+      langParam === null ||
+      supportsPersianParam === null ||
+      (langParam !== undefined && !QUERY_LANG_PATTERN.test(langParam))
+    ) {
+      res.status(400).json({
+        error: 'invalid_filter',
+        messageFa: 'پارامترهای فیلتر معتبر نیستند.',
+      });
+      return;
+    }
     res.json({
       categories: await store.listCategories(
-        parseBoolean(req.query.supportsPersian ?? req.query.persian),
-        typeof req.query.lang === 'string' ? req.query.lang : undefined,
+        supportsPersianParam ?? false,
+        langParam,
       ),
     });
   }));
@@ -1677,11 +1837,15 @@ export function createApp(
     '/api/apps/:slug/reviews',
     asyncHandler(async (req, res) => {
       const slug = routeParam(req.params.slug);
-      if (!await store.getApp(slug)) {
+      const [appId, user] = await Promise.all([
+        store.appIdBySlug(slug),
+        sessionUser(req),
+      ]);
+      if (appId === null) {
         res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
         return;
       }
-      res.json(await store.listAppReviews(slug, (await sessionUser(req))?.id));
+      res.json(await store.listAppReviews(slug, user?.id));
     }),
   );
 
@@ -1690,7 +1854,7 @@ export function createApp(
     reviewRateLimit,
     asyncHandler(async (req, res) => {
       const slug = routeParam(req.params.slug);
-      if (!await store.getApp(slug)) {
+      if ((await store.appIdBySlug(slug)) === null) {
         res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
         return;
       }
@@ -1737,7 +1901,19 @@ export function createApp(
       const session = await sessionUser(req);
       const status: ReviewStatus =
         scan.soft.length > 0 || (tgUserId === null && !session) ? 'pending' : 'approved';
-      const review = await store.createReview({ appSlug: slug, tgUserId, authorName, rating, text, status });
+      let review;
+      try {
+        review = await store.createReview({ appSlug: slug, tgUserId, authorName, rating, text, status });
+      } catch (error) {
+        if (error instanceof DuplicateReviewError) {
+          res.status(409).json({
+            error: 'duplicate_review',
+            messageFa: 'شما قبلاً برای این اپ نظر ثبت کرده‌اید.',
+          });
+          return;
+        }
+        throw error;
+      }
       res.status(201).json({
         ok: true,
         review,
@@ -1885,8 +2061,13 @@ export function createApp(
       };
     }
 
+    // Blocklist + duplicate probes are independent reads.
+    const [blocked, taken] = await Promise.all([
+      store.isScamBlocked(submission.username),
+      store.usernameTaken(submission.username),
+    ]);
     // Blocklist: usernames with scam reports can never be listed.
-    if (await store.isScamBlocked(submission.username)) {
+    if (blocked) {
       await store.bumpIntakeCounter('intake_scam_rejected');
       return {
         ok: false,
@@ -1899,7 +2080,8 @@ export function createApp(
     }
 
     // One listing per bot: reject duplicates of listed/pending apps.
-    if (await store.usernameTaken(submission.username)) {
+    // (Authoritative recheck happens atomically in createSubmission.)
+    if (taken) {
       return {
         ok: false,
         status: 409,
@@ -1920,7 +2102,13 @@ export function createApp(
       ),
       ...submission.screenshots.filter((url) => url.startsWith('https://')),
     ];
-    const urlSafety = await checkUrlsSafety(config, urlsToCheck);
+    // URL safety and bot-existence are independent external calls.
+    const [urlSafety, botCheck] = await Promise.all([
+      checkUrlsSafety(config, urlsToCheck),
+      config.botToken
+        ? verifyBotExists(config, submission.username)
+        : Promise.resolve(null),
+    ]);
     if (urlSafety === 'blocked') {
       await store.bumpIntakeCounter('intake_scam_rejected');
       return {
@@ -1943,8 +2131,7 @@ export function createApp(
       reviewReasons.push('url_safety_unchecked');
     }
     let botVerified = false;
-    if (config.botToken) {
-      const botCheck = await verifyBotExists(config, submission.username);
+    if (config.botToken && botCheck !== null) {
       if (botCheck === 'not-found' || botCheck === 'not-bot') {
         return {
           ok: false,
@@ -1959,11 +2146,26 @@ export function createApp(
       botVerified = botCheck === 'bot';
     }
 
-    const id = await store.createSubmission(submission, {
-      needsReview: reviewReasons.length > 0,
-      reviewReasons,
-      botVerified,
-    });
+    let id: number;
+    try {
+      id = await store.createSubmission(submission, {
+        needsReview: reviewReasons.length > 0,
+        reviewReasons,
+        botVerified,
+      });
+    } catch (error) {
+      if (error instanceof DuplicateUsernameError) {
+        return {
+          ok: false,
+          status: 409,
+          body: {
+            error: 'duplicate_username',
+            messageFa: 'این اپ قبلاً در مینی‌بازار ثبت شده یا در حال بررسی است.',
+          },
+        };
+      }
+      throw error;
+    }
     return { ok: true, id, reviewReasons };
   }
 
@@ -2078,7 +2280,7 @@ export function createApp(
       const demo = !config.botToken;
       const memo = makePaymentMemo(memoSubject, pkg.id, 'stars');
       const invoicePayload = buildStarsInvoicePayloadFor(displayName, pkg, memo);
-      let payment = await store.createPayment({
+      let payment = await createPaymentOrSlotFull(res, {
         appSlug,
         submissionId,
         packageId: pkg.id,
@@ -2088,6 +2290,7 @@ export function createApp(
         memo,
         demo,
       });
+      if (!payment) return;
 
       if (demo) {
         payment = await store.updatePayment(payment.id, { providerRef: `DEMO-STARS-${payment.id}` }) ?? payment;
@@ -2143,7 +2346,7 @@ export function createApp(
 
       const wallet = tonWalletForConfig(config);
       const memo = makePaymentMemo(memoSubject, pkg.id, 'ton');
-      const payment = await store.createPayment({
+      const payment = await createPaymentOrSlotFull(res, {
         appSlug,
         submissionId,
         packageId: pkg.id,
@@ -2154,6 +2357,7 @@ export function createApp(
         demo: wallet.demo,
         providerRef: wallet.address,
       });
+      if (!payment) return;
 
       res.status(201).json({
         ok: true,
@@ -2194,7 +2398,7 @@ export function createApp(
       const { pkg, appSlug, submissionId, memoSubject, displayName } = resolution.resolved;
 
       const memo = makePaymentMemo(memoSubject, pkg.id, 'stripe');
-      let payment = await store.createPayment({
+      let payment = await createPaymentOrSlotFull(res, {
         appSlug,
         submissionId,
         packageId: pkg.id,
@@ -2204,6 +2408,7 @@ export function createApp(
         memo,
         demo: false,
       });
+      if (!payment) return;
 
       try {
         const session = await createStripeCheckoutSession(config, {
@@ -2269,7 +2474,7 @@ export function createApp(
       }
 
       const memo = makePaymentMemo(memoSubject, pkg.id, 'paypal');
-      let payment = await store.createPayment({
+      let payment = await createPaymentOrSlotFull(res, {
         appSlug,
         submissionId,
         packageId: pkg.id,
@@ -2279,6 +2484,7 @@ export function createApp(
         memo,
         demo: false,
       });
+      if (!payment) return;
 
       try {
         const returnBase = submissionId !== null ? '/submit' : '/promote';
@@ -2489,7 +2695,7 @@ export function createApp(
       }
 
       const memo = makePaymentMemo(memoSubject, pkg.id, 'stripe');
-      let payment = await store.createPayment({
+      let payment = await createPaymentOrSlotFull(res, {
         appSlug,
         submissionId: null,
         packageId: pkg.id,
@@ -2500,6 +2706,7 @@ export function createApp(
         memo,
         demo: false,
       });
+      if (!payment) return;
 
       try {
         const session = await createStripeSubscriptionCheckoutSession(config, {
@@ -2649,6 +2856,14 @@ export function createApp(
       const confirmed = await store.demoConfirmPayment(payment.id);
       if (!confirmed) {
         res.status(409).json({ error: 'payment_not_confirmable', messageFa: 'این پرداخت قابل تأیید نمایشی نیست.' });
+        return;
+      }
+      if (confirmed.slotFull) {
+        res.status(409).json({
+          error: 'slot_full',
+          payment: publicPayment(confirmed.payment),
+          messageFa: 'ظرفیت این اسلات تکمیل است و پرداخت اعمال نشد.',
+        });
         return;
       }
       res.json({
@@ -3351,7 +3566,12 @@ export function createApp(
           stripeSubscriptionId || session.id,
           { durationDays: SUBSCRIPTION_PERIOD_DAYS },
         );
-        if (confirmed && stripeSubscriptionId && payment.appSlug) {
+        if (
+          confirmed &&
+          confirmed.payment.status === 'paid' &&
+          stripeSubscriptionId &&
+          payment.appSlug
+        ) {
           const app = confirmed.app;
           const periodEnd =
             payment.packageId === 'featured'
@@ -4636,6 +4856,134 @@ export function createApp(
     res.status(status).json({ error: code });
   };
 
+  app.post(
+    '/api/admin/mongodb-primary/backup',
+    adminGuard,
+    asyncHandler(async (req, res) => {
+      const body = (req.body ?? {}) as { keep?: unknown };
+      try {
+        const result = await mongoPrimary.createBackup({
+          keep: typeof body.keep === 'number' ? body.keep : undefined,
+        });
+        console.log(
+          `[minibazaar] mongo backup verified: run ${result.runId}, ${result.totalRows} rows, ` +
+            `consistency=${result.consistency}, pruned=${result.prunedRunIds.length}`,
+        );
+        res.json({ ok: result.verified, ...result });
+      } catch (error) {
+        mongoPrimaryError(res, error);
+      }
+    }),
+  );
+
+  app.get(
+    '/api/admin/mongodb-primary/backup/status',
+    adminGuard,
+    asyncHandler(async (_req, res) => {
+      try {
+        res.json({ ok: true, ...(await mongoPrimary.backupStatus()) });
+      } catch (error) {
+        mongoPrimaryError(res, error);
+      }
+    }),
+  );
+
+  app.post(
+    '/api/admin/mongodb-primary/backup/verify',
+    adminGuard,
+    asyncHandler(async (req, res) => {
+      const body = (req.body ?? {}) as { runId?: unknown };
+      try {
+        const result = await mongoPrimary.verifyBackup(
+          typeof body.runId === 'string' ? body.runId : '',
+        );
+        res.json({ ok: result.verified, ...result });
+      } catch (error) {
+        mongoPrimaryError(res, error);
+      }
+    }),
+  );
+
+  app.post(
+    '/api/admin/mongodb-primary/backup/restore',
+    adminGuard,
+    asyncHandler(async (req, res) => {
+      const body = (req.body ?? {}) as { runId?: unknown; confirm?: unknown };
+      try {
+        const result = await mongoPrimary.restoreBackup({
+          runId: typeof body.runId === 'string' ? body.runId : '',
+          confirm: typeof body.confirm === 'string' ? body.confirm : undefined,
+          maintenanceConfirmed: config.maintenanceMode,
+        });
+        console.log(
+          `[minibazaar] mongo backup restored: run ${result.runId}, ${result.totalRows} rows, ` +
+            `safety backup ${result.safetyBackupRunId ?? 'none'}`,
+        );
+        res.json({ ok: result.verified, ...result });
+      } catch (error) {
+        mongoPrimaryError(res, error);
+      }
+    }),
+  );
+
+  app.post(
+    '/api/admin/mongodb-primary/retention',
+    adminGuard,
+    asyncHandler(async (req, res) => {
+      const body = (req.body ?? {}) as {
+        dryRun?: unknown;
+        confirm?: unknown;
+        policies?: unknown;
+      };
+      try {
+        const result = await mongoPrimary.pruneEventRetention({
+          dryRun: body.dryRun !== false,
+          confirm: typeof body.confirm === 'string' ? body.confirm : undefined,
+          policies:
+            body.policies && typeof body.policies === 'object'
+              ? (body.policies as never)
+              : undefined,
+        });
+        console.log(
+          `[minibazaar] mongo retention dryRun=${result.dryRun} ` +
+            `eligible=${result.totalEligible} deleted=${result.totalDeleted}`,
+        );
+        res.json({ ok: true, ...result });
+      } catch (error) {
+        mongoPrimaryError(res, error);
+      }
+    }),
+  );
+
+  app.get(
+    '/api/admin/mongodb-primary/diagnostics',
+    adminGuard,
+    asyncHandler(async (_req, res) => {
+      try {
+        res.json({ ok: true, ...(await mongoPrimary.diagnostics()) });
+      } catch (error) {
+        mongoPrimaryError(res, error);
+      }
+    }),
+  );
+
+  app.post(
+    '/api/admin/mongodb-primary/transaction-self-test',
+    adminGuard,
+    asyncHandler(async (_req, res) => {
+      try {
+        const result = await mongoPrimary.transactionSelfTest();
+        console.log(
+          `[minibazaar] mongo transaction self-test ok=${result.ok} ` +
+            `rollback=${result.rollbackVerified} commit=${result.commitVerified}`,
+        );
+        res.json({ ...result });
+      } catch (error) {
+        mongoPrimaryError(res, error);
+      }
+    }),
+  );
+
   app.get(
     '/api/admin/mongodb-primary/status',
     adminGuard,
@@ -4662,6 +5010,7 @@ export function createApp(
           mode: body.mode === 'initial' || body.mode === 'refresh' ? body.mode : undefined,
           force: body.force === true,
           confirm: typeof body.confirm === 'string' ? body.confirm : undefined,
+          maintenanceConfirmed: config.maintenanceMode,
         });
         console.log(
           `[minibazaar] mongo primary import verified: ${result.totalRows} rows from run ${result.sourceRunId}`,
@@ -4694,6 +5043,7 @@ export function createApp(
       try {
         const result = await mongoPrimary.reverseSync({
           confirm: typeof body.confirm === 'string' ? body.confirm : undefined,
+          maintenanceConfirmed: config.maintenanceMode,
         });
         console.log(
           `[minibazaar] mongo reverse-sync done: ${result.totalUpserted} upserted, ${result.totalDeleted} deleted, parity=${result.parity.match}`,
@@ -5346,6 +5696,41 @@ export function createApp(
   });
 
   app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    // Body-parser client errors are 4xx, not server faults:
+    // malformed JSON -> 400, oversized body -> 413. They must not
+    // pollute Sentry or logs as 500s.
+    const record =
+      error && typeof error === 'object'
+        ? (error as { type?: unknown; status?: unknown; statusCode?: unknown })
+        : {};
+    const type = typeof record.type === 'string' ? record.type : '';
+    const status =
+      typeof record.status === 'number'
+        ? record.status
+        : typeof record.statusCode === 'number'
+          ? record.statusCode
+          : 0;
+    if (type === 'entity.parse.failed' || (status === 400 && type.startsWith('entity.'))) {
+      res.status(400).json({
+        error: 'invalid_json',
+        messageFa: 'بدنه درخواست JSON معتبر نیست.',
+      });
+      return;
+    }
+    if (type === 'entity.too.large' || status === 413) {
+      res.status(413).json({
+        error: 'payload_too_large',
+        messageFa: 'حجم درخواست بیش از حد مجاز است.',
+      });
+      return;
+    }
+    if (status >= 400 && status < 500 && (type.startsWith('entity.') || type.startsWith('charset.'))) {
+      res.status(status).json({
+        error: 'invalid_request_body',
+        messageFa: 'بدنه درخواست معتبر نیست.',
+      });
+      return;
+    }
     console.error('[minibazaar] request failed:', error);
     captureError(error, { source: 'express-error-handler' });
     res.status(500).json({ error: 'server_error', messageFa: 'خطایی در سرور رخ داد. لطفاً دوباره تلاش کنید.' });

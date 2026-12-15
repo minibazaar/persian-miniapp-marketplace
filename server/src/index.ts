@@ -109,7 +109,7 @@ const server = app.listen(config.port, () => {
 function shutdown(signal: string): void {
   console.log(`[minibazaar] ${signal} received; shutting down`);
   server.close(() => {
-    void Promise.allSettled([store.close(), semanticSearch.close(), mongoReplication.close()])
+    void Promise.allSettled([store.close(), semanticSearch.close(), mongoReplication.close(), mongoPrimary.close()])
       .then(() => undefined)
       .catch(() => {})
       .finally(() => process.exit(0));

@@ -80,13 +80,16 @@ export function HomePage() {
       ),
     [visibleCategories],
   );
+  // Language-pool counts (apps supporting the UI language) next to
+  // the full-catalog total, labelled as such — the pool number alone
+  // read as contradicting the trust page's 150 listed / 139 green.
   const localeStats = useMemo(
     () => ({
       apps: apps.length,
       greenChecked: apps.filter((app) => app.security?.greenCheck).length,
-      persianApps: apps.filter((app) => app.supportsPersian).length,
+      totalApps: allApps.length || stats?.apps || apps.length,
     }),
-    [apps],
+    [apps, allApps.length, stats],
   );
 
   useEffect(() => {
@@ -213,8 +216,8 @@ export function HomePage() {
             {stats && (
               <div className="hero-stats" aria-label={t('home.statsAria')}>
                 <span><strong>{formatNumber(locale, localeStats.apps)}</strong> {t('home.statApps')}</span>
-                <span><strong>{formatNumber(locale, localeStats.greenChecked)}</strong> {t('security.greenCheck')}</span>
-                <span><strong>{formatNumber(locale, localeStats.persianApps)}</strong> {t('home.statIran')}</span>
+                <span><strong>{formatNumber(locale, localeStats.greenChecked)}</strong> {t('home.statGreenPool')}</span>
+                <span><strong>{formatNumber(locale, localeStats.totalApps)}</strong> {t('home.statTotalCatalog')}</span>
               </div>
             )}
           </div>

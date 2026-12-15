@@ -116,6 +116,7 @@ export function BrowsePage() {
   // Server hybrid-search slugs for the URL query. Null = not loaded
   // or unavailable; instant lexical matching below still applies.
   const [semanticOrder, setSemanticOrder] = useState<{ query: string; slugs: string[] } | null>(null);
+  const [semanticPending, setSemanticPending] = useState(false);
   const debounceRef = useRef<number | null>(null);
 
   useEffect(() => setSearchInput(query), [query]);
@@ -129,19 +130,27 @@ export function BrowsePage() {
     const clean = query.trim();
     if (clean.length < 2) {
       setSemanticOrder(null);
+      setSemanticPending(false);
       return;
     }
-    let cancelled = false;
-    fetchSearchSlugs(clean)
+    // Abort the superseded request itself (not just a cancelled
+    // flag): a stale hybrid response must never land late and
+    // mutate the result count/order for a newer query.
+    const controller = new AbortController();
+    setSemanticPending(true);
+    fetchSearchSlugs(clean, controller.signal)
       .then((slugs) => {
-        if (!cancelled) setSemanticOrder({ query: clean, slugs });
+        if (!controller.signal.aborted) setSemanticOrder({ query: clean, slugs });
       })
       .catch(() => {
-        if (!cancelled) setSemanticOrder(null);
+        // Aborted or failed: keep instant lexical results. Only a
+        // real failure for the current query clears semantic order.
+        if (!controller.signal.aborted) setSemanticOrder(null);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setSemanticPending(false);
       });
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   }, [query]);
 
   useEffect(() => {
@@ -315,12 +324,15 @@ export function BrowsePage() {
     return apps.filter((app) => appSupportsLang(app, locale));
   }, [apps, langFilter, locale]);
 
+  // Semantic order binds to the committed URL query, not the
+  // in-flight input text, so typing never half-applies a previous
+  // query's ranking/count while the debounce is pending.
   const semanticSlugs = useMemo(
     () =>
-      semanticOrder && semanticOrder.query === searchInput.trim()
+      semanticOrder && semanticOrder.query === query.trim()
         ? new Set(semanticOrder.slugs)
         : null,
-    [semanticOrder, searchInput],
+    [semanticOrder, query],
   );
 
   const filteredApps = useMemo(
@@ -393,7 +405,7 @@ export function BrowsePage() {
     } else if (sort === 'name') {
       const nameOf = (app: MarketplaceApp) => localizedName(app, locale);
       sorted.sort((a, b) => nameOf(a).localeCompare(nameOf(b), locale === 'en' ? 'en' : locale));
-    } else if (semanticOrder && semanticOrder.query === searchInput.trim()) {
+    } else if (semanticOrder && semanticOrder.query === query.trim()) {
       // Default sort + active query: server hybrid order (lexical
       // first, semantic-only after); unranked lexical hits keep
       // trust order behind ranked results.
@@ -408,7 +420,7 @@ export function BrowsePage() {
       sorted.sort(byTrustScore(locale));
     }
     return sorted;
-  }, [filteredApps, sponsoredIds, sort, locale, semanticOrder, searchInput]);
+  }, [filteredApps, sponsoredIds, sort, locale, semanticOrder, query]);
 
   const visibleCategories = useMemo(
     () =>
@@ -557,7 +569,7 @@ export function BrowsePage() {
         <label>
           {t('filter.language')}
           <select
-            value={langFilter}
+            value={langFilter === locale ? '' : langFilter}
             onChange={(event) =>
               updateParams((next) => {
                 const value = event.target.value;
@@ -566,11 +578,19 @@ export function BrowsePage() {
               })
             }
           >
-            <option value="">{t(`lang.${locale}` as MessageKey)}</option>
+            {/* Default already means "site language" — listing that
+                language again as an explicit option duplicated it. */}
+            <option value="">
+              {t('filter.langDefault', { language: t(`lang.${locale}` as MessageKey) })}
+            </option>
             <option value="any">{t('filter.langAny')}</option>
-            <option value="fa">{t('lang.fa')}</option>
-            <option value="ar">{t('lang.ar')}</option>
-            <option value="en">{t('lang.en')}</option>
+            {(['fa', 'ar', 'en'] as const)
+              .filter((code) => code !== locale)
+              .map((code) => (
+                <option key={code} value={code}>
+                  {t(`lang.${code}` as MessageKey)}
+                </option>
+              ))}
           </select>
         </label>
         <label>
@@ -729,8 +749,13 @@ export function BrowsePage() {
         {t('filter.minRatingNote')} {t('filter.activityNote')}
       </p>
 
-      <div className="browse-toolbar">
-        <p>{loading ? t('browse.searching') : t('browse.results', { count: formatNumber(locale, visibleApps.length + sponsoredApps.length) })}</p>
+      <div className="browse-toolbar" aria-busy={loading || semanticPending}>
+        <p>
+          {loading
+            ? t('browse.searching')
+            : t('browse.results', { count: formatNumber(locale, visibleApps.length + sponsoredApps.length) })}
+          {!loading && semanticPending ? ` · ${t('browse.searching')}` : ''}
+        </p>
         <div className="browse-controls">
           <label>
             {t('browse.sortLabel')}

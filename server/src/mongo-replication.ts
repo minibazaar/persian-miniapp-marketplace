@@ -5,13 +5,13 @@ import {
   Double,
   Int32,
   Long,
-  MongoClient,
   type Collection,
   type Document,
 } from 'mongodb';
 import type { Config } from './config.js';
 import type { Db, SqlRow } from './db.js';
 import { sanitizeSemanticError, type SemanticDiagnostic } from './semantic-search.js';
+import { connectMongoDatabase } from './mongo-db.js';
 
 /**
  * Verified MongoDB replica of the primary SQLite/PostgreSQL database.
@@ -419,8 +419,8 @@ export class SqlReplicationSource implements ReplicationSource {
 // ---------------------------------------------------------------------
 
 export class MongoReplicationTarget implements ReplicationTarget {
-  private client: MongoClient | null = null;
-  private connectPromise: Promise<MongoClient> | null = null;
+  private connected: ReturnType<typeof connectMongoDatabase> | null = null;
+  private connectPromise: Promise<ReturnType<typeof connectMongoDatabase>['client']> | null = null;
 
   constructor(
     private readonly uri: string,
@@ -430,18 +430,11 @@ export class MongoReplicationTarget implements ReplicationTarget {
   private async collection(name: string): Promise<Collection<ReplicaDocument>> {
     if (!this.connectPromise) {
       this.connectPromise = (async () => {
-        this.client = new MongoClient(this.uri, {
-          serverSelectionTimeoutMS: 10_000,
-          connectTimeoutMS: 10_000,
-          maxPoolSize: 5,
-          // Keep BSON wrappers (Int32/Long/Double/Decimal128) on
-          // read-back so verification sees the stored types, not the
-          // driver's promoted JS numbers. Canonical checksums are
-          // type-aware either way; this is the second guard.
-          promoteValues: false,
-        });
-        await this.client.connect();
-        return this.client;
+        // Shared refcounted client (promoteValues:false, same pool
+        // options as before) — no duplicate pool against Atlas M0.
+        this.connected = connectMongoDatabase(this.uri, this.database);
+        await this.connected.client.connect();
+        return this.connected.client;
       })().catch((error: unknown) => {
         this.connectPromise = null;
         throw error;
@@ -507,10 +500,10 @@ export class MongoReplicationTarget implements ReplicationTarget {
   }
 
   async close(): Promise<void> {
-    const client = this.client;
-    this.client = null;
+    const connected = this.connected;
+    this.connected = null;
     this.connectPromise = null;
-    await client?.close();
+    await connected?.close();
   }
 }
 

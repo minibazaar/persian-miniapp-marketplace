@@ -143,17 +143,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [user]);
 
+  // Drop the service worker's API cache on sign-out so nothing
+  // account-adjacent persists on a shared device (sw.js v2 already
+  // refuses to cache private API responses; this is belt-and-braces).
+  const clearApiCache = useCallback(() => {
+    try {
+      navigator.serviceWorker?.controller?.postMessage({ type: 'mb-clear-api-cache' });
+    } catch {
+      /* no service worker */
+    }
+  }, []);
+
   const signOut = useCallback(async () => {
     await apiLogout();
     mergedForRef.current = null;
     setUser(null);
-  }, []);
+    clearApiCache();
+  }, [clearApiCache]);
 
   const signOutEverywhere = useCallback(async () => {
     await apiLogoutAll();
     mergedForRef.current = null;
     setUser(null);
-  }, []);
+    clearApiCache();
+  }, [clearApiCache]);
 
   const saveProfile = useCallback(async (patch: { displayName?: string; locale?: string }) => {
     const updated = await apiUpdateProfile(patch);

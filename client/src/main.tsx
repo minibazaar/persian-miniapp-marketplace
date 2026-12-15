@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
+import { preloadLocaleDict } from './i18n';
 import { scheduleFullCss } from './lib/loadFullCss';
 import './styles.css';
 
@@ -30,10 +31,17 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 function renderApp() {
   // Let the prerendered shell paint first (it is the LCP content);
   // React then mounts on the next frame instead of racing the
-  // first paint and pushing LCP behind JS download/eval.
+  // first paint and pushing LCP behind JS download/eval. The locale
+  // dictionary preloads in parallel (capped at 1.2s) so the first
+  // React paint is already in the page language instead of flashing
+  // fa fallback strings over the localized shell.
+  const dictReady = Promise.race([
+    preloadLocaleDict(window.location.pathname, window.location.search),
+    new Promise<void>((resolve) => window.setTimeout(resolve, 1200)),
+  ]).catch(() => undefined);
   requestAnimationFrame(() => {
     requestAnimationFrame(() => {
-      mountApp();
+      void dictReady.then(mountApp);
     });
   });
 }

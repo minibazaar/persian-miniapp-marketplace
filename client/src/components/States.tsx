@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useI18n } from '../i18n';
 import { isServerWaking, subscribeServerWaking } from '../lib/api';
 
@@ -44,6 +44,20 @@ export function LoadingState({ message }: { message?: string }) {
 export function WakingBanner() {
   const { t } = useI18n();
   const waking = useServerWaking();
+  // Dismissal is per waking episode: tapping × (or 20s elapsing —
+  // a hung background request must not pin the pill over loaded
+  // content forever) hides it until the server-waking signal next
+  // clears and re-fires. Load/error of the blocking request clears
+  // the signal in lib/api.ts, which also dismisses the pill.
+  const [dismissed, setDismissed] = useState(false);
+  useEffect(() => {
+    if (!waking) {
+      setDismissed(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setDismissed(true), 20_000);
+    return () => window.clearTimeout(timer);
+  }, [waking]);
   const loadingVisible = useSyncExternalStore(
     (listener) => {
       loadingCountListeners.add(listener);
@@ -55,11 +69,19 @@ export function WakingBanner() {
     () => false,
   );
 
-  if (!waking || loadingVisible) return null;
+  if (!waking || loadingVisible || dismissed) return null;
   return (
     <div className="waking-banner" role="status">
       <span className="spinner spinner-small" aria-hidden="true" />
       <span>{t('state.connecting')}</span>
+      <button
+        type="button"
+        className="waking-banner-close"
+        aria-label={t('state.dismissConnecting')}
+        onClick={() => setDismissed(true)}
+      >
+        ×
+      </button>
     </div>
   );
 }

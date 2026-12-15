@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AppCard, AppIcon, DeveloperBadge, GreenCheckBadge, GreenCheckTrustLine, LanguageBadges, OriginBadge, ReviewSummary, SecurityStatusBadge, SlotBadge, Stars, VerifiedBadge } from '../components/AppCard';
 import { BeforeYouOpen, DataSafetySection } from '../components/DataSafety';
@@ -13,7 +13,7 @@ import type { MessageKey } from '../i18n/fa';
 import { fetchApp, fetchDeveloper, fetchReviews, fetchSimilar, postReview, postReviewHelpful, recordAppClick, upvoteApp } from '../lib/api';
 import { getPrerenderData } from '../lib/prerender';
 import { formatDateLocale, formatNumber, formatRatingLocale, languageLabelLocale } from '../lib/format';
-import { appSupportsLang, localizedDescription, localizedFeatures, localizedName, localizedShort } from '../lib/lang';
+import { appSupportsLang, hasAnyFeatures, localizedDescription, localizedFeatures, localizedName, localizedShort } from '../lib/lang';
 import { byTrustScore, securityStatus, trustTier, verificationDate } from '../lib/catalog';
 import { nextReviewDate } from '../lib/trust-status';
 import { recordRecent } from '../lib/library';
@@ -92,6 +92,9 @@ export function AppDetailPage() {
   const [reviewError, setReviewError] = useState('');
   const [reviewNotice, setReviewNotice] = useState('');
   const [lightbox, setLightbox] = useState<number | null>(null);
+  const lightboxRef = useRef<HTMLDivElement | null>(null);
+  const lightboxCloseRef = useRef<HTMLButtonElement | null>(null);
+  const lightboxTriggerRef = useRef<HTMLElement | null>(null);
   const [shared, setShared] = useState(false);
   const [helpfulState, setHelpfulState] = useState<Record<number, { count: number; voted: boolean }>>({});
   const [helpfulSignInFor, setHelpfulSignInFor] = useState<number | null>(null);
@@ -183,14 +186,54 @@ export function AppDetailPage() {
     if (displayName) setReviewName((current) => current || displayName);
   }, []);
 
+  // Lightbox focus management: move focus in on open, trap Tab
+  // inside the dialog, Escape/arrows navigate, and focus returns
+  // to the thumbnail that opened it on close.
   useEffect(() => {
     if (lightbox === null) return;
+    lightboxCloseRef.current?.focus();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') setLightbox(null);
+      if (event.key === 'Escape') {
+        setLightbox(null);
+        return;
+      }
+      if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+        // Direction-aware: in RTL, "next" is visually leftwards.
+        const rtl = document.documentElement.dir === 'rtl';
+        const delta = (event.key === 'ArrowRight') !== rtl ? 1 : -1;
+        setLightbox((current) =>
+          current === null
+            ? current
+            : Math.min(Math.max(current + delta, 0), (app?.screenshots.length ?? 1) - 1),
+        );
+        return;
+      }
+      if (event.key !== 'Tab' || !lightboxRef.current) return;
+      const focusable = Array.from(
+        lightboxRef.current.querySelectorAll<HTMLElement>('button:not([disabled])'),
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     }
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [lightbox]);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = previousOverflow;
+      lightboxTriggerRef.current?.focus();
+    };
+    // app?.screenshots.length only bounds arrow navigation.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lightbox === null]);
 
   // Similar apps (workstream 4): ranked server-side (security
   // gate → same category → shared languages → trust score, paid
@@ -590,6 +633,19 @@ export function AppDetailPage() {
         </div>
       )}
 
+      {/* Screenshots are developer-supplied only (Submit/My Apps URL
+          fields, admin-approved; 2/150 apps have them today). Never
+          scrape or fabricate app imagery: apps without screenshots
+          get this honest placeholder instead of a fake gallery. */}
+      {app.screenshots.length === 0 && (
+        <section className="screenshot-placeholder" aria-label={t('detail.screenshotsAria')}>
+          <AppIcon app={app} className="screenshot-placeholder-icon" />
+          <div>
+            <h2>{t('detail.noScreenshotsTitle')}</h2>
+            <p>{t('detail.noScreenshotsText')}</p>
+          </div>
+        </section>
+      )}
       {app.screenshots.length > 0 && (
         <section className="screenshot-gallery" aria-label={t('detail.screenshotsAria')}>
           {app.screenshots.map((src, index) => (
@@ -597,7 +653,10 @@ export function AppDetailPage() {
               key={src}
               type="button"
               className="screenshot-item"
-              onClick={() => setLightbox(index)}
+              onClick={(event) => {
+                lightboxTriggerRef.current = event.currentTarget;
+                setLightbox(index);
+              }}
               aria-label={t('detail.enlargeScreenshot', { index: formatNumber(locale, index + 1) })}
             >
               <img
@@ -647,7 +706,7 @@ export function AppDetailPage() {
       )}
 
       {lightbox !== null && app.screenshots[lightbox] && (
-        <div className="lightbox" role="dialog" aria-modal="true" aria-label={t('detail.screenshotsAria')} onClick={() => setLightbox(null)}>
+        <div ref={lightboxRef} className="lightbox" role="dialog" aria-modal="true" aria-label={t('detail.screenshotsAria')} onClick={() => setLightbox(null)}>
           <img src={app.screenshots[lightbox]} alt={t('detail.screenshotAlt', { name: appName })} />
           <div className="lightbox-controls" onClick={(event) => event.stopPropagation()}>
             <button
@@ -669,7 +728,7 @@ export function AppDetailPage() {
             >
               {t('detail.nextScreenshot')}
             </button>
-            <button type="button" className="button button-primary" onClick={() => setLightbox(null)}>
+            <button ref={lightboxCloseRef} type="button" className="button button-primary" onClick={() => setLightbox(null)}>
               {t('detail.closeScreenshot')}
             </button>
           </div>
@@ -695,7 +754,7 @@ export function AppDetailPage() {
             )}
           </section>
 
-          {localizedFeatures(app, locale).length > 0 && (
+          {localizedFeatures(app, locale).length > 0 ? (
             <section>
               <h2>{t('detail.features')}</h2>
               <ul className="feature-list">
@@ -704,7 +763,12 @@ export function AppDetailPage() {
                 ))}
               </ul>
             </section>
-          )}
+          ) : hasAnyFeatures(app) ? (
+            <section>
+              <h2>{t('detail.features')}</h2>
+              <p className="features-not-localized">{t('detail.featuresNotLocalized')}</p>
+            </section>
+          ) : null}
 
                       <DataSafetySection app={app} />
 

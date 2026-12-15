@@ -1,17 +1,68 @@
 // SPA fallback for routes that cannot be prerendered (audit 13 Dec 2026):
 // account/settings/signin (private), /app/<new-slug> approved after the
 // last build, /developer/<new>, /check/<arbitrary-username>. The old
-// _redirects catch-all made every unknown URL a 200 soft-404; Pages
-// 200-rewrites in _redirects do not fire for these prefixes, so this
-// middleware serves the SPA shell only when no static asset matched
-// (404) AND the path is a known SPA prefix. Everything else keeps
-// the true 404. Client renders not-found + noindex for unknown slugs.
+// _redirects catch-all made every unknown URL a 200 soft-404.
+//
+// Private routes are intercepted BEFORE context.next(): on a direct
+// load/refresh without a trailing slash (/signin, /en/account, ...)
+// Pages answered 308 to the homepage (the _redirects 200-rewrite to
+// /index.html canonicalises to /), losing the route. Serving the shell
+// here keeps the requested URL, and the client router renders the
+// private page. The shell itself carries no per-user data; the
+// noindex/no-store headers keep it out of indexes and shared caches.
+//
+// Legacy "/apps" aliases (the FA homepage "See all apps" link pointed
+// at /fa/apps in the 15 Dec audit) permanently redirect to the real
+// localized catalog route instead of 404ing. _redirects carries the
+// same rules; this copy fires even if redirect processing order
+// changes (the /fa/* rescue rule would otherwise eat /fa/apps first).
 const SPA_PREFIX = /^\/(ar\/|en\/)?(account|settings|signin|app|check|developer)(\/|$)/;
+const PRIVATE_ROUTE = /^\/(ar\/|en\/)?(account|settings|signin)\/?$/;
+const APPS_ALIAS = {
+  '/apps': '/search/',
+  '/apps/': '/search/',
+  '/fa/apps': '/search/',
+  '/fa/apps/': '/search/',
+  '/ar/apps': '/ar/search/',
+  '/ar/apps/': '/ar/search/',
+  '/en/apps': '/en/search/',
+  '/en/apps/': '/en/search/',
+};
+
+async function serveShell(context, { privateRoute = false } = {}) {
+  const shell = await context.env.ASSETS.fetch(new URL('/index.html', context.request.url));
+  if (!privateRoute) return shell;
+  const headers = new Headers(shell.headers);
+  headers.set('x-robots-tag', 'noindex, nofollow');
+  headers.set('cache-control', 'private, no-store');
+  return new Response(shell.body, { status: 200, headers });
+}
 
 export async function onRequest(context) {
+  const url = new URL(context.request.url);
+  const { pathname } = url;
+
+  const alias = APPS_ALIAS[pathname];
+  if (alias) {
+    return Response.redirect(new URL(`${alias}${url.search}`, url), 301);
+  }
+
+  if (PRIVATE_ROUTE.test(pathname)) {
+    return serveShell(context, { privateRoute: true });
+  }
+
   const response = await context.next();
-  if (response.status !== 404) return response;
-  const { pathname } = new URL(context.request.url);
   if (!SPA_PREFIX.test(pathname)) return response;
-  return context.env.ASSETS.fetch(new URL('/index.html', context.request.url));
+  if (response.status === 404) return serveShell(context);
+  // Pages canonicalisation can also answer a bare SPA path with a
+  // redirect home; rescue those, but let real trailing-slash
+  // redirects (/app/<known> -> /app/<known>/) through untouched.
+  if ([301, 302, 307, 308].includes(response.status)) {
+    const location = response.headers.get('location');
+    if (location) {
+      const target = new URL(location, url);
+      if (['/', '/ar/', '/en/'].includes(target.pathname)) return serveShell(context);
+    }
+  }
+  return response;
 }

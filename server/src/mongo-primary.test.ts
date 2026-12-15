@@ -154,10 +154,21 @@ test('mongo primary: import from verified replica, parity, boot as primary', asy
       () => primary.importFromReplica({ mode: 'refresh', force: true, confirm: 'wrong' }),
       /mongo_primary_live|force_confirm_mismatch/,
     );
+    // Forced overwrite of a live primary also requires the freeze.
+    await assert.rejects(
+      () =>
+        primary.importFromReplica({
+          mode: 'refresh',
+          force: true,
+          confirm: FORCE_IMPORT_CONFIRM,
+        }),
+      /maintenance_freeze_required/,
+    );
     const forced = await primary.importFromReplica({
       mode: 'refresh',
       force: true,
       confirm: FORCE_IMPORT_CONFIRM,
+      maintenanceConfirmed: true,
     });
     assert.equal(forced.forced, true);
     assert.equal(forced.verified, true);
@@ -245,7 +256,15 @@ test('mongo primary: reverse-sync to PostgreSQL restores rows and sequences', as
       () => reversePrimary.reverseSync({ confirm: 'nope' }),
       /reverse_confirm_mismatch/,
     );
-    const result = await reversePrimary.reverseSync({ confirm: REVERSE_SYNC_CONFIRM });
+    // Unfrozen reverse-sync is refused: mid-sync writes would be lost.
+    await assert.rejects(
+      () => reversePrimary.reverseSync({ confirm: REVERSE_SYNC_CONFIRM }),
+      /maintenance_freeze_required/,
+    );
+    const result = await reversePrimary.reverseSync({
+      confirm: REVERSE_SYNC_CONFIRM,
+      maintenanceConfirmed: true,
+    });
     assert.equal(result.parity.match, true, JSON.stringify(result.parity.tables.filter((t) => !t.match)));
     assert.ok(result.totalDeleted >= 1);
 

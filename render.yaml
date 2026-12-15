@@ -48,3 +48,59 @@ services:
         value: "21000"
       - key: SEMANTIC_QUERY_COOLDOWN_MS
         value: "60000"
+      # Every env name the server reads is declared here so a blueprint
+      # recreate cannot silently lose admin/payments/auth config.
+      # sync:false = value lives in the Render dashboard only; declaring
+      # a name here never sets or overwrites a production value.
+      - key: ADMIN_TOKEN
+        sync: false
+      - key: PUBLIC_URL
+        sync: false
+      - key: WEBHOOK_SECRET
+        sync: false
+      - key: TELEGRAM_BOT_USERNAME
+        sync: false
+      - key: GOOGLE_SAFE_BROWSING_KEY
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: STRIPE_PRICE_AUDIT_STANDARD
+        sync: false
+      - key: STRIPE_PRICE_AUDIT_ADVANCED
+        sync: false
+      - key: STRIPE_PRICE_DEVPRO
+        sync: false
+      - key: PAYPAL_CLIENT_ID
+        sync: false
+      - key: PAYPAL_CLIENT_SECRET
+        sync: false
+      - key: PAYPAL_WEBHOOK_ID
+        sync: false
+      - key: PAYPAL_ENV
+        sync: false
+      - key: SITE_URL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: APPLE_CLIENT_ID
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: DEMO_MODE
+        sync: false
+      - key: ANALYTICS_SALT
+        sync: false
+      - key: VOYAGE_API_BASE_URL
+        sync: false
+      - key: VOYAGE_DIMENSIONS
+        sync: false
+      - key: MONGODB_COLLECTION
+        sync: false
+      - key: SEMANTIC_MIN_SCORE
+        sync: false
+      - key: WEBACY_API_BASE_URL
+        sync: false

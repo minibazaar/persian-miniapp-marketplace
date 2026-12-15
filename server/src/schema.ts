@@ -783,4 +783,6 @@ export const POST_MIGRATION_INDEXES = `
   CREATE INDEX IF NOT EXISTS idx_dev_subscriptions_user ON dev_subscriptions(user_id, status);
   CREATE INDEX IF NOT EXISTS idx_dev_subscriptions_stripe ON dev_subscriptions(stripe_subscription_id);
   CREATE INDEX IF NOT EXISTS idx_review_helpful_user ON review_helpful(review_id, user_id);
+  CREATE UNIQUE INDEX IF NOT EXISTS uq_submissions_active_username ON submissions(username) WHERE status IN ('pending', 'approved');
+  CREATE UNIQUE INDEX IF NOT EXISTS uq_reviews_app_tg_user ON reviews(app_slug, tg_user_id) WHERE tg_user_id IS NOT NULL AND status IN ('pending', 'approved');
 `;

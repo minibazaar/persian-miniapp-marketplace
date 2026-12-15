@@ -45,6 +45,7 @@ try {
       mode: flag('initial') ? 'initial' : flag('refresh') ? 'refresh' : undefined,
       force: flag('force'),
       confirm: option('confirm'),
+      maintenanceConfirmed: config.maintenanceMode,
     });
     console.log(JSON.stringify({ ok: true, ...result }));
   } else if (command === 'parity') {
@@ -52,7 +53,7 @@ try {
     console.log(JSON.stringify({ ok: result.match, ...result }));
     if (!result.match) process.exitCode = 2;
   } else if (command === 'reverse-sync') {
-    const result = await primary.reverseSync({ confirm: option('confirm') });
+    const result = await primary.reverseSync({ confirm: option('confirm'), maintenanceConfirmed: config.maintenanceMode });
     console.log(JSON.stringify({ ok: result.parity.match, ...result }));
     if (!result.parity.match) process.exitCode = 2;
   } else {

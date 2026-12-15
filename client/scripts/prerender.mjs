@@ -1292,7 +1292,10 @@ const CATEGORY_INTRO = {
   'web3-defi': 'مینی‌اپ‌های وب۳ و دیفای تلگرام: کیف پول، سواپ و ابزارهای روی زنجیره.',
 };
 
-for (const cat of categoriesForLocale('fa')) {
+// All categories get a shell in every locale (empty ones noindex,
+// excluded from sitemap) so detail/guide category links never 404
+// on direct load — e.g. /ar/category/entertainment had no shell.
+for (const cat of categories) {
   const list = appsInCategoryForLocale(cat.name, 'fa');
   const path = `/category/${cat.slug}`;
   const body = `
@@ -1315,6 +1318,7 @@ ${categoryFaqBody('fa', cat.slug, `پرسش‌های پرتکرار درباره
     path,
     buildShell({
       path,
+      robots: list.length ? undefined : 'noindex,follow',
       title: `مینی‌اپ‌های ${cat.name} تلگرام | مینی‌بازار`,
       description: truncate(`${cat.descriptionFa} — بهترین مینی‌اپ‌های ${cat.name} فارسی تلگرام در مینی‌بازار، با توضیح فارسی، قابلیت‌ها و بررسی امنیتی.`, 160),
       body,
@@ -2530,7 +2534,10 @@ const AR_CATEGORY_INTRO = {
   'web3-defi': 'تطبيقات ويب3 والتمويل اللامركزي المصغّرة في تيليغرام: محافظ ومبادلات وأدوات على السلسلة.',
 };
 
-for (const cat of categoriesForLocale('ar')) {
+// All categories get a shell in every locale (empty ones noindex,
+// excluded from sitemap) so detail/guide category links never 404
+// on direct load — e.g. /ar/category/entertainment had no shell.
+for (const cat of categories) {
   const list = appsInCategoryForLocale(cat.name, 'ar');
   const path = `/ar/category/${cat.slug}`;
   const arName = AR_CATEGORY[cat.slug]?.name || cat.name;
@@ -2556,6 +2563,7 @@ ${categoryFaqBody('ar', cat.slug, `الأسئلة الشائعة حول تطبي
     buildShell({
       path,
       locale: 'ar',
+      robots: list.length ? undefined : 'noindex,follow',
       title: `تطبيقات تيليغرام المصغّرة في ${arName} | ميني بازار`,
       description: truncate(`${arDesc} — أفضل تطبيقات ${arName} المصغّرة بالعربية في تيليغرام في ميني بازار، مع الوصف بالعربية والمزايا وآراء المستخدمين.`, 160),
       body,
@@ -2580,7 +2588,8 @@ for (const app of apps) {
   const arAppName = app.nameAr || app.nameFa;
   const arShort = app.shortAr || app.shortFa;
   const arDesc = app.descriptionAr || app.descriptionFa;
-  const arFeatures = (app.featuresAr && app.featuresAr.length ? app.featuresAr : app.featuresFa) || [];
+  // Localized features only: no Persian fallback under an Arabic heading.
+  const arFeatures = app.featuresAr || [];
   const screenshots = (app.screenshots || [])
     .map((src, i) => `<img src="${esc(src)}" alt="لقطة شاشة ${esc(arAppName)} — تطبيق تيليغرام مصغّر بالعربية ${i + 1}" loading="lazy" />`)
     .join('\n');
@@ -3068,7 +3077,10 @@ const EN_CATEGORY_INTRO = {
   'web3-defi': 'Web3 and DeFi Telegram Mini Apps: wallets, swaps and on-chain tools.',
 };
 
-for (const cat of categoriesForLocale('en')) {
+// All categories get a shell in every locale (empty ones noindex,
+// excluded from sitemap) so detail/guide category links never 404
+// on direct load — e.g. /ar/category/entertainment had no shell.
+for (const cat of categories) {
   const list = appsInCategoryForLocale(cat.name, 'en');
   const path = `/en/category/${cat.slug}`;
   const enName = gt('en', `cat.${cat.slug}.name`);
@@ -3094,6 +3106,7 @@ ${categoryFaqBody('en', cat.slug, `Frequently asked questions about ${enName} Mi
     buildShell({
       path,
       locale: 'en',
+      robots: list.length ? undefined : 'noindex,follow',
       title: `${enName} Telegram Mini Apps | MiniBazaar`,
       description: truncate(`${enDesc} — the best ${enName} Telegram Mini Apps on MiniBazaar, with descriptions, features and security screening.`, 160),
       body,
@@ -3119,9 +3132,13 @@ for (const app of apps) {
   const screenshots = (app.screenshots || [])
     .map((src, i) => `<img src="${esc(src)}" alt="${esc(enName)} screenshot — Telegram Mini App ${i + 1}" loading="lazy" decoding="async" />`)
     .join('\n');
-  const features = app.featuresFa?.length
-    ? `<h2>${esc(enName)} features</h2>\n<ul>\n${app.featuresFa.map((f) => `<li>${esc(f)}</li>`).join('\n')}\n</ul>`
-    : '';
+  // featuresEn is empty catalog-wide today; never render the Persian
+  // list under an English heading — say so honestly instead.
+  const features = app.featuresEn?.length
+    ? `<h2>${esc(enName)} features</h2>\n<ul>\n${app.featuresEn.map((f) => `<li>${esc(f)}</li>`).join('\n')}\n</ul>`
+    : app.featuresFa?.length
+      ? `<h2>${esc(enName)} features</h2>\n<p>The feature list is not available in English yet; see the description above.</p>`
+      : '';
   const ratingLine =
     app.reviewCount > 0 && app.reviewAverage
       ? `<dt>User rating</dt><dd>${arNumber(app.reviewAverage)} out of 5 (${arNumber(app.reviewCount)} reviews)</dd>`

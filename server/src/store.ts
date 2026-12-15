@@ -692,6 +692,41 @@ export interface StoreCreateOptions {
   bootSeedSnapshot?: boolean;
   /** Snapshot file override (tests). Defaults to data/live-snapshot.json. */
   snapshotPath?: string;
+  /**
+   * TTL for the in-process security-context cache (report counts,
+   * scan stats, catalog usernames, view/click totals). Default
+   * 60s; 0 disables. Own-process report writes invalidate it
+   * immediately and view/click/scan writes update it in place, so
+   * the TTL only bounds staleness from other processes.
+   */
+  securityContextCacheTtlMs?: number;
+}
+
+/** Thrown when a premium slot filled between check and reservation. */
+export class SlotFullError extends Error {
+  readonly code = 'slot_full';
+  constructor(packageId: string) {
+    super(`slot_full:${packageId}`);
+    this.name = 'SlotFullError';
+  }
+}
+
+/** Thrown when a submission username is already listed/pending. */
+export class DuplicateUsernameError extends Error {
+  readonly code = 'duplicate_username';
+  constructor(username: string) {
+    super(`duplicate_username:${username}`);
+    this.name = 'DuplicateUsernameError';
+  }
+}
+
+/** Thrown when a Telegram user already reviewed the app. */
+export class DuplicateReviewError extends Error {
+  readonly code = 'duplicate_review';
+  constructor(appSlug: string) {
+    super(`duplicate_review:${appSlug}`);
+    this.name = 'DuplicateReviewError';
+  }
 }
 
 export class MiniBazaarStore {
@@ -699,6 +734,12 @@ export class MiniBazaarStore {
   private txContext = new AsyncLocalStorage<Db>();
   private bootSeedReportValue: SeedReport | null = null;
   private bootSeedErrorValue: string | null = null;
+  private securityCacheTtlMs = 60_000;
+  private securityCache: { value: SecurityContext; expiresAt: number } | null = null;
+  private securityCacheInflight: Promise<SecurityContext> | null = null;
+  private securityCacheGeneration = 0;
+  /** Keyed in-process mutexes (slot reservation, duplicate guards). */
+  private locks = new Map<string, Promise<void>>();
 
   private constructor(db: Db) {
     this.rootDb = db;
@@ -731,8 +772,77 @@ export class MiniBazaarStore {
 
   static async create(db: Db, options: StoreCreateOptions = {}): Promise<MiniBazaarStore> {
     const store = new MiniBazaarStore(db);
+    if (
+      options.securityContextCacheTtlMs !== undefined &&
+      Number.isFinite(options.securityContextCacheTtlMs)
+    ) {
+      store.securityCacheTtlMs = Math.max(
+        0,
+        Math.min(300_000, options.securityContextCacheTtlMs),
+      );
+    }
     await store.init(options);
     return store;
+  }
+
+  /**
+   * Runs independent queries concurrently. Inside a transaction the
+   * tasks run sequentially instead: a MongoDB session / PG tx client
+   * must not execute parallel operations, and snapshot reads should
+   * observe one consistent state.
+   */
+  private async parallel<T extends readonly unknown[]>(
+    tasks: { [K in keyof T]: () => Promise<T[K]> },
+  ): Promise<T> {
+    if (this.txContext.getStore()) {
+      const results: unknown[] = [];
+      for (const task of tasks as Array<() => Promise<unknown>>) {
+        results.push(await task());
+      }
+      return results as unknown as T;
+    }
+    return Promise.all(
+      (tasks as Array<() => Promise<unknown>>).map((task) => task()),
+    ) as unknown as Promise<T>;
+  }
+
+  /** Serializes `fn` per key within this process (FIFO). */
+  private async withLock<T>(key: string, fn: () => Promise<T>): Promise<T> {
+    const prior = this.locks.get(key) ?? Promise.resolve();
+    let release!: () => void;
+    const current = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const chained = prior.then(() => current);
+    this.locks.set(key, chained);
+    await prior;
+    try {
+      return await fn();
+    } finally {
+      release();
+      if (this.locks.get(key) === chained) this.locks.delete(key);
+    }
+  }
+
+  /**
+   * Drops the cached security context after a trust-relevant write
+   * (report filed/confirmed/dismissed, new listing). The generation
+   * bump also stops an in-flight fetch that started before the
+   * write from repopulating the cache with pre-write data.
+   */
+  private invalidateSecurityContext(): void {
+    this.securityCacheGeneration += 1;
+    this.securityCache = null;
+    this.securityCacheInflight = null;
+  }
+
+  /**
+   * Monotonic security-context version, bumped on every
+   * invalidation. The HTTP layer keys its app-list cache on this so
+   * a report write also drops cached list bodies immediately.
+   */
+  get securityContextVersion(): number {
+    return this.securityCacheGeneration;
   }
 
   private async init(options: StoreCreateOptions): Promise<void> {
@@ -1164,15 +1274,19 @@ export class MiniBazaarStore {
     params: Array<string | number | null> = [],
     orderBy = '',
   ): Promise<SqlRow[]> {
-    const rows = (await this.db.query(
-      `SELECT * FROM apps${where ? ` WHERE ${where}` : ''}${orderBy ? ` ORDER BY ${orderBy}` : ''}`,
-      params,
-    )) as SqlRow[];
+    const [rows, reviewRows] = await this.parallel([
+      async () =>
+        (await this.db.query(
+          `SELECT * FROM apps${where ? ` WHERE ${where}` : ''}${orderBy ? ` ORDER BY ${orderBy}` : ''}`,
+          params,
+        )) as SqlRow[],
+      async () =>
+        (await this.db.query(
+          `SELECT app_slug, COUNT(*) AS review_count, AVG(rating) AS review_avg
+           FROM reviews WHERE status = 'approved' GROUP BY app_slug`,
+        )) as SqlRow[],
+    ]);
     if (rows.length === 0) return rows;
-    const reviewRows = (await this.db.query(
-      `SELECT app_slug, COUNT(*) AS review_count, AVG(rating) AS review_avg
-       FROM reviews WHERE status = 'approved' GROUP BY app_slug`,
-    )) as SqlRow[];
     const bySlug = new Map(reviewRows.map((row) => [text(row.app_slug), row]));
     for (const row of rows) {
       const aggregate = bySlug.get(text(row.slug));
@@ -1190,22 +1304,74 @@ export class MiniBazaarStore {
     return rows[0];
   }
 
-  /** Live green-check inputs: report counts, scan history, catalog names. */
+  /**
+   * Green-check inputs, cached in-process for securityCacheTtlMs
+   * (default 60s) with in-flight dedupe. This was 7 sequential
+   * Mongo round-trips on every list/detail/scam-check. Safety:
+   * report writes and new listings invalidate immediately (see
+   * invalidateSecurityContext), view/click/scan writes update the
+   * cached totals in place, and reads inside a transaction always
+   * fetch fresh (read-your-writes, snapshot consistency). The TTL
+   * therefore only bounds cross-process staleness.
+   */
   private async securityContext(): Promise<SecurityContext> {
-    const reportRows = await this.db.query('SELECT lower(username) AS username, COUNT(*) AS count FROM scam_reports GROUP BY lower(username)') as SqlRow[];
+    if (this.txContext.getStore() || this.securityCacheTtlMs <= 0) {
+      return this.fetchSecurityContext();
+    }
+    if (this.securityCache && this.securityCache.expiresAt > Date.now()) {
+      return this.securityCache.value;
+    }
+    if (this.securityCacheInflight) return this.securityCacheInflight;
+    const generation = this.securityCacheGeneration;
+    const inflight = this.fetchSecurityContext()
+      .then((value) => {
+        if (generation === this.securityCacheGeneration) {
+          this.securityCache = {
+            value,
+            expiresAt: Date.now() + this.securityCacheTtlMs,
+          };
+        }
+        return value;
+      })
+      .finally(() => {
+        if (this.securityCacheInflight === inflight) {
+          this.securityCacheInflight = null;
+        }
+      });
+    this.securityCacheInflight = inflight;
+    return inflight;
+  }
+
+  /** Live green-check inputs: report counts, scan history, catalog names. */
+  private async fetchSecurityContext(): Promise<SecurityContext> {
+    const [reportRows, openRows, appReportRows, scanRows, catalogRows, eventTotals] =
+      await this.parallel([
+        async () =>
+          (await this.db.query(
+            'SELECT lower(username) AS username, COUNT(*) AS count FROM scam_reports GROUP BY lower(username)',
+          )) as SqlRow[],
+        async () =>
+          (await this.db.query(
+            "SELECT lower(username) AS username, COUNT(*) AS count FROM scam_report_submissions WHERE status = 'pending' GROUP BY lower(username)",
+          )) as SqlRow[],
+        // App reports count toward the 'reported' display state while
+        // pending AND after confirmation (a confirmed report stays
+        // flagged until an admin dismisses it).
+        async () =>
+          (await this.db.query(
+            "SELECT lower(username) AS username, status, COUNT(*) AS count FROM app_reports WHERE status IN ('pending', 'confirmed') GROUP BY lower(username), status",
+          )) as SqlRow[],
+        async () =>
+          (await this.db.query(
+            'SELECT app_id, COUNT(*) AS count, MAX(scanned_at) AS last_at FROM security_scans GROUP BY app_id',
+          )) as SqlRow[],
+        async () => (await this.db.query('SELECT username FROM apps')) as SqlRow[],
+        () => this.eventTotals(),
+      ]);
     const reportCounts = new Map<string, number>();
     for (const row of reportRows) reportCounts.set(text(row.username), number(row.count));
-    const openRows = await this.db.query(
-      "SELECT lower(username) AS username, COUNT(*) AS count FROM scam_report_submissions WHERE status = 'pending' GROUP BY lower(username)",
-    ) as SqlRow[];
     const openReportCounts = new Map<string, number>();
     for (const row of openRows) openReportCounts.set(text(row.username), number(row.count));
-    // App reports count toward the 'reported' display state while
-    // pending AND after confirmation (a confirmed report stays
-    // flagged until an admin dismisses it).
-    const appReportRows = await this.db.query(
-      "SELECT lower(username) AS username, status, COUNT(*) AS count FROM app_reports WHERE status IN ('pending', 'confirmed') GROUP BY lower(username), status",
-    ) as SqlRow[];
     const confirmedReportCounts = new Map<string, number>();
     for (const row of appReportRows) {
       const key = text(row.username);
@@ -1214,21 +1380,17 @@ export class MiniBazaarStore {
         confirmedReportCounts.set(key, (confirmedReportCounts.get(key) ?? 0) + number(row.count));
       }
     }
-    const scanRows = await this.db.query(
-      'SELECT app_id, COUNT(*) AS count, MAX(scanned_at) AS last_at FROM security_scans GROUP BY app_id',
-    ) as SqlRow[];
     const scanStats = new Map<number, { count: number; lastAt: string | null }>();
     for (const row of scanRows) {
       scanStats.set(number(row.app_id), { count: number(row.count), lastAt: text(row.last_at) || null });
     }
-    const catalogRows = await this.db.query('SELECT username FROM apps') as SqlRow[];
     return {
       reportCounts,
       openReportCounts,
       confirmedReportCounts,
       scanStats,
       catalogUsernames: catalogRows.map((row) => text(row.username)),
-      eventTotals: await this.eventTotals(),
+      eventTotals,
     };
   }
 
@@ -1257,13 +1419,17 @@ export class MiniBazaarStore {
       }
       return entry;
     };
-    for (const row of await grouped('app_views')) {
+    const [viewRows, clickRows] = await this.parallel([
+      () => grouped('app_views'),
+      () => grouped('app_clicks'),
+    ]);
+    for (const row of viewRows) {
       const entry = ensure(number(row.app_id));
       entry.viewCount = number(row.total);
       entry.views7d = number(row.c7);
       entry.views30d = number(row.c30);
     }
-    for (const row of await grouped('app_clicks')) {
+    for (const row of clickRows) {
       const entry = ensure(number(row.app_id));
       entry.clickCount = number(row.total);
       entry.clicks7d = number(row.c7);
@@ -1292,6 +1458,18 @@ export class MiniBazaarStore {
       'INSERT INTO security_scans (app_id, scanned_at, passed, signals, trigger) VALUES (?, ?, ?, ?, ?)',
       [appId, scannedAt, badge.greenCheck ? 1 : 0, signals, trigger],
     );
+    // Keep a live cached context exact instead of invalidating it:
+    // boot sweeps record one scan per app and must not refetch the
+    // whole context 150 times.
+    if (this.securityCache && this.securityCache.expiresAt > Date.now()) {
+      const stats = this.securityCache.value.scanStats.get(appId) ?? {
+        count: 0,
+        lastAt: null,
+      };
+      stats.count += 1;
+      if (!stats.lastAt || scannedAt > stats.lastAt) stats.lastAt = scannedAt;
+      this.securityCache.value.scanStats.set(appId, stats);
+    }
   }
 
   /** Recomputes one app's badge from live data and records the run. */
@@ -1366,8 +1544,10 @@ export class MiniBazaarStore {
   }
 
   private async allApps(): Promise<AppRow[]> {
-    const rows = await this.appRows();
-    const security = await this.securityContext();
+    const [rows, security] = await this.parallel([
+      () => this.appRows(),
+      () => this.securityContext(),
+    ]);
     return rows.map((row) => rowToApp(row, security));
   }
 
@@ -1375,12 +1555,28 @@ export class MiniBazaarStore {
     return this.appRow('slug = ?', [slug]);
   }
 
-  async listApps(options: { search?: string; category?: string; sort?: SortMode; supportsPersian?: boolean; lang?: string; origin?: 'iran' | 'global' } = {}): Promise<AppRow[]> {
+  /**
+   * In-memory filter/sort shared by listApps and hybrid search, so
+   * search derives its lexical rows and its semantic universe from
+   * ONE catalog fetch instead of calling listApps twice.
+   */
+  private filterApps(
+    catalog: AppRow[],
+    options: {
+      search?: string;
+      category?: string;
+      sort?: SortMode;
+      supportsPersian?: boolean;
+      lang?: string;
+      origin?: 'iran' | 'global';
+    },
+    includeSearch: boolean,
+  ): AppRow[] {
     const sort = options.sort ?? 'top';
-    const search = normalizeSearch(options.search ?? '');
+    const search = includeSearch ? normalizeSearch(options.search ?? '') : '';
     const category = options.category?.trim();
 
-    let apps = await this.allApps();
+    let apps = [...catalog];
     if (options.lang) {
       const lang = options.lang.toLowerCase();
       apps = apps.filter((app) => appLanguages(app.languages).includes(lang));
@@ -1422,16 +1618,42 @@ export class MiniBazaarStore {
     return apps;
   }
 
+  async listApps(options: { search?: string; category?: string; sort?: SortMode; supportsPersian?: boolean; lang?: string; origin?: 'iran' | 'global' } = {}): Promise<AppRow[]> {
+    return this.filterApps(await this.allApps(), options, true);
+  }
+
+  /**
+   * Hybrid-search inputs from a single catalog fetch: `lexical` is
+   * the keyword-filtered list, `universe` is the same filter set
+   * without the keyword (semantic hits are resolved against it).
+   */
+  async listAppsForSearch(
+    options: { search?: string; category?: string; sort?: SortMode; supportsPersian?: boolean; lang?: string; origin?: 'iran' | 'global' } = {},
+  ): Promise<{ lexical: AppRow[]; universe: AppRow[] }> {
+    const catalog = await this.allApps();
+    return {
+      lexical: this.filterApps(catalog, options, true),
+      universe: this.filterApps(catalog, options, false),
+    };
+  }
+
   async getApp(slug: string): Promise<AppDetail | null> {
-    const row = await this.appRowBySlug(slug);
-    if (!row) return null;
-    const app = rowToApp(row, await this.securityContext());
+    // One catalog fetch serves both the detail row and the similar
+    // ranking (previously detail + similar each re-ran the full
+    // list pipeline: 18 queries, now 2 with a warm security cache).
+    const catalog = await this.allApps();
+    const app = catalog.find((entry) => entry.slug === slug);
+    if (!app) return null;
     // Similar apps (recommend.ts): security gate first, then same
     // category, shared languages, trust order; paid placements are
     // excluded so they never surface as organic recommendations.
     // fa is the baseline locale here; GET /similar re-ranks per
     // UI language.
-    const similar = await this.similarApps(app, 'fa');
+    const similar = rankSimilar(
+      recommendable(app),
+      catalog.map(recommendable),
+      'fa',
+    ).map((entry) => entry.app);
     // viewCount/clickCount ride on the app payload itself (grouped
     // event totals in the mapping context).
     return { ...app, similar };
@@ -1445,9 +1667,14 @@ export class MiniBazaarStore {
 
   /** Similar apps by slug for the dedicated endpoint; null when unknown. */
   async similarAppsBySlug(slug: string, locale: TrustLocale): Promise<AppRow[] | null> {
-    const row = await this.appRowBySlug(slug);
-    if (!row) return null;
-    return this.similarApps(rowToApp(row, await this.securityContext()), locale);
+    const catalog = await this.allApps();
+    const app = catalog.find((entry) => entry.slug === slug);
+    if (!app) return null;
+    return rankSimilar(
+      recommendable(app),
+      catalog.map(recommendable),
+      locale,
+    ).map((entry) => entry.app);
   }
 
   /**
@@ -1467,18 +1694,21 @@ export class MiniBazaarStore {
   /**
    * Compare payload: up to 3 apps in the requested order, each with
    * real view/click counts. Unknown slugs are reported in
-   * `missing` instead of failing the whole comparison.
+   * `missing` instead of failing the whole comparison. One catalog
+   * fetch for all three (previously one full detail per slug).
    */
   async compareApps(slugs: string[]): Promise<{ apps: AppDetail[]; missing: string[] }> {
+    const catalog = await this.allApps();
+    const bySlug = new Map(catalog.map((app) => [app.slug, app]));
     const apps: AppDetail[] = [];
     const missing: string[] = [];
     for (const slug of slugs.slice(0, 3)) {
-      const detail = await this.getApp(slug);
-      if (!detail) {
+      const app = bySlug.get(slug);
+      if (!app) {
         missing.push(slug);
         continue;
       }
-      apps.push({ ...detail, similar: [] });
+      apps.push({ ...app, similar: [] });
     }
     return { apps, missing };
   }
@@ -1522,6 +1752,26 @@ export class MiniBazaarStore {
       `INSERT INTO ${table} (app_id, visitor_hash, user_id, created_at) VALUES (?, ?, ?, ?)`,
       [input.appId, input.visitorHash, input.userId, at.toISOString()],
     );
+    // Keep cached event totals exact for own-process writes (a
+    // detail-page view must show in its own response) without
+    // invalidating the whole security context on every view.
+    if (this.securityCache && this.securityCache.expiresAt > Date.now()) {
+      const totals = this.securityCache.value.eventTotals;
+      const entry = totals.get(input.appId) ?? { ...ZERO_EVENT_TOTALS };
+      const nowMs = Date.now();
+      const in7d = at.getTime() >= nowMs - 7 * 24 * 60 * 60 * 1000;
+      const in30d = at.getTime() >= nowMs - 30 * 24 * 60 * 60 * 1000;
+      if (table === 'app_views') {
+        entry.viewCount += 1;
+        if (in7d) entry.views7d += 1;
+        if (in30d) entry.views30d += 1;
+      } else {
+        entry.clickCount += 1;
+        if (in7d) entry.clicks7d += 1;
+        if (in30d) entry.clicks30d += 1;
+      }
+      totals.set(input.appId, entry);
+    }
     return true;
   }
 
@@ -1582,14 +1832,16 @@ export class MiniBazaarStore {
 
   /** All-time recorded view/click totals for one app. */
   async appEventCounts(appId: number): Promise<{ views: number; clicks: number }> {
-    const views = (await this.db.get(
-      'SELECT COUNT(*) AS count FROM app_views WHERE app_id = ?',
-      [appId],
-    )) as SqlRow;
-    const clicks = (await this.db.get(
-      'SELECT COUNT(*) AS count FROM app_clicks WHERE app_id = ?',
-      [appId],
-    )) as SqlRow;
+    const [views, clicks] = await this.parallel([
+      async () =>
+        (await this.db.get('SELECT COUNT(*) AS count FROM app_views WHERE app_id = ?', [
+          appId,
+        ])) as SqlRow,
+      async () =>
+        (await this.db.get('SELECT COUNT(*) AS count FROM app_clicks WHERE app_id = ?', [
+          appId,
+        ])) as SqlRow,
+    ]);
     return { views: number(views.count), clicks: number(clicks.count) };
   }
 
@@ -1601,11 +1853,6 @@ export class MiniBazaarStore {
   async devAnalytics(tgUserId: number, now: Date = new Date()): Promise<DevAppAnalytics[]> {
     const since7d = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString();
     const since30d = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
-    const rows = (await this.db.query(
-      `SELECT id AS app_id, slug, name_fa, name_en, username
-       FROM apps WHERE owner_tg_id = ? ORDER BY created_at DESC`,
-      [tgUserId],
-    )) as SqlRow[];
     const windowCounts = async (table: 'app_views' | 'app_clicks') => {
       const grouped = (await this.db.query(
         `SELECT app_id,
@@ -1616,8 +1863,16 @@ export class MiniBazaarStore {
       )) as SqlRow[];
       return new Map(grouped.map((row) => [number(row.app_id), row]));
     };
-    const views = await windowCounts('app_views');
-    const clicks = await windowCounts('app_clicks');
+    const [rows, views, clicks] = await this.parallel([
+      async () =>
+        (await this.db.query(
+          `SELECT id AS app_id, slug, name_fa, name_en, username
+           FROM apps WHERE owner_tg_id = ? ORDER BY created_at DESC`,
+          [tgUserId],
+        )) as SqlRow[],
+      () => windowCounts('app_views'),
+      () => windowCounts('app_clicks'),
+    ]);
     const conversion = (clickCount: number, viewCount: number): number | null =>
       viewCount > 0 ? round1((clickCount / viewCount) * 100) : null;
     return rows.map((row) => {
@@ -1649,44 +1904,55 @@ export class MiniBazaarStore {
     const since30d = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
     const slaCutoff = new Date(now.getTime() - 48 * 60 * 60 * 1000).toISOString();
 
-    const eventCount = async (table: 'app_views' | 'app_clicks', since: string) => {
+    // All KPI inputs are independent: one parallel batch (event
+    // windows combined per table) instead of 8 sequential queries.
+    const windowCount = async (table: 'app_views' | 'app_clicks') => {
       const row = (await this.db.get(
-        `SELECT COUNT(*) AS count FROM ${table} WHERE created_at >= ?`,
-        [since],
+        `SELECT COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) AS c7,
+           COALESCE(SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END), 0) AS c30
+         FROM ${table}`,
+        [since7d, since30d],
       )) as SqlRow;
-      return number(row.count);
+      return { c7: number(row.c7), c30: number(row.c30) };
     };
+    const [viewWindows, clickWindows, catalogRow, ownerRows, queue, discoveryRows] =
+      await this.parallel([
+        () => windowCount('app_views'),
+        () => windowCount('app_clicks'),
+        async () =>
+          (await this.db.get('SELECT COUNT(*) AS total_apps FROM apps')) as SqlRow,
+        async () =>
+          (await this.db.query(
+            'SELECT owner_tg_id FROM apps WHERE owner_tg_id IS NOT NULL AND owner_tg_id > 0',
+          )) as SqlRow[],
+        async () =>
+          (await this.db.get(
+            `SELECT COUNT(*) AS pending_total,
+               COALESCE(SUM(CASE WHEN created_at < ? THEN 1 ELSE 0 END), 0) AS pending_over_48h,
+               MIN(created_at) AS oldest_pending
+             FROM submissions WHERE status = 'pending'`,
+            [slaCutoff],
+          )) as SqlRow,
+        async () =>
+          (await this.db.query(
+            'SELECT session_hash, event_type, product_kind, product_slug, created_at FROM discovery_events',
+          )) as SqlRow[],
+      ]);
     const events = {
-      views_7d: await eventCount('app_views', since7d),
-      views_30d: await eventCount('app_views', since30d),
-      clicks_7d: await eventCount('app_clicks', since7d),
-      clicks_30d: await eventCount('app_clicks', since30d),
+      views_7d: viewWindows.c7,
+      views_30d: viewWindows.c30,
+      clicks_7d: clickWindows.c7,
+      clicks_30d: clickWindows.c30,
     };
-    const catalogRow = (await this.db.get(
-      'SELECT COUNT(*) AS total_apps FROM apps',
-    )) as SqlRow;
-    const ownerRows = (await this.db.query(
-      'SELECT owner_tg_id FROM apps WHERE owner_tg_id IS NOT NULL AND owner_tg_id > 0',
-    )) as SqlRow[];
     const catalog = {
       total_apps: number(catalogRow.total_apps),
       active_developers: new Set(ownerRows.map((row) => number(row.owner_tg_id))).size,
     };
-    const queue = await this.db.get(
-      `SELECT COUNT(*) AS pending_total,
-         COALESCE(SUM(CASE WHEN created_at < ? THEN 1 ELSE 0 END), 0) AS pending_over_48h,
-         MIN(created_at) AS oldest_pending
-       FROM submissions WHERE status = 'pending'`,
-      [slaCutoff],
-    ) as SqlRow;
 
     // Trusted Discovery Rate: share of discovery sessions (search or
     // Finder use) that go on to view the evidence/trust section of a
     // product AND open that same product, in that order, within the
     // window. Baseline starts 13 Dec 2026; nothing is backfilled.
-    const discoveryRows = (await this.db.query(
-      'SELECT session_hash, event_type, product_kind, product_slug, created_at FROM discovery_events',
-    )) as SqlRow[];
     const tdrFor = async (since: string) => {
       const bySession = new Map<string, SqlRow[]>();
       for (const row of discoveryRows) {
@@ -1780,11 +2046,16 @@ export class MiniBazaarStore {
   async listCategories(supportsPersian = false, lang?: string): Promise<CategorySummary[]> {
     if (lang) {
       const wanted = lang.toLowerCase();
-      const apps = await this.allApps();
+      // Light projection only: category counts by language never
+      // needed the full catalog + security context.
+      const rows = (await this.db.query(
+        'SELECT category, languages FROM apps',
+      )) as SqlRow[];
       const counts = new Map<string, number>();
-      for (const app of apps) {
-        if (appLanguages(app.languages).includes(wanted)) {
-          counts.set(app.category, (counts.get(app.category) ?? 0) + 1);
+      for (const row of rows) {
+        if (appLanguages(text(row.languages)).includes(wanted)) {
+          const category = text(row.category);
+          counts.set(category, (counts.get(category) ?? 0) + 1);
         }
       }
       return CATEGORIES.map((category) => ({
@@ -1811,7 +2082,17 @@ export class MiniBazaarStore {
       reviewReasons: [],
     },
   ): Promise<number> {
-    const result = await this.db.run(`
+    // Duplicate guard is atomic per username within this process:
+    // the intake route's earlier usernameTaken check is only a
+    // fast path, this recheck under the lock is authoritative.
+    // (Cross-process safety still needs a partial unique index on
+    // submissions(lower(username)) WHERE status IN
+    // ('pending','approved') — schema-owned, see audit report.)
+    return this.withLock(`submission:${normalizeUsername(input.username)}`, async () => {
+      if (await this.usernameTaken(input.username)) {
+        throw new DuplicateUsernameError(normalizeUsername(input.username));
+      }
+      const result = await this.db.run(`
         INSERT INTO submissions (
           name, username, link, category, description, contact, origin,
           supports_persian, languages, name_ar, description_ar, name_en,
@@ -1837,7 +2118,8 @@ export class MiniBazaarStore {
         input.submitterTgId,
         review.botVerified ? 1 : 0,
         new Date().toISOString(),]);
-    return Number(result.lastInsertRowid);
+      return Number(result.lastInsertRowid);
+    });
   }
 
   async getSubmission(id: number): Promise<SubmissionRow | null> {
@@ -1865,12 +2147,18 @@ export class MiniBazaarStore {
   /** True when the username is already listed or has a live submission. */
   async usernameTaken(username: string): Promise<boolean> {
     const normalized = normalizeUsername(username);
-    const appRow = await this.db.get('SELECT id FROM apps WHERE lower(username) = ? LIMIT 1', [normalized]) as SqlRow | undefined;
-    if (appRow) return true;
-    const submissionRow = await this.db.get(
-        "SELECT id FROM submissions WHERE lower(username) = ? AND status IN ('pending', 'approved') LIMIT 1",
-      [normalized]) as SqlRow | undefined;
-    return submissionRow !== undefined;
+    const [appRow, submissionRow] = await this.parallel([
+      async () =>
+        (await this.db.get('SELECT id FROM apps WHERE lower(username) = ? LIMIT 1', [
+          normalized,
+        ])) as SqlRow | undefined,
+      async () =>
+        (await this.db.get(
+          "SELECT id FROM submissions WHERE lower(username) = ? AND status IN ('pending', 'approved') LIMIT 1",
+          [normalized],
+        )) as SqlRow | undefined,
+    ]);
+    return appRow !== undefined || submissionRow !== undefined;
   }
 
   /** All listed app usernames (for Bot-API re-verification sweeps). */
@@ -1913,6 +2201,13 @@ export class MiniBazaarStore {
    * hard security checks before calling this.
    */
   async approveSubmission(id: number): Promise<{ submission: SubmissionRow; app: AppRow } | null> {
+    // Serialize double-approve (two admins / retry) per submission.
+    return this.withLock(`approve-submission:${id}`, () =>
+      this.approveSubmissionLocked(id),
+    );
+  }
+
+  private async approveSubmissionLocked(id: number): Promise<{ submission: SubmissionRow; app: AppRow } | null> {
     const submission = await this.getSubmission(id);
     if (!submission || submission.status !== 'pending') return null;
 
@@ -1981,6 +2276,7 @@ export class MiniBazaarStore {
       await this.db.run("UPDATE submissions SET status = 'approved' WHERE id = ?", [id]);
     });
 
+    this.invalidateSecurityContext();
     const approved = await this.getSubmission(id);
     const listed = await this.getApp(slug);
     if (!approved || !listed) throw new Error('Approved submission could not be reloaded');
@@ -2046,8 +2342,21 @@ export class MiniBazaarStore {
     return Number(result.changes) > 0;
   }
 
+  /**
+   * Creates a pending payment. For premium-slot packages
+   * (hero/category-top) the capacity recheck and the insert are
+   * atomic: serialized by an in-process lock, run in a transaction,
+   * and the transaction writes a common slot-lock row so concurrent
+   * transactions in OTHER processes conflict (MongoDB write
+   * conflict -> withTransaction retry; PostgreSQL row lock)
+   * instead of both observing the last free slot. Throws
+   * SlotFullError when the slot filled since the caller's check;
+   * no payment row is created in that case, so the buyer is never
+   * charged for a slot that does not exist.
+   */
   async createPayment(input: CreatePaymentInput): Promise<PaymentRow> {
-    const result = await this.db.run(`
+    const insert = async (): Promise<PaymentRow> => {
+      const result = await this.db.run(`
         INSERT INTO payments (app_slug, submission_id, package, method, billing, amount, currency, memo, status, demo, provider_ref, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)
       `, [input.appSlug ?? '',
@@ -2061,9 +2370,80 @@ export class MiniBazaarStore {
         input.demo ? 1 : 0,
         input.providerRef ?? '',
         new Date().toISOString(),]);
-    const payment = await this.getPayment(Number(result.lastInsertRowid));
-    if (!payment) throw new Error('Payment could not be created');
-    return payment;
+      const payment = await this.getPayment(Number(result.lastInsertRowid));
+      if (!payment) throw new Error('Payment could not be created');
+      return payment;
+    };
+    const isSlot =
+      (input.packageId === 'hero' || input.packageId === 'category-top') &&
+      Boolean(input.appSlug);
+    if (!isSlot) return insert();
+    return this.withLock('paid-slot', () =>
+      this.transaction(async () => {
+        await this.touchSlotLock();
+        const fields = await this.appSlotFields(input.appSlug ?? '');
+        if (!fields) throw new Error('App disappeared during payment creation');
+        if (await this.slotFullForFields(input.packageId, fields)) {
+          throw new SlotFullError(input.packageId);
+        }
+        return insert();
+      }),
+    );
+  }
+
+  /**
+   * Writes the shared slot-lock row inside the current transaction.
+   * Two concurrent slot transactions therefore write the same
+   * document/row: one commits, the other conflicts and retries
+   * (MongoDB) or waits on the row lock (PostgreSQL), then rechecks
+   * capacity against the winner's reservation.
+   */
+  private async touchSlotLock(): Promise<void> {
+    await this.db.run(
+      "INSERT OR IGNORE INTO store_meta (key, value) VALUES ('paid_slot_lock', '0')",
+    );
+    const row = await this.db.get(
+      "SELECT value FROM store_meta WHERE key = 'paid_slot_lock'",
+    ) as SqlRow | undefined;
+    const next = String((Number.parseInt(text(row?.value), 10) || 0) + 1);
+    await this.db.run("UPDATE store_meta SET value = ? WHERE key = 'paid_slot_lock'", [
+      next,
+    ]);
+  }
+
+  /** Light slot/expiry fields for one app (no catalog pipeline). */
+  private async appSlotFields(slug: string): Promise<{
+    slug: string;
+    nameFa: string;
+    category: string;
+    heroUntil: string | null;
+    categoryTopUntil: string | null;
+    featuredUntil: string | null;
+  } | null> {
+    const row = await this.db.get(
+      'SELECT slug, name_fa, category, hero_until, category_top_until, featured_until FROM apps WHERE slug = ?',
+      [slug],
+    ) as SqlRow | undefined;
+    if (!row) return null;
+    return {
+      slug: text(row.slug),
+      nameFa: text(row.name_fa),
+      category: text(row.category),
+      heroUntil: text(row.hero_until) || null,
+      categoryTopUntil: text(row.category_top_until) || null,
+      featuredUntil: text(row.featured_until) || null,
+    };
+  }
+
+  /** Payment-target facts for checkout validation (light query). */
+  async appPaymentTarget(slug: string): Promise<{
+    slug: string;
+    nameFa: string;
+    category: string;
+    heroUntil: string | null;
+    categoryTopUntil: string | null;
+  } | null> {
+    return this.appSlotFields(slug);
   }
 
   async getPayment(id: number): Promise<PaymentRow | null> {
@@ -2220,7 +2600,7 @@ export class MiniBazaarStore {
         ? extendExpiryIso(current, days)
         : new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
     if (payment.packageId === 'featured') {
-      const until = expiryFor((await this.getApp(appSlug))?.featuredUntil ?? null);
+      const until = expiryFor((await this.appSlotFields(appSlug))?.featuredUntil ?? null);
       await this.db.run('UPDATE apps SET featured = 1, featured_until = ? WHERE slug = ?', [until, appSlug]);
     } else if (payment.packageId === 'verified') {
       // Retired package (11 Dec 2026): verification is earned, never
@@ -2229,63 +2609,80 @@ export class MiniBazaarStore {
       // flag or any badge.
       await this.db.run('UPDATE apps SET priority_review = 1 WHERE slug = ?', [appSlug]);
     } else if (payment.packageId === 'hero') {
-      const until = expiryFor((await this.getApp(appSlug))?.heroUntil ?? null);
+      const until = expiryFor((await this.appSlotFields(appSlug))?.heroUntil ?? null);
       await this.db.run('UPDATE apps SET hero_until = ? WHERE slug = ?', [until, appSlug]);
     } else if (payment.packageId === 'category-top') {
-      const until = expiryFor((await this.getApp(appSlug))?.categoryTopUntil ?? null);
+      const until = expiryFor((await this.appSlotFields(appSlug))?.categoryTopUntil ?? null);
       await this.db.run('UPDATE apps SET category_top_until = ? WHERE slug = ?', [until, appSlug]);
     }
     return { app: await this.getApp(appSlug), submission: null };
   }
 
-  /** Current premium-slot inventory (active placements vs limits). */
-  async slotAvailability(): Promise<SlotAvailability> {
+  /**
+   * Raw slot inventory: active holders + fresh pending reservations
+   * (60-minute reserve window), as distinct app slugs. Two parallel
+   * queries; counts are derived in JS (MongoDB adapter friendly).
+   * `excludeReservedSlug` drops one app's own reservations (used at
+   * payment confirmation, where the payer's own pending rows must
+   * not count against themselves).
+   */
+  private async slotInventory(excludeReservedSlug?: string): Promise<{
+    heroActive: Set<string>;
+    heroReserved: Set<string>;
+    categoryActive: Map<string, Set<string>>;
+    categoryReserved: Map<string, Set<string>>;
+  }> {
     const nowIso = new Date().toISOString();
-    // Pending payment intents reserve their slot for 60 minutes, so
-    // concurrent checkouts cannot oversell hero/category-top; stale
-    // intents expire and stop counting (no permanent squatting).
     const reserveSince = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-    const heroRow = await this.db.get('SELECT COUNT(*) AS count FROM apps WHERE hero_until > ?', [nowIso]) as SqlRow;
-    // Reserved slots: distinct pending-payment app slugs whose app
-    // does not already hold the slot (former payments JOIN apps,
-    // merged in JS for the MongoDB primary adapter).
-    const pendingPayments = (await this.db.query(
-      `SELECT app_slug, package FROM payments
-       WHERE status = 'pending' AND created_at > ? AND package IN ('hero', 'category-top')`,
-      [reserveSince],
-    )) as SqlRow[];
-    const appSlotRows = (await this.db.query(
-      'SELECT slug, category, hero_until, category_top_until FROM apps',
-    )) as SqlRow[];
+    const [pendingPayments, appSlotRows] = await this.parallel([
+      async () =>
+        (await this.db.query(
+          `SELECT app_slug, package FROM payments
+           WHERE status = 'pending' AND created_at > ? AND package IN ('hero', 'category-top')`,
+          [reserveSince],
+        )) as SqlRow[],
+      async () =>
+        (await this.db.query(
+          'SELECT slug, category, hero_until, category_top_until FROM apps',
+        )) as SqlRow[],
+    ]);
     const appBySlug = new Map(appSlotRows.map((row) => [text(row.slug), row]));
-    const reservedSlugs = (packageId: string, untilColumn: string): Set<string> => {
-      const slugs = new Set<string>();
-      for (const payment of pendingPayments) {
-        if (text(payment.package) !== packageId) continue;
-        const app = appBySlug.get(text(payment.app_slug));
-        if (!app) continue;
-        const until = app[untilColumn];
-        if (until === null || until === undefined || text(until) <= nowIso) {
-          slugs.add(text(payment.app_slug));
-        }
+    const heroActive = new Set<string>();
+    const categoryActive = new Map<string, Set<string>>();
+    for (const row of appSlotRows) {
+      if (text(row.hero_until) > nowIso) heroActive.add(text(row.slug));
+      if (text(row.category_top_until) > nowIso) {
+        const key = text(row.category);
+        const set = categoryActive.get(key) ?? new Set<string>();
+        set.add(text(row.slug));
+        categoryActive.set(key, set);
       }
-      return slugs;
-    };
-    const heroActive = number(heroRow.count) + reservedSlugs('hero', 'hero_until').size;
-
-    const categoryRows = await this.db.query(
-        'SELECT category, COUNT(*) AS count FROM apps WHERE category_top_until > ? GROUP BY category',
-      [nowIso]) as SqlRow[];
-    const activeByCategory = new Map(
-      categoryRows.map((row) => [text(row.category), number(row.count)]),
-    );
-    for (const slug of reservedSlugs('category-top', 'category_top_until')) {
+    }
+    const heroReserved = new Set<string>();
+    const categoryReserved = new Map<string, Set<string>>();
+    for (const payment of pendingPayments) {
+      const slug = text(payment.app_slug);
+      if (slug === excludeReservedSlug) continue;
       const app = appBySlug.get(slug);
       if (!app) continue;
-      const key = text(app.category);
-      activeByCategory.set(key, (activeByCategory.get(key) ?? 0) + 1);
+      if (text(payment.package) === 'hero' && !heroActive.has(slug)) {
+        heroReserved.add(slug);
+      } else if (text(payment.package) === 'category-top') {
+        const key = text(app.category);
+        if (!categoryActive.get(key)?.has(slug)) {
+          const set = categoryReserved.get(key) ?? new Set<string>();
+          set.add(slug);
+          categoryReserved.set(key, set);
+        }
+      }
     }
+    return { heroActive, heroReserved, categoryActive, categoryReserved };
+  }
 
+  /** Current premium-slot inventory (active placements vs limits). */
+  async slotAvailability(): Promise<SlotAvailability> {
+    const inventory = await this.slotInventory();
+    const heroActive = inventory.heroActive.size + inventory.heroReserved.size;
     return {
       hero: {
         limit: HERO_SLOT_LIMIT,
@@ -2295,7 +2692,9 @@ export class MiniBazaarStore {
       categoryTop: {
         limit: CATEGORY_TOP_SLOT_LIMIT,
         byCategory: CATEGORIES.map((category) => {
-          const active = activeByCategory.get(category.name) ?? 0;
+          const active =
+            (inventory.categoryActive.get(category.name)?.size ?? 0) +
+            (inventory.categoryReserved.get(category.name)?.size ?? 0);
           return {
             category: category.name,
             active,
@@ -2307,25 +2706,49 @@ export class MiniBazaarStore {
   }
 
   /**
-   * True when buying `packageId` for `app` would exceed the slot limit.
-   * An app that already holds the slot may renew it. Checked at payment
-   * creation time.
+   * True when buying `packageId` for this app would exceed the slot
+   * limit. An app that already holds the slot may renew it.
+   * `excludeOwnReservations` is for confirmation-time rechecks.
    */
-  async slotFullFor(packageId: PackageId, app: AppRow): Promise<boolean> {
+  private async slotFullForFields(
+    packageId: PackageId,
+    fields: { slug: string; category: string; heroUntil: string | null; categoryTopUntil: string | null },
+    excludeOwnReservations = false,
+  ): Promise<boolean> {
     const now = Date.now();
     const isActive = (until: string | null) => !!until && Date.parse(until) > now;
     if (packageId === 'hero') {
-      if (isActive(app.heroUntil)) return false;
-      return (await this.slotAvailability()).hero.remaining <= 0;
+      if (isActive(fields.heroUntil)) return false;
+      const inventory = await this.slotInventory(
+        excludeOwnReservations ? fields.slug : undefined,
+      );
+      return (
+        inventory.heroActive.size + inventory.heroReserved.size >= HERO_SLOT_LIMIT
+      );
     }
     if (packageId === 'category-top') {
-      if (isActive(app.categoryTopUntil)) return false;
-      const entry = (await this.slotAvailability()).categoryTop.byCategory.find(
-        (item) => item.category === app.category,
+      if (isActive(fields.categoryTopUntil)) return false;
+      const inventory = await this.slotInventory(
+        excludeOwnReservations ? fields.slug : undefined,
       );
-      return (entry?.remaining ?? 0) <= 0;
+      const taken =
+        (inventory.categoryActive.get(fields.category)?.size ?? 0) +
+        (inventory.categoryReserved.get(fields.category)?.size ?? 0);
+      return taken >= CATEGORY_TOP_SLOT_LIMIT;
     }
     return false;
+  }
+
+  /**
+   * True when buying `packageId` for `app` would exceed the slot limit.
+   * An app that already holds the slot may renew it. Checked at payment
+   * creation time (and rechecked atomically inside createPayment).
+   */
+  async slotFullFor(
+    packageId: PackageId,
+    app: Pick<AppRow, 'slug' | 'category' | 'heroUntil' | 'categoryTopUntil'>,
+  ): Promise<boolean> {
+    return this.slotFullForFields(packageId, app);
   }
 
   /**
@@ -2347,7 +2770,13 @@ export class MiniBazaarStore {
     id: number,
     providerRef?: string,
     options?: { durationDays?: number },
-  ): Promise<{ payment: PaymentRow; app: AppRow | null; submission: SubmissionRow | null } | null> {
+  ): Promise<{
+    payment: PaymentRow;
+    app: AppRow | null;
+    submission: SubmissionRow | null;
+    /** True when capacity recheck lost: no grant, payment failed. */
+    slotFull?: boolean;
+  } | null> {
     const payment = await this.getPayment(id);
     if (!payment || payment.status === 'failed') return null;
     if (payment.status === 'paid') {
@@ -2359,45 +2788,107 @@ export class MiniBazaarStore {
       };
     }
 
-    return this.transaction(async () => {
-      const transition = await this.db.run(
-        `UPDATE payments
-         SET status = 'paid', paid_at = ?, provider_ref = ?
-         WHERE id = ? AND status = 'pending'`,
-        [new Date().toISOString(), providerRef ?? payment.providerRef, id],
-      );
-      if (Number(transition.changes) === 0) {
-        // Lost the race (or the payment failed meanwhile): never
-        // re-apply. A paid row is returned as-is; anything else is
-        // not confirmable.
-        const current = await this.getPayment(id);
-        if (!current || current.status !== 'paid') return null;
-        return {
-          payment: current,
-          app: current.appSlug ? await this.getApp(current.appSlug) : null,
-          submission:
-            current.submissionId !== null ? await this.getSubmission(current.submissionId) : null,
-        };
-      }
-      const paid = await this.getPayment(id);
-      if (!paid) throw new Error('Payment disappeared during confirmation');
-      const applied = await this.applyPaidPackage(paid, options?.durationDays);
-      if (paid.submissionId !== null && !applied.submission) {
-        throw new Error('Submission disappeared during payment confirmation');
-      }
-      // Audit payments have neither an app nor a submission target;
-      // applyPaidPackage already verified the audit order exists.
-      if (
-        paid.submissionId === null &&
-        paid.packageId !== 'audit' &&
-        paid.packageId !== 'audit-advanced' &&
-        paid.packageId !== 'dev-pro' &&
-        !applied.app
-      ) {
-        throw new Error('App disappeared during payment confirmation');
-      }
-      return { payment: paid, app: applied.app, submission: applied.submission };
-    });
+    const settle = async (): Promise<{
+      payment: PaymentRow;
+      app: AppRow | null;
+      submission: SubmissionRow | null;
+      slotFull?: boolean;
+    } | null> =>
+      this.transaction(async () => {
+        const isSlot =
+          (payment.packageId === 'hero' || payment.packageId === 'category-top') &&
+          Boolean(payment.appSlug);
+        if (isSlot) {
+          // Capacity recheck at settlement, atomic with the grant:
+          // a pending intent older than the 60-minute reservation
+          // window may have lost its slot to a newer checkout.
+          // The common slot-lock write makes concurrent slot
+          // transactions conflict/retry instead of overselling.
+          await this.touchSlotLock();
+          const current = await this.getPayment(id);
+          if (!current || current.status === 'failed') return null;
+          if (current.status === 'paid') {
+            return {
+              payment: current,
+              app: current.appSlug ? await this.getApp(current.appSlug) : null,
+              submission: null,
+            };
+          }
+          const fields = await this.appSlotFields(payment.appSlug ?? '');
+          if (!fields) throw new Error('App disappeared during payment confirmation');
+          if (await this.slotFullForFields(payment.packageId, fields, true)) {
+            // Loser behavior: never grant, never mark paid. The
+            // payment is failed with the provider reference kept
+            // so the charge can be refunded/reconciled (a later
+            // provider refund event finds it by that reference and
+            // is a no-op). Logged for admin refund follow-up.
+            await this.db.run(
+              `UPDATE payments
+               SET status = 'failed', provider_ref = ?
+               WHERE id = ? AND status = 'pending'`,
+              [providerRef ?? payment.providerRef, id],
+            );
+            console.error(
+              `[minibazaar] slot_full at confirmation: payment ${id} ` +
+                `(${payment.packageId} for ${payment.appSlug}) not granted; ` +
+                'refund/reconcile the provider charge',
+            );
+            const failed = await this.getPayment(id);
+            if (!failed) throw new Error('Payment disappeared during confirmation');
+            return {
+              payment: failed,
+              app: await this.getApp(payment.appSlug ?? ''),
+              submission: null,
+              slotFull: true,
+            };
+          }
+        }
+        const transition = await this.db.run(
+          `UPDATE payments
+           SET status = 'paid', paid_at = ?, provider_ref = ?
+           WHERE id = ? AND status = 'pending'`,
+          [new Date().toISOString(), providerRef ?? payment.providerRef, id],
+        );
+        if (Number(transition.changes) === 0) {
+          // Lost the race (or the payment failed meanwhile): never
+          // re-apply. A paid row is returned as-is; anything else is
+          // not confirmable.
+          const current = await this.getPayment(id);
+          if (!current || current.status !== 'paid') return null;
+          return {
+            payment: current,
+            app: current.appSlug ? await this.getApp(current.appSlug) : null,
+            submission:
+              current.submissionId !== null ? await this.getSubmission(current.submissionId) : null,
+          };
+        }
+        const paid = await this.getPayment(id);
+        if (!paid) throw new Error('Payment disappeared during confirmation');
+        const applied = await this.applyPaidPackage(paid, options?.durationDays);
+        if (paid.submissionId !== null && !applied.submission) {
+          throw new Error('Submission disappeared during payment confirmation');
+        }
+        // Audit payments have neither an app nor a submission target;
+        // applyPaidPackage already verified the audit order exists.
+        if (
+          paid.submissionId === null &&
+          paid.packageId !== 'audit' &&
+          paid.packageId !== 'audit-advanced' &&
+          paid.packageId !== 'dev-pro' &&
+          !applied.app
+        ) {
+          throw new Error('App disappeared during payment confirmation');
+        }
+        return { payment: paid, app: applied.app, submission: applied.submission };
+      });
+
+    // Serialize slot settlements against slot creations in-process;
+    // the transaction + slot-lock row covers other processes.
+    const isSlotPackage =
+      payment.packageId === 'hero' || payment.packageId === 'category-top';
+    return isSlotPackage && payment.appSlug
+      ? this.withLock('paid-slot', settle)
+      : settle();
   }
 
   /**
@@ -2449,7 +2940,12 @@ export class MiniBazaarStore {
 
   async demoConfirmPayment(
     id: number,
-  ): Promise<{ payment: PaymentRow; app: AppRow | null; submission: SubmissionRow | null } | null> {
+  ): Promise<{
+    payment: PaymentRow;
+    app: AppRow | null;
+    submission: SubmissionRow | null;
+    slotFull?: boolean;
+  } | null> {
     const payment = await this.getPayment(id);
     if (!payment || !payment.demo) return null;
     return await this.confirmPaidPayment(id);
@@ -2565,7 +3061,7 @@ export class MiniBazaarStore {
 
   /** Current promotion expiry for a subscription's package, ISO or null. */
   private async subscriptionExpiryFor(sub: SubscriptionRow): Promise<string | null> {
-    const app = await this.getApp(sub.appSlug);
+    const app = await this.appSlotFields(sub.appSlug);
     if (!app) return null;
     if (sub.packageId === 'featured') return app.featuredUntil;
     if (sub.packageId === 'hero') return app.heroUntil;
@@ -2601,20 +3097,45 @@ export class MiniBazaarStore {
     periodEndIso: string | null,
   ): Promise<boolean> {
     if (invoiceId && sub.lastInvoiceId === invoiceId) return false;
-    const current = await this.subscriptionExpiryFor(sub);
-    const until =
-      periodEndIso && (!current || Date.parse(periodEndIso) > Date.parse(current))
-        ? periodEndIso
-        : extendExpiryIso(current, SUBSCRIPTION_PERIOD_DAYS);
-    await this.transaction(async () => {
-      await this.setSubscriptionExpiry(sub, until);
-      await this.updateSubscription(sub.id, {
-        status: 'active',
-        currentPeriodEnd: until,
-        lastInvoiceId: invoiceId || sub.lastInvoiceId,
+    const apply = async (): Promise<boolean> => {
+      const current = await this.subscriptionExpiryFor(sub);
+      const until =
+        periodEndIso && (!current || Date.parse(periodEndIso) > Date.parse(current))
+          ? periodEndIso
+          : extendExpiryIso(current, SUBSCRIPTION_PERIOD_DAYS);
+      return this.transaction(async () => {
+        if (sub.packageId === 'hero' || sub.packageId === 'category-top') {
+          // A renewal arriving after the slot lapsed and was taken
+          // by others must not oversell: skip the extension (the
+          // invoice id is still recorded so retries stay
+          // idempotent) and log for refund reconciliation.
+          await this.touchSlotLock();
+          const fields = await this.appSlotFields(sub.appSlug);
+          if (fields && (await this.slotFullForFields(sub.packageId, fields, true))) {
+            console.error(
+              `[minibazaar] slot_full at subscription renewal: subscription ${sub.id} ` +
+                `(${sub.packageId} for ${sub.appSlug}) not extended; ` +
+                'refund/reconcile the invoice',
+            );
+            await this.updateSubscription(sub.id, {
+              status: 'active',
+              lastInvoiceId: invoiceId || sub.lastInvoiceId,
+            });
+            return false;
+          }
+        }
+        await this.setSubscriptionExpiry(sub, until);
+        await this.updateSubscription(sub.id, {
+          status: 'active',
+          currentPeriodEnd: until,
+          lastInvoiceId: invoiceId || sub.lastInvoiceId,
+        });
+        return true;
       });
-    });
-    return true;
+    };
+    return sub.packageId === 'hero' || sub.packageId === 'category-top'
+      ? this.withLock('paid-slot', apply)
+      : apply();
   }
 
   /**
@@ -2836,7 +3357,7 @@ export class MiniBazaarStore {
    * developer's total 90d views (per-app comparison).
    */
   async devAnalyticsPro(tgUserId: number, now: Date = new Date()): Promise<DevAppAnalytics[]> {
-    const base = await this.devAnalytics(tgUserId, now);
+    const basePromise = this.devAnalytics(tgUserId, now);
     const since90d = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000).toISOString();
     const groupedCounts = async (table: 'app_views' | 'app_clicks') => {
       const grouped = (await this.db.query(
@@ -2846,8 +3367,11 @@ export class MiniBazaarStore {
       )) as SqlRow[];
       return new Map(grouped.map((row) => [number(row.app_id), number(row.count)]));
     };
-    const viewsByApp = await groupedCounts('app_views');
-    const clicksByApp = await groupedCounts('app_clicks');
+    const [base, viewsByApp, clicksByApp] = await this.parallel([
+      () => basePromise,
+      () => groupedCounts('app_views'),
+      () => groupedCounts('app_clicks'),
+    ]);
     const totalViews90d = base.reduce(
       (sum, app) => sum + (viewsByApp.get(app.appId) ?? 0),
       0,
@@ -2867,17 +3391,22 @@ export class MiniBazaarStore {
 
   async checkScam(rawUsername: string): Promise<ScamCheckResult> {
     const username = normalizeUsername(rawUsername);
-    const reportRows = await this.db.query(
-        'SELECT reason, category, created_at FROM scam_reports WHERE lower(username) = ? ORDER BY created_at DESC',
-      [username]) as SqlRow[];
+    const [reportRows, appRow, security] = await this.parallel([
+      async () =>
+        (await this.db.query(
+          'SELECT reason, category, created_at FROM scam_reports WHERE lower(username) = ? ORDER BY created_at DESC',
+          [username],
+        )) as SqlRow[],
+      () => this.appRow('lower(username) = ?', [username]),
+      () => this.securityContext(),
+    ]);
     const reports = reportRows.map((row) => ({
       reason: text(row.reason),
       category: text(row.category) || 'other',
       createdAt: text(row.created_at),
     }));
 
-    const appRow = await this.appRow('lower(username) = ?', [username]);
-    const app = appRow ? rowToApp(appRow, await this.securityContext()) : undefined;
+    const app = appRow ? rowToApp(appRow, security) : undefined;
     const appSummary = app
       ? {
           slug: app.slug,
@@ -2891,9 +3420,9 @@ export class MiniBazaarStore {
         }
       : undefined;
 
-    const catalogUsernames = (
-      await this.db.query('SELECT username FROM apps') as SqlRow[]
-    ).map((row) => text(row.username).toLowerCase());
+    const catalogUsernames = security.catalogUsernames.map((name) =>
+      name.toLowerCase(),
+    );
 
     const risk = scoreScamRisk({
       username,
@@ -2994,6 +3523,7 @@ export class MiniBazaarStore {
         input.evidenceUrl,
         input.reporterContact,
         new Date().toISOString(),]);
+    this.invalidateSecurityContext();
     const created = await this.getScamReportSubmission(Number(result.lastInsertRowid));
     if (!created) throw new Error('Scam report could not be created');
     return created;
@@ -3017,21 +3547,27 @@ export class MiniBazaarStore {
    * blocklist reason is the report description, trimmed for display.
    */
   async approveScamReportSubmission(id: number): Promise<ScamReportSubmission | null> {
-    const submission = await this.getScamReportSubmission(id);
-    if (!submission || submission.status !== 'pending') return null;
-    const now = new Date().toISOString();
-    await this.transaction(async () => {
-      await this.db.run('INSERT INTO scam_reports (username, reason, category, created_at) VALUES (?, ?, ?, ?)', [submission.username, submission.description.slice(0, 300), submission.category, now]);
-      await this.db.run("UPDATE scam_report_submissions SET status = 'approved', reviewed_at = ? WHERE id = ?", [now, id]);
+    return this.withLock(`scam-report:${id}`, async () => {
+      const submission = await this.getScamReportSubmission(id);
+      if (!submission || submission.status !== 'pending') return null;
+      const now = new Date().toISOString();
+      await this.transaction(async () => {
+        await this.db.run('INSERT INTO scam_reports (username, reason, category, created_at) VALUES (?, ?, ?, ?)', [submission.username, submission.description.slice(0, 300), submission.category, now]);
+        await this.db.run("UPDATE scam_report_submissions SET status = 'approved', reviewed_at = ? WHERE id = ?", [now, id]);
+      });
+      this.invalidateSecurityContext();
+      return await this.getScamReportSubmission(id);
     });
-    return await this.getScamReportSubmission(id);
   }
 
   async rejectScamReportSubmission(id: number): Promise<ScamReportSubmission | null> {
-    const submission = await this.getScamReportSubmission(id);
-    if (!submission || submission.status !== 'pending') return null;
-    await this.db.run("UPDATE scam_report_submissions SET status = 'rejected', reviewed_at = ? WHERE id = ?", [new Date().toISOString(), id]);
-    return await this.getScamReportSubmission(id);
+    return this.withLock(`scam-report:${id}`, async () => {
+      const submission = await this.getScamReportSubmission(id);
+      if (!submission || submission.status !== 'pending') return null;
+      await this.db.run("UPDATE scam_report_submissions SET status = 'rejected', reviewed_at = ? WHERE id = ?", [new Date().toISOString(), id]);
+      this.invalidateSecurityContext();
+      return await this.getScamReportSubmission(id);
+    });
   }
 
   // -------------------------------------------------------------------
@@ -3086,6 +3622,22 @@ export class MiniBazaarStore {
     reasonCategory: AppReportReasonCategory;
     details: string;
   }): Promise<{ report: AppReportRow; deduped: boolean } | null> {
+    // Serialize the dedupe check + insert per reporter/app so two
+    // concurrent reports from one account cannot both land.
+    if (input.userId !== null) {
+      return this.withLock(`app-report:${input.userId}:${input.appSlug}`, () =>
+        this.createAppReportLocked(input),
+      );
+    }
+    return this.createAppReportLocked(input);
+  }
+
+  private async createAppReportLocked(input: {
+    appSlug: string;
+    userId: number | null;
+    reasonCategory: AppReportReasonCategory;
+    details: string;
+  }): Promise<{ report: AppReportRow; deduped: boolean } | null> {
     const app = await this.db.get('SELECT slug, username FROM apps WHERE slug = ?', [input.appSlug]) as SqlRow | undefined;
     if (!app) return null;
     if (input.userId !== null) {
@@ -3109,6 +3661,7 @@ export class MiniBazaarStore {
         new Date().toISOString(),
       ],
     );
+    this.invalidateSecurityContext();
     const created = await this.getAppReport(Number(result.lastInsertRowid));
     if (!created) throw new Error('App report could not be created');
     return { report: created, deduped: false };
@@ -3130,6 +3683,12 @@ export class MiniBazaarStore {
    * missing or no longer pending.
    */
   async confirmAppReport(id: number): Promise<AppReportRow | null> {
+    return this.withLock(`app-report-review:${id}`, () =>
+      this.confirmAppReportLocked(id),
+    );
+  }
+
+  private async confirmAppReportLocked(id: number): Promise<AppReportRow | null> {
     const report = await this.getAppReport(id);
     if (!report || report.status !== 'pending') return null;
     const now = new Date().toISOString();
@@ -3151,6 +3710,7 @@ export class MiniBazaarStore {
         ]);
       }
     });
+    this.invalidateSecurityContext();
     return await this.getAppReport(id);
   }
 
@@ -3161,24 +3721,31 @@ export class MiniBazaarStore {
    * report). Null when missing or already dismissed.
    */
   async dismissAppReport(id: number): Promise<AppReportRow | null> {
+    return this.withLock(`app-report-review:${id}`, () =>
+      this.dismissAppReportLocked(id),
+    );
+  }
+
+  private async dismissAppReportLocked(id: number): Promise<AppReportRow | null> {
     const report = await this.getAppReport(id);
     if (!report || report.status === 'dismissed') return null;
     await this.db.run("UPDATE app_reports SET status = 'dismissed', reviewed_at = ? WHERE id = ?", [
       new Date().toISOString(),
       id,
     ]);
+    this.invalidateSecurityContext();
     return await this.getAppReport(id);
   }
 
   /** A reporter's own reports (newest first) plus their points balance. */
   async accountReports(userId: number): Promise<{ points: number; reports: AccountReport[] }> {
-    const userRow = await this.db.get('SELECT reporter_points FROM users WHERE id = ?', [userId]) as SqlRow | undefined;
-    const rows = await this.appReportRows(
-      'user_id = ?',
-      [userId],
-      'created_at DESC, id DESC',
-      200,
-    );
+    const [userRow, rows] = await this.parallel([
+      async () =>
+        (await this.db.get('SELECT reporter_points FROM users WHERE id = ?', [
+          userId,
+        ])) as SqlRow | undefined,
+      () => this.appReportRows('user_id = ?', [userId], 'created_at DESC, id DESC', 200),
+    ]);
     return {
       points: userRow ? number(userRow.reporter_points) : 0,
       reports: rows.map((row) => {
@@ -3203,13 +3770,17 @@ export class MiniBazaarStore {
    * demo entries are excluded — they exist only as check examples.
    */
   async listScamWarnings(limit = 30): Promise<ScamWarning[]> {
-    const rows = (await this.db.query(
-      `SELECT username, category, reason, created_at
-       FROM scam_reports ORDER BY created_at DESC LIMIT 200`,
-    )) as SqlRow[];
-    const countRows = (await this.db.query(
-      'SELECT lower(username) AS username, COUNT(*) AS count FROM scam_reports GROUP BY lower(username)',
-    )) as SqlRow[];
+    const [rows, countRows] = await this.parallel([
+      async () =>
+        (await this.db.query(
+          `SELECT username, category, reason, created_at
+           FROM scam_reports ORDER BY created_at DESC LIMIT 200`,
+        )) as SqlRow[],
+      async () =>
+        (await this.db.query(
+          'SELECT lower(username) AS username, COUNT(*) AS count FROM scam_reports GROUP BY lower(username)',
+        )) as SqlRow[],
+    ]);
     const reportCounts = new Map(
       countRows.map((row) => [text(row.username), number(row.count)]),
     );
@@ -3239,6 +3810,25 @@ export class MiniBazaarStore {
   // -------------------------------------------------------------------
 
   async createReview(input: CreateReviewInput): Promise<ReviewRow> {
+    // One review per Telegram user per app, atomic within this
+    // process: recheck under a per-user/app lock (the route's
+    // earlier hasReviewFromUser check is only a fast path).
+    // Cross-process safety still needs a partial unique index on
+    // reviews(app_slug, tg_user_id) WHERE tg_user_id IS NOT NULL
+    // AND status != 'rejected' — schema-owned, see audit report.
+    // Anonymous reviews (tgUserId null) stay unlimited + moderated.
+    if (input.tgUserId !== null) {
+      return this.withLock(`review:${input.appSlug}:${input.tgUserId}`, async () => {
+        if (await this.hasReviewFromUser(input.appSlug, input.tgUserId as number)) {
+          throw new DuplicateReviewError(input.appSlug);
+        }
+        return this.insertReview(input);
+      });
+    }
+    return this.insertReview(input);
+  }
+
+  private async insertReview(input: CreateReviewInput): Promise<ReviewRow> {
     const result = await this.db.run(`
         INSERT INTO reviews (app_slug, tg_user_id, author_name, rating, text, status, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -3255,14 +3845,18 @@ export class MiniBazaarStore {
   }
 
   async getReview(id: number): Promise<ReviewRow | null> {
-    const row = (await this.db.get('SELECT * FROM reviews WHERE id = ?', [id])) as
-      | SqlRow
-      | undefined;
+    const [row, helpful] = await this.parallel([
+      async () =>
+        (await this.db.get('SELECT * FROM reviews WHERE id = ?', [id])) as
+          | SqlRow
+          | undefined,
+      async () =>
+        (await this.db.get(
+          'SELECT COUNT(*) AS count FROM review_helpful WHERE review_id = ?',
+          [id],
+        )) as SqlRow,
+    ]);
     if (!row) return null;
-    const helpful = (await this.db.get(
-      'SELECT COUNT(*) AS count FROM review_helpful WHERE review_id = ?',
-      [id],
-    )) as SqlRow;
     row.helpful_count = number(helpful.count);
     return rowToReview(row);
   }
@@ -3276,16 +3870,20 @@ export class MiniBazaarStore {
     slug: string,
     userId?: number | null,
   ): Promise<{ reviews: ReviewRow[]; count: number; average: number | null }> {
-    const rows = (await this.db.query(
-      `SELECT * FROM reviews WHERE app_slug = ? AND status = 'approved'`,
-      [slug],
-    )) as SqlRow[];
-    const helpfulRows = (await this.db.query(
-      `SELECT review_id, COUNT(*) AS count,
-         COALESCE(SUM(CASE WHEN user_id = ? THEN 1 ELSE 0 END), 0) AS voted_by_me
-       FROM review_helpful GROUP BY review_id`,
-      [userId ?? -1],
-    )) as SqlRow[];
+    const [rows, helpfulRows] = await this.parallel([
+      async () =>
+        (await this.db.query(
+          `SELECT * FROM reviews WHERE app_slug = ? AND status = 'approved'`,
+          [slug],
+        )) as SqlRow[],
+      async () =>
+        (await this.db.query(
+          `SELECT review_id, COUNT(*) AS count,
+             COALESCE(SUM(CASE WHEN user_id = ? THEN 1 ELSE 0 END), 0) AS voted_by_me
+           FROM review_helpful GROUP BY review_id`,
+          [userId ?? -1],
+        )) as SqlRow[],
+    ]);
     const helpfulByReview = new Map(
       helpfulRows.map((row) => [number(row.review_id), row]),
     );
@@ -3332,20 +3930,27 @@ export class MiniBazaarStore {
   // -------------------------------------------------------------------
 
   async getAppOwnerView(slug: string): Promise<AppOwnerView | null> {
-    const row = await this.appRowBySlug(slug);
-    return row ? rowToOwnerView(row, await this.securityContext()) : null;
+    const [row, security] = await this.parallel([
+      () => this.appRowBySlug(slug),
+      () => this.securityContext(),
+    ]);
+    return row ? rowToOwnerView(row, security) : null;
   }
 
   async listAppsByOwner(tgUserId: number): Promise<AppOwnerView[]> {
-    const rows = await this.appRows('owner_tg_id = ?', [tgUserId], 'created_at DESC');
-    const security = await this.securityContext();
+    const [rows, security] = await this.parallel([
+      () => this.appRows('owner_tg_id = ?', [tgUserId], 'created_at DESC'),
+      () => this.securityContext(),
+    ]);
     return rows.map((row) => rowToOwnerView(row, security));
   }
 
   /** Apps with a developer edit waiting for admin review, oldest first. */
   async listPendingEdits(): Promise<AppOwnerView[]> {
-    const rows = await this.appRows('pending_edit IS NOT NULL', [], 'updated_at ASC');
-    const security = await this.securityContext();
+    const [rows, security] = await this.parallel([
+      () => this.appRows('pending_edit IS NOT NULL', [], 'updated_at ASC'),
+      () => this.securityContext(),
+    ]);
     return rows.map((row) => rowToOwnerView(row, security));
   }
 
@@ -3587,11 +4192,20 @@ export class MiniBazaarStore {
     }
 
     if (catalogSlug) {
-      const app = await this.getApp(catalogSlug);
-      if (app) {
-        const siblingSlugs = (await this.listApps({ category: app.category }))
-          .filter((sibling) => sibling.slug !== catalogSlug)
-          .map((sibling) => sibling.slug);
+      // Light slug/category projections instead of two full
+      // catalog pipelines (detail + category list).
+      const categoryRow = await this.db.get(
+        'SELECT category FROM apps WHERE slug = ?',
+        [catalogSlug],
+      ) as SqlRow | undefined;
+      if (categoryRow) {
+        const siblingRows = (await this.db.query(
+          'SELECT slug FROM apps WHERE category = ?',
+          [text(categoryRow.category)],
+        )) as SqlRow[];
+        const siblingSlugs = siblingRows
+          .map((row) => text(row.slug))
+          .filter((sibling) => sibling !== catalogSlug);
         if (siblingSlugs.length > 0) {
           const placeholders = siblingSlugs.map(() => '?').join(', ');
           const rows = await this.db.query(
@@ -3661,23 +4275,34 @@ export class MiniBazaarStore {
         `${preliminary.inputType}:${preliminary.url ? urlCacheKey(preliminary.url) : preliminary.normalized}${preliminary.homoglyph ? ':homoglyph' : ''}`,
       )
       .digest('hex');
-    // Retention: check log rows older than 90 days are purged so
-    // pasted inputs never accumulate indefinitely.
-    await this.db.run('DELETE FROM scam_checks WHERE created_at < ?', [
-      new Date(now - 90 * 24 * 60 * 60 * 1000).toISOString(),
-    ]).catch(() => undefined);
-
     const telegramUsername =
       preliminary.inputType === 'telegram' ? preliminary.normalized : null;
-    const hasConfirmedReport =
-      telegramUsername !== null && await this.confirmedReportCount(telegramUsername) > 0;
+    // Retention purge, confirmed-report probe and cache lookup are
+    // independent (the purge only removes >90-day rows, never a
+    // <1-hour cache entry): one parallel batch.
+    const [, confirmedCount, cachedRow] = await this.parallel([
+      // Retention: check log rows older than 90 days are purged so
+      // pasted inputs never accumulate indefinitely.
+      async () => {
+        await this.db.run('DELETE FROM scam_checks WHERE created_at < ?', [
+          new Date(now - 90 * 24 * 60 * 60 * 1000).toISOString(),
+        ]).catch(() => undefined);
+      },
+      async () =>
+        telegramUsername !== null
+          ? this.confirmedReportCount(telegramUsername)
+          : 0,
+      async () =>
+        (await this.db.get(
+          'SELECT result_json, slug, input_type, normalized, score, verdict, created_at FROM scam_checks WHERE input_hash = ? AND cached = 0 ORDER BY created_at DESC, id DESC LIMIT 1',
+          [inputHash],
+        )) as SqlRow | undefined,
+    ]);
+    const hasConfirmedReport = confirmedCount > 0;
 
     if (!hasConfirmedReport) {
       // Cache expiry is anchored to the last real (non-cached)
       // assessment so cache hits cannot extend the window forever.
-      const cachedRow = await this.db.get(
-          'SELECT result_json, slug, input_type, normalized, score, verdict, created_at FROM scam_checks WHERE input_hash = ? AND cached = 0 ORDER BY created_at DESC, id DESC LIMIT 1',
-        [inputHash]) as SqlRow | undefined;
       if (cachedRow) {
         const cachedAt = Date.parse(text(cachedRow.created_at));
         if (Number.isFinite(cachedAt) && now - cachedAt < 60 * 60 * 1000) {
@@ -3705,10 +4330,17 @@ export class MiniBazaarStore {
       }
     }
 
+    // Memoize the legacy check: assessScamCheck consumes it for
+    // scoring and buildScamCheckResponse merges its fields — it
+    // must not run twice per request.
+    let legacyResult: ScamCheckResult | null = null;
+    let legacyUsername = '';
     const assessment = await assessScamCheck(rawInput, {
       catalog: await this.catalogEntryFacts(),
       legacyCheck: async (username) => {
         const legacy = await this.checkScam(username);
+        legacyResult = legacy;
+        legacyUsername = username;
         return {
           score: legacy.score,
           factors: legacy.factors,
@@ -3722,7 +4354,13 @@ export class MiniBazaarStore {
       now: () => now,
     });
 
-    const response = await this.buildScamCheckResponse(assessment, sessionHash);
+    const response = await this.buildScamCheckResponse(
+      assessment,
+      sessionHash,
+      legacyResult && legacyUsername === assessment.normalized
+        ? legacyResult
+        : null,
+    );
     await this.recordScamCheck({
       slug: response.slug,
       inputHash,
@@ -3742,12 +4380,20 @@ export class MiniBazaarStore {
   private async buildScamCheckResponse(
     assessment: Awaited<ReturnType<typeof assessScamCheck>>,
     sessionHash: string,
+    precomputedLegacy: ScamCheckResult | null = null,
   ): Promise<ScamCheckResponse> {
-    const relatedChecks = await this.relatedChecksFor(
-      assessment.slug,
-      sessionHash,
-      assessment.catalogMatch?.slug ?? null,
-    );
+    const [relatedChecks, legacy] = await this.parallel([
+      () =>
+        this.relatedChecksFor(
+          assessment.slug,
+          sessionHash,
+          assessment.catalogMatch?.slug ?? null,
+        ),
+      async (): Promise<ScamCheckResult | null> =>
+        assessment.parsed.inputType === 'telegram' && !assessment.parsed.homoglyph
+          ? (precomputedLegacy ?? (await this.checkScam(assessment.normalized)))
+          : null,
+    ]);
     const base = {
       inputType: assessment.parsed.inputType,
       normalized: assessment.normalized,
@@ -3763,8 +4409,7 @@ export class MiniBazaarStore {
 
     // Homoglyph clones get synthesized legacy fields: the genuine
     // account's legacy verdict must never attach to its clone.
-    if (assessment.parsed.inputType === 'telegram' && !assessment.parsed.homoglyph) {
-      const legacy = await this.checkScam(assessment.normalized);
+    if (legacy) {
       return {
         ...base,
         status: legacy.status,
@@ -3840,12 +4485,53 @@ export class MiniBazaarStore {
 
   /** GET /api/scam-stats + /api/trust-stats payload. */
   async scamStats(): Promise<ScamStats> {
-    const checksRun = number(
-      (await this.db.get('SELECT COUNT(*) AS count FROM scam_checks') as SqlRow).count,
-    );
-    const flaggedRows = await this.db.query(
-        "SELECT slug, normalized, verdict, created_at FROM scam_checks WHERE (verdict IN ('confirmed-scam', 'danger') OR (verdict = 'risk-indicators' AND score >= 30)) AND input_type != 'unknown' ORDER BY created_at DESC, id DESC LIMIT 200",
-      ) as SqlRow[];
+    // Every counter is independent: one parallel batch instead of
+    // ~11 sequential queries (19 with the catalog pipeline).
+    const countOf = async (sql: string): Promise<number> =>
+      number(((await this.db.get(sql)) as SqlRow).count);
+    const [
+      checksRun,
+      flaggedRows,
+      reportsReceived,
+      reportsConfirmed,
+      submissionsTotal,
+      submissionsRejected,
+      blocklistedRow,
+      intakeScamRejected,
+      apps,
+      sinceRow,
+      scamsFlagged,
+    ] = await this.parallel([
+      () => countOf('SELECT COUNT(*) AS count FROM scam_checks'),
+      async () =>
+        (await this.db.query(
+          "SELECT slug, normalized, verdict, created_at FROM scam_checks WHERE (verdict IN ('confirmed-scam', 'danger') OR (verdict = 'risk-indicators' AND score >= 30)) AND input_type != 'unknown' ORDER BY created_at DESC, id DESC LIMIT 200",
+        )) as SqlRow[],
+      () => countOf('SELECT COUNT(*) AS count FROM scam_report_submissions'),
+      () =>
+        countOf(
+          "SELECT COUNT(*) AS count FROM scam_reports WHERE lower(username) NOT IN ('example_scam_bot', 'fake_prize_claim')",
+        ),
+      () => countOf('SELECT COUNT(*) AS count FROM submissions'),
+      () =>
+        countOf(
+          "SELECT COUNT(*) AS count FROM submissions WHERE status = 'rejected'",
+        ),
+      async () =>
+        (await this.db.query(
+          'SELECT lower(username) AS username FROM scam_reports GROUP BY lower(username)',
+        )) as SqlRow[],
+      () => this.intakeCounter('intake_scam_rejected'),
+      () => this.allApps(),
+      async () =>
+        (await this.db.get(
+          "SELECT value FROM store_meta WHERE key = 'intake_counters_since'",
+        )) as SqlRow | undefined,
+      () =>
+        countOf(
+          "SELECT COUNT(DISTINCT slug) AS count FROM scam_checks WHERE (verdict IN ('confirmed-scam', 'danger') OR (verdict = 'risk-indicators' AND score >= 30)) AND input_type != 'unknown' AND lower(normalized) NOT IN ('example_scam_bot', 'fake_prize_claim')",
+        ),
+    ]);
     const seenSlugs = new Set<string>();
     const recentlyFlagged: ScamStats['recentlyFlagged'] = [];
     for (const row of flaggedRows) {
@@ -3862,39 +4548,9 @@ export class MiniBazaarStore {
       });
       if (recentlyFlagged.length >= 20) break;
     }
-
-    const reportsReceived = number(
-      (await this.db.get('SELECT COUNT(*) AS count FROM scam_report_submissions') as SqlRow).count,
-    );
-    const reportsConfirmed = number(
-      (
-        await this.db.get(
-            "SELECT COUNT(*) AS count FROM scam_reports WHERE lower(username) NOT IN ('example_scam_bot', 'fake_prize_claim')",
-          ) as SqlRow
-      ).count,
-    );
-    const submissionsTotal = number(
-      (await this.db.get('SELECT COUNT(*) AS count FROM submissions') as SqlRow).count,
-    );
-    const submissionsRejected = number(
-      (await this.db.get("SELECT COUNT(*) AS count FROM submissions WHERE status = 'rejected'") as SqlRow).count,
-    );
-    const blocklistedRow = await this.db.query('SELECT lower(username) AS username FROM scam_reports GROUP BY lower(username)') as SqlRow[];
     const blocklistedCount = blocklistedRow.filter(
       (row) => !DEMO_SCAM_USERNAMES.has(text(row.username)),
     ).length;
-    const intakeScamRejected = await this.intakeCounter('intake_scam_rejected');
-
-    const apps = await this.allApps();
-    const sinceRow = await this.db.get("SELECT value FROM store_meta WHERE key = 'intake_counters_since'") as SqlRow | undefined;
-
-    const scamsFlagged = number(
-      (
-        await this.db.get(
-            "SELECT COUNT(DISTINCT slug) AS count FROM scam_checks WHERE (verdict IN ('confirmed-scam', 'danger') OR (verdict = 'risk-indicators' AND score >= 30)) AND input_type != 'unknown' AND lower(normalized) NOT IN ('example_scam_bot', 'fake_prize_claim')",
-          ) as SqlRow
-      ).count,
-    );
 
     return {
       checksRun,
@@ -3960,7 +4616,11 @@ export class MiniBazaarStore {
    * approval). Generic placeholder names have no page.
    */
   async getDeveloper(slug: string): Promise<DeveloperProfile | null> {
-    const apps = (await this.allApps()).filter((app) => app.developerSlug === slug);
+    const [catalog, followerCount] = await this.parallel([
+      () => this.allApps(),
+      () => this.developerFollowerCount(slug),
+    ]);
+    const apps = catalog.filter((app) => app.developerSlug === slug);
     if (apps.length === 0) return null;
     const sorted = [...apps].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     const isGeneric = GENERIC_DEVELOPER_NAMES.has(sorted[0].developer.trim().toLowerCase());
@@ -3970,7 +4630,7 @@ export class MiniBazaarStore {
       // A generic placeholder page is never "verified": claiming one
       // app must not verify every stranger sharing the placeholder.
       verified: !isGeneric && apps.some((app) => app.developerVerified),
-      followerCount: await this.developerFollowerCount(slug),
+      followerCount,
       apps: sorted.map((app) => ({
         slug: app.slug,
         nameFa: app.nameFa,
@@ -4004,8 +4664,15 @@ export class MiniBazaarStore {
    * directory page expect.
    */
   async listDevelopers(): Promise<DeveloperDirectoryEntry[]> {
+    const [catalog, followerRows] = await this.parallel([
+      () => this.allApps(),
+      async () =>
+        (await this.db.query(
+          'SELECT developer_slug, COUNT(*) AS count FROM user_developer_follows GROUP BY developer_slug',
+        )) as SqlRow[],
+    ]);
     const bySlug = new Map<string, AppRow[]>();
-    for (const app of await this.allApps()) {
+    for (const app of catalog) {
       if (!app.developerSlug) continue;
       // Generic placeholders aggregate unrelated listings; their
       // profile page exists (never verified) but they are not a
@@ -4015,9 +4682,6 @@ export class MiniBazaarStore {
       group.push(app);
       bySlug.set(app.developerSlug, group);
     }
-    const followerRows = await this.db.query(
-      'SELECT developer_slug, COUNT(*) AS count FROM user_developer_follows GROUP BY developer_slug',
-    ) as SqlRow[];
     const followers = new Map(
       followerRows.map((row) => [String(row.developer_slug), number(row.count)]),
     );

@@ -9,6 +9,18 @@
 /en/ai-tools /en/ 301
 /en/ai-tools/* /en/ 301
 /badge/ai/* / 301
+# Legacy catalog aliases (15 Dec 2026 audit: FA "See all apps" pointed
+# at /fa/apps -> 404). The catalog lives at /search (fa unprefixed);
+# these must precede the /fa/* rescue below. functions/_middleware.js
+# carries the same map as a belt-and-braces redirect.
+/apps /search/ 301
+/apps/ /search/ 301
+/fa/apps /search/ 301
+/fa/apps/ /search/ 301
+/ar/apps /ar/search/ 301
+/ar/apps/ /ar/search/ 301
+/en/apps /en/search/ 301
+/en/apps/ /en/search/ 301
 # Developer trust badge (/badge/<slug>.svg):
 # served by functions/badge/[[path]].js — Pages _redirects cannot
 # proxy to an external origin, so no rule here.

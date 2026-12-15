@@ -93,6 +93,8 @@ export interface MongoIndexOptions {
   name: string;
   unique?: boolean;
   sparse?: boolean;
+  partialFilterExpression?: Record<string, unknown>;
+  collation?: { locale: string; strength: number };
 }
 
 export type MongoBulkOperation =
@@ -109,8 +111,25 @@ export interface MongoBulkResult {
   upsertedCount: number;
 }
 
+export interface MongoIndexInfo {
+  name: string;
+  keys: Record<string, unknown>;
+  unique: boolean;
+  sparse: boolean;
+}
+
+export interface MongoSearchIndexInfo {
+  name: string;
+  status: string | null;
+  type: string | null;
+}
+
 export interface MongoCollectionLike {
   find(filter: Document, options?: MongoFindOptions): { toArray(): Promise<Document[]> };
+  /** Optional diagnostics surface (real driver only; fakes may omit). */
+  listIndexes?: () => Promise<MongoIndexInfo[]>;
+  /** Atlas Search indexes; null when unavailable (non-Atlas/no index). */
+  listSearchIndexes?: () => Promise<MongoSearchIndexInfo[] | null>;
   aggregate(pipeline: Document[], options?: MongoWriteOptions): { toArray(): Promise<Document[]> };
   insertOne(doc: Document, options?: MongoWriteOptions): Promise<{ insertedId: unknown }>;
   updateMany(
@@ -133,6 +152,8 @@ export interface MongoDatabaseLike {
   collection(name: string): MongoCollectionLike;
   listCollectionNames(): Promise<string[]>;
   createCollection(name: string): Promise<void>;
+  /** Optional: drop a whole collection (real driver only). */
+  dropCollection?: (name: string) => Promise<boolean>;
 }
 
 export type MongoTransactionRunner = <T>(
@@ -272,7 +293,7 @@ export async function ensurePrimarySchema(database: MongoDatabaseLike): Promise<
   for (const index of MONGO_INDEXES) {
     await database.collection(index.table).createIndex(
       Object.fromEntries(index.keys.map((key) => [key, 1 as const])),
-      { name: index.name, unique: index.unique },
+      { name: index.name, unique: index.unique, partialFilterExpression: index.partialFilterExpression, collation: index.collation },
     );
   }
   for (const extra of [PRIMARY_META_COLLECTION, SEQUENCES_COLLECTION]) {
@@ -484,6 +505,11 @@ class Parser {
     if (!this.eatKeyword(word)) throw new UnsupportedSqlError(`expected_${word.toLowerCase()}`);
   }
 
+  isPunct(value: string): boolean {
+    const token = this.peek();
+    return token?.kind === 'punct' && token.value === value;
+  }
+
   eatPunct(value: string): boolean {
     const token = this.peek();
     if (token?.kind === 'punct' && token.value === value) { this.pos += 1; return true; }
@@ -551,6 +577,10 @@ class Parser {
         if (token.kind === 'punct' && token.value === '(') depth += 1;
         if (token.kind === 'punct' && token.value === ')') depth -= 1;
       }
+      // Partial-index predicate (WHERE ...): metadata in
+      // mongo-schema.ts carries the Mongo partialFilterExpression;
+      // ensurePrimarySchema creates the real index.
+      while (!this.atEnd() && !this.isPunct(';')) this.next();
       void unique;
       return { type: 'ddl', table, alterColumn: null };
     }
@@ -2032,11 +2062,41 @@ class RealMongoCollection implements MongoCollectionLike {
       name: options.name,
       ...(options.unique ? { unique: true } : {}),
       ...(options.sparse ? { sparse: true } : {}),
+      ...(options.partialFilterExpression ? { partialFilterExpression: options.partialFilterExpression } : {}),
+      ...(options.collation ? { collation: options.collation } : {}),
     });
   }
 
   async countDocuments(filter: Document = {}, options?: MongoWriteOptions): Promise<number> {
     return this.collection.countDocuments(filter, this.session(options));
+  }
+
+  async listIndexes(): Promise<MongoIndexInfo[]> {
+    const indexes = await this.collection.indexes();
+    return indexes.map((index) => ({
+      name: String(index.name ?? ''),
+      keys: (index.key ?? {}) as Record<string, unknown>,
+      unique: index.unique === true,
+      sparse: index.sparse === true,
+    }));
+  }
+
+  async listSearchIndexes(): Promise<MongoSearchIndexInfo[] | null> {
+    try {
+      const indexes = await this.collection.listSearchIndexes().toArray();
+      return indexes.map((index) => {
+        const record = index as unknown as Record<string, unknown>;
+        return {
+          name: String(record.name ?? ''),
+          status: typeof record.status === 'string' ? record.status : null,
+          type: typeof record.type === 'string' ? record.type : null,
+        };
+      });
+    } catch {
+      // Non-Atlas deployments / collections without search indexes:
+      // diagnostics reports null instead of failing the whole call.
+      return null;
+    }
   }
 }
 
@@ -2063,25 +2123,90 @@ export class RealMongoDatabase implements MongoDatabaseLike {
       if ((error as { code?: unknown }).code !== 48) throw error;
     }
   }
+
+  async dropCollection(name: string): Promise<boolean> {
+    try {
+      return await this.client.db(this.databaseName).dropCollection(name);
+    } catch (error) {
+      if ((error as { code?: unknown }).code === 26) return false; // NamespaceNotFound
+      throw error;
+    }
+  }
 }
+
+/**
+ * Transaction runner over a real client: snapshot read concern +
+ * majority write concern, matching the store adapter. The callback
+ * may be retried by the driver on transient errors, so it must be
+ * idempotent (upserts / deterministic ids, no external side effects).
+ */
+export function createMongoTransactionRunner(client: MongoClient): MongoTransactionRunner {
+  return async (fn) => {
+    const session = client.startSession();
+    try {
+      let result: unknown;
+      await session.withTransaction(
+        async () => {
+          result = await fn(session);
+        },
+        {
+          readConcern: { level: 'snapshot' },
+          writeConcern: { w: 'majority' },
+        },
+      );
+      return result as never;
+    } finally {
+      await session.endSession();
+    }
+  };
+}
+
+/**
+ * Shared-client registry: the store adapter and the mongo-primary
+ * service both connect with the same URI/database in one process, so
+ * they share one MongoClient/pool instead of opening duplicates
+ * against the Atlas M0 connection cap. Each connect() returns a
+ * refcounted handle; the underlying client closes only when the last
+ * handle closes, and each handle's close() is idempotent.
+ * Replication adopts this helper too; semantic search keeps its own
+ * client because it needs promoted JS numbers for vector scores.)
+ */
+const sharedClients = new Map<
+  string,
+  { client: MongoClient; database: RealMongoDatabase; refs: number }
+>();
 
 export function connectMongoDatabase(
   uri: string,
   database: string,
 ): { database: MongoDatabaseLike; client: MongoClient; close: () => Promise<void> } {
-  const client = new MongoClient(uri, {
-    serverSelectionTimeoutMS: 10_000,
-    connectTimeoutMS: 10_000,
-    maxPoolSize: 5,
-    // Keep BSON wrappers so type round-trips and checksums see the
-    // stored types (same guard as the replica target).
-    promoteValues: false,
-  });
+  const key = `${database}\n${uri}`;
+  let shared = sharedClients.get(key);
+  if (!shared) {
+    const client = new MongoClient(uri, {
+      serverSelectionTimeoutMS: 10_000,
+      connectTimeoutMS: 10_000,
+      maxPoolSize: 5,
+      // Keep BSON wrappers so type round-trips and checksums see the
+      // stored types (same guard as the replica target).
+      promoteValues: false,
+    });
+    shared = { client, database: new RealMongoDatabase(client, database), refs: 0 };
+    sharedClients.set(key, shared);
+  }
+  shared.refs += 1;
+  let closed = false;
   return {
-    database: new RealMongoDatabase(client, database),
-    client,
+    database: shared.database,
+    client: shared.client,
     close: async () => {
-      await client.close();
+      if (closed) return;
+      closed = true;
+      shared.refs -= 1;
+      if (shared.refs <= 0) {
+        sharedClients.delete(key);
+        await shared.client.close();
+      }
     },
   };
 }
@@ -2097,25 +2222,7 @@ export async function createMongoDb(options: MongoDbOptions): Promise<MongoDb> {
     const connected = connectMongoDatabase(options.uri, options.database ?? 'minibazaar');
     database = connected.database;
     closeFn = connected.close;
-    const client = connected.client;
-    transactionRunner = async (fn) => {
-      const session = client.startSession();
-      try {
-        let result: unknown;
-        await session.withTransaction(
-          async () => {
-            result = await fn(session);
-          },
-          {
-            readConcern: { level: 'snapshot' },
-            writeConcern: { w: 'majority' },
-          },
-        );
-        return result as never;
-      } finally {
-        await session.endSession();
-      }
-    };
+    transactionRunner = createMongoTransactionRunner(connected.client);
   }
   const db = new MongoDb({ database, transactionRunner, closeFn, ensured: null });
   await db.ensureSchema();

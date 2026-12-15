@@ -20,7 +20,8 @@
     "dev": "vite --port 5173",
     "preview": "vite preview --port 5173",
     "typecheck": "tsc --noEmit",
-    "test:i18n": "node scripts/check-i18n.mjs"
+    "test:i18n": "node scripts/check-i18n.mjs",
+    "test:frontend": "node --test scripts/frontend.test.mjs"
   },
   "type": "module",
   "version": "0.1.0"

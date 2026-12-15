@@ -5,6 +5,7 @@ import { FollowDeveloperButton } from '../components/FollowDeveloperButton';
 import { EmptyState, ErrorState, LoadingState } from '../components/States';
 import { useI18n } from '../i18n';
 import { fetchApps, fetchDeveloper } from '../lib/api';
+import { useNoIndex } from '../lib/auth';
 import { formatDateLocale, formatNumber } from '../lib/format';
 import { resolveDeveloper } from '../lib/safety';
 import type { DeveloperProfile, MarketplaceApp } from '../types';
@@ -17,6 +18,9 @@ export function DeveloperPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
+  // Unknown-developer soft-404 shell must never be indexed (same
+  // guard AppDetail/CheckResult already had; Developer lacked it).
+  useNoIndex(!loading && (Boolean(error) || !profile));
 
   useEffect(() => {
     let cancelled = false;
