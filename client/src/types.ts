@@ -20,7 +20,10 @@ export interface SecurityStep {
 /** Green check (تیک سبز امنیتی): all security steps passed. */
 export interface SecurityBadge {
   greenCheck: boolean;
-  steps: SecurityStep[];
+  /** Full breakdown on detail/full payloads; list DTOs send failedSteps. */
+  steps?: SecurityStep[];
+  /** Failed step keys on slim list payloads; absent means all passed. */
+  failedSteps?: SecurityStepKey[];
   /** Per-app verification timestamp when the server provides one. */
   checkedAt?: string | null;
   /** Recorded security-scan count (append-only history length). */
@@ -88,11 +91,11 @@ export interface MarketplaceApp {
   featuresFa: string[];
   iconEmoji: string;
   iconColor: string;
-  monthlyUsers: number;
-  rating: number;
+  monthlyUsers?: number;
+  rating?: number;
   reviewCount: number;
-  reviewAverage: number | null;
-  upvotes: number;
+  reviewAverage?: number | null;
+  upvotes?: number;
   verified: boolean;
   isMiniApp: boolean;
   featured: boolean;
@@ -125,9 +128,9 @@ export interface MarketplaceApp {
   /** All-time recorded views/clicks (deduped per visitor, 30 min). */
   viewCount?: number;
   clickCount?: number;
-  featuredUntil: string | null;
-  heroUntil: string | null;
-  categoryTopUntil: string | null;
+  featuredUntil?: string | null;
+  heroUntil?: string | null;
+  categoryTopUntil?: string | null;
   supportsPersian: boolean;
   origin: AppOrigin;
   languages: string;

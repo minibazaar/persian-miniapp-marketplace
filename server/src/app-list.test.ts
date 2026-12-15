@@ -50,8 +50,14 @@ test('toAppListItem empties heavy fields but keeps card data', async () => {
     assert.equal(item.slug, full.slug);
     assert.equal(item.nameFa, full.nameFa);
     assert.equal(item.shortFa, full.shortFa);
-    assert.equal(item.editorNoteFa, full.editorNoteFa);
-    assert.deepEqual(item.security, full.security);
+    assert.equal(item.editorNoteFa, full.editorNoteFa || undefined);
+    assert.equal(item.security.greenCheck, full.security.greenCheck);
+    assert.deepEqual(
+      item.security.failedSteps ?? [],
+      full.security.steps.filter((step) => !step.passed).map((step) => step.key),
+    );
+    assert.equal('deepLink' in item, false);
+    assert.equal('dataSafety' in item, false);
     // The slim item is materially smaller than the full row.
     assert.ok(JSON.stringify(item).length < JSON.stringify(full).length);
   } finally {
@@ -111,6 +117,82 @@ test('GET /api/apps caches per query params for the TTL', async () => {
     assert.equal(cached.find((app) => app.slug === 'kalameh')?.nameEn, 'Kalameh');
     const fresh = await fetchApps(server.baseUrl, '?sort=new');
     assert.equal(fresh.find((app) => app.slug === 'kalameh')?.nameEn, 'Kalameh Renamed');
+  } finally {
+    await server.close();
+    await store.close();
+  }
+});
+
+
+test('GET /api/apps honors limit/offset and fields=slug with pagination metadata', async () => {
+  const store = await createStore(':memory:');
+  const server = await startServer(store);
+  try {
+    const pageResponse = await fetch(`${server.baseUrl}/api/apps?limit=3&offset=2`);
+    assert.equal(pageResponse.status, 200);
+    assert.match(pageResponse.headers.get('cache-control') ?? '', /public, max-age=60/);
+    assert.ok(pageResponse.headers.get('etag'));
+    const page = (await pageResponse.json()) as {
+      apps: JsonApp[];
+      pagination: { total: number; limit: number; offset: number; returned: number; hasMore: boolean };
+    };
+    assert.equal(page.apps.length, 3);
+    assert.equal(page.pagination.limit, 3);
+    assert.equal(page.pagination.offset, 2);
+    assert.equal(page.pagination.returned, 3);
+    assert.ok(page.pagination.total > 5);
+    assert.equal(page.pagination.hasMore, true);
+
+    const all = await fetchApps(server.baseUrl);
+    assert.deepEqual(page.apps.map((app) => app.slug), all.slice(2, 5).map((app) => app.slug));
+
+    const slugResponse = await fetch(
+      `${server.baseUrl}/api/apps?search=kalameh&fields=slug&limit=5`,
+    );
+    assert.equal(slugResponse.status, 200);
+    const slugPage = (await slugResponse.json()) as {
+      apps: Array<Record<string, unknown>>;
+      pagination: { total: number; returned: number };
+    };
+    assert.ok(slugPage.apps.length <= 5);
+    assert.ok(slugPage.apps.every((app) => Object.keys(app).join(',') === 'slug'));
+    assert.ok(slugPage.apps.some((app) => app.slug === 'kalameh'));
+
+    const beyond = (await (
+      await fetch(`${server.baseUrl}/api/apps?limit=3&offset=100000`)
+    ).json()) as { apps: unknown[]; pagination: { returned: number; hasMore: boolean } };
+    assert.deepEqual(beyond.apps, []);
+    assert.equal(beyond.pagination.returned, 0);
+    assert.equal(beyond.pagination.hasMore, false);
+
+    for (const query of [
+      '?limit=0',
+      '?limit=501',
+      '?limit=abc',
+      '?limit=1&limit=2',
+      '?offset=-1',
+      '?offset=1.5',
+    ]) {
+      const response = await fetch(`${server.baseUrl}/api/apps${query}`);
+      assert.equal(response.status, 400, query);
+      assert.equal(((await response.json()) as { error: string }).error, 'invalid_pagination');
+    }
+    for (const query of ['?fields=full', '?fields=slug&full=1', '?fields=slug&fields=card']) {
+      const response = await fetch(`${server.baseUrl}/api/apps${query}`);
+      assert.equal(response.status, 400, query);
+      assert.equal(((await response.json()) as { error: string }).error, 'invalid_fields');
+    }
+
+    // Conditional revalidation: Express ETag yields 304 for the
+    // unchanged cached catalog body.
+    const first = await fetch(`${server.baseUrl}/api/apps?limit=3`);
+    const etag = first.headers.get('etag');
+    assert.ok(etag);
+    await first.text();
+    const revalidated = await fetch(`${server.baseUrl}/api/apps?limit=3`, {
+      headers: { 'if-none-match': etag },
+    });
+    assert.equal(revalidated.status, 304);
   } finally {
     await server.close();
     await store.close();

@@ -142,6 +142,7 @@ test('semantic search is abortable and never auto-retried', () => {
   assert.match(api, /fetchSearchSlugs\(query: string, signal\?: AbortSignal\)/);
   assert.match(api, /retries: 0/);
   assert.match(api, /waking: false/);
+  assert.match(api, /fields: 'slug', limit: '50'/);
   const browse = read(join(clientDir, 'src/pages/Browse.tsx'));
   assert.match(browse, /new AbortController\(\)/);
   assert.match(browse, /controller\.abort\(\)/);

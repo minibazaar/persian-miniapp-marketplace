@@ -166,6 +166,19 @@ function queryBoolean(value: unknown): boolean | undefined | null {
 
 const QUERY_LANG_PATTERN = /^[a-z]{2,3}(-[a-z]{2})?$/i;
 
+/** Strict bounded integer query param; null when present-but-invalid. */
+function queryInteger(
+  value: unknown,
+  min: number,
+  max: number,
+): number | undefined | null {
+  const raw = queryString(value);
+  if (raw === undefined || raw === null) return raw;
+  if (!/^(0|[1-9]\d*)$/.test(raw)) return null;
+  const parsed = Number(raw);
+  return Number.isSafeInteger(parsed) && parsed >= min && parsed <= max ? parsed : null;
+}
+
 type PaymentTarget =
   | { kind: 'app'; appSlug: string; packageId: PackageId }
   | { kind: 'submission'; submissionId: number; packageId: 'fast-track' };
@@ -1387,8 +1400,23 @@ export function createApp(
   const APP_LIST_CACHE_MAX_ENTRIES = 64;
   const appListCache = new Map<
     string,
-    { expiresAt: number; body: string; securityVersion: number }
+    { expiresAt: number; body: string; etag: string; securityVersion: number }
   >();
+  // Express generates a weak ETag but does not answer conditional
+  // requests for res.send(string) here, so list responses carry an
+  // explicit strong ETag and honor If-None-Match with a bodyless 304.
+  const sendAppListBody = (req: Request, res: Response, body: string, etag: string): void => {
+    res.setHeader('ETag', etag);
+    const ifNoneMatch = req.header('if-none-match');
+    const candidates = ifNoneMatch?.split(',').map((value) => value.trim()) ?? [];
+    if (candidates.includes('*') || candidates.includes(etag) || candidates.includes(`W/${etag}`)) {
+      res.status(304).end();
+      return;
+    }
+    res.type('application/json').send(body);
+  };
+  const appListEtag = (body: string): string =>
+    `"${createHash('sha256').update(body).digest('base64url')}"`;
 
   app.get(
     '/api/apps',
@@ -1412,6 +1440,9 @@ export function createApp(
         req.query.supportsPersian ?? req.query.persian,
       );
       const fullParam = queryBoolean(req.query.full);
+      const fieldsParam = queryString(req.query.fields);
+      const limitParam = queryInteger(req.query.limit, 1, 500);
+      const offsetParam = queryInteger(req.query.offset, 0, 100_000);
       if (
         searchParam === null ||
         categoryParam === null ||
@@ -1441,6 +1472,26 @@ export function createApp(
         invalidFilter('invalid_lang');
         return;
       }
+      if (fieldsParam === null) {
+        invalidFilter('invalid_fields');
+        return;
+      }
+      if (limitParam === null || offsetParam === null) {
+        invalidFilter('invalid_pagination');
+        return;
+      }
+      if (
+        fieldsParam !== undefined &&
+        fieldsParam !== 'card' &&
+        fieldsParam !== 'slug'
+      ) {
+        invalidFilter('invalid_fields');
+        return;
+      }
+      if (fullParam && fieldsParam === 'slug') {
+        invalidFilter('invalid_fields');
+        return;
+      }
       const options = {
         search: searchParam,
         category: categoryParam,
@@ -1454,7 +1505,10 @@ export function createApp(
       // refresh, which builds app shells from descriptions,
       // features, screenshots and dataSafety.
       const full = fullParam ?? false;
-      const cacheKey = JSON.stringify({ ...options, full });
+      const fields = fieldsParam ?? 'card';
+      const limit = limitParam;
+      const offset = offsetParam ?? 0;
+      const cacheKey = JSON.stringify({ ...options, full, fields, limit, offset });
       const cached = appListCache.get(cacheKey);
       if (
         cached &&
@@ -1464,7 +1518,7 @@ export function createApp(
         // cached list bodies immediately.
         cached.securityVersion === store.securityContextVersion
       ) {
-        res.type('application/json').send(cached.body);
+        sendAppListBody(req, res, cached.body, cached.etag);
         return;
       }
       const query = options.search?.trim() ?? '';
@@ -1495,14 +1549,29 @@ export function createApp(
           }),
         ];
       }
+      const total = rows.length;
+      const pageRows = rows.slice(offset, limit === undefined ? undefined : offset + limit);
       const body = JSON.stringify({
-        apps: full ? rows : rows.map(toAppListItem),
+        apps:
+          fields === 'slug'
+            ? pageRows.map((app) => ({ slug: app.slug }))
+            : full
+              ? pageRows
+              : pageRows.map(toAppListItem),
+        pagination: {
+          total,
+          limit: limit ?? total,
+          offset,
+          returned: pageRows.length,
+          hasMore: offset + pageRows.length < total,
+        },
         ...(query ? { search: { mode: searchMode, semantic: searchMode === 'hybrid' } } : {}),
       });
       // Never cache a lexical fallback while semantic search is
       // enabled: a Voyage 429/cooldown/budget miss would otherwise
       // mask hybrid recovery for the full list-cache TTL (and for
       // other IPs whose budget is not exhausted).
+      const etag = appListEtag(body);
       const cacheable = !(query && semanticSearch.enabled && searchMode === 'lexical');
       if (cacheable) {
         if (appListCache.size >= APP_LIST_CACHE_MAX_ENTRIES) {
@@ -1520,10 +1589,11 @@ export function createApp(
         appListCache.set(cacheKey, {
           expiresAt: Date.now() + APP_LIST_CACHE_TTL_MS,
           body,
+          etag,
           securityVersion: store.securityContextVersion,
         });
       }
-      res.type('application/json').send(body);
+      sendAppListBody(req, res, body, etag);
     }),
   );
 

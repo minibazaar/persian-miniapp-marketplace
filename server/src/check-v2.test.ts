@@ -862,12 +862,14 @@ test('HTTP: scam-check v2 endpoints, stats, helpful votes, developers', async ()
     const appsJson = (await apps.json()) as { apps: Array<Record<string, unknown>> };
     const kalameh = appsJson.apps.find((app) => app.slug === 'kalameh');
     assert.equal(kalameh?.developerSlug, 'nima-mdrs');
-    assert.equal(kalameh?.developerVerified, false);
-    // Slim list payload (app-list.ts): the detail-only dataSafety
-    // panel is absent; security steps still ride along for cards.
+    // Slim list payload (app-list.ts): false/default fields and the
+    // detail-only dataSafety panel are absent; failed security step
+    // keys ride along for cards (absent means all six passed).
+    assert.equal(kalameh?.developerVerified, undefined);
     assert.equal(kalameh?.dataSafety, undefined);
-    const security = kalameh?.security as { steps: unknown[] };
-    assert.equal(security.steps.length, 6);
+    const security = kalameh?.security as { greenCheck: boolean; failedSteps?: string[] };
+    assert.equal(typeof security.greenCheck, 'boolean');
+    assert.ok(Array.isArray(security.failedSteps) && security.failedSteps.length > 0);
   } finally {
     await server.close();
     await store.close();

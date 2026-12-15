@@ -14,8 +14,25 @@ export interface ResolvedDataSafety {
   dataCollected: string[] | null;
 }
 
+const SECURITY_STEP_KEYS: SecurityStep['key'][] = [
+  'link_valid',
+  'scan_clean',
+  'bot_verified',
+  'no_reports',
+  'no_impersonation',
+  'screenshots_valid',
+];
+
 export function securitySteps(app: MarketplaceApp): SecurityStep[] {
-  return app.greenCheckSteps ?? app.security?.steps ?? [];
+  if (app.greenCheckSteps) return app.greenCheckSteps;
+  if (app.security?.steps) return app.security.steps;
+  // Slim list DTOs carry only failed keys; absence of the field on a
+  // payload that has a security object means every step passed.
+  if (app.security) {
+    const failed = new Set(app.security.failedSteps ?? []);
+    return SECURITY_STEP_KEYS.map((key) => ({ key, passed: !failed.has(key) }));
+  }
+  return [];
 }
 
 function stepPassed(app: MarketplaceApp, key: SecurityStep['key']): boolean | null {

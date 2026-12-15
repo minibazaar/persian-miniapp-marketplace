@@ -274,6 +274,9 @@ export async function fetchApps(options: {
   /** UI language filter (fa/ar/en); the server filters by app languages. */
   lang?: string;
   origin?: AppOrigin;
+  /** Page size (server max 500); omit for the full filtered catalog. */
+  limit?: number;
+  offset?: number;
 } = {}): Promise<MarketplaceApp[]> {
   const params = new URLSearchParams();
   if (options.search) params.set('search', options.search);
@@ -282,6 +285,8 @@ export async function fetchApps(options: {
   if (options.lang) params.set('lang', options.lang);
   else if (options.supportsPersian) params.set('supportsPersian', 'true');
   if (options.origin) params.set('origin', options.origin);
+  if (options.limit !== undefined) params.set('limit', String(options.limit));
+  if (options.offset !== undefined) params.set('offset', String(options.offset));
   const query = params.toString();
   const data = await request<{ apps: MarketplaceApp[] }>(`/api/apps${query ? `?${query}` : ''}`);
   return data.apps;
@@ -294,12 +299,14 @@ export async function fetchApps(options: {
  * failure so callers can keep instant client-side lexical search.
  */
 export async function fetchSearchSlugs(query: string, signal?: AbortSignal): Promise<string[]> {
-  const params = new URLSearchParams({ search: query });
+  // Slug-only projection + explicit page size: Browse already holds
+  // the catalog, so hybrid search must not download 50 full cards.
+  const params = new URLSearchParams({ search: query, fields: 'slug', limit: '50' });
   // Enhancement only (lexical results are already on screen): one
   // attempt, no auto-retry tripling a slow hybrid search, no waking
   // pill, and the caller aborts superseded queries so a stale
   // response can never mutate the result count.
-  const data = await request<{ apps: MarketplaceApp[] }>(`/api/apps?${params.toString()}`, {
+  const data = await request<{ apps: Array<{ slug: string }> }>(`/api/apps?${params.toString()}`, {
     signal,
     retries: 0,
     waking: false,

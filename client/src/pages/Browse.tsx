@@ -354,7 +354,7 @@ export function BrowsePage() {
           (networkFilter === 'all' || (app.network ?? 'none') === networkFilter) &&
           (!minRatingFilter ||
             (app.reviewCount > 0 &&
-              app.reviewAverage !== null &&
+              app.reviewAverage != null &&
               app.reviewAverage >= Number(minRatingFilter))) &&
           (!updatedFilter || updatedWithinDays(app, Number(updatedFilter))) &&
           (activityFilter === 'all' || isActiveApp(app)),

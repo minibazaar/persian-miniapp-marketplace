@@ -114,7 +114,7 @@ export function OriginBadge({ origin }: { origin: MarketplaceApp['origin'] }) {
   return <span className="origin-badge global">{t('common.originGlobalShort')}</span>;
 }
 
-function isSlotActive(until: string | null): boolean {
+function isSlotActive(until: string | null | undefined): boolean {
   return !!until && Date.parse(until) > Date.now();
 }
 

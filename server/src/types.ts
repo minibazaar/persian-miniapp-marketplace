@@ -309,18 +309,87 @@ export interface AppDetail extends AppRow {
 }
 
 /**
- * One row of GET /api/apps (see app-list.ts): the full AppRow minus
- * the detail-only `dataSafety` panel and the `greenCheckSteps`
- * duplicate of `security.steps`. Long descriptions and feature
- * bullets are emptied ('' / []) and `screenshots` is truncated to
- * the first shot, with the real gallery size in `screenshotCount`.
- * Editor notes stay: home-page Editor's Choice rows render them.
+ * One row of GET /api/apps (see app-list.ts): a card/search DTO, not
+ * a full AppRow. Detail-only panels, long text, duplicate security
+ * timestamps/counts and null/default fields are omitted; absent
+ * optional fields mean the same null/false/zero/unknown default as
+ * in AppRow. Empty description/feature placeholders stay for older
+ * clients that read them unguarded in list contexts.
  * GET /api/apps/:slug and GET /api/apps?full=1 return full AppRows.
  */
-export type AppListItem = Omit<AppRow, 'dataSafety' | 'greenCheckSteps'> & {
-  /** Real screenshot gallery size; `screenshots` holds at most one. */
+export interface AppListItem {
+  id: number;
+  slug: string;
+  nameFa: string;
+  nameEn: string;
+  nameAr?: string;
+  username: string;
+  link: string;
+  category: string;
+  shortFa: string;
+  shortEn?: string;
+  shortAr?: string;
+  descriptionFa: '';
+  descriptionEn: '';
+  descriptionAr: '';
+  featuresFa: [];
+  featuresEn: [];
+  featuresAr: [];
+  iconEmoji: string;
+  iconColor: string;
+  monthlyUsers?: number;
+  rating?: number;
+  reviewCount: number;
+  reviewAverage?: number;
+  upvotes?: number;
+  verified: boolean;
+  verifiedUntil?: string;
+  isMiniApp: boolean;
+  featured: boolean;
+  editorChoice?: true;
+  usefulPick?: true;
+  priorityReview?: true;
+  editorNoteFa?: string;
+  editorNoteEn?: string;
+  editorNoteAr?: string;
+  hasPayments?: 'yes' | 'no';
+  beginnerFriendly?: true;
+  network?: Exclude<AppNetwork, 'none'>;
+  views7d?: number;
+  clicks7d?: number;
+  views30d?: number;
+  clicks30d?: number;
+  viewCount?: number;
+  clickCount?: number;
+  featuredUntil?: string;
+  heroUntil?: string;
+  categoryTopUntil?: string;
+  supportsPersian: boolean;
+  origin: AppOrigin;
+  languages: string;
+  developer: string;
+  screenshots: string[];
   screenshotCount: number;
-};
+  createdAt: string;
+  updatedAt: string;
+  releaseDate?: string;
+  lastUpdatedAt?: string;
+  developerName?: string;
+  officialWebsite?: string;
+  introVideoUrl?: string;
+  appShortName?: string;
+  security: {
+    greenCheck: boolean;
+    /** Failed green-check step keys; absent/empty means all passed. */
+    failedSteps?: SecurityStepKey[];
+  };
+  developerSlug: string | null;
+  developerVerified?: true;
+  securityStatus: SecurityStatus;
+  openReportCount?: number;
+  securityCheckedAt: string | null;
+  securityScanCount: number;
+}
 
 // ---------------------------------------------------------------------------
 // App reports (POST /api/apps/:slug/report) + reporter points

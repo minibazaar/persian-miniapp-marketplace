@@ -603,7 +603,7 @@ function rankScore(app: MarketplaceApp): number {
 
 function isPaid(app: MarketplaceApp): boolean {
   const now = Date.now();
-  const active = (until: string | null) => Boolean(until && Date.parse(until) > now);
+  const active = (until: string | null | undefined) => Boolean(until && Date.parse(until) > now);
   return (app.featured && active(app.featuredUntil)) || active(app.heroUntil) || active(app.categoryTopUntil);
 }
 
