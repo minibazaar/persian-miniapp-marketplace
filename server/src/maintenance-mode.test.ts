@@ -38,7 +38,7 @@ test('maintenance mode freezes public API and webhooks but allows health/admin',
   try {
     const health = await fetch(`${baseUrl}/api/health`);
     assert.equal(health.status, 200);
-    assert.deepEqual(await health.json(), { ok: true, service: 'minibazaar' });
+    assert.deepEqual(await health.json(), { ok: true, service: 'minibazaar', db: 'ok' });
 
     for (const request of [
       fetch(`${baseUrl}/api/apps`),

@@ -53,6 +53,8 @@ export interface ProviderIdentity {
 const SESSION_DAYS = 30;
 /** Recently-viewed cap per account (mirrors the client's RECENT_MAX). */
 export const RECENT_MAX = 12;
+/** Wishlist cap per account (bounds storage + merge payloads). */
+export const WISHLIST_MAX = 200;
 const MAGIC_LINK_MINUTES = 15;
 
 function nowIso(): string {
@@ -361,32 +363,64 @@ export class AuthStore {
     return row ? rowToUser(row) : null;
   }
 
-  private async findByIdentity(identity: ProviderIdentity): Promise<SqlRow | undefined> {
+  /**
+   * Finds an account by a *proven* provider id first, then by a
+   * verified email. The match kind matters for pre-hijacking: an
+   * account matched only by verified email whose stored email was
+   * never verified may be an attacker's unverified registration
+   * (password + sessions + linked providers planted before the real
+   * owner arrives), so callers must not merge into it.
+   */
+  private async findByIdentity(
+    identity: ProviderIdentity,
+  ): Promise<{ row: SqlRow; via: 'provider' | 'email' } | undefined> {
     if (identity.provider === 'telegram' && identity.telegramId) {
       const row = await this.db.get('SELECT * FROM users WHERE telegram_id = ?', [
         identity.telegramId,
       ]);
-      if (row) return row;
+      if (row) return { row, via: 'provider' };
     }
     if (identity.provider === 'google' && identity.providerId) {
       const row = await this.db.get('SELECT * FROM users WHERE google_sub = ?', [
         identity.providerId,
       ]);
-      if (row) return row;
+      if (row) return { row, via: 'provider' };
     }
     if (identity.provider === 'apple' && identity.providerId) {
       const row = await this.db.get('SELECT * FROM users WHERE apple_sub = ?', [
         identity.providerId,
       ]);
-      if (row) return row;
+      if (row) return { row, via: 'provider' };
     }
     // Email alone never identifies an account unless the provider
     // verified ownership of that address; otherwise anyone could
     // claim a victim's account by asserting their email.
     if (identity.email && identity.emailVerified) {
-      return this.db.get('SELECT * FROM users WHERE email = ?', [identity.email]);
+      const row = await this.db.get('SELECT * FROM users WHERE email = ?', [identity.email]);
+      if (row) return { row, via: 'email' };
     }
     return undefined;
+  }
+
+  /**
+   * Detaches an unverified email claim from an account when the
+   * verified owner shows up (pre-hijack neutralisation): the email,
+   * any password set under the unverified claim, and all sessions
+   * are removed. The account itself (and any provider identities
+   * its holder proved) survives without the victim's email, and
+   * the verified owner gets a clean account instead of inheriting
+   * the attacker's credentials.
+   */
+  private async detachUnverifiedEmailClaim(row: SqlRow): Promise<void> {
+    const id = num(row.id);
+    await this.db.transaction(async (tx) => {
+      await tx.run(
+        'UPDATE users SET email = NULL, email_verified = 0, password_hash = NULL, updated_at = ? WHERE id = ?',
+        [nowIso(), id],
+      );
+      await tx.run('DELETE FROM sessions WHERE user_id = ?', [id]);
+      await tx.run('DELETE FROM magic_tokens WHERE email = ?', [text(row.email)]);
+    });
   }
 
   private async createUser(identity: ProviderIdentity): Promise<SqlRow> {
@@ -464,8 +498,18 @@ export class AuthStore {
    * Same-email identities merge into one account.
    */
   async findOrCreateUser(identity: ProviderIdentity): Promise<AuthUser> {
-    const existing = await this.findByIdentity(identity);
-    if (existing) return rowToUser(await this.attachIdentity(existing, identity));
+    const found = await this.findByIdentity(identity);
+    if (found) {
+      // Verified-email claim on an account whose email was never
+      // verified: possible pre-hijack. Never merge into it (its
+      // password/sessions/linked providers may be the attacker's);
+      // detach the claim and fall through to a clean account.
+      if (found.via === 'email' && num(found.row.email_verified) === 0) {
+        await this.detachUnverifiedEmailClaim(found.row);
+      } else {
+        return rowToUser(await this.attachIdentity(found.row, identity));
+      }
+    }
     // Unverified email already owned by another account: create the
     // provider account without claiming that email.
     if (identity.email && !identity.emailVerified) {
@@ -495,8 +539,22 @@ export class AuthStore {
       const owner = await this.db.get('SELECT id FROM users WHERE email = ?', [identity.email]);
       if (owner && num(owner.id) !== userId) return { error: 'link_conflict' };
     }
-    const other = await this.findByIdentity(identity);
+    const found = await this.findByIdentity(identity);
+    const other = found?.row;
     if (!other || num(other.id) === userId) {
+      const row = await this.attachIdentity(me, identity);
+      return { user: rowToUser(row) };
+    }
+    // Verified-email claim against an unverified-email account:
+    // do not merge/delete it or inherit its password/wishlist (it
+    // may be a pre-hijack plant). Detach the claim there and attach
+    // the now-verified email to the signed-in account only. A
+    // conflicting different email on `me` still refuses.
+    if (found.via === 'email' && num(other.email_verified) === 0) {
+      if (text(me.email) && text(me.email) !== text(other.email)) {
+        return { error: 'link_conflict' };
+      }
+      await this.detachUnverifiedEmailClaim(other);
       const row = await this.attachIdentity(me, identity);
       return { user: rowToUser(row) };
     }
@@ -574,12 +632,9 @@ export class AuthStore {
         userId,
       ]);
     }
-    if (text(other.password_hash) && !text(me.password_hash)) {
-      await this.db.run('UPDATE users SET password_hash = ? WHERE id = ?', [
-        text(other.password_hash),
-        userId,
-      ]);
-    }
+    // The merged-away account's password is never inherited: it may
+    // have been set under an unverified email claim. The owner sets
+    // a fresh password while signed in if they want one.
     const fresh = (await this.userById(userId)) ?? me;
     const row = await this.attachIdentity(fresh, mergedIdentity);
     return { user: rowToUser(row) };
@@ -626,6 +681,25 @@ export class AuthStore {
       hashPassword(password),
       nowIso(),
       userId,
+    ]);
+  }
+
+  /** True when the account has a password and it matches. */
+  async verifyUserPassword(userId: number, password: string): Promise<boolean> {
+    const row = await this.userById(userId);
+    if (!row || !text(row.password_hash)) return false;
+    return verifyPassword(password, text(row.password_hash));
+  }
+
+  /** Drops every session except the caller's current token. */
+  async deleteOtherSessions(userId: number, keepToken: string): Promise<void> {
+    if (!keepToken) {
+      await this.deleteAllSessions(userId);
+      return;
+    }
+    await this.db.run('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?', [
+      userId,
+      sha256Hex(keepToken),
     ]);
   }
 
@@ -726,6 +800,8 @@ export class AuthStore {
   }
 
   async addWishlist(userId: number, slug: string): Promise<string[]> {
+    const existing = await this.wishlistSlugs(userId);
+    if (!existing.includes(slug) && existing.length >= WISHLIST_MAX) return existing;
     await this.db.run(
       'INSERT OR IGNORE INTO user_wishlist (user_id, app_slug, created_at) VALUES (?, ?, ?)',
       [userId, slug, nowIso()],
@@ -743,11 +819,16 @@ export class AuthStore {
 
   async mergeWishlist(userId: number, slugs: string[]): Promise<string[]> {
     const now = nowIso();
-    for (const slug of slugs.slice(0, 200)) {
-      if (typeof slug !== 'string' || !slug) continue;
+    const seen = new Set(await this.wishlistSlugs(userId));
+    for (const raw of slugs.slice(0, WISHLIST_MAX)) {
+      if (typeof raw !== 'string' || !raw) continue;
+      const slug = raw.slice(0, 160);
+      if (seen.has(slug)) continue;
+      if (seen.size >= WISHLIST_MAX) break;
+      seen.add(slug);
       await this.db.run(
         'INSERT OR IGNORE INTO user_wishlist (user_id, app_slug, created_at) VALUES (?, ?, ?)',
-        [userId, slug.slice(0, 160), now],
+        [userId, slug, now],
       );
     }
     return this.wishlistSlugs(userId);
@@ -857,13 +938,12 @@ export class AuthStore {
           params,
         )
       : [];
-    const reviews = user.telegramId
-      ? await this.db.query(
-          `SELECT id, app_slug, rating, text, status, created_at FROM reviews
-           WHERE tg_user_id = ? ORDER BY created_at DESC LIMIT 50`,
-          [user.telegramId],
-        )
-      : [];
+    const reviews = await this.db.query(
+      `SELECT id, app_slug, rating, text, status, created_at FROM reviews
+       WHERE user_id = ? OR (? IS NOT NULL AND tg_user_id = ?)
+       ORDER BY created_at DESC LIMIT 50`,
+      [user.id, user.telegramId, user.telegramId],
+    );
     const ownedApps = user.telegramId
       ? await this.db.query(
           `SELECT slug, name_fa, name_en, category, upvotes, created_at FROM apps

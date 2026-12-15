@@ -403,7 +403,16 @@ test('paypal capture with COMPLETED status and matching amount fulfills once', a
     assert.equal(captureBody.payment.status, 'paid');
     const order = mock.orders.get(created.orderId);
     assert.ok(order);
-    assert.equal(captureBody.payment.providerRef, order.captureId);
+    // Public DTO: providerRef/memo never leave in capture responses;
+    // the capture id is recorded on the stored payment row.
+    assert.equal(
+      (captureBody.payment as { providerRef?: string }).providerRef,
+      undefined,
+    );
+    assert.equal(
+      (await store.getPayment(created.payment.id))?.providerRef,
+      order.captureId,
+    );
     const featuredUntil = (await store.getApp(app.slug))?.featuredUntil;
     assert.ok(featuredUntil, 'featured slot activated');
 

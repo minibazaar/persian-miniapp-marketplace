@@ -26,6 +26,7 @@ interface FakeIndex {
   keys: Record<string, 1 | -1>;
   unique: boolean;
   sparse: boolean;
+  partialFilterExpression?: Record<string, unknown>;
 }
 
 interface FakeCollectionState {
@@ -447,10 +448,24 @@ export class FakeMongoDatabase implements MongoDatabaseLike {
         if (index.sparse && fields.some((field) => getPath(candidate, field) === undefined)) {
           continue;
         }
+        // Partial unique indexes only constrain documents matching
+        // the filter (e.g. reviews with user_id > 0).
+        if (
+          index.partialFilterExpression &&
+          !matchFilter(candidate, index.partialFilterExpression as Document)
+        ) {
+          continue;
+        }
         for (let i = 0; i < docs.length; i += 1) {
           if (i === excludeIndex) continue;
           const other = docs[i];
           if (index.sparse && fields.some((field) => getPath(other, field) === undefined)) {
+            continue;
+          }
+          if (
+            index.partialFilterExpression &&
+            !matchFilter(other, index.partialFilterExpression as Document)
+          ) {
             continue;
           }
           if (
@@ -677,6 +692,7 @@ export class FakeMongoDatabase implements MongoDatabaseLike {
           keys,
           unique: Boolean(options.unique),
           sparse: Boolean(options.sparse),
+          partialFilterExpression: options.partialFilterExpression,
         });
         // Building a unique index over violating data fails in Mongo.
         if (options.unique) {

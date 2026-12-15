@@ -171,8 +171,8 @@ export function paypalEnabled(config: Config): boolean {
   return config.paypalClientId.length > 0 && config.paypalClientSecret.length > 0;
 }
 
-function envInt(name: string, fallback: number): number {
-  const raw = process.env[name];
+function envInt(env: NodeJS.ProcessEnv, name: string, fallback: number): number {
+  const raw = env[name];
   if (!raw) return fallback;
   const parsed = Number.parseInt(raw, 10);
   return Number.isFinite(parsed) ? parsed : fallback;
@@ -183,10 +183,20 @@ function clampedEnvInt(env: NodeJS.ProcessEnv, name: string, fallback: number, m
   return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
 }
 
-/** Production site + Vite dev server (client/vite.config.ts, port 5173). */
+/** Production site origins, always allowed. */
 export const DEFAULT_CORS_ORIGINS: readonly string[] = [
   'https://minibazaar.app',
   'https://www.minibazaar.app',
+];
+
+/**
+ * Vite dev-server origins. Localhost is dev-only: in production
+ * (NODE_ENV=production, set by Render) a localhost origin must not
+ * be reflected — any local process/page could otherwise call the
+ * API with the user's ambient credentials. CORS_ORIGINS can still
+ * add an origin explicitly when really needed.
+ */
+export const DEV_CORS_ORIGINS: readonly string[] = [
   'http://localhost:5173',
   'http://127.0.0.1:5173',
 ];
@@ -206,8 +216,36 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       .update(`minibazaar-analytics:${adminToken || botToken || 'minibazaar'}`)
       .digest('hex');
 
+  // Non-breaking config validation: warn (never refuse to boot and
+  // never log secret values) on configurations that are likely
+  // operator mistakes. A short ADMIN_TOKEN still works — rotating
+  // it is the operator's call — but it is brute-forceable online.
+  if (adminToken && adminToken.length < 32) {
+    console.warn(
+      '[minibazaar] ADMIN_TOKEN is shorter than 32 characters; use a long random token',
+    );
+  }
+  if ((env.STRIPE_SECRET_KEY ?? '').trim() && !(env.STRIPE_WEBHOOK_SECRET ?? '').trim()) {
+    console.warn('[minibazaar] STRIPE_SECRET_KEY set without STRIPE_WEBHOOK_SECRET; card settlement via webhook is disabled');
+  }
+  if (
+    Boolean((env.PAYPAL_CLIENT_ID ?? '').trim()) !==
+    Boolean((env.PAYPAL_CLIENT_SECRET ?? '').trim())
+  ) {
+    console.warn('[minibazaar] PayPal client id/secret only partially configured; PayPal checkout stays disabled');
+  }
+  for (const [name, value] of [
+    ['SITE_URL', env.SITE_URL],
+    ['PUBLIC_URL', env.PUBLIC_URL],
+  ] as const) {
+    if (value && !/^https?:\/\/[^\s]+$/.test(value.trim())) {
+      console.warn(`[minibazaar] ${name} does not look like an http(s) URL`);
+    }
+  }
+  const portRaw = envInt(env, 'PORT', 3000);
+
   return {
-    port: envInt('PORT', 3000),
+    port: portRaw >= 1 && portRaw <= 65535 ? portRaw : 3000,
     // Fail closed: unset CORS_ORIGINS means the default allowlist
     // above, NOT reflect-any-origin. Env entries extend the defaults
     // (e.g. a pages.dev preview origin) so a stale env value can
@@ -215,6 +253,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     corsOrigins: [
       ...new Set([
         ...DEFAULT_CORS_ORIGINS,
+        ...((env.NODE_ENV ?? '').trim().toLowerCase() === 'production'
+          ? []
+          : DEV_CORS_ORIGINS),
         ...(env.CORS_ORIGINS ?? '')
           .split(',')
           .map((origin) => origin.trim().replace(/\/+$/, ''))

@@ -213,6 +213,34 @@ function publicPayment<T extends { memo?: unknown; providerRef?: unknown }>(paym
   return rest;
 }
 
+/**
+ * Submission view for payment-status responses: never the full row
+ * (contact, description, screenshots, submitter id). Anyone who
+ * knows a sequential payment id could otherwise harvest the
+ * submitter's contact from verify/demo/capture responses.
+ */
+function publicSubmission(
+  submission: {
+    id: number;
+    name: string;
+    username: string;
+    status: string;
+    priority: boolean;
+  } | null,
+): { id: number; name: string; username: string; status: string; priority: boolean } | null {
+  if (!submission) return null;
+  const { id, name, username, status, priority } = submission;
+  return { id, name, username, status, priority };
+}
+
+/** Review view for public responses: identity ids never leave. */
+function publicReview<T extends { tgUserId?: unknown; userId?: unknown }>(
+  review: T,
+): Omit<T, 'userId'> {
+  const { userId: _userId, ...rest } = review;
+  return { ...rest, tgUserId: null } as Omit<T, 'userId'>;
+}
+
 /** Site languages a listing must support at least one of. */
 const SITE_LANGUAGES = ['fa', 'ar', 'en'];
 
@@ -481,7 +509,11 @@ export function createApp(
     }
     recent.push(now);
     semanticHits.set(key, recent);
-    if (semanticHits.size > 10_000) semanticHits.clear();
+    while (semanticHits.size > 10_000) {
+      const oldest = semanticHits.keys().next().value;
+      if (oldest === undefined) break;
+      semanticHits.delete(oldest);
+    }
     return true;
   };
   const semanticSearch = deps.semanticSearch ?? createSemanticSearch(config);
@@ -707,7 +739,13 @@ export function createApp(
    * verify endpoint can report them; passive callers swallow errors.
    */
   async function verifyPendingTonPayment(payment: PaymentRow): Promise<PaymentRow> {
-    if (payment.method !== 'ton' || payment.demo || payment.status !== 'pending') {
+    // A failed-but-never-paid row can still settle from on-chain
+    // evidence (settled-after-failed); refunded rows (paidAt set)
+    // and paid rows are final.
+    const settleable =
+      payment.status === 'pending' ||
+      (payment.status === 'failed' && !payment.paidAt);
+    if (payment.method !== 'ton' || payment.demo || !settleable) {
       return payment;
     }
     const pkg = packageById(payment.packageId);
@@ -720,7 +758,9 @@ export function createApp(
       console.error(`[minibazaar] TON tx already settled payment ${txOwner.id}; refusing reuse for ${payment.id}`);
       return payment;
     }
-    const confirmed = await store.confirmPaidPayment(payment.id, result.txHash);
+    const confirmed = await store.confirmPaidPayment(payment.id, result.txHash, {
+      allowFailedSettlement: true,
+    });
     return confirmed?.payment ?? await store.getPayment(payment.id) ?? payment;
   }
 
@@ -751,7 +791,10 @@ export function createApp(
     payment: PaymentRow,
     facts: PayPalCaptureFacts,
   ): Promise<PayPalSettleResult> {
-    if (payment.method !== 'paypal' || payment.status === 'failed') {
+    if (
+      payment.method !== 'paypal' ||
+      (payment.status === 'failed' && payment.paidAt)
+    ) {
       return { ok: false, error: 'paypal_verification_failed' };
     }
     if (facts.customId && facts.customId !== payment.memo) {
@@ -774,8 +817,12 @@ export function createApp(
     if (captureOwner && captureOwner.id !== payment.id) {
       return { ok: false, error: 'paypal_verification_failed' };
     }
-    const confirmed = await store.confirmPaidPayment(payment.id, facts.captureId);
-    if (!confirmed) return { ok: false, error: 'paypal_verification_failed' };
+    const confirmed = await store.confirmPaidPayment(payment.id, facts.captureId, {
+      allowFailedSettlement: true,
+    });
+    if (!confirmed || confirmed.expired) {
+      return { ok: false, error: 'paypal_verification_failed' };
+    }
     // Capacity recheck lost at settlement: captured but not
     // granted; payment is failed with the capture id recorded for
     // refund. Never report this as a successful fulfillment.
@@ -839,9 +886,23 @@ export function createApp(
     return details.captures.some((capture) => capture.captureId === payment.providerRef);
   }
 
-  app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, service: 'minibazaar' });
-  });
+  app.get('/api/health', asyncHandler(async (_req, res) => {
+    // Readiness, not just liveness: a wedged database must fail
+    // the health check so the platform restarts/alerts instead of
+    // serving 500s behind a green probe. Bounded so a hung DB
+    // cannot hang the probe itself.
+    try {
+      await Promise.race([
+        store.healthCheck(),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error('health_timeout')), 2000),
+        ),
+      ]);
+      res.json({ ok: true, service: 'minibazaar', db: 'ok' });
+    } catch {
+      res.status(503).json({ ok: false, service: 'minibazaar', db: 'error' });
+    }
+  }));
 
   // Public catalog reads are identical for every visitor and change
   // only when the catalog is edited, so a short shared cache cuts
@@ -875,7 +936,11 @@ export function createApp(
     const recent = loginFailures.get(email) ?? [];
     recent.push(Date.now());
     loginFailures.set(email, recent.slice(-20));
-    if (loginFailures.size > 5000) loginFailures.clear();
+    while (loginFailures.size > 5000) {
+      const oldest = loginFailures.keys().next().value;
+      if (oldest === undefined) break;
+      loginFailures.delete(oldest);
+    }
   };
   const authStrictRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 10 });
   const SESSION_COOKIE = 'mb_session';
@@ -1105,12 +1170,39 @@ export function createApp(
           res.status(403).json({ error: 'csrf_check_failed', messageFa: 'درخواست نامعتبر است.' });
           return;
         }
+        // Changing an existing password requires proving the old
+        // one: a hijacked session alone must not lock the owner
+        // out by rotating the password (and claiming an email).
+        if (current.hasPassword) {
+          const currentPassword =
+            typeof body.currentPassword === 'string' ? body.currentPassword : '';
+          if (!currentPassword || !(await auth.verifyUserPassword(current.id, currentPassword))) {
+            res.status(403).json({
+              error: 'current_password_required',
+              messageFa: 'برای تغییر رمز عبور، رمز فعلی را وارد کنید.',
+            });
+            return;
+          }
+        }
+        // Claiming a *different* email than the account's verified
+        // one is refused; an unverified claim is stored unverified
+        // and is detached if the real owner later verifies it
+        // (pre-hijack neutralisation in AuthStore).
+        if (current.email && current.email !== email) {
+          res.status(409).json({
+            error: 'link_conflict',
+            messageFa: 'این حساب ایمیل دیگری دارد.',
+          });
+          return;
+        }
         const linked = await auth.linkIdentity(current.id, { provider: 'email', email });
         if ('error' in linked) {
           res.status(409).json({ error: linked.error, messageFa: 'این ایمیل به حساب دیگری متصل است.' });
           return;
         }
         await auth.setPassword(current.id, password);
+        // Password change revokes other sessions.
+        await auth.deleteOtherSessions(current.id, sessionTokenFromRequest(req));
         const user = await auth.getUser(current.id);
         res.json({ user, linked: true });
         return;
@@ -1189,6 +1281,10 @@ export function createApp(
       }
       const current = await sessionUser(req);
       if (current && current.id !== user.id) {
+        if (!csrfOk(req)) {
+          res.status(403).json({ error: 'csrf_check_failed', messageFa: 'درخواست نامعتبر است.' });
+          return;
+        }
         const linked = await auth.linkIdentity(current.id, {
           provider: 'email',
           email: user.email,
@@ -1273,8 +1369,8 @@ export function createApp(
       const user = await requireSessionUser(req, res);
       if (!user) return;
       const slug = cleanText((req.body as Record<string, unknown>)?.slug, 160);
-      if (!slug) {
-        res.status(400).json({ error: 'invalid_slug', messageFa: 'اپ نامعتبر است.' });
+      if (!slug || (await store.appIdBySlug(slug)) === null) {
+        res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
         return;
       }
       res.json({ slugs: await auth.addWishlist(user.id, slug) });
@@ -1286,12 +1382,19 @@ export function createApp(
     asyncHandler(async (req, res) => {
       const user = await requireSessionUser(req, res);
       if (!user) return;
-      const slugs = Array.isArray((req.body as Record<string, unknown>)?.slugs)
+      const raw = Array.isArray((req.body as Record<string, unknown>)?.slugs)
         ? ((req.body as Record<string, unknown>).slugs as unknown[]).filter(
             (item): item is string => typeof item === 'string',
           )
         : [];
-      res.json({ slugs: await auth.mergeWishlist(user.id, slugs) });
+      // Only real catalog slugs, deduped and capped (the account
+      // wishlist itself is capped in AuthStore).
+      const candidates = [...new Set(raw.map((slug) => slug.trim().slice(0, 160)).filter(Boolean))].slice(0, 200);
+      const knownFlags = await Promise.all(
+        candidates.map(async (slug) => (await store.appIdBySlug(slug)) !== null),
+      );
+      const known = candidates.filter((_, index) => knownFlags[index]);
+      res.json({ slugs: await auth.mergeWishlist(user.id, known) });
     }),
   );
 
@@ -1481,6 +1584,13 @@ export function createApp(
         return;
       }
       if (
+        (searchParam !== undefined && searchParam.length > 200) ||
+        (categoryParam !== undefined && categoryParam.length > 80)
+      ) {
+        invalidFilter('invalid_filter');
+        return;
+      }
+      if (
         fieldsParam !== undefined &&
         fieldsParam !== 'card' &&
         fieldsParam !== 'slug'
@@ -1506,7 +1616,9 @@ export function createApp(
       // features, screenshots and dataSafety.
       const full = fullParam ?? false;
       const fields = fieldsParam ?? 'card';
-      const limit = limitParam;
+      // full=1 returns complete rows (prerender refresh): cap the
+      // page so it cannot dump an unbounded catalog in one body.
+      const limit = full ? Math.min(limitParam ?? 500, 500) : limitParam;
       const offset = offsetParam ?? 0;
       const cacheKey = JSON.stringify({ ...options, full, fields, limit, offset });
       const cached = appListCache.get(cacheKey);
@@ -1516,7 +1628,7 @@ export function createApp(
         // A trust-relevant write (report filed/confirmed, new
         // listing) bumps the store security version and drops
         // cached list bodies immediately.
-        cached.securityVersion === store.securityContextVersion
+        cached.securityVersion === store.securityContextVersion + store.catalogVersion
       ) {
         sendAppListBody(req, res, cached.body, cached.etag);
         return;
@@ -1590,7 +1702,7 @@ export function createApp(
           expiresAt: Date.now() + APP_LIST_CACHE_TTL_MS,
           body,
           etag,
-          securityVersion: store.securityContextVersion,
+          securityVersion: store.securityContextVersion + store.catalogVersion,
         });
       }
       sendAppListBody(req, res, body, etag);
@@ -1632,6 +1744,10 @@ export function createApp(
   app.get(
     '/api/apps/:slug',
     asyncHandler(async (req, res) => {
+      // Detail reads record a view and carry live counts: never
+      // shared-cache them (a cached copy would both freeze the
+      // count and suppress/duplicate view recording).
+      res.setHeader('Cache-Control', 'private, no-store');
       const slug = routeParam(req.params.slug);
       const startedAt = performance.now();
       const [appId, user] = await Promise.all([
@@ -1918,6 +2034,12 @@ export function createApp(
     '/api/apps/:slug/reviews',
     asyncHandler(async (req, res) => {
       const slug = routeParam(req.params.slug);
+      const limitParam = queryInteger(req.query.limit, 1, 100);
+      const offsetParam = queryInteger(req.query.offset, 0, 100_000);
+      if (limitParam === null || offsetParam === null) {
+        res.status(400).json({ error: 'invalid_pagination', messageFa: 'پارامترهای صفحه‌بندی معتبر نیستند.' });
+        return;
+      }
       const [appId, user] = await Promise.all([
         store.appIdBySlug(slug),
         sessionUser(req),
@@ -1926,7 +2048,11 @@ export function createApp(
         res.status(404).json({ error: 'app_not_found', messageFa: 'این اپ در مینی‌بازار پیدا نشد.' });
         return;
       }
-      res.json(await store.listAppReviews(slug, user?.id));
+      const result = await store.listAppReviews(slug, user?.id, {
+        limit: limitParam,
+        offset: offsetParam,
+      });
+      res.json({ ...result, reviews: result.reviews.map(publicReview) });
     }),
   );
 
@@ -1957,7 +2083,18 @@ export function createApp(
         res.status(403).json(INVALID_INIT_DATA);
         return;
       }
-      const tgUserId = telegramUser.kind === 'ok' ? telegramUser.userId : null;
+      const session = await sessionUser(req);
+      // Cookie-authenticated review creation is a mutation.
+      if (session && !csrfOk(req)) {
+        res.status(403).json({ error: 'csrf_check_failed', messageFa: 'درخواست نامعتبر است.' });
+        return;
+      }
+      // A signed-in account with a linked Telegram id reviews as
+      // that identity too, so web + Mini App cannot double-review.
+      const tgUserId =
+        telegramUser.kind === 'ok' && telegramUser.userId !== null
+          ? telegramUser.userId
+          : (session?.telegramId ?? null);
 
       const scan = scanSubmissionText(authorName, text);
       if (scan.hard.length > 0) {
@@ -1968,7 +2105,7 @@ export function createApp(
         return;
       }
 
-      if (tgUserId !== null && await store.hasReviewFromUser(slug, tgUserId)) {
+      if (await store.hasReviewFromIdentity(slug, tgUserId, session?.id ?? null)) {
         res.status(409).json({
           error: 'duplicate_review',
           messageFa: 'شما قبلاً برای این اپ نظر ثبت کرده‌اید.',
@@ -1979,12 +2116,11 @@ export function createApp(
       // Anonymous reviews (no Telegram identity, no signed-in
       // account) wait for moderation: auto-approved anonymous reviews
       // were a Sybil rating-manipulation vector.
-      const session = await sessionUser(req);
       const status: ReviewStatus =
         scan.soft.length > 0 || (tgUserId === null && !session) ? 'pending' : 'approved';
       let review;
       try {
-        review = await store.createReview({ appSlug: slug, tgUserId, authorName, rating, text, status });
+        review = await store.createReview({ appSlug: slug, tgUserId, userId: session?.id ?? null, authorName, rating, text, status });
       } catch (error) {
         if (error instanceof DuplicateReviewError) {
           res.status(409).json({
@@ -1997,7 +2133,7 @@ export function createApp(
       }
       res.status(201).json({
         ok: true,
-        review,
+        review: publicReview(review),
         messageFa:
           status === 'pending'
             ? 'نظر شما ثبت شد و پس از بررسی منتشر می‌شود.'
@@ -2019,6 +2155,10 @@ export function createApp(
           error: 'login_required',
           messageFa: 'برای رأی «مفید بود» ابتدا وارد شوید.',
         });
+        return;
+      }
+      if (!csrfOk(req)) {
+        res.status(403).json({ error: 'csrf_check_failed', messageFa: 'درخواست نامعتبر است.' });
         return;
       }
       const reviewId = Number.parseInt(routeParam(req.params.id), 10);
@@ -2635,7 +2775,10 @@ export function createApp(
       const { payment } = found;
       let details = found.details;
 
-      if (payment.status === 'failed') {
+      if (payment.status === 'failed' && payment.paidAt) {
+        // Refunded/reversed: final. A failed-but-never-paid row may
+        // still reconcile below if PayPal already captured it, but
+        // we never capture a fresh charge for a failed payment.
         res.status(409).json({ error: 'payment_failed', messageFa: 'این پرداخت ناموفق ثبت شده و قابل تکمیل نیست.' });
         return;
       }
@@ -2653,10 +2796,11 @@ export function createApp(
           res.json({
             ok: true,
             alreadyPaid: true,
-            payment,
+            payment: publicPayment(payment),
             app: payment.appSlug ? await store.getApp(payment.appSlug) : null,
-            submission:
+            submission: publicSubmission(
               payment.submissionId !== null ? await store.getSubmission(payment.submissionId) : null,
+            ),
             ...(payment.packageId === 'audit'
               ? { order: await auditOrderViewForPayment(payment) }
               : {}),
@@ -2666,6 +2810,10 @@ export function createApp(
         }
 
         if (!details || details.status !== 'COMPLETED') {
+          if (payment.status === 'failed') {
+            res.status(409).json({ error: 'payment_failed', messageFa: 'این پرداخت ناموفق ثبت شده و قابل تکمیل نیست.' });
+            return;
+          }
           try {
             details = await paypal.captureOrder(orderId);
           } catch (error) {
@@ -2709,10 +2857,9 @@ export function createApp(
 
         res.json({
           ok: true,
-          payment: settled.confirmed.payment,
+          payment: publicPayment(settled.confirmed.payment),
           app: settled.confirmed.app,
-          submission: settled.confirmed.submission,
-          captureId: facts.captureId,
+          submission: publicSubmission(settled.confirmed.submission),
           ...(payment.packageId === 'audit'
             ? { order: await auditOrderViewForPayment(settled.confirmed.payment) }
             : {}),
@@ -2951,7 +3098,7 @@ export function createApp(
         ok: true,
         payment: publicPayment(confirmed.payment),
         app: confirmed.app,
-        submission: confirmed.submission,
+        submission: publicSubmission(confirmed.submission),
         messageFa: confirmed.submission
           ? 'پرداخت بررسی سریع تأیید شد؛ درخواست شما در ابتدای صف بررسی قرار گرفت.'
           : 'پرداخت نمایشی تأیید شد و اثر پکیج روی اپ اعمال شد.',
@@ -2981,15 +3128,16 @@ export function createApp(
         res.json({
           ok: true,
           verified: true,
-          payment,
+          payment: publicPayment(payment),
           app: payment.appSlug ? await store.getApp(payment.appSlug) : null,
-          submission:
+          submission: publicSubmission(
             payment.submissionId !== null ? await store.getSubmission(payment.submissionId) : null,
+          ),
           messageFa: 'این پرداخت قبلاً تأیید شده است.',
         });
         return;
       }
-      if (payment.status === 'failed') {
+      if (payment.status === 'failed' && payment.paidAt) {
         res.status(409).json({ error: 'payment_failed', messageFa: 'این پرداخت ناموفق ثبت شده و قابل بررسی نیست.' });
         return;
       }
@@ -3000,12 +3148,13 @@ export function createApp(
           res.json({
             ok: true,
             verified: true,
-            payment: updated,
+            payment: publicPayment(updated),
             app: updated.appSlug ? await store.getApp(updated.appSlug) : null,
-            submission:
+            submission: publicSubmission(
               updated.submissionId !== null
                 ? await store.getSubmission(updated.submissionId)
                 : null,
+            ),
             messageFa:
               updated.submissionId !== null
                 ? 'پرداخت TON تأیید شد؛ درخواست شما در ابتدای صف بررسی قرار گرفت.'
@@ -3016,7 +3165,7 @@ export function createApp(
         res.json({
           ok: true,
           verified: false,
-          payment: updated,
+          payment: publicPayment(updated),
           messageFa:
             'پرداخت TON هنوز روی شبکه پیدا نشد. اگر پرداخت را انجام داده‌اید، چند دقیقه صبر کنید و دوباره بررسی کنید؛ مبلغ و یادداشت پرداخت باید دقیقاً مطابق درخواست باشد.',
         });
@@ -3042,6 +3191,9 @@ export function createApp(
   function auditOrderView(
     order: NonNullable<Awaited<ReturnType<MiniBazaarStore['getAuditOrder']>>>,
     payment: PaymentRow,
+    // The memo is the buyer's proof of purchase: handed back once
+    // at creation, never echoed by status/verify/capture views.
+    includeMemo = false,
   ) {
     return {
       id: order.id,
@@ -3057,7 +3209,7 @@ export function createApp(
       paymentId: payment.id,
       paymentStatus: payment.status,
       method: payment.method,
-      memo: payment.memo,
+      ...(includeMemo ? { memo: payment.memo } : {}),
       demo: payment.demo,
     };
   }
@@ -3221,7 +3373,7 @@ export function createApp(
           res.status(201).json({
             ok: true,
             demo: true,
-            order: auditOrderView(order, payment),
+            order: auditOrderView(order, payment, true),
             invoiceRef: payment.providerRef,
             invoicePayload,
             messageFa: 'سفارش ممیزی با فاکتور نمایشی استارز ساخته شد. در حالت دمو مبلغ واقعی پرداخت نمی‌شود.',
@@ -3234,7 +3386,7 @@ export function createApp(
           res.status(201).json({
             ok: true,
             demo: false,
-            order: auditOrderView(order, payment),
+            order: auditOrderView(order, payment, true),
             invoiceLink,
             invoicePayload,
             messageFa: 'سفارش ممیزی ساخته شد. پس از پرداخت استارز، ممیزی در صف انجام قرار می‌گیرد.',
@@ -3244,7 +3396,7 @@ export function createApp(
           console.error('[minibazaar] Audit Stars invoice creation failed:', error instanceof Error ? error.message : error);
           res.status(502).json({
             error: 'stars_invoice_failed',
-            order: auditOrderView(order, payment),
+            order: auditOrderView(order, payment, true),
             messageFa: 'ساخت لینک پرداخت استارز انجام نشد. لطفاً کمی بعد دوباره تلاش کنید.',
           });
         }
@@ -3255,7 +3407,7 @@ export function createApp(
         res.status(201).json({
           ok: true,
           demo: wallet.demo,
-          order: auditOrderView(order, payment),
+          order: auditOrderView(order, payment, true),
           walletAddress: wallet.address,
           amountTon: auditPkg.tonAmount,
           amountNano: tonAmountNano(auditPkg.tonAmount),
@@ -3283,7 +3435,7 @@ export function createApp(
           res.status(201).json({
             ok: true,
             demo: false,
-            order: auditOrderView(order, payment),
+            order: auditOrderView(order, payment, true),
             paypal: { orderId: paypalOrder.id, approveUrl: paypalOrder.approveUrl },
             messageFa: 'سفارش ممیزی ساخته شد. پرداخت را با PayPal کامل کنید تا ممیزی در صف انجام قرار بگیرد.',
           });
@@ -3292,7 +3444,7 @@ export function createApp(
           console.error('[minibazaar] Audit PayPal order creation failed:', error instanceof Error ? error.message : error);
           res.status(502).json({
             error: 'paypal_checkout_failed',
-            order: auditOrderView(order, payment),
+            order: auditOrderView(order, payment, true),
             messageFa: 'ساخت سفارش PayPal انجام نشد. لطفاً کمی بعد دوباره تلاش کنید.',
           });
         }
@@ -3319,7 +3471,7 @@ export function createApp(
         res.status(201).json({
           ok: true,
           demo: false,
-          order: auditOrderView(order, payment),
+          order: auditOrderView(order, payment, true),
           checkoutUrl: session.url,
           messageFa: 'سفارش ممیزی ساخته شد. پرداخت را در صفحه امن Stripe کامل کنید.',
         });
@@ -3328,7 +3480,7 @@ export function createApp(
         console.error('[minibazaar] Audit Stripe checkout creation failed:', error instanceof Error ? error.message : error);
         res.status(502).json({
           error: 'stripe_checkout_failed',
-          order: auditOrderView(order, payment),
+          order: auditOrderView(order, payment, true),
           messageFa: 'ساخت صفحه پرداخت کارت انجام نشد. لطفاً کمی بعد دوباره تلاش کنید.',
         });
       }
@@ -3405,7 +3557,7 @@ export function createApp(
         });
         return;
       }
-      if (payment.status === 'failed') {
+      if (payment.status === 'failed' && payment.paidAt) {
         res.status(409).json({ error: 'payment_failed', messageFa: 'این پرداخت ناموفق ثبت شده و قابل بررسی نیست.' });
         return;
       }
@@ -3500,13 +3652,15 @@ export function createApp(
           if (
             payment &&
             payment.method === 'stars' &&
-            payment.status === 'pending' &&
+            (payment.status === 'pending' ||
+              (payment.status === 'failed' && !payment.paidAt)) &&
             successfulPayment.currency === 'XTR' &&
             Number(successfulPayment.total_amount) === payment.amount
           ) {
             await store.confirmPaidPayment(
               payment.id,
               successfulPayment.telegram_payment_charge_id,
+              { allowFailedSettlement: true },
             );
           }
         } else if (message) {
@@ -3604,7 +3758,8 @@ export function createApp(
       if (
         !payment ||
         payment.method !== 'stripe' ||
-        payment.status !== 'pending' ||
+        (payment.status !== 'pending' &&
+          !(payment.status === 'failed' && !payment.paidAt)) ||
         session.currency !== 'eur' ||
         Number(session.amount_total) !== payment.amount
       ) {
@@ -3618,8 +3773,9 @@ export function createApp(
         const confirmed = await store.confirmPaidPayment(
           payment.id,
           stripeSubscriptionId || session.id,
+          { allowFailedSettlement: true },
         );
-        if (confirmed && stripeSubscriptionId) {
+        if (confirmed && confirmed.payment.status === 'paid' && stripeSubscriptionId) {
           let devSub = await store.getDevSubscriptionByPaymentId(payment.id);
           if (!devSub) {
             devSub = await store.createDevSubscription({
@@ -3645,7 +3801,7 @@ export function createApp(
         const confirmed = await store.confirmPaidPayment(
           payment.id,
           stripeSubscriptionId || session.id,
-          { durationDays: SUBSCRIPTION_PERIOD_DAYS },
+          { durationDays: SUBSCRIPTION_PERIOD_DAYS, allowFailedSettlement: true },
         );
         if (
           confirmed &&
@@ -3675,7 +3831,9 @@ export function createApp(
         return;
       }
       const paymentIntent = stripeIdOf(session.payment_intent) || session.id;
-      await store.confirmPaidPayment(payment.id, paymentIntent);
+      await store.confirmPaidPayment(payment.id, paymentIntent, {
+        allowFailedSettlement: true,
+      });
       return;
     }
 
@@ -3706,8 +3864,13 @@ export function createApp(
         const memo = invoiceMetadata(invoice).memo ?? '';
         const payment = memo ? await store.getPaymentByMemo(memo) : null;
         if (payment && payment.packageId === 'dev-pro' && payment.billing === 'subscription') {
-          if (payment.status === 'pending') {
-            await store.confirmPaidPayment(payment.id, stripeSubscriptionId);
+          if (
+            payment.status === 'pending' ||
+            (payment.status === 'failed' && !payment.paidAt)
+          ) {
+            await store.confirmPaidPayment(payment.id, stripeSubscriptionId, {
+              allowFailedSettlement: true,
+            });
           }
           let rebuilt = await store.getDevSubscriptionByPaymentId(payment.id);
           if (!rebuilt) {
@@ -3730,9 +3893,13 @@ export function createApp(
         if (!payment || payment.method !== 'stripe' || payment.billing !== 'subscription' || !payment.appSlug) {
           return;
         }
-        if (payment.status === 'pending') {
+        if (
+          payment.status === 'pending' ||
+          (payment.status === 'failed' && !payment.paidAt)
+        ) {
           await store.confirmPaidPayment(payment.id, stripeSubscriptionId, {
             durationDays: SUBSCRIPTION_PERIOD_DAYS,
+            allowFailedSettlement: true,
           });
         }
         subscription = await store.createSubscriptionRecord({
@@ -4208,7 +4375,11 @@ export function createApp(
       }
       const apps = await store.devAnalyticsPro(identity.tgUserId);
       const csvCell = (value: string | number | null): string => {
-        const text = value === null ? '' : String(value);
+        let text = value === null ? '' : String(value);
+        // Spreadsheet formula injection: app names are
+        // attacker-controlled; a leading =/+/-/@ (or tab/CR
+        // smuggling one) must render as text, not a formula.
+        if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
         return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
       };
       const header =

@@ -348,9 +348,11 @@ test('unverified email linking cannot merge/delete another account; verified can
   if (!('user' in linked)) return;
   assert.equal(linked.user.id, main.id);
   assert.equal(linked.user.email, 'other@example.com');
-  assert.deepEqual(await auth.wishlistSlugs(main.id), ['kalameh']);
-  const relogin = await auth.loginWithEmail('other@example.com', 'password-123');
-  assert.equal(relogin?.id, main.id);
+  // The unverified-email account is NOT merged: its wishlist and
+  // password (possibly a pre-hijack plant) never move to the
+  // verified claimant, and the old password no longer logs in.
+  assert.deepEqual(await auth.wishlistSlugs(main.id), []);
+  assert.equal(await auth.loginWithEmail('other@example.com', 'password-123'), null);
 });
 
 test('magic token is single-use and creates a verified user', async () => {

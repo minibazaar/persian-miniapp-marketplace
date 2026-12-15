@@ -148,6 +148,7 @@ export const MONGO_TABLES: MongoTable[] = [
     col('id', 'int', false, null, 1, { identity: true }),
     col('app_slug', 'text', false, null, 0),
     col('tg_user_id', 'bigint', true, null, 0),
+    col('user_id', 'int', true, null, 0),
     col('author_name', 'text', false, null, 0),
     col('rating', 'int', false, null, 0),
     col('text', 'text', false, null, 0),
@@ -412,6 +413,19 @@ export const MONGO_INDEXES: MongoIndex[] = [
     unique: true,
     partialFilterExpression: {
       tg_user_id: { $exists: true },
+      status: { $in: ['pending', 'approved'] },
+    },
+  },
+  {
+    // One review per signed-in account per app. $gt: 0 (not
+    // $exists) so legacy rows with user_id null stay outside the
+    // unique index.
+    name: 'uq_reviews_app_user',
+    table: 'reviews',
+    keys: ['app_slug', 'user_id'],
+    unique: true,
+    partialFilterExpression: {
+      user_id: { $gt: 0 },
       status: { $in: ['pending', 'approved'] },
     },
   },

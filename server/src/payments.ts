@@ -1,12 +1,20 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import Stripe from 'stripe';
 import type { Config } from './config.js';
 import type { AppRow, PaymentRow, PromotionPackage } from './types.js';
 
 export const DEMO_TON_WALLET_ADDRESS = 'DEMO_TON_WALLET_ADDRESS_NOT_FOR_PAYMENT';
 
+/**
+ * Payment memo = proof-of-purchase credential (audit status, Stripe
+ * portal, TON matching), so the random suffix is 96 bits — the old
+ * 8-hex-char (32-bit) suffix was brute-forceable against sequential
+ * payment/order ids. Subject is capped so the whole memo stays
+ * inside Telegram's 128-byte invoice-payload limit.
+ */
 export function makePaymentMemo(appSlug: string, packageId: string, method: string): string {
-  return `MB-${method.toUpperCase()}-${appSlug}-${packageId}-${randomUUID().slice(0, 8)}`;
+  const subject = appSlug.slice(0, 48);
+  return `MB-${method.toUpperCase()}-${subject}-${packageId}-${randomBytes(12).toString('hex')}`;
 }
 
 export function tonAmountNano(tonAmount: number): string {

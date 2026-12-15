@@ -553,8 +553,10 @@ export type ReviewStatus = 'approved' | 'pending' | 'rejected';
 export interface ReviewRow {
   id: number;
   appSlug: string;
-  /** Telegram user id when the review came from the Mini App; null on web. */
+  /** Telegram user id when the review came from the Mini App; null on web. Admin-only: public DTOs null it. */
   tgUserId: number | null;
+  /** Signed-in MiniBazaar account id; null for anonymous/legacy. Admin-only. */
+  userId: number | null;
   authorName: string;
   rating: number;
   text: string;
@@ -569,6 +571,7 @@ export interface ReviewRow {
 export interface CreateReviewInput {
   appSlug: string;
   tgUserId: number | null;
+  userId?: number | null;
   authorName: string;
   rating: number;
   text: string;

@@ -509,13 +509,19 @@ export interface RateLimitOptions {
 export function createRateLimiter(options: RateLimitOptions) {
   const hits = new Map<string, number[]>();
   return (req: Request, res: Response, next: NextFunction): void => {
-    // Bound memory: evict stale keys when the map grows large.
+    // Bound memory: evict stale keys when the map grows large,
+    // then oldest-inserted keys. Never clear() everything — a
+    // flood of fresh keys must not reset every existing limit.
     if (hits.size > 10000) {
       const cutoff = Date.now() - options.windowMs;
       for (const [key, stamps] of hits) {
         if (stamps.every((ts) => ts <= cutoff)) hits.delete(key);
       }
-      if (hits.size > 20000) hits.clear();
+      while (hits.size > 20000) {
+        const oldest = hits.keys().next().value;
+        if (oldest === undefined) break;
+        hits.delete(oldest);
+      }
     }
     const key = req.ip ?? req.socket.remoteAddress ?? 'unknown';
     const now = Date.now();
@@ -523,6 +529,11 @@ export function createRateLimiter(options: RateLimitOptions) {
     const recent = (hits.get(key) ?? []).filter((ts) => ts > windowStart);
     if (recent.length >= options.max) {
       hits.set(key, recent);
+      const retryAfterSeconds = Math.max(
+        1,
+        Math.ceil((recent[0] + options.windowMs - now) / 1000),
+      );
+      res.setHeader('Retry-After', String(retryAfterSeconds));
       res.status(429).json({
         error: 'rate_limited',
         messageFa: 'درخواست‌های شما بیش از حد مجاز است. لطفاً کمی بعد دوباره تلاش کنید.',

@@ -469,6 +469,7 @@ function rowToReview(row: SqlRow): ReviewRow {
     id: number(row.id),
     appSlug: text(row.app_slug),
     tgUserId: tgUserId > 0 ? tgUserId : null,
+    userId: number(row.user_id) > 0 ? number(row.user_id) : null,
     authorName: text(row.author_name),
     rating: number(row.rating),
     text: text(row.text),
@@ -625,6 +626,17 @@ function rowToDevSubscription(row: SqlRow): DevSubscriptionRow {
   };
 }
 
+/**
+ * How long a pending slot checkout reserves premium inventory.
+ * 20 minutes covers a normal Stars/Stripe/PayPal/TON checkout;
+ * longer windows let a handful of abandoned intents squat the
+ * 3 hero / 2 category-top slots. Settlement after the window
+ * still grants when capacity remains (confirm-time recheck).
+ */
+export const SLOT_RESERVATION_MS = 20 * 60 * 1000;
+/** Pending payments older than this can no longer settle. */
+export const PAYMENT_PENDING_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
 /** Extends an ISO expiry by `days` from max(now, current expiry). */
 function extendExpiryIso(current: string | null, days: number): string {
   const base = Math.max(Date.now(), current ? Date.parse(current) || 0 : 0);
@@ -749,6 +761,7 @@ export class MiniBazaarStore {
   private securityCache: { value: SecurityContext; expiresAt: number } | null = null;
   private securityCacheInflight: Promise<SecurityContext> | null = null;
   private securityCacheGeneration = 0;
+  private catalogGeneration = 0;
   private catalogCacheTtlMs: number | null = null;
   private catalogCache: {
     value: AppRow[];
@@ -873,11 +886,28 @@ export class MiniBazaarStore {
     // catalog snapshot in the same breath, never serve stale
     // trust from it.
     this.catalogCache = null;
+    this.catalogGeneration += 1;
   }
 
   /** Drops the catalog snapshot after a catalog-content write. */
   private invalidateCatalog(): void {
     this.catalogCache = null;
+    this.catalogGeneration += 1;
+  }
+
+  /**
+   * Monotonic catalog-content version (edits, reviews, grants,
+   * upvotes). The HTTP app-list cache keys on security + catalog
+   * versions so content writes drop cached list bodies at once.
+   */
+  get catalogVersion(): number {
+    return this.catalogGeneration;
+  }
+
+  /** DB readiness probe for /api/health (bounded by caller timeout). */
+  async healthCheck(): Promise<boolean> {
+    await this.db.get('SELECT key FROM store_meta LIMIT 1');
+    return true;
   }
 
   /**
@@ -2750,7 +2780,7 @@ export class MiniBazaarStore {
 
   async markAuditOrderPaid(paymentId: number): Promise<AuditOrderRow | null> {
     await this.db.run(
-      "UPDATE audit_orders SET status = 'paid', paid_at = ? WHERE payment_id = ? AND status = 'pending'",
+      "UPDATE audit_orders SET status = 'paid', paid_at = ? WHERE payment_id = ? AND status IN ('pending', 'failed')",
       [new Date().toISOString(), paymentId],
     );
     return await this.getAuditOrderByPaymentId(paymentId);
@@ -2758,7 +2788,7 @@ export class MiniBazaarStore {
 
   async markAuditOrderFailed(paymentId: number): Promise<AuditOrderRow | null> {
     await this.db.run(
-      "UPDATE audit_orders SET status = 'failed' WHERE payment_id = ? AND status = 'pending'",
+      "UPDATE audit_orders SET status = 'failed' WHERE payment_id = ? AND status IN ('pending', 'paid')",
       [paymentId],
     );
     return await this.getAuditOrderByPaymentId(paymentId);
@@ -2798,11 +2828,15 @@ export class MiniBazaarStore {
     const days = durationDays ?? 7;
     const subscription = payment.billing === 'subscription';
     // Subscriptions extend from the current expiry so prepaid time is
-    // never lost; one-offs keep the historical reset-to-now behavior.
-    const expiryFor = (current: string | null): string =>
-      subscription
-        ? extendExpiryIso(current, days)
-        : new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+    // never lost; one-offs take max(current, now+days).
+    const expiryFor = (current: string | null): string => {
+      if (subscription) return extendExpiryIso(current, days);
+      // One-off: at least `days` from now, but never shorten an
+      // existing longer entitlement (early renewal / overlap).
+      const fresh = Date.now() + days * 24 * 60 * 60 * 1000;
+      const existing = current ? Date.parse(current) || 0 : 0;
+      return new Date(Math.max(fresh, existing)).toISOString();
+    };
     if (payment.packageId === 'featured') {
       const until = expiryFor((await this.appSlotFields(appSlug))?.featuredUntil ?? null);
       await this.db.run('UPDATE apps SET featured = 1, featured_until = ? WHERE slug = ?', [until, appSlug]);
@@ -2824,7 +2858,7 @@ export class MiniBazaarStore {
 
   /**
    * Raw slot inventory: active holders + fresh pending reservations
-   * (60-minute reserve window), as distinct app slugs. Two parallel
+   * (20-minute reserve window), as distinct app slugs. Two parallel
    * queries; counts are derived in JS (MongoDB adapter friendly).
    * `excludeReservedSlug` drops one app's own reservations (used at
    * payment confirmation, where the payer's own pending rows must
@@ -2837,7 +2871,7 @@ export class MiniBazaarStore {
     categoryReserved: Map<string, Set<string>>;
   }> {
     const nowIso = new Date().toISOString();
-    const reserveSince = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const reserveSince = new Date(Date.now() - SLOT_RESERVATION_MS).toISOString();
     const [pendingPayments, appSlotRows] = await this.parallel([
       async () =>
         (await this.db.query(
@@ -2959,7 +2993,14 @@ export class MiniBazaarStore {
    * Marks a pending payment as paid and applies its effect in one
    * transaction (app promotion, premium slot, or submission priority).
    * Idempotent: an already-paid payment returns its current state
-   * without re-applying. Returns null for missing or failed payments.
+   * without re-applying. Returns null for missing payments and for
+   * failed payments, unless the caller passes allowFailedSettlement
+   * with verified provider evidence (webhook/capture/on-chain tx)
+   * for a payment that was marked failed before settlement landed
+   * (checkout-creation error, slot-full race) and never paid
+   * (paid_at IS NULL — a refunded payment can never resurrect).
+   * Pending intents older than PAYMENT_PENDING_TTL_MS expire
+   * instead of settling a stale memo.
    * Used by demo confirmation, the Telegram Stars webhook, TON
    * on-chain verification, and Stripe/PayPal settlement.
    *
@@ -2973,16 +3014,40 @@ export class MiniBazaarStore {
   async confirmPaidPayment(
     id: number,
     providerRef?: string,
-    options?: { durationDays?: number },
+    options?: { durationDays?: number; allowFailedSettlement?: boolean },
   ): Promise<{
     payment: PaymentRow;
     app: AppRow | null;
     submission: SubmissionRow | null;
     /** True when capacity recheck lost: no grant, payment failed. */
     slotFull?: boolean;
+    /** True when the pending intent outlived its TTL: no grant. */
+    expired?: boolean;
   } | null> {
     const payment = await this.getPayment(id);
-    if (!payment || payment.status === 'failed') return null;
+    if (!payment) return null;
+    if (
+      payment.status === 'failed' &&
+      !(options?.allowFailedSettlement && !payment.paidAt)
+    ) {
+      return null;
+    }
+    if (
+      payment.status !== 'paid' &&
+      Date.now() - Date.parse(payment.createdAt) > PAYMENT_PENDING_TTL_MS
+    ) {
+      await this.db.run(
+        `UPDATE payments SET status = 'failed', provider_ref = ?
+         WHERE id = ? AND status IN ('pending', 'failed') AND paid_at IS NULL`,
+        [providerRef ?? payment.providerRef, id],
+      );
+      console.error(
+        `[minibazaar] expired payment ${id} (${payment.packageId}) settled after ` +
+          'the pending TTL; not granted, refund/reconcile the provider charge',
+      );
+      const failed = (await this.getPayment(id)) ?? payment;
+      return { payment: failed, app: null, submission: null, expired: true };
+    }
     if (payment.status === 'paid') {
       return {
         payment,
@@ -2997,6 +3062,7 @@ export class MiniBazaarStore {
       app: AppRow | null;
       submission: SubmissionRow | null;
       slotFull?: boolean;
+      expired?: boolean;
     } | null> =>
       this.transaction(async () => {
         const isSlot =
@@ -3004,13 +3070,19 @@ export class MiniBazaarStore {
           Boolean(payment.appSlug);
         if (isSlot) {
           // Capacity recheck at settlement, atomic with the grant:
-          // a pending intent older than the 60-minute reservation
+          // a pending intent older than the 20-minute reservation
           // window may have lost its slot to a newer checkout.
           // The common slot-lock write makes concurrent slot
           // transactions conflict/retry instead of overselling.
           await this.touchSlotLock();
           const current = await this.getPayment(id);
-          if (!current || current.status === 'failed') return null;
+          if (
+            !current ||
+            (current.status === 'failed' &&
+              !(options?.allowFailedSettlement && !current.paidAt))
+          ) {
+            return null;
+          }
           if (current.status === 'paid') {
             return {
               payment: current,
@@ -3029,7 +3101,7 @@ export class MiniBazaarStore {
             await this.db.run(
               `UPDATE payments
                SET status = 'failed', provider_ref = ?
-               WHERE id = ? AND status = 'pending'`,
+               WHERE id = ? AND status IN ('pending', 'failed') AND paid_at IS NULL`,
               [providerRef ?? payment.providerRef, id],
             );
             console.error(
@@ -3048,9 +3120,13 @@ export class MiniBazaarStore {
           }
         }
         const transition = await this.db.run(
-          `UPDATE payments
-           SET status = 'paid', paid_at = ?, provider_ref = ?
-           WHERE id = ? AND status = 'pending'`,
+          options?.allowFailedSettlement
+            ? `UPDATE payments
+               SET status = 'paid', paid_at = ?, provider_ref = ?
+               WHERE id = ? AND (status = 'pending' OR (status = 'failed' AND paid_at IS NULL))`
+            : `UPDATE payments
+               SET status = 'paid', paid_at = ?, provider_ref = ?
+               WHERE id = ? AND status = 'pending'`,
           [new Date().toISOString(), providerRef ?? payment.providerRef, id],
         );
         if (Number(transition.changes) === 0) {
@@ -4019,16 +4095,15 @@ export class MiniBazaarStore {
   // -------------------------------------------------------------------
 
   async createReview(input: CreateReviewInput): Promise<ReviewRow> {
-    // One review per Telegram user per app, atomic within this
-    // process: recheck under a per-user/app lock (the route's
-    // earlier hasReviewFromUser check is only a fast path).
-    // Cross-process safety still needs a partial unique index on
-    // reviews(app_slug, tg_user_id) WHERE tg_user_id IS NOT NULL
-    // AND status != 'rejected' — schema-owned, see audit report.
-    // Anonymous reviews (tgUserId null) stay unlimited + moderated.
-    if (input.tgUserId !== null) {
-      return this.withLock(`review:${input.appSlug}:${input.tgUserId}`, async () => {
-        if (await this.hasReviewFromUser(input.appSlug, input.tgUserId as number)) {
+    // One review per identity per app (Telegram id and/or signed-in
+    // account id), atomic within this process under a per-identity
+    // lock; partial unique indexes back it cross-process.
+    // Anonymous reviews (both null) stay unlimited + moderated.
+    const userId = input.userId ?? null;
+    if (input.tgUserId !== null || userId !== null) {
+      const key = `review:${input.appSlug}:${userId ?? ''}:${input.tgUserId ?? ''}`;
+      return this.withLock(key, async () => {
+        if (await this.hasReviewFromIdentity(input.appSlug, input.tgUserId, userId)) {
           throw new DuplicateReviewError(input.appSlug);
         }
         return this.insertReview(input);
@@ -4038,18 +4113,30 @@ export class MiniBazaarStore {
   }
 
   private async insertReview(input: CreateReviewInput): Promise<ReviewRow> {
-    const result = await this.db.run(`
-        INSERT INTO reviews (app_slug, tg_user_id, author_name, rating, text, status, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+    let result;
+    try {
+      result = await this.db.run(`
+        INSERT INTO reviews (app_slug, tg_user_id, user_id, author_name, rating, text, status, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `, [input.appSlug,
         input.tgUserId,
+        input.userId ?? null,
         input.authorName,
         input.rating,
         input.text,
         input.status,
         new Date().toISOString(),]);
+    } catch (error) {
+      // Partial unique index lost a cross-process race.
+      const message = error instanceof Error ? error.message : String(error);
+      if (/unique|duplicate|E11000|23505/i.test(message)) {
+        throw new DuplicateReviewError(input.appSlug);
+      }
+      throw error;
+    }
     const review = await this.getReview(Number(result.lastInsertRowid));
     if (!review) throw new Error('Review could not be created');
+    if (review.status === 'approved') this.invalidateCatalog();
     return review;
   }
 
@@ -4078,7 +4165,14 @@ export class MiniBazaarStore {
   async listAppReviews(
     slug: string,
     userId?: number | null,
-  ): Promise<{ reviews: ReviewRow[]; count: number; average: number | null }> {
+    page: { limit?: number; offset?: number } = {},
+  ): Promise<{
+    reviews: ReviewRow[];
+    count: number;
+    average: number | null;
+    limit: number;
+    offset: number;
+  }> {
     const [rows, helpfulRows] = await this.parallel([
       async () =>
         (await this.db.query(
@@ -4107,12 +4201,20 @@ export class MiniBazaarStore {
         text(b.created_at).localeCompare(text(a.created_at)) ||
         number(b.id) - number(a.id),
     );
-    const reviews = rows.map(rowToReview);
+    const all = rows.map(rowToReview);
     const average =
-      reviews.length > 0
-        ? round1(reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length)
+      all.length > 0
+        ? round1(all.reduce((sum, review) => sum + review.rating, 0) / all.length)
         : null;
-    return { reviews, count: reviews.length, average };
+    const limit = Math.max(1, Math.min(page.limit ?? 50, 100));
+    const offset = Math.max(0, page.offset ?? 0);
+    return {
+      reviews: all.slice(offset, offset + limit),
+      count: all.length,
+      average,
+      limit,
+      offset,
+    };
   }
 
   async listReviewsByStatus(status: ReviewStatus): Promise<ReviewRow[]> {
@@ -4122,10 +4224,30 @@ export class MiniBazaarStore {
 
   /** True when this Telegram user already reviewed the app (any status). */
   async hasReviewFromUser(slug: string, tgUserId: number): Promise<boolean> {
-    const row = await this.db.get(
+    return this.hasReviewFromIdentity(slug, tgUserId, null);
+  }
+
+  /** True when either identity already reviewed the app (non-rejected). */
+  async hasReviewFromIdentity(
+    slug: string,
+    tgUserId: number | null,
+    userId: number | null,
+  ): Promise<boolean> {
+    if (tgUserId !== null) {
+      const row = await this.db.get(
         "SELECT id FROM reviews WHERE app_slug = ? AND tg_user_id = ? AND status != 'rejected' LIMIT 1",
-      [slug, tgUserId]) as SqlRow | undefined;
-    return row !== undefined;
+        [slug, tgUserId],
+      ) as SqlRow | undefined;
+      if (row !== undefined) return true;
+    }
+    if (userId !== null) {
+      const row = await this.db.get(
+        "SELECT id FROM reviews WHERE app_slug = ? AND user_id = ? AND status != 'rejected' LIMIT 1",
+        [slug, userId],
+      ) as SqlRow | undefined;
+      if (row !== undefined) return true;
+    }
+    return false;
   }
 
   async setReviewStatus(id: number, status: ReviewStatus): Promise<ReviewRow | null> {
@@ -4193,6 +4315,7 @@ export class MiniBazaarStore {
         now,
         now,
         slug,]);
+    this.invalidateCatalog();
     return await this.getAppOwnerView(slug);
   }
 
@@ -4268,6 +4391,7 @@ export class MiniBazaarStore {
         new Date().toISOString(),
         new Date().toISOString(),
         slug,]);
+    this.invalidateCatalog();
     return await this.getApp(slug);
   }
 
@@ -4309,6 +4433,7 @@ export class MiniBazaarStore {
       `UPDATE apps SET ${assignments}, updated_at = ?, last_updated_at = ? WHERE slug = ?`,
       [...columns.map(([, value]) => value), now, now, slug],
     );
+    this.invalidateCatalog();
     return await this.getApp(slug);
   }
 
