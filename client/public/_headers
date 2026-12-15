@@ -20,3 +20,6 @@
   Cache-Control: public, max-age=2592000
 /fonts/*
   Cache-Control: public, max-age=2592000
+
+/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate

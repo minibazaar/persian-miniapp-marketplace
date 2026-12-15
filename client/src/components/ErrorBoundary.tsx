@@ -18,6 +18,10 @@ class Boundary extends Component<
     return { failed: true };
   }
 
+  componentDidCatch(error: Error) {
+    console.error('[MiniBazaar] page render failed', error);
+  }
+
   componentDidUpdate(prev: { resetKey: string }) {
     if (prev.resetKey !== this.props.resetKey && this.state.failed) {
       this.setState({ failed: false });

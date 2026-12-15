@@ -69,6 +69,7 @@ export function ProviderButtons({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const googleRef = useRef<HTMLDivElement>(null);
+  const googleButtonRef = useRef<HTMLDivElement>(null);
   const [telegramWidgetReady, setTelegramWidgetReady] = useState(false);
   const [telegramWidgetFailed, setTelegramWidgetFailed] = useState(false);
   const [googleReady, setGoogleReady] = useState(false);
@@ -106,20 +107,28 @@ export function ProviderButtons({ onDone }: { onDone: () => void }) {
     script.setAttribute('data-lang', locale);
     script.setAttribute('data-onauth', 'onTelegramAuth(user)');
     script.setAttribute('data-request-access', 'write');
+    setTelegramWidgetReady(false);
+    setTelegramWidgetFailed(false);
     telegramRef.current.replaceChildren(script);
     // The widget script injects an iframe; if it never lands
     // (blocked script, BotFather domain not set), swap the empty
     // box for a direct bot link instead of leaving a blank frame.
     const started = Date.now();
     const timer = window.setInterval(() => {
-      if (telegramRef.current?.querySelector('iframe')) {
+      const frame = telegramRef.current?.querySelector('iframe');
+      const rect = frame?.getBoundingClientRect();
+      // An iframe element alone is not success: the fa widget can
+      // land as a zero-size/blank frame. Only a visibly sized frame
+      // clears the labelled loading placeholder; otherwise the
+      // direct bot-link fallback replaces the empty box.
+      if (frame && rect && rect.width >= 120 && rect.height >= 30) {
         setTelegramWidgetReady(true);
         window.clearInterval(timer);
-      } else if (Date.now() - started > 6000) {
+      } else if (Date.now() - started > 5000) {
         setTelegramWidgetFailed(true);
         window.clearInterval(timer);
       }
-    }, 300);
+    }, 250);
     return () => {
       window.onTelegramAuth = undefined;
       window.clearInterval(timer);
@@ -129,11 +138,13 @@ export function ProviderButtons({ onDone }: { onDone: () => void }) {
 
   // Google Identity Services button (lazy: the script loads only here).
   useEffect(() => {
-    if (!config?.googleClientId || !googleRef.current) return;
+    if (!config?.googleClientId || !googleRef.current || !googleButtonRef.current) return;
     let cancelled = false;
+    setGoogleReady(false);
     loadScript('https://accounts.google.com/gsi/client')
+      .then(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())))
       .then(() => {
-        if (cancelled || !window.google || !googleRef.current) return;
+        if (cancelled || !window.google || !googleRef.current || !googleButtonRef.current) return;
         window.google.accounts.id.initialize({
           client_id: config.googleClientId,
           callback: (response: { credential?: string }) => {
@@ -142,16 +153,28 @@ export function ProviderButtons({ onDone }: { onDone: () => void }) {
             }
           },
         });
-        setGoogleReady(true);
-        window.google.accounts.id.renderButton(googleRef.current, {
+        googleButtonRef.current.replaceChildren();
+        window.google.accounts.id.renderButton(googleButtonRef.current, {
           theme: 'outline',
           size: 'large',
           shape: 'pill',
           // Never wider than the slot (a fixed 320px clips inside the
           // sign-in card on narrow phones).
-          width: Math.min(320, googleRef.current.clientWidth || 320),
+          width: Math.max(200, Math.min(320, Math.floor(googleRef.current.clientWidth || 320))),
           locale: locale === 'fa' ? 'fa' : locale,
         });
+        // Clear the spinner only after GIS has actually inserted
+        // its iframe; setting ready before renderButton overlapped
+        // the placeholder and the button.
+        const started = Date.now();
+        const timer = window.setInterval(() => {
+          if (cancelled || googleButtonRef.current?.querySelector('iframe')) {
+            if (!cancelled) setGoogleReady(true);
+            window.clearInterval(timer);
+          } else if (Date.now() - started > 5000) {
+            window.clearInterval(timer);
+          }
+        }, 150);
       })
       .catch(() => {
         /* Google button simply stays absent */
@@ -251,10 +274,10 @@ export function ProviderButtons({ onDone }: { onDone: () => void }) {
         ) : (
           <div
             className="telegram-widget-slot"
-            ref={telegramRef}
             aria-label={t('account.withTelegram')}
             aria-busy={!telegramWidgetReady}
           >
+            <div className="provider-widget-inner" ref={telegramRef} />
             {!telegramWidgetReady ? (
               <span className="provider-slot-loading" role="status">
                 <span className="spinner spinner-small" aria-hidden="true" />
@@ -277,6 +300,7 @@ export function ProviderButtons({ onDone }: { onDone: () => void }) {
         </div>
       ) : config.googleClientId ? (
         <div className="google-button-slot" ref={googleRef} aria-busy={!googleReady}>
+          <div className="provider-widget-inner" ref={googleButtonRef} />
           {!googleReady ? (
             <span className="provider-slot-loading" role="status">
               <span className="spinner spinner-small" aria-hidden="true" />

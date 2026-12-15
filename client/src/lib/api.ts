@@ -242,12 +242,28 @@ async function request<T>(path: string, init?: RequestOptions): Promise<T> {
         continue;
       }
 
-      const payload = (await response.json().catch(() => ({}))) as { messageFa?: string; error?: string };
+      const contentType = response.headers.get('content-type') || '';
+      const payload = (await response.json().catch(() => null)) as
+        | { messageFa?: string; error?: string }
+        | null;
+      // A stale service worker / proxy can answer an API GET with a
+      // 200 HTML shell. Treating that as `{}` made fetchCategories()
+      // return undefined and crashed Browse (`categories.find`),
+      // blanking direct search. Malformed success payloads are a
+      // retryable transport failure, never data.
+      if (response.ok && (!payload || typeof payload !== 'object' || !contentType.includes('json'))) {
+        if (attempt < maxAttempts) {
+          if (drivesWaking) markWaking();
+          await sleep(RETRY_BACKOFF_MS[attempt - 1] ?? 5_000, init?.signal);
+          continue;
+        }
+        throw new ApiError('پاسخ سرور معتبر نبود. لطفاً دوباره تلاش کنید.', 502, 'invalid_response');
+      }
       if (!response.ok) {
         throw new ApiError(
-          payload.messageFa ?? 'درخواست انجام نشد. لطفاً دوباره تلاش کنید.',
+          payload?.messageFa ?? 'درخواست انجام نشد. لطفاً دوباره تلاش کنید.',
           response.status,
-          payload.error,
+          payload?.error,
         );
       }
       return payload as T;
@@ -289,7 +305,7 @@ export async function fetchApps(options: {
   if (options.offset !== undefined) params.set('offset', String(options.offset));
   const query = params.toString();
   const data = await request<{ apps: MarketplaceApp[] }>(`/api/apps${query ? `?${query}` : ''}`);
-  return data.apps;
+  return Array.isArray(data.apps) ? data.apps : [];
 }
 
 /**
@@ -312,7 +328,7 @@ export async function fetchSearchSlugs(query: string, signal?: AbortSignal): Pro
     waking: false,
     timeoutMs: 15_000,
   });
-  return data.apps.map((app) => app.slug);
+  return Array.isArray(data.apps) ? data.apps.map((app) => app.slug).filter(Boolean) : [];
 }
 
 export async function fetchApp(slug: string): Promise<AppDetail> {
@@ -341,7 +357,7 @@ export async function upvoteApp(slug: string): Promise<number> {
 export async function fetchCategories(supportsPersian = false, lang?: string): Promise<CategorySummary[]> {
   const query = lang ? `?lang=${encodeURIComponent(lang)}` : supportsPersian ? '?supportsPersian=true' : '';
   const data = await request<{ categories: CategorySummary[] }>(`/api/categories${query}`, { waking: false });
-  return data.categories;
+  return Array.isArray(data.categories) ? data.categories : [];
 }
 
 export async function fetchStats(): Promise<MarketplaceStats> {
@@ -464,7 +480,7 @@ export async function fetchPendingEdits(token: string): Promise<DevApp[]> {
   const data = await request<{ apps: DevApp[] }>('/api/admin/apps/pending-edits', {
     headers: { 'x-admin-token': token },
   });
-  return data.apps;
+  return Array.isArray(data.apps) ? data.apps : [];
 }
 
 export async function reviewPendingEdit(
@@ -635,7 +651,7 @@ export async function postReview(slug: string, payload: ReviewPayload): Promise<
 
 export async function fetchDevApps(): Promise<DevApp[]> {
   const data = await request<{ apps: DevApp[] }>('/api/dev/apps');
-  return data.apps;
+  return Array.isArray(data.apps) ? data.apps : [];
 }
 
 /** Views/clicks for the signed-in developer's claimed apps.
@@ -823,7 +839,7 @@ export async function fetchSimilar(slug: string, locale: string): Promise<Market
     `/api/apps/${encodeURIComponent(slug)}/similar?locale=${encodeURIComponent(locale)}`,
     { waking: false },
   );
-  return data.apps;
+  return Array.isArray(data.apps) ? data.apps : [];
 }
 
 export interface CompareResult {

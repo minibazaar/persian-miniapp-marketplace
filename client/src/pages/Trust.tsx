@@ -151,7 +151,6 @@ export function TrustPage() {
         <section className="section-block trust-metrics" aria-labelledby="trust-metrics-title">
           <div className="section-heading">
             <div>
-              <span className="section-kicker">{t('trust.kicker')}</span>
               <h2 id="trust-metrics-title">{t('trust.metricsTitle')}</h2>
             </div>
           </div>

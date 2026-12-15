@@ -157,7 +157,7 @@ export function BrowsePage() {
     let cancelled = false;
     fetchCategories(false)
       .then((rows) => {
-        if (!cancelled) setCategories(rows);
+        if (!cancelled && Array.isArray(rows)) setCategories(rows);
       })
       .catch(() => undefined);
     return () => {
@@ -166,7 +166,7 @@ export function BrowsePage() {
   }, []);
 
   const activeCategory = useMemo(
-    () => categories.find((category) => category.slug === slug),
+    () => (Array.isArray(categories) ? categories : []).find((category) => category.slug === slug),
     [categories, slug],
   );
 
@@ -179,7 +179,7 @@ export function BrowsePage() {
     setError('');
     fetchApps({ sort: 'top' })
       .then((rows) => {
-        if (!cancelled) setApps(rows);
+        if (!cancelled && Array.isArray(rows)) setApps(rows);
       })
       .catch((err: unknown) => {
         if (!cancelled && !embedded?.apps?.length) setError(errorMessage(err, 'browse.loadError'));

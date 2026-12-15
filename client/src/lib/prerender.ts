@@ -35,7 +35,15 @@ export function getPrerenderData(): PrerenderData | null {
   try {
     const el = document.getElementById('mb-prerender');
     if (el?.textContent) {
-      cached = JSON.parse(el.textContent) as PrerenderData;
+      const parsed = JSON.parse(el.textContent) as PrerenderData;
+      // Slim shells are build-time data, but a stale/mismatched shell
+      // must never hand pages a non-array catalog (Browse crashed on
+      // categories.find when this shape was violated).
+      cached = {
+        ...parsed,
+        apps: Array.isArray(parsed.apps) ? parsed.apps : undefined,
+        categories: Array.isArray(parsed.categories) ? parsed.categories : undefined,
+      };
     }
   } catch {
     cached = null;

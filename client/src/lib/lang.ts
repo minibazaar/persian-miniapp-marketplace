@@ -90,9 +90,9 @@ export function siteLanguagesOf(app: MarketplaceApp): string[] {
 }
 
 export function localizedName(app: MarketplaceApp, locale: Locale): string {
-  if (locale === 'ar') return app.nameAr || app.nameFa || app.nameEn;
+  if (locale === 'ar') return app.nameAr || app.nameFa || app.nameEn || '';
   if (locale === 'en') return app.nameEn || app.nameFa || app.nameAr || '';
-  return app.nameFa || app.nameAr || app.nameEn;
+  return app.nameFa || app.nameAr || app.nameEn || '';
 }
 
 /** First ~140 chars of a text, trimmed at a word boundary with an ellipsis. */

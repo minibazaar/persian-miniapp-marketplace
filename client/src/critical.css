@@ -1379,6 +1379,52 @@ span.header-signin.account-menu-loading {
   font-weight: 800;
   text-decoration: none;
 }
+.header-inner { padding-left: 0; }
+.hamburger-btn {
+  position: relative;
+  top: auto;
+  left: auto;
+  z-index: auto;
+  flex: 0 0 42px;
+}
+@media (max-width: 560px) {
+.header-inner { padding-left: 0; }
+.hamburger-btn { top: auto; left: auto; flex-basis: 40px; }
+}
+@media (min-width: 1025px) {
+.header-inner { padding-left: 0; }
+.hamburger-btn { top: auto; left: auto; }
+}
+.telegram-widget-slot, .google-button-slot {
+  position: relative;
+  width: 100%;
+  min-height: 48px;
+  display: grid;
+  place-items: center;
+  overflow: visible;
+}
+.provider-widget-inner {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.provider-widget-inner iframe {
+  display: block;
+  max-width: 100% !important;
+  margin-inline: auto;
+}
+.provider-slot-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface, #fff);
+  pointer-events: none;
+}
 @keyframes phone-skeleton-pulse {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }

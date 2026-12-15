@@ -64,9 +64,9 @@ export function Header() {
   };
   return (
     <>
-      <HamburgerMenu />
       <header className="site-header">
         <div className="container header-inner">
+          <HamburgerMenu />
           <Link className="brand" to={lp('/')} aria-label={t('brand.homeAria')}>
             <Logo className="brand-logo" />
             <span className="brand-text">

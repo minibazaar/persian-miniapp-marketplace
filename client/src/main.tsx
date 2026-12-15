@@ -10,22 +10,32 @@ import './styles.css';
 // so dev and prerender always see fresh assets.
 scheduleFullCss();
 
-// Register the SW on idle so its install work stays out of the
-// first-paint main-thread budget.
+// Register promptly (not after a 6s delay) and bypass the HTTP
+// cache for the worker script itself: returning clients must pick
+// up cache-rule fixes on this visit, not hours later. _headers
+// also marks /sw.js no-store at the edge.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  const register = () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => undefined);
-  };
-  const idleWindow = window as Window & {
-    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => void;
-  };
-  window.setTimeout(() => {
-    if (idleWindow.requestIdleCallback) {
-      idleWindow.requestIdleCallback(register, { timeout: 3000 });
-    } else {
-      register();
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let reloadingForWorker = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    // First install claiming the page is not an update. A later
+    // controller swap means this document may be running assets
+    // from the previous worker; reload once so HTML, chunks and
+    // cache rules agree. Session guard prevents reload loops.
+    if (!hadController || reloadingForWorker) return;
+    try {
+      if (sessionStorage.getItem('mb-sw-reloaded') === '1') return;
+      sessionStorage.setItem('mb-sw-reloaded', '1');
+    } catch {
+      /* storage unavailable: the in-memory guard still applies */
     }
-  }, 6000);
+    reloadingForWorker = true;
+    window.location.reload();
+  });
+  navigator.serviceWorker
+    .register('/sw.js', { updateViaCache: 'none' })
+    .then((registration) => registration.update())
+    .catch(() => undefined);
 }
 
 /**

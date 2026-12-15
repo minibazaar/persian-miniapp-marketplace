@@ -1,6 +1,10 @@
 /**
  * MiniBazaar service worker (hand-written, no dependencies).
  *
+ * v3 (15 Dec 2026 live re-audit): purge any cached HTML/API
+ * mismatch from earlier workers, cache only JSON public API
+ * responses, and keep an exact public-route shell for offline use
+ * instead of serving the Persian home shell for /en/search/.
  * v2 (15 Dec 2026 audit): the v1 worker cached EVERY API GET
  * URL-keyed — including /api/auth/me, wishlist and admin KPIs — so
  * private responses persisted in Cache Storage on shared devices
@@ -18,7 +22,7 @@
  *   private-route navigations are never stored.
  * Mutations are never cached or replayed.
  */
-const VERSION = 'minibazaar-v2';
+const VERSION = 'minibazaar-v3';
 const STATIC_CACHE = `${VERSION}-static`;
 const API_CACHE = `${VERSION}-api`;
 const SHELL_URLS = ['/', '/manifest.webmanifest', '/favicon.svg', '/icon-512.png'];
@@ -99,8 +103,9 @@ function isCacheablePublicApi(request, url) {
   return true;
 }
 
-function responseAllowsCaching(response) {
+function responseAllowsCaching(response, requireJson = false) {
   if (!response.ok) return false;
+  if (requireJson && !(response.headers.get('content-type') || '').includes('json')) return false;
   const cacheControl = (response.headers.get('cache-control') || '').toLowerCase();
   if (cacheControl.includes('no-store') || cacheControl.includes('private')) return false;
   if (response.headers.has('set-cookie')) return false;
@@ -120,7 +125,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (responseAllowsCaching(response)) {
+          if (responseAllowsCaching(response, true)) {
             const copy = response.clone();
             event.waitUntil(caches.open(API_CACHE).then((cache) => cache.put(request, copy)));
           }
@@ -138,16 +143,31 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Page navigations: network-first, cached shell offline (the
-  // shell carries no per-user data; the router renders the private
-  // page from the URL and its API calls stay network-only above).
-  // Navigation responses themselves are never written to a cache.
+  // Page navigations: network-first. Public HTML shells are kept
+  // under their exact pathname (query ignored) for offline use;
+  // private/no-store routes are never stored. Offline fallback is
+  // therefore the same locale/route shell, not the Persian home
+  // shell for an English search URL.
   if (request.mode === 'navigate') {
+    const privateRoute = /^\/(?:ar\/|en\/)?(?:signin|account|settings|admin|my-apps)(?:\/|$)/.test(url.pathname);
     event.respondWith(
-      fetch(request).catch(async () => {
-        const cached = await caches.match('/');
-        return cached ?? Response.error();
-      }),
+      fetch(request)
+        .then((response) => {
+          const type = response.headers.get('content-type') || '';
+          if (!privateRoute && type.includes('text/html') && responseAllowsCaching(response)) {
+            const copy = response.clone();
+            event.waitUntil(
+              caches.open(STATIC_CACHE).then((cache) => cache.put(url.pathname, copy)),
+            );
+          }
+          return response;
+        })
+        .catch(async () => {
+          const exact = await caches.match(url.pathname);
+          if (exact) return exact;
+          const cached = await caches.match('/');
+          return cached ?? Response.error();
+        }),
     );
     return;
   }

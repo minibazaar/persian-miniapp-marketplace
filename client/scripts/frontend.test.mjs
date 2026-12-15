@@ -125,7 +125,7 @@ test('no internal link points at /fa/apps or bare /apps', () => {
 
 test('service worker never caches private API, SWRs non-hashed images', () => {
   const sw = read(join(clientDir, 'public/sw.js'));
-  assert.match(sw, /minibazaar-v2/);
+  assert.match(sw, /minibazaar-v3/);
   // Allowlist only: no blanket /api/ caching branch.
   assert.match(sw, /PUBLIC_API/);
   assert.ok(!sw.includes("startsWith('/api/auth')") || sw.includes('network only'));
@@ -208,8 +208,9 @@ test('hamburger drawer portals to body above bottom nav, traps focus', () => {
   assert.match(menu, /event\.key !== 'Tab'/);
   assert.match(menu, /document\.documentElement\.style\.overflow = 'hidden'/);
   const header = read(join(clientDir, 'src/components/Header.tsx'));
-  // Menu must not live inside .site-header (backdrop-filter containing block).
-  assert.ok(header.indexOf('<HamburgerMenu />') < header.indexOf('<header className="site-header">'));
+  // Button is a header flex item (cannot detach); only the drawer
+  // portals to body, escaping the header backdrop-filter block.
+  assert.ok(header.indexOf('<div className="container header-inner">') < header.indexOf('<HamburgerMenu />'));
   assert.match(header, /shortLabels/);
   const css = read(join(clientDir, 'src/styles.css'));
   assert.match(css, /\.hamburger-drawer \{[^}]*z-index: 1000;[^}]*height: 100dvh;/s);
@@ -444,10 +445,34 @@ test('sign-in placeholder, provider slots and account loading keep their box', (
 
 test('desktop hamburger aligns with container; trust has no duplicate metric', () => {
   const styles = read(join(clientDir, 'src/styles.css'));
-  assert.match(styles, /left: max\(13px, calc\(\(100vw - 1400px\) \/ 2\)\);/);
+  assert.match(styles, /\.hamburger-btn \{\s*position: relative;/);
   const trust = read(join(clientDir, 'src/pages/Trust.tsx'));
   assert.ok(!trust.includes("['reviewed', counters.greenCheckCount]"));
   const safety = read(join(clientDir, 'src/lib/safety.ts'));
   assert.match(safety, /localizedDeveloperName/);
   assert.match(safety, /'نیما مدرس': 'Nima Modares'/);
+});
+
+
+test('post-d431891 live failures: malformed API, SW v3, provider, trust', () => {
+  const api = read(join(clientDir, 'src/lib/api.ts'));
+  assert.match(api, /invalid_response/);
+  assert.match(api, /Array\.isArray\(data\.categories\)/);
+  const browse = read(join(clientDir, 'src/pages/Browse.tsx'));
+  assert.match(browse, /Array\.isArray\(categories\)/);
+  const sw = read(join(clientDir, 'public/sw.js'));
+  assert.match(sw, /minibazaar-v3/);
+  assert.match(sw, /responseAllowsCaching\(response, true\)/);
+  assert.match(read(join(clientDir, 'public/_headers')), /\/sw\.js\s+Cache-Control: no-cache, no-store, must-revalidate/);
+  const main = read(join(clientDir, 'src/main.tsx'));
+  assert.match(main, /updateViaCache: 'none'/);
+  assert.match(main, /registration\.update\(\)/);
+  const provider = read(join(clientDir, 'src/components/ProviderButtons.tsx'));
+  assert.match(provider, /rect\.width >= 120/);
+  assert.match(provider, /provider-widget-inner/);
+  assert.ok(provider.indexOf('renderButton(googleButtonRef.current') < provider.indexOf('setGoogleReady(true)'));
+  const trust = read(join(clientDir, 'src/pages/Trust.tsx'));
+  assert.equal((trust.match(/trust\.kicker/g) || []).length, 1);
+  const header = read(join(clientDir, 'src/components/Header.tsx'));
+  assert.ok(header.indexOf('<div className="container header-inner">') < header.indexOf('<HamburgerMenu />'));
 });
