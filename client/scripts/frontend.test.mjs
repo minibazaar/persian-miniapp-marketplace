@@ -287,7 +287,7 @@ test('header sign-in placeholder reserves the resolved box', () => {
   const auth = read(join(clientDir, 'src/lib/auth.tsx'));
   assert.match(auth, /localStorage\.setItem\('minibazaar-signed-in', '1'\)/);
   const provider = read(join(clientDir, 'src/components/ProviderButtons.tsx'));
-  assert.match(provider, /!config \? \(\s*<div className="google-button-slot" aria-hidden="true" \/>/);
+  assert.match(provider, /!config \? \(\s*<div className="google-button-slot" aria-busy="true">/);
 });
 
 test('private/SPA shell is neutralized, not the home static body', async () => {
@@ -364,8 +364,8 @@ test('card short/description never fall back across languages', () => {
 });
 
 test('developer/app names are bidi-isolated; duplicate category hidden', () => {
-  assert.match(read(join(clientDir, 'src/pages/AppDetail.tsx')), /<bdi>\{developer\.name\}<\/bdi>/);
-  assert.match(read(join(clientDir, 'src/pages/Developer.tsx')), /<bdi>\{profile\.name\}<\/bdi>/);
+  assert.match(read(join(clientDir, 'src/pages/AppDetail.tsx')), /<bdi>\{localizedDeveloperName\(developer\.name, locale\)\}<\/bdi>/);
+  assert.match(read(join(clientDir, 'src/pages/Developer.tsx')), /<bdi>\{localizedDeveloperName\(profile\.name, locale\)\}<\/bdi>/);
   assert.match(read(join(clientDir, 'src/components/AppCard.tsx')), /<bdi>\{localizedName\(app, locale\)\}<\/bdi>/);
   // Admin Tools app in Admin Tools category: chip/meta suppressed.
   assert.match(read(join(clientDir, 'src/components/AppCard.tsx')), /categoryNameByFa\(app\.category\)\.trim\(\)\.toLowerCase\(\) !== localizedName/);
@@ -381,7 +381,7 @@ test('no heart glyph in vote copy; wishlist heart is SVG', () => {
 
 test('category pill rail, screenshot contain, RTL letter-spacing CSS', () => {
   const css = read(join(clientDir, 'src/styles.css'));
-  const section = css.slice(css.indexOf('Audit fixes 15 Dec 2026 (trust/catalog/RTL pass)'));
+  const section = css.slice(css.indexOf('Audit fixes 15 Dec 2026 (trust/catalog/RTL pass)'), css.indexOf('Live re-audit fixes 15 Dec 2026'));
   assert.match(section, /\.category-chips \{[^}]*scroll-padding-inline/);
   assert.match(section, /\.screenshot-item img \{[^}]*object-fit: contain/);
   assert.match(section, /\[dir='rtl'\] h1[\s\S]*?letter-spacing: normal/);
@@ -417,4 +417,37 @@ test('scam result resolves localized catalog name', () => {
   assert.match(check, /fetchApp\(catalogSlug\)/);
   assert.match(check, /localizedName\(app, locale\)/);
   assert.ok(!check.includes("{ name: result.catalogMatch.name }"));
+});
+
+test('direct search deep link cannot blank main (slim prerender apps)', () => {
+  // Embedded slim apps omit description/name fields; matching must
+  // treat missing fields as empty text, and a page crash must land
+  // in the error boundary, never an empty main.
+  const search = read(join(clientDir, 'src/lib/search.ts'));
+  assert.match(search, /normalizeText\(value: string \| null \| undefined\)/);
+  assert.match(search, /if \(!value\) return '';/);
+  const app = read(join(clientDir, 'src/App.tsx'));
+  assert.match(app, /<ErrorBoundary>/);
+});
+
+test('sign-in placeholder, provider slots and account loading keep their box', () => {
+  const styles = read(join(clientDir, 'src/styles.css'));
+  assert.match(styles, /span\.header-signin\.account-menu-loading \{\s*width: auto;/);
+  assert.match(styles, /\.account-loading \.state-card \{\s*max-width: none;/);
+  const provider = read(join(clientDir, 'src/components/ProviderButtons.tsx'));
+  assert.match(provider, /provider-slot-loading/);
+  assert.match(provider, /telegramWidgetFailed/);
+  assert.match(provider, /https:\/\/t\.me\/\$\{config\.telegramBotUsername\}/);
+  const auth = read(join(clientDir, 'src/lib/auth.tsx'));
+  assert.ok(!auth.includes('Promise.all([\n          fetchAuthConfig()'));
+});
+
+test('desktop hamburger aligns with container; trust has no duplicate metric', () => {
+  const styles = read(join(clientDir, 'src/styles.css'));
+  assert.match(styles, /left: max\(13px, calc\(\(100vw - 1400px\) \/ 2\)\);/);
+  const trust = read(join(clientDir, 'src/pages/Trust.tsx'));
+  assert.ok(!trust.includes("['reviewed', counters.greenCheckCount]"));
+  const safety = read(join(clientDir, 'src/lib/safety.ts'));
+  assert.match(safety, /localizedDeveloperName/);
+  assert.match(safety, /'نیما مدرس': 'Nima Modares'/);
 });

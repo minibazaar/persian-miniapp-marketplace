@@ -94,6 +94,33 @@ export function developerSlugify(name: string): string {
   return `developer-${hash.toString(36)}`;
 }
 
+/**
+ * Developer display name for the UI locale. The catalog stores one
+ * developer-chosen name (often Persian); on English pages a
+ * Persian-only name reads as untranslated UI text, so show its
+ * Latin transliteration there. Known names use their real spelling;
+ * fa/ar keep the original.
+ */
+const KNOWN_DEVELOPER_NAMES_EN: Record<string, string> = {
+  'نیما مدرس': 'Nima Modares',
+};
+
+export function localizedDeveloperName(name: string, locale: string): string {
+  if (!name || locale !== 'en' || /[A-Za-z]/.test(name)) return name;
+  const known = KNOWN_DEVELOPER_NAMES_EN[name.trim()];
+  if (known) return known;
+  const transliterated = [...name]
+    .map((ch) => FA_TRANSLIT[ch] ?? ch)
+    .join('')
+    .replace(/[^A-Za-z0-9 ]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(' ')
+    .map((word) => (word ? word[0].toUpperCase() + word.slice(1) : word))
+    .join(' ');
+  return transliterated || name;
+}
+
 export function resolveDeveloper(app: MarketplaceApp): ResolvedDeveloper {
   // developerName is the developer-chosen display name; the slug
   // still resolves from the catalog developer identity.

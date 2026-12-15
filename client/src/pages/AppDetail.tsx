@@ -18,7 +18,7 @@ import { byTrustScore, securityStatus, trustTier, verificationDate } from '../li
 import { nextReviewDate } from '../lib/trust-status';
 import { recordRecent } from '../lib/library';
 import { trackDiscovery } from '../lib/discovery';
-import { asksWalletConnect, resolveDataSafety, resolveDeveloper, resolvePricing, securitySteps } from '../lib/safety';
+import { asksWalletConnect, resolveDataSafety, localizedDeveloperName, resolveDeveloper, resolvePricing, securitySteps } from '../lib/safety';
 import { buildTelegramDeepLink, classifyIntroVideoUrl, websiteHost } from '../lib/app-profile';
 import { getTelegramDisplayName, isTelegramMiniApp } from '../lib/telegram';
 import type { AppDetail as AppDetailType, AppReview, DeveloperAppSummary, MarketplaceApp } from '../types';
@@ -599,7 +599,7 @@ export function AppDetailPage() {
           <p className="detail-english" dir="ltr">{app.nameEn || app.nameFa} · @{app.username}</p>
           <p className="detail-developer-line">
             {t('detail.infoDeveloper')}:{' '}
-            <Link to={lp(`/developer/${encodeURIComponent(developer.slug)}`)}><bdi>{developer.name}</bdi></Link>{' '}
+            <Link to={lp(`/developer/${encodeURIComponent(developer.slug)}`)}><bdi>{localizedDeveloperName(developer.name, locale)}</bdi></Link>{' '}
             <FollowDeveloperButton slug={developer.slug} followerCount={developerFollowerCount} />
           </p>
           <p className="detail-short">{localizedShort(app, locale) || t('detail.summaryNotLocalized')}</p>
@@ -1025,7 +1025,7 @@ export function AppDetailPage() {
             <div>
               <dt>{t('detail.infoDeveloper')}</dt>
               <dd>
-                <Link to={lp(`/developer/${encodeURIComponent(developer.slug)}`)}><bdi>{developer.name}</bdi></Link>{' '}
+                <Link to={lp(`/developer/${encodeURIComponent(developer.slug)}`)}><bdi>{localizedDeveloperName(developer.name, locale)}</bdi></Link>{' '}
                 <DeveloperBadge app={app} compact />
               </dd>
             </div>
@@ -1109,7 +1109,7 @@ export function AppDetailPage() {
             <div>
               <span className="section-kicker">{t('developer.kicker')}</span>
               <h2>
-                <Link to={lp(`/developer/${encodeURIComponent(developer.slug)}`)}><bdi>{developer.name}</bdi></Link>
+                <Link to={lp(`/developer/${encodeURIComponent(developer.slug)}`)}><bdi>{localizedDeveloperName(developer.name, locale)}</bdi></Link>
               </h2>
             </div>
           </div>

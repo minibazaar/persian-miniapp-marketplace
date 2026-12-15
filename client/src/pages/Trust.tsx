@@ -160,7 +160,6 @@ export function TrustPage() {
               [
                 ['listed', counters.appsListed],
                 ['identity', counters.identityVerifiedCount],
-                ['reviewed', counters.greenCheckCount],
                 ['confirmedReports', counters.reportsConfirmed],
               ] as const
             ).map(([key, value]) => (

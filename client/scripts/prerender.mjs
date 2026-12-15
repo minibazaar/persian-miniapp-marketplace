@@ -198,12 +198,20 @@ function canonUrl(path) {
   return `${SITE}${canonPath(path)}`;
 }
 
+/* Shell styling mirrors the app (container width, card surface,
+   type scale) so the cold first paint reads as the page loading,
+   not a bare SEO list flashing before React mounts. */
 const STATIC_STYLE = `<style>
-.seo-static{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;max-width:880px;margin:0 auto;padding:24px 16px 48px;line-height:2.05;font-size:1.1rem;color:#0f172a}
-.seo-static h1{font-size:2.15rem;line-height:1.45}.seo-static h2{font-size:1.25rem;margin-top:1.6em}
-.seo-static a{color:#0f766e}.seo-static ul{padding-inline-start:1.2em}
+body{margin:0;background:#f7f5ef}
+.seo-static{font-family:'Vazirmatn',Tahoma,Arial,sans-serif;width:min(1180px,calc(100% - 32px));margin:0 auto;padding:34px 0 48px;line-height:1.9;font-size:1.05rem;color:#172033}
+.seo-static h1{font-size:clamp(1.7rem,4vw,2.6rem);line-height:1.4;font-weight:900;margin:0 0 14px}
+.seo-static h2{font-size:1.3rem;font-weight:900;margin-top:1.6em}
+.seo-static a{color:#0f766e;font-weight:700}
+.seo-static ul{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.seo-static li{background:#fff;border:1px solid #e5e0d5;border-radius:16px;padding:12px 16px}
 .seo-static img{max-width:100%;height:auto;border-radius:12px}
 .seo-static dt{font-weight:700}.seo-static dd{margin:0 0 .4em}
+footer.seo-static{border-top:1px solid #e5e0d5;padding-top:20px;font-size:.95rem}
 </style>`;
 
 /* ---- embedded first-paint data (perf) ----

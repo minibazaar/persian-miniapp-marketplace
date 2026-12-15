@@ -1931,6 +1931,7 @@ export const fa = {
   'account.signInTitle': 'ورود به مینی‌بازار',
   'account.signInSubtitle': 'با حساب خود وارد شوید تا علاقه‌مندی‌ها و اپ‌هایتان در همه دستگاه‌ها همگام شود.',
   'account.withTelegram': 'ورود با تلگرام',
+  'account.withGoogle': 'ورود با گوگل',
   'account.telegramFastest': 'سریع‌ترین راه: ادامه با تلگرام',
   'account.telegramUnavailable': 'ورود با تلگرام در حال حاضر در دسترس نیست.',
   'account.withApple': 'ورود با اپل',

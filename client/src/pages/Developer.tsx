@@ -7,7 +7,7 @@ import { useI18n } from '../i18n';
 import { fetchApps, fetchDeveloper } from '../lib/api';
 import { useNoIndex } from '../lib/auth';
 import { formatDateLocale, formatNumber } from '../lib/format';
-import { resolveDeveloper } from '../lib/safety';
+import { localizedDeveloperName, resolveDeveloper } from '../lib/safety';
 import type { DeveloperProfile, MarketplaceApp } from '../types';
 
 export function DeveloperPage() {
@@ -104,7 +104,7 @@ export function DeveloperPage() {
       </Link>
       <div className="page-heading">
         <span className="section-kicker">{t('developer.kicker')}</span>
-        <h1><bdi>{profile.name}</bdi></h1>
+        <h1><bdi>{localizedDeveloperName(profile.name, locale)}</bdi></h1>
         <p>
           {profile.verified ? (
             <span className="developer-badge verified" title={t('developer.verifiedTitle')}>

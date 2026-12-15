@@ -59,10 +59,10 @@ function renderApp() {
     ]).then(() => undefined),
     new Promise<void>((resolve) => window.setTimeout(resolve, 1200)),
   ]).catch(() => undefined);
+  // One frame is enough for the shell to paint; the second frame
+  // only prolonged the static-shell flash on cold loads.
   requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      void dictReady.then(mountApp);
-    });
+    void dictReady.then(mountApp);
   });
 }
 

@@ -87,7 +87,7 @@ export function AccountPage() {
   // signed-out redirect above is in flight): show the loading card.
   if (!user) {
     return (
-      <main className="container page-main">
+      <main className="container page-main account-loading">
         <LoadingState message={t('common.loading')} />
       </main>
     );
@@ -347,7 +347,7 @@ export function SettingsPage() {
 
   if (!user) {
     return (
-      <main className="container page-main">
+      <main className="container page-main account-loading">
         <LoadingState message={t('common.loading')} />
       </main>
     );

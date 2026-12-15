@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { LoadingState, WakingBanner } from './components/States';
@@ -192,12 +193,14 @@ export default function App() {
         <SkipLink />
         <Header />
         <div id="main-content" tabIndex={-1}>
+        <ErrorBoundary>
         <Routes>
           <Route path="/fa/apps" element={<Navigate to="/search" replace />} />
           <Route path="/ar/*" element={<AppRoutes />} />
           <Route path="/en/*" element={<AppRoutes />} />
           <Route path="/*" element={<AppRoutes />} />
         </Routes>
+        </ErrorBoundary>
         </div>
         <Footer />
         <WakingBanner />

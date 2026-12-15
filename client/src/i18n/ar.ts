@@ -1934,6 +1934,7 @@ export const ar: Record<MessageKey, string> = {
   'account.signInTitle': 'تسجيل الدخول إلى ميني بازار',
   'account.signInSubtitle': 'سجّل الدخول لمزامنة المفضلة وتطبيقاتك عبر أجهزتك.',
   'account.withTelegram': 'الدخول عبر تيليغرام',
+  'account.withGoogle': 'الدخول عبر Google',
   'account.telegramFastest': 'الأسرع: المتابعة عبر تيليغرام',
   'account.telegramUnavailable': 'الدخول عبر تيليغرام غير متاح حاليًا.',
   'account.withApple': 'الدخول عبر Apple',

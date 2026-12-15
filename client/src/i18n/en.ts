@@ -1937,6 +1937,7 @@ export const en = {
   'account.signInTitle': 'Sign in to MiniBazaar',
   'account.signInSubtitle': 'Sign in to sync your wishlist and apps across devices.',
   'account.withTelegram': 'Continue with Telegram',
+  'account.withGoogle': 'Continue with Google',
   'account.telegramFastest': 'Fastest: continue with Telegram',
   'account.telegramUnavailable': 'Telegram sign-in is unavailable right now.',
   'account.withApple': 'Continue with Apple',

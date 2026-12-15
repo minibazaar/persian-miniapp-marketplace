@@ -23,7 +23,11 @@ const FOLD: Record<string, string> = {
   ' ': ' ',
 };
 
-export function normalizeText(value: string): string {
+export function normalizeText(value: string | null | undefined): string {
+  // Prerender-embedded slim apps omit description/name fields the
+  // full API record carries; a missing field must read as empty
+  // text, never throw (direct /search/?q=… blanked the whole main).
+  if (!value) return '';
   let out = '';
   for (const ch of value.toLowerCase()) {
     const code = ch.codePointAt(0) ?? 0;
@@ -87,7 +91,7 @@ function appParts(app: MarketplaceApp): string[] {
     app.nameFa,
     app.nameEn,
     app.nameAr ?? '',
-    app.username.replace(/^@/, ''),
+    (app.username ?? '').replace(/^@/, ''),
     app.shortFa,
     app.shortEn ?? '',
     app.shortAr ?? '',
@@ -123,7 +127,7 @@ export function matchesQuery(app: MarketplaceApp, rawQuery: string): boolean {
   const spacedText = parts.map(normalizeText).filter(Boolean).join(' ');
   const joinedText = spacedText.replace(/ /g, '');
   const haystackTokens = spacedText.split(' ').filter(Boolean);
-  const nameText = [app.nameFa, app.nameEn, app.nameAr ?? '', app.username.replace(/^@/, '')]
+  const nameText = [app.nameFa, app.nameEn, app.nameAr ?? '', (app.username ?? '').replace(/^@/, '')]
     .map(normalizeText)
     .join(' ');
   const joinedNameText = nameText.replace(/ /g, '');

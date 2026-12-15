@@ -2429,3 +2429,56 @@ span.header-signin.account-menu-loading { opacity: 0.75; }
 /* Bidi isolation for proper names rendered inline (developer/app
    names in the opposite direction must not scramble word order). */
 bdi { unicode-bidi: isolate; }
+
+/* === Live re-audit fixes 15 Dec 2026 (post-15742be) === */
+
+/* Sign-in placeholder: an old .account-menu-loading rule forced
+   width:38px on the sign-in-sized placeholder too, crushing the
+   icon+label into a broken pill. Only the avatar variant is square. */
+span.header-signin.account-menu-loading {
+  width: auto;
+  height: auto;
+  min-height: 40px;
+}
+
+/* Desktop hamburger: align with the centered 1400px header container
+   instead of floating detached at the viewport's far left, and
+   reserve its space in the header at every width. */
+@media (min-width: 1025px) {
+  .hamburger-btn {
+    left: max(13px, calc((100vw - 1400px) / 2));
+    top: 16px;
+  }
+  .header-inner { padding-left: 56px; }
+}
+
+/* Account/settings loading: full container width like the resolved
+   account cards, not the narrow 620px state card (width jump). */
+.account-loading .state-card {
+  max-width: none;
+  margin: 0;
+  min-height: 220px;
+}
+
+/* Provider slots: visible loading placeholder inside the reserved
+   box so the Telegram/Google area never reads as an empty frame. */
+.provider-slot-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: var(--muted);
+  font-weight: 700;
+}
+.provider-slot-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 22px;
+  border-radius: 999px;
+  background: #229ed9;
+  color: #fff;
+  font-weight: 800;
+  text-decoration: none;
+}

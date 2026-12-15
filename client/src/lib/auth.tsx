@@ -89,12 +89,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     (async () => {
       try {
-        const [cfg, me] = await Promise.all([
-          fetchAuthConfig().catch(() => null),
-          fetchMe().catch(() => null),
-        ]);
+        // Config lands on its own: the sign-in page's Telegram/
+        // Google buttons must not wait behind the (slower) session
+        // check — that left empty provider slots on first paint.
+        void fetchAuthConfig()
+          .then((cfg) => {
+            if (!cancelled) setConfig(cfg);
+          })
+          .catch(() => undefined);
+        const me = await fetchMe().catch(() => null);
         if (cancelled) return;
-        setConfig(cfg);
         if (me) {
           setUser(me);
           await mergeWishlist(me.id);

@@ -69,6 +69,9 @@ export function ProviderButtons({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const googleRef = useRef<HTMLDivElement>(null);
+  const [telegramWidgetReady, setTelegramWidgetReady] = useState(false);
+  const [telegramWidgetFailed, setTelegramWidgetFailed] = useState(false);
+  const [googleReady, setGoogleReady] = useState(false);
   const telegramRef = useRef<HTMLDivElement>(null);
   const inTelegram = getTelegramInitData() !== null;
 
@@ -104,8 +107,22 @@ export function ProviderButtons({ onDone }: { onDone: () => void }) {
     script.setAttribute('data-onauth', 'onTelegramAuth(user)');
     script.setAttribute('data-request-access', 'write');
     telegramRef.current.replaceChildren(script);
+    // The widget script injects an iframe; if it never lands
+    // (blocked script, BotFather domain not set), swap the empty
+    // box for a direct bot link instead of leaving a blank frame.
+    const started = Date.now();
+    const timer = window.setInterval(() => {
+      if (telegramRef.current?.querySelector('iframe')) {
+        setTelegramWidgetReady(true);
+        window.clearInterval(timer);
+      } else if (Date.now() - started > 6000) {
+        setTelegramWidgetFailed(true);
+        window.clearInterval(timer);
+      }
+    }, 300);
     return () => {
       window.onTelegramAuth = undefined;
+      window.clearInterval(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config, inTelegram, locale]);
@@ -125,6 +142,7 @@ export function ProviderButtons({ onDone }: { onDone: () => void }) {
             }
           },
         });
+        setGoogleReady(true);
         window.google.accounts.id.renderButton(googleRef.current, {
           theme: 'outline',
           size: 'large',
@@ -221,13 +239,29 @@ export function ProviderButtons({ onDone }: { onDone: () => void }) {
           </button>
         ) : telegramUnavailable ? (
           <p className="provider-note">{t('account.telegramUnavailable')}</p>
+        ) : telegramWidgetFailed && config?.telegramBotUsername ? (
+          <a
+            className="provider-slot-fallback"
+            href={`https://t.me/${config.telegramBotUsername}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {t('account.withTelegram')}
+          </a>
         ) : (
           <div
             className="telegram-widget-slot"
             ref={telegramRef}
             aria-label={t('account.withTelegram')}
-            aria-busy={!config}
-          />
+            aria-busy={!telegramWidgetReady}
+          >
+            {!telegramWidgetReady ? (
+              <span className="provider-slot-loading" role="status">
+                <span className="spinner spinner-small" aria-hidden="true" />
+                {t('account.withTelegram')}
+              </span>
+            ) : null}
+          </div>
         )}
       </div>
 
@@ -235,9 +269,21 @@ export function ProviderButtons({ onDone }: { onDone: () => void }) {
           loading: swapping the "coming soon" note for the button
           when config lands shifted the whole form. */}
       {!config ? (
-        <div className="google-button-slot" aria-hidden="true" />
+        <div className="google-button-slot" aria-busy="true">
+          <span className="provider-slot-loading" role="status">
+            <span className="spinner spinner-small" aria-hidden="true" />
+            {t('account.withGoogle')}
+          </span>
+        </div>
       ) : config.googleClientId ? (
-        <div className="google-button-slot" ref={googleRef} />
+        <div className="google-button-slot" ref={googleRef} aria-busy={!googleReady}>
+          {!googleReady ? (
+            <span className="provider-slot-loading" role="status">
+              <span className="spinner spinner-small" aria-hidden="true" />
+              {t('account.withGoogle')}
+            </span>
+          ) : null}
+        </div>
       ) : (
         <p className="provider-note">{t('account.googleSoon')}</p>
       )}
