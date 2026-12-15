@@ -81,7 +81,13 @@ Registered in `server/src/app.ts` beside the other
   upserts + delete-syncs into PostgreSQL in one PG transaction
   (batched multi-row statements — the first live run timed out at
   the client's 180s abort with one INSERT per row), and verifies
-  PG read-back counts/checksums against the snapshot. No
+  PG read-back counts/checksums against the snapshot. Before
+  writing, the PG target schema is synced additively
+  (`CREATE TABLE`/`ADD COLUMN IF NOT EXISTS` with curated
+  defaults — PG migrations do not run while Mongo is primary,
+  so columns added after cutover, e.g. `reviews.user_id`, would
+  otherwise fail the copy; existing PG rows are preserved).
+  No
   maintenance freeze (copy, not a rollback flip; live writes
   after the snapshot land in the next daily copy). This keeps the
   PostgreSQL rollback target current instead of stale.

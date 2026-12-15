@@ -451,3 +451,80 @@ test('off-cluster copy: batched writes, composite delete, async job status', asy
     await close();
   }
 });
+
+test('off-cluster copy: stale PG schema missing reviews.user_id is synced', async () => {
+  const { sqlDb, fake, close } = await seededSqliteWithReplica();
+  const lite = new PGlite();
+  try {
+    const primary = new MongoPrimaryService(fake, sqlDb, { database: 'minibazaar' });
+    await primary.importFromReplica();
+
+    // Mongo primary gained a signed-in review (user_id) after the
+    // PG copy target last booted as primary.
+    const reviewsTable = MONGO_TABLES.find((table) => table.name === 'reviews');
+    assert.ok(reviewsTable);
+    await fake.collection('reviews').bulkWrite([
+      {
+        insertOne: {
+          document: rowToPrimaryDoc(reviewsTable, {
+            id: 424242,
+            app_slug: 'kalameh',
+            tg_user_id: null,
+            user_id: 42,
+            author_name: 'Reviewer',
+            rating: 5,
+            text: 'great',
+            status: 'approved',
+            created_at: '2026-12-15T00:00:00.000Z',
+          }),
+        },
+      },
+    ]);
+
+    const queryFn: PgQueryFn = async (sql, params) => {
+      if (params.length === 0) {
+        const results = await lite.exec(sql);
+        const last = results[results.length - 1];
+        return {
+          rows: (last?.rows ?? []) as Array<Record<string, unknown>>,
+          rowCount: last?.affectedRows ?? 0,
+        };
+      }
+      const result = await lite.query(sql, params as unknown[]);
+      return {
+        rows: result.rows as Array<Record<string, unknown>>,
+        rowCount: result.affectedRows ?? result.rows.length,
+      };
+    };
+    const pgDb = createDb({ mode: 'pg', pgQueryFn: queryFn });
+    const pgStore = await createStore({ mode: 'pg', pgQueryFn: queryFn, pgCloseFn: async () => {} });
+    await pgDb.exec('DELETE FROM security_scans');
+    await pgDb.exec('DELETE FROM apps');
+    await pgDb.exec('DELETE FROM scam_reports');
+    // Simulate the stale copy target: columns added after cutover
+    // are missing, and a pre-existing row must survive the sync.
+    await pgDb.exec('DROP INDEX IF EXISTS uq_reviews_app_user');
+    await pgDb.exec('ALTER TABLE reviews DROP COLUMN user_id');
+    await pgDb.exec('ALTER TABLE apps DROP COLUMN name_ar');
+    await pgDb.run(
+      `INSERT INTO reviews (id, app_slug, tg_user_id, author_name, rating, text, status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [424242, 'kalameh', null, 'Reviewer', 5, 'great', 'approved', '2026-12-15T00:00:00.000Z'],
+    );
+
+    const copyPrimary = new MongoPrimaryService(fake, pgDb, { database: 'minibazaar' });
+    const copy = await copyPrimary.offClusterCopy({ confirm: OFF_CLUSTER_COPY_CONFIRM });
+    assert.equal(copy.verified, true, JSON.stringify(copy.tables.filter((t) => !t.verified)));
+
+    const review = await pgDb.get('SELECT user_id FROM reviews WHERE id = ?', [424242]);
+    assert.equal(Number(review?.user_id), 42);
+    const columns = await pgDb.query(
+      "SELECT column_name AS name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'apps' AND column_name = 'name_ar'",
+    );
+    assert.equal(columns.length, 1);
+    await pgStore.close();
+  } finally {
+    await lite.close();
+    await close();
+  }
+});
