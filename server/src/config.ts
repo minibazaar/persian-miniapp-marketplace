@@ -109,6 +109,10 @@ export interface Config {
   mongodbUri: string;
   mongodbDatabase: string;
   mongodbCollection: string;
+  /** Replica collection prefix (MONGODB_REPLICA_PREFIX). Default replica_. */
+  mongodbReplicaPrefix: string;
+  /** Rows per replica read/write batch (MONGODB_REPLICA_BATCH_SIZE). */
+  mongodbReplicaBatchSize: number;
   semanticMinScore: number;
   /** Voyage free/no-payment limits are 3 RPM + 10K TPM; sync pacing defaults stay below both. */
   semanticSyncBatchSize: number;
@@ -237,6 +241,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     mongodbDatabase: (env.MONGODB_DATABASE ?? 'minibazaar').trim() || 'minibazaar',
     mongodbCollection:
       (env.MONGODB_COLLECTION ?? 'app_embeddings').trim() || 'app_embeddings',
+    mongodbReplicaPrefix: (() => {
+      const raw = (env.MONGODB_REPLICA_PREFIX ?? 'replica_').trim();
+      return /^[A-Za-z][A-Za-z0-9_]*$/.test(raw) ? raw : 'replica_';
+    })(),
+    mongodbReplicaBatchSize: clampedEnvInt(env, 'MONGODB_REPLICA_BATCH_SIZE', 500, 1, 2000),
     semanticMinScore: (() => {
       const parsed = Number.parseFloat(env.SEMANTIC_MIN_SCORE ?? '0.35');
       return Number.isFinite(parsed) ? Math.min(1, Math.max(0, parsed)) : 0.35;

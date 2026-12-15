@@ -5,6 +5,7 @@ import { verifyBotExists } from './security.js';
 import { captureError, initSentry } from './sentry.js';
 import { createStore } from './store.js';
 import { createSemanticSearch } from './semantic-search.js';
+import { createMongoReplication } from './mongo-replication.js';
 
 const config = loadConfig();
 initSentry(config.sentryDsn);
@@ -35,7 +36,8 @@ if (store.bootSeedReport) {
   );
 }
 const semanticSearch = createSemanticSearch(config);
-const app = createApp(config, store, { semanticSearch });
+const mongoReplication = createMongoReplication(config, store.replicationDb());
+const app = createApp(config, store, { semanticSearch, mongoReplication });
 
 const server = app.listen(config.port, () => {
   console.log(`[minibazaar] server listening on http://localhost:${config.port}`);
@@ -90,7 +92,7 @@ const server = app.listen(config.port, () => {
 function shutdown(signal: string): void {
   console.log(`[minibazaar] ${signal} received; shutting down`);
   server.close(() => {
-    void Promise.allSettled([store.close(), semanticSearch.close()])
+    void Promise.allSettled([store.close(), semanticSearch.close(), mongoReplication.close()])
       .then(() => undefined)
       .catch(() => {})
       .finally(() => process.exit(0));

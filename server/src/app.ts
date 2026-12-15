@@ -85,6 +85,14 @@ import {
   type SemanticSyncResult,
 } from './semantic-search.js';
 import { parseTelegramUsername, SCAM_REPORT_CATEGORIES } from './scam-risk.js';
+import {
+  createMongoReplication,
+  sanitizeReplicationError,
+  type MongoReplication,
+  type ReplicationDiagnostic,
+  type ReplicationProgress,
+  type ReplicationResult,
+} from './mongo-replication.js';
 import type {
   AppOrigin,
   AppReportReasonCategory,
@@ -308,6 +316,8 @@ export interface AppDeps {
   paypalFetch?: PayPalFetchFn;
   /** Mock semantic search for tests; production builds from env config. */
   semanticSearch?: SemanticSearch;
+  /** Mock MongoDB replication for tests; production builds from env config. */
+  mongoReplication?: MongoReplication;
 }
 
 export function createApp(
@@ -374,6 +384,8 @@ export function createApp(
     return true;
   };
   const semanticSearch = deps.semanticSearch ?? createSemanticSearch(config);
+  const mongoReplication =
+    deps.mongoReplication ?? createMongoReplication(config, store.replicationDb());
   const scamReportRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 5 });
   const appReportRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 5 });
   const reviewRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 5 });
@@ -4468,6 +4480,90 @@ export function createApp(
     adminGuard,
     asyncHandler(async (_req, res) => {
       res.json(semanticSyncStatusBody());
+    }),
+  );
+
+  // MongoDB replica of the primary database (phase 1: verified copy
+  // only; SQL stays authoritative). Admin-only background job like
+  // the semantic sync: POST starts it (202), GET .../status reports
+  // progress and the per-table count/checksum verification. Row data
+  // never appears in responses or logs.
+  interface ReplicationJob {
+    status: 'idle' | 'running' | 'succeeded' | 'failed';
+    startedAt: string | null;
+    finishedAt: string | null;
+    progress: ReplicationProgress | null;
+    result: ReplicationResult | null;
+    diagnostic: ReplicationDiagnostic | null;
+  }
+  const replicationJob: ReplicationJob = {
+    status: 'idle',
+    startedAt: null,
+    finishedAt: null,
+    progress: null,
+    result: null,
+    diagnostic: null,
+  };
+  const replicationStatusBody = () => ({
+    ok: replicationJob.status !== 'failed',
+    enabled: mongoReplication.enabled,
+    status: replicationJob.status,
+    startedAt: replicationJob.startedAt,
+    finishedAt: replicationJob.finishedAt,
+    progress: replicationJob.progress,
+    result: replicationJob.result,
+    diagnostic: replicationJob.diagnostic,
+  });
+
+  app.post(
+    '/api/admin/mongodb-replication/run',
+    adminGuard,
+    asyncHandler(async (_req, res) => {
+      if (!mongoReplication.enabled) {
+        res.status(503).json({
+          error: 'mongo_replication_disabled',
+          messageFa: 'رونوشت MongoDB در این سرور فعال نیست.',
+        });
+        return;
+      }
+      if (replicationJob.status === 'running') {
+        res.status(202).json({ ...replicationStatusBody(), alreadyRunning: true });
+        return;
+      }
+      replicationJob.status = 'running';
+      replicationJob.startedAt = new Date().toISOString();
+      replicationJob.finishedAt = null;
+      replicationJob.progress = null;
+      replicationJob.result = null;
+      replicationJob.diagnostic = null;
+      void (async () => {
+        try {
+          const result = await mongoReplication.run((progress) => {
+            replicationJob.progress = progress;
+          });
+          replicationJob.result = result;
+          replicationJob.status = 'succeeded';
+          console.log(
+            `[minibazaar] mongo replication verified: ${result.totalTables} tables, ${result.totalReplicaRows} rows, run ${result.runId}`,
+          );
+        } catch (error) {
+          const diagnostic = sanitizeReplicationError(error);
+          console.error('[minibazaar] mongo replication failed:', JSON.stringify(diagnostic));
+          replicationJob.diagnostic = diagnostic;
+          replicationJob.status = 'failed';
+        } finally {
+          replicationJob.finishedAt = new Date().toISOString();
+        }
+      })();
+      res.status(202).json({ ...replicationStatusBody(), alreadyRunning: false });
+    }),
+  );
+
+  app.get(
+    '/api/admin/mongodb-replication/status',
+    adminGuard,
+    asyncHandler(async (_req, res) => {
+      res.json(replicationStatusBody());
     }),
   );
 

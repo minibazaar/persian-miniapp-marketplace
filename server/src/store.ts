@@ -723,6 +723,11 @@ export class MiniBazaarStore {
     return this.rootDb;
   }
 
+  /** Root DB handle for the MongoDB replica snapshot reader. */
+  replicationDb(): Db {
+    return this.rootDb;
+  }
+
   static async create(db: Db, options: StoreCreateOptions = {}): Promise<MiniBazaarStore> {
     const store = new MiniBazaarStore(db);
     await store.init(options);

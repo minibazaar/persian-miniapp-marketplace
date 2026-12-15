@@ -24,6 +24,10 @@ services:
         value: voyage-4-lite
       - key: MONGODB_URI
         sync: false
+      - key: MONGODB_REPLICA_PREFIX
+        value: replica_
+      - key: MONGODB_REPLICA_BATCH_SIZE
+        value: "500"
       - key: SEMANTIC_SYNC_BATCH_SIZE
         value: "12"
       - key: SEMANTIC_SYNC_MAX_BATCH_CHARS
