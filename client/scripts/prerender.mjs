@@ -109,6 +109,12 @@ function esc(value) {
     .replaceAll('"', '&quot;');
 }
 
+function safeTelegramLink(value) {
+  try { const u = new URL(String(value ?? '')); return u.protocol === 'https:' && (u.hostname === 't.me' || u.hostname.endsWith('.t.me')) ? u.href : ''; } catch { return ''; }
+}
+function safeHttps(value) {
+  try { const u = new URL(String(value ?? ''), 'https://minibazaar.app'); return u.protocol === 'https:' ? u.href : ''; } catch { return ''; }
+}
 function truncate(value, max) {
   // Collapse ASCII whitespace only: ZWNJ (U+200C) is meaningful in
   // Persian/Arabic words and must survive truncation.
@@ -1440,7 +1446,7 @@ ${app.developer ? `<dt>توسعه‌دهنده</dt><dd><a href="/developer/${dev
 ${appSpecRows('fa', app)}
 </dl>
 ${screenshots}
-${app.link ? `<p><a href="${esc(app.link)}" rel="noopener">باز کردن ${esc(app.nameFa)} در تلگرام</a></p>` : ''}
+${safeTelegramLink(app.link) ? `<p><a href="${esc(safeTelegramLink(app.link))}" rel="noopener">باز کردن ${esc(app.nameFa)} در تلگرام</a></p>` : ''}
 ${dataSafetyBody('fa', app)}
 <h2>آیا ${esc(app.nameFa)} امن است؟</h2>
 <p>${sec ? (sec.greenCheck ? `${esc(app.nameFa)} تیک سبز امنیتی مینی‌بازار را دارد؛ یعنی همه مراحل بررسی امنیتی را گذرانده است.` : `${esc(app.nameFa)} هنوز تیک سبز امنیتی مینی‌بازار را نگرفته است؛ یعنی همه مراحل بررسی امنیتی را نگذرانده است.`) : `وضعیت مراحل بررسی امنیتی ${esc(app.nameFa)} در داده فعلی ثبت نشده است.`} جزئیات کامل، امتیاز ریسک و نکات پیش از پرداخت را در <a href="/check/${app.slug}">نتیجه بررسی امنیت ${esc(app.nameFa)}</a> ببینید. این بررسی ریسک را کم می‌کند اما تضمین امنیت نیست؛ هرگز عبارت بازیابی یا کد ورود را در هیچ اپی وارد نکنید.</p>
@@ -2679,7 +2685,7 @@ ${app.developer ? `<dt>المطوّر</dt><dd><a href="/ar/developer/${developer
 ${appSpecRows('ar', app)}
 </dl>
 ${screenshots}
-${app.link ? `<p><a href="${esc(app.link)}" rel="noopener">فتح ${esc(arAppName)} في تيليغرام</a></p>` : ''}
+${safeTelegramLink(app.link) ? `<p><a href="${esc(safeTelegramLink(app.link))}" rel="noopener">فتح ${esc(arAppName)} في تيليغرام</a></p>` : ''}
 ${dataSafetyBody('ar', app)}
 <h2>هل ${esc(arAppName)} آمن؟</h2>
 <p>${securityOf(app) ? (securityOf(app).greenCheck ? `حصل ${esc(arAppName)} على الشارة الخضراء الأمنية في ميني بازار؛ أي اجتاز جميع خطوات الفحص الأمني.` : `لم يحصل ${esc(arAppName)} بعد على الشارة الخضراء الأمنية في ميني بازار؛ أي لم يجتز جميع خطوات الفحص الأمني بعد.`) : `حالة خطوات الفحص الأمني لـ ${esc(arAppName)} غير مسجّلة في البيانات الحالية.`} شاهد التفاصيل الكاملة ودرجة الخطر ونصائح ما قبل الدفع في <a href="/ar/check/${app.slug}">نتيجة فحص أمان ${esc(arAppName)}</a>. هذا الفحص يقلّل الخطر لكنه ليس ضمانًا للأمان؛ لا تُدخل أبدًا عبارة استرداد أو رمز دخول في أي تطبيق.</p>
@@ -3222,7 +3228,7 @@ ${app.developer ? `<dt>Developer</dt><dd><a href="/en/developer/${developerSlugO
 ${appSpecRows('en', app)}
 </dl>
 ${screenshots}
-${app.link ? `<p><a href="${esc(app.link)}" rel="noopener">Open ${esc(enName)} in Telegram</a></p>` : ''}
+${safeTelegramLink(app.link) ? `<p><a href="${esc(safeTelegramLink(app.link))}" rel="noopener">Open ${esc(enName)} in Telegram</a></p>` : ''}
 ${dataSafetyBody('en', app)}
 <h2>Is ${esc(enName)} legit? Safety check</h2>
 <p>${sec ? (sec.greenCheck ? `${esc(enName)} earned MiniBazaar’s security green check — it passed every security step.` : `${esc(enName)} has not earned MiniBazaar’s security green check yet — it has not passed every security step.`) : `The security-step status of ${esc(enName)} is not recorded in the current catalog data.`} See the full step-by-step result, risk score and pre-payment notes in the <a href="/en/check/${app.slug}">${esc(enName)} safety-check result</a>. A passed check lowers risk but is not a guarantee: never enter a seed phrase or login code in any app.</p>

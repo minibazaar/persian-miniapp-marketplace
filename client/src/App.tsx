@@ -119,6 +119,7 @@ function FullCssOnNavigate() {
  */
 const scrollPositions = new Map<string, number>();
 
+function safeDecode(s: string): string { try { return decodeURIComponent(s); } catch { return s; } }
 function ScrollRestoration() {
   const location = useLocation();
   const navigationType = useNavigationType();
@@ -146,7 +147,7 @@ function ScrollRestoration() {
     if (firstMount.current) {
       firstMount.current = false;
       if (location.hash) {
-        const el = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+        const el = document.getElementById(safeDecode(location.hash.slice(1)));
         el?.scrollIntoView({ behavior: 'instant' as ScrollBehavior });
       }
       return;
@@ -159,7 +160,7 @@ function ScrollRestoration() {
       }
     }
     if (location.hash) {
-      const id = decodeURIComponent(location.hash.slice(1));
+      const id = safeDecode(location.hash.slice(1));
       let tries = 0;
       let timer = 0;
       const seek = () => {

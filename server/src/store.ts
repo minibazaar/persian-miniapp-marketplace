@@ -2535,13 +2535,16 @@ export class MiniBazaarStore {
     tgUserId: number,
   ): Promise<{ code: string; username: string; expiresAt: string } | null> {
     const row = await this.db.get(
-      'SELECT username, owner_tg_id, owner_verified FROM apps WHERE slug = ?',
+      'SELECT username, owner_tg_id, owner_verified, owner_claim_tg_id, owner_claim_expires FROM apps WHERE slug = ?',
       [slug],
     ) as SqlRow | undefined;
     if (!row) return null;
     const ownerTgId = number(row.owner_tg_id);
     if (bool(row.owner_verified) && ownerTgId > 0 && ownerTgId !== tgUserId) return null;
-    const code = `MB-VERIFY-${randomBytes(4).toString('hex').toUpperCase()}`;
+    const existingClaimant = number(row.owner_claim_tg_id);
+    const existingExpiry = text(row.owner_claim_expires);
+    if (existingClaimant > 0 && existingClaimant !== tgUserId && existingExpiry && Date.parse(existingExpiry) > Date.now()) return null;
+    const code = `MB-VERIFY-${randomBytes(8).toString('hex').toUpperCase()}`;
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     await this.db.run(
       'UPDATE apps SET owner_claim_tg_id = ?, owner_claim_code = ?, owner_claim_expires = ? WHERE slug = ?',

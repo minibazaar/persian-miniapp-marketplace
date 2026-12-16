@@ -531,6 +531,8 @@ export function createApp(
   const scamReportRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 5, ...ipKey });
   const appReportRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 5, ...ipKey });
   const reviewRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 5, ...ipKey });
+  const claimRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 10, ...ipKey });
+  const magicEmailRateLimit = createRateLimiter({ windowMs: HOUR_MS, max: 3, keyFn: (req: Request) => normalizeEmail((req.body as Record<string, unknown>)?.email) || clientIp(req) });
 
   // CORS fails closed: only allowlisted origins (config.corsOrigins,
   // which always contains the production defaults) are reflected.
@@ -776,9 +778,9 @@ export function createApp(
       });
       return null;
     }
+    if (isSlot) slotGuardRecord(req);
     try {
       const payment = await store.createPayment(input);
-      if (isSlot) slotGuardRecord(req);
       return payment;
     } catch (error) {
       if (error instanceof SlotFullError) {
@@ -798,7 +800,12 @@ export function createApp(
    * freshest payment row. Throws on Toncenter errors so the explicit
    * verify endpoint can report them; passive callers swallow errors.
    */
+  const tonVerifyCooldown = new Map<number, number>();
   async function verifyPendingTonPayment(payment: PaymentRow): Promise<PaymentRow> {
+    const lastTonCheck = tonVerifyCooldown.get(payment.id) ?? 0;
+    if (Date.now() - lastTonCheck < 30_000) return payment;
+    tonVerifyCooldown.set(payment.id, Date.now());
+    if (tonVerifyCooldown.size > 5000) tonVerifyCooldown.clear();
     // A failed-but-never-paid row can still settle from on-chain
     // evidence (settled-after-failed); refunded rows (paidAt set)
     // and paid rows are final.
@@ -1011,7 +1018,7 @@ export function createApp(
     const cookie = req.header('cookie') ?? '';
     for (const part of cookie.split(';')) {
       const [name, ...rest] = part.trim().split('=');
-      if (name === SESSION_COOKIE) return decodeURIComponent(rest.join('='));
+      if (name === SESSION_COOKIE) { try { return decodeURIComponent(rest.join('=')); } catch { return ''; } }
     }
     return '';
   }
@@ -1334,7 +1341,7 @@ export function createApp(
         res.status(429).json({ error: 'login_locked', messageFa: 'تلاش‌های ورود بیش از حد است؛ ۱۵ دقیقه بعد دوباره تلاش کنید.' });
         return;
       }
-      const user = email && password ? await auth.loginWithEmail(email, password) : null;
+      const user = email && password && password.length <= 200 ? await auth.loginWithEmail(email, password) : null;
       if (!user) {
         if (email) recordLoginFailure(email);
         res.status(401).json({ error: 'invalid_credentials', messageFa: 'ایمیل یا رمز عبور نادرست است.' });
@@ -1348,6 +1355,7 @@ export function createApp(
   app.post(
     '/api/auth/email/magic',
     authStrictRateLimit,
+    magicEmailRateLimit,
     asyncHandler(async (req, res) => {
       const email = normalizeEmail((req.body as Record<string, unknown>)?.email);
       if (!email) {
@@ -4141,6 +4149,7 @@ export function createApp(
   // happens before any state change. Settlement reuses
   // confirmPaidPayment, which is idempotent, so Stripe retries and
   // duplicate deliveries are safe.
+  const stripeEventsInFlight = new Set<string>();
   app.post('/api/payments/stripe-webhook', async (req, res) => {
     if (!stripeEnabled(config) || !config.stripeWebhookSecret) {
       res.status(503).json({ error: 'stripe_not_configured' });
@@ -4160,6 +4169,8 @@ export function createApp(
       return;
     }
 
+    if (stripeEventsInFlight.has(event.id)) { res.json({ received: true, duplicate: true }); return; }
+    stripeEventsInFlight.add(event.id);
     try {
       if (!await store.isStripeEventProcessed(event.id)) {
         await handleStripeEvent(event);
@@ -4172,10 +4183,11 @@ export function createApp(
         '[minibazaar] stripe webhook handling failed:',
         error instanceof Error ? error.message : error,
       );
+      stripeEventsInFlight.delete(event.id);
       res.status(500).json({ error: 'settlement_failed' });
       return;
     }
-
+    stripeEventsInFlight.delete(event.id);
     res.json({ received: true });
   });
 
@@ -4780,6 +4792,7 @@ export function createApp(
   // does the listing gain an owner + developer-verified badge.
   app.post(
     '/api/dev/apps/:slug/claim',
+    claimRateLimit,
     asyncHandler(async (req, res) => {
       const userId = requireTelegramUser(req, res);
       if (userId === null) return;
@@ -4804,6 +4817,7 @@ export function createApp(
 
   app.post(
     '/api/dev/apps/:slug/claim/verify',
+    claimRateLimit,
     asyncHandler(async (req, res) => {
       const userId = requireTelegramUser(req, res);
       if (userId === null) return;
@@ -5019,6 +5033,17 @@ export function createApp(
     if (!secretMatches(provided, config.adminToken)) {
       recentFails.push(nowMs);
       adminFailures.set(adminKey, recentFails);
+      if (adminFailures.size > 5000) {
+        for (const [k, v] of adminFailures) {
+          if (v.every((ts) => nowMs - ts >= HOUR_MS)) adminFailures.delete(k);
+          if (adminFailures.size <= 5000) break;
+        }
+        while (adminFailures.size > 5000) {
+          const oldest = adminFailures.keys().next().value;
+          if (oldest === undefined || oldest === adminKey) break;
+          adminFailures.delete(oldest);
+        }
+      }
       res.status(401).json({
         error: 'unauthorized',
         messageFa: 'دسترسی مدیریت معتبر نیست.',

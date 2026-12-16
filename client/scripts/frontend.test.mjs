@@ -913,3 +913,21 @@ test('minor audit: trust wording, search skeleton, localized cards, 404/signin',
   const auth = read(join(clientDir, 'src/lib/auth.tsx'));
   assert.match(auth, /minibazaar-auth-config/);
 });
+
+test('audit 16Dec: applang filter, proxy dot-segments, telegram hash strip', () => {
+  const browse = read(join(clientDir, 'src/pages/Browse.tsx'));
+  assert.match(browse, /searchParams\.get\('applang'\)/);
+  assert.ok(!browse.includes("next.set('lang'"));
+  for (const f of ['functions/api/[[path]].js','functions/badge/[[path]].js','client/functions/api/[[path]].js','client/functions/badge/[[path]].js']) {
+    const src = read(join(repoDir, f.replace('client/','')) === '' ? '' : join(f.startsWith('client/') ? clientDir : repoDir, f.replace('client/','')));
+    assert.match(src, /safePath/);
+    assert.match(src, /dec === '\.\.'/);
+  }
+  const badge = read(join(repoDir, 'functions/badge/[[path]].js'));
+  assert.match(badge, /lower === 'cookie'/);
+  const tg = read(join(clientDir, 'src/lib/telegram.ts'));
+  assert.match(tg, /stripLaunchHash/);
+  assert.match(tg, /replaceState/);
+  const prerender = read(join(clientDir, 'scripts/prerender.mjs'));
+  assert.match(prerender, /safeTelegramLink/);
+});

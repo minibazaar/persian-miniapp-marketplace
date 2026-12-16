@@ -39,9 +39,25 @@ function sanitizedHeaders(request, env) {
   return headers;
 }
 
+
+function safePath(params) {
+  const parts = Array.isArray(params.path) ? params.path : [params.path || ''];
+  const out = [];
+  for (const raw of parts) {
+    for (const seg of String(raw).split('/')) {
+      if (!seg) continue;
+      let dec; try { dec = decodeURIComponent(seg); } catch { return null; }
+      if (dec === '.' || dec === '..' || dec.includes('/') || dec.includes('\\') || dec.includes('\0')) return null;
+      out.push(encodeURIComponent(dec));
+    }
+  }
+  return out.join('/');
+}
+
 export async function onRequest(context) {
   const { request, params } = context;
-  const path = Array.isArray(params.path) ? params.path.join('/') : params.path || '';
+  const path = safePath(params);
+  if (path === null) return new Response('Bad Request', { status: 400, headers: { 'cache-control': 'no-store' } });
   const url = new URL(request.url);
   const target = `https://minibazaar-server.onrender.com/api/${path}${url.search}`;
   const headers = sanitizedHeaders(request, context.env);

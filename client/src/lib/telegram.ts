@@ -33,9 +33,11 @@ function webApp(): TelegramWebApp | undefined {
 }
 
 /** Signed initData string, or null outside Telegram. */
+let cachedInitData: string | null | undefined;
 export function getTelegramInitData(): string | null {
+  if (cachedInitData !== undefined) return cachedInitData;
   const initData = webApp()?.initData;
-  if (initData) return initData;
+  if (initData) { cachedInitData = initData; stripLaunchHash(); return initData; }
   // Fallback before telegram-web-app.js loads (main.tsx gives it up to
   // 1200ms, then renders anyway): the Mini App launch hash carries the
   // same signed initData as tgWebAppData. This is the raw signed
@@ -43,10 +45,20 @@ export function getTelegramInitData(): string | null {
   // is safe for identity, unlike initDataUnsafe.
   try {
     const hash = window.location.hash.replace(/^#/, '');
-    return new URLSearchParams(hash).get('tgWebAppData') || null;
+    const value = new URLSearchParams(hash).get('tgWebAppData') || null;
+    cachedInitData = value;
+    if (value) stripLaunchHash();
+    return value;
   } catch {
     return null;
   }
+}
+function stripLaunchHash(): void {
+  try {
+    if (window.location.hash.includes('tgWebAppData')) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+  } catch { /* non-fatal */ }
 }
 
 /** True when the page is running as a Telegram Mini App. */

@@ -400,7 +400,7 @@ export function AppDetailPage() {
         url: `${window.location.origin}${lp(`/developer/${encodeURIComponent(developer.slug)}`)}`,
       },
     };
-    const screenshotUrls = app.screenshots.map((src) => (src.startsWith('http') ? src : `${window.location.origin}${src}`));
+    const screenshotUrls = app.screenshots.map((src) => (src.startsWith('https://') ? src : src.startsWith('/') ? `${window.location.origin}${src}` : '')).filter(Boolean);
     if (screenshotUrls.length) {
       schema.image = screenshotUrls;
       schema.screenshot = screenshotUrls;
@@ -666,7 +666,7 @@ export function AppDetailPage() {
       )}
       {app.screenshots.length > 0 && (
         <section className="screenshot-gallery" aria-label={t('detail.screenshotsAria')}>
-          {app.screenshots.map((src, index) => (
+          {app.screenshots.filter((s) => s.startsWith('https://') || s.startsWith('/')).map((src, index) => (
             <button
               key={src}
               type="button"
@@ -682,6 +682,7 @@ export function AppDetailPage() {
                 alt={t('detail.screenshotAlt', { name: appName })}
                 loading="lazy"
                 decoding="async"
+                referrerPolicy="no-referrer"
               />
             </button>
           ))}
@@ -723,7 +724,7 @@ export function AppDetailPage() {
 
       {lightbox !== null && app.screenshots[lightbox] && (
         <div ref={lightboxRef} className="lightbox" role="dialog" aria-modal="true" aria-label={t('detail.screenshotsAria')} onClick={() => setLightbox(null)}>
-          <img src={app.screenshots[lightbox]} alt={t('detail.screenshotAlt', { name: appName })} />
+          <img referrerPolicy="no-referrer" src={app.screenshots.filter((s) => s.startsWith('https://') || s.startsWith('/'))[lightbox] ?? ''} alt={t('detail.screenshotAlt', { name: appName })} />
           <div className="lightbox-controls" onClick={(event) => event.stopPropagation()}>
             <button
               type="button"

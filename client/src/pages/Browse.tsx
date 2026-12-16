@@ -99,7 +99,7 @@ export function BrowsePage() {
   const collectionUseful = searchParams.get('collection') === 'useful';
   const collectionFreeNoPay = searchParams.get('collection') === 'free-no-payments';
   const collectionBeginner = searchParams.get('collection') === 'beginner';
-  const langFilter = parseLang(searchParams.get('lang'));
+  const langFilter = parseLang(searchParams.get('applang'));
   const priceFilter = parsePrice(searchParams.get('price'));
   const walletFilter = parseWallet(searchParams.get('wallet'));
   const networkFilter = parseNetwork(searchParams.get('network'));
@@ -273,7 +273,7 @@ export function BrowsePage() {
 
   function clearFilters() {
     updateParams((next) => {
-      next.delete('lang');
+      next.delete('applang');
       next.delete('price');
       next.delete('wallet');
       next.delete('green');
@@ -481,7 +481,7 @@ export function BrowsePage() {
     const params = new URLSearchParams();
     params.set('sort', sort);
     if (query) params.set('q', query);
-    if (langFilter) params.set('lang', langFilter);
+    if (langFilter) params.set('applang', langFilter);
     if (priceFilter !== 'all') params.set('price', priceFilter);
     if (walletFilter !== 'all') params.set('wallet', walletFilter);
     if (greenCheckOnly) params.set('green', '1');
@@ -617,8 +617,8 @@ export function BrowsePage() {
             onChange={(event) =>
               updateParams((next) => {
                 const value = event.target.value;
-                if (value) next.set('lang', value);
-                else next.delete('lang');
+                if (value) next.set('applang', value);
+                else next.delete('applang');
               })
             }
           >

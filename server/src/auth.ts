@@ -107,6 +107,7 @@ const SCRYPT_R = 8;
 const SCRYPT_P = 1;
 
 export function hashPassword(password: string): string {
+  if (password.length > 200) password = password.slice(0, 200);
   const salt = randomBytes(16);
   const hash = scryptSync(password, salt, 32, { N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P });
   return `scrypt$${SCRYPT_N}$${SCRYPT_R}$${SCRYPT_P}$${salt.toString('base64')}$${hash.toString('base64')}`;
@@ -708,6 +709,7 @@ export class AuthStore {
   async createMagicToken(email: string): Promise<string> {
     const token = randomBytes(32).toString('base64url');
     const now = Date.now();
+    await this.db.run('DELETE FROM magic_tokens WHERE email = ?', [email]);
     await this.db.run(
       'INSERT INTO magic_tokens (token_hash, email, created_at, expires_at) VALUES (?, ?, ?, ?)',
       [
@@ -724,9 +726,11 @@ export class AuthStore {
     const hash = sha256Hex(token);
     const row = await this.db.get('SELECT * FROM magic_tokens WHERE token_hash = ?', [hash]);
     if (!row) return null;
-    await this.db.run('DELETE FROM magic_tokens WHERE token_hash = ?', [hash]);
+    const deleted = await this.db.run('DELETE FROM magic_tokens WHERE token_hash = ?', [hash]);
+    if (!deleted.changes) return null;
     if (Date.parse(text(row.expires_at)) <= Date.now()) return null;
     const email = text(row.email);
+    await this.db.run('DELETE FROM magic_tokens WHERE email = ?', [email]);
     return this.findOrCreateUser({ provider: 'email', email, emailVerified: true });
   }
 
