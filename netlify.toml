@@ -3,6 +3,29 @@
   command = "npm run build"
   publish = "dist"
 
+# Legacy duplicate host (17 Dec 2026, Search Console "Duplicate,
+# Google chose different canonical than user" for
+# minibazaar.netlify.app pages): production moved to Cloudflare
+# Pages at minibazaar.app, but this Netlify copy still serves an
+# old build, so Google sees every page twice. Permanently redirect
+# the whole Netlify subdomain to the canonical host, preserving
+# the path. force = true so it wins over existing static files.
+# This file is only read by Netlify; Cloudflare Pages ignores it
+# (its duplicate hosts are handled in functions/_middleware.js).
+[[redirects]]
+  from = "https://minibazaar.netlify.app/*"
+  to = "https://minibazaar.app/:splat"
+  status = 301
+  force = true
+
+# Belt and braces if the redirect is ever removed: keep anything
+# still served from Netlify out of search indexes. Only applies to
+# the Netlify deployment, never to minibazaar.app on Cloudflare.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
 [[redirects]]
   from = "/*"
   to = "/index.html"
