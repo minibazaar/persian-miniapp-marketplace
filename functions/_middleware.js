@@ -216,6 +216,23 @@ export async function onRequest(context) {
   const { pathname } = url;
   const method = context.request.method;
 
+  // Duplicate-host canonicalisation (17 Dec 2026, Search Console
+  // "Duplicate, Google chose different canonical" on the legacy
+  // minibazaar.netlify.app copy): the same build is reachable on
+  // minibazaar.pages.dev and www.minibazaar.app, so every page
+  // exists on three hosts and only the canonical tag argues for
+  // minibazaar.app. Permanently redirect the duplicate production
+  // hosts to the canonical host, preserving path + query.
+  // Preview deployments (*.minibazaar.pages.dev) are left alone for
+  // QA; Netlify's copy is handled by the domain redirect in
+  // netlify.toml. GET/HEAD only so no API POST is ever bounced.
+  if (
+    (method === 'GET' || method === 'HEAD') &&
+    (url.hostname === 'minibazaar.pages.dev' || url.hostname === 'www.minibazaar.app')
+  ) {
+    return Response.redirect(`https://minibazaar.app${pathname}${url.search}`, 301);
+  }
+
   const alias = APPS_ALIAS[pathname];
   if (alias) {
     return Response.redirect(new URL(`${alias}${url.search}`, url), 301);
