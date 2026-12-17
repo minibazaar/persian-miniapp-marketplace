@@ -37,6 +37,12 @@
 /fa/category/* /category/:splat/ 301
 /fa/guides/* /guides/:splat/ 301
 /0/* /:splat 301
+/2 / 301
+/2/app/* /app/:splat/ 301
+/2/category/* /category/:splat/ 301
+/2/check/* /check/:splat/ 301
+/2/guides/* /guides/:splat/ 301
+/2/* /:splat 301
 /fa / 301
 /fa/* /:splat 301
 # True 404s (audit 13 Dec 2026): the old catch-all
