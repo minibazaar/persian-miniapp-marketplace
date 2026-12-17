@@ -2541,3 +2541,14 @@ span.header-signin.account-menu-loading {
   background: var(--surface, #fff);
   pointer-events: none;
 }
+
+/* Verifiable trust package (17 Dec 2026) */
+.trust-evidence-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
+.trust-evidence-grid article { min-width: 0; padding: 18px; border: 1px solid var(--line); border-radius: var(--radius-md); background: #fff; }
+.trust-evidence-grid h3 { margin: 0 0 8px; }
+.trust-evidence-grid p { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.trust-evidence-grid .trust-evidence-links { margin-top: 12px; font-weight: 900; }
+.trust-evidence-links a { color: var(--teal-dark); text-decoration: underline; text-underline-offset: 3px; }
+.trust-scorecard { margin-top: 14px !important; }
+.trust-scorecard img { display: block; max-width: 100%; height: auto; }
+@media (max-width: 760px) { .trust-evidence-grid { grid-template-columns: minmax(0, 1fr); } }

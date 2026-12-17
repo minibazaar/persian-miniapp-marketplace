@@ -931,3 +931,26 @@ test('audit 16Dec: applang filter, proxy dot-segments, telegram hash strip', () 
   const prerender = read(join(clientDir, 'scripts/prerender.mjs'));
   assert.match(prerender, /safeTelegramLink/);
 });
+
+test('verifiable trust package: evidence, security.txt and OpenSSF workflow', () => {
+  const trust = read(join(clientDir, 'src/pages/Trust.tsx'));
+  assert.match(trust, /apps\.microsoft\.com\/detail\/9N6Z2S5SLPS6/);
+  assert.match(trust, /api\.scorecard\.dev\/projects\/github\.com\/minibazaar\/persian-miniapp-marketplace\/badge/);
+  assert.match(trust, /\/\.well-known\/security\.txt/);
+  for (const locale of ['fa', 'en', 'ar']) {
+    const dict = read(join(clientDir, `src/i18n/${locale}.ts`));
+    for (const key of ['trust.packageTitle', 'trust.microsoftText', 'trust.stripeText', 'trust.auditText', 'trust.reportText']) {
+      assert.ok(dict.includes(`'${key}':`), `${locale} ${key}`);
+    }
+  }
+  const securityTxt = read(join(clientDir, 'public/.well-known/security.txt'));
+  assert.match(securityTxt, /^Contact: mailto:founder@minibazaar\.app$/m);
+  assert.match(securityTxt, /^Canonical: https:\/\/minibazaar\.app\/\.well-known\/security\.txt$/m);
+  assert.match(securityTxt, /^Policy: https:\/\/minibazaar\.app\/trust\/#security$/m);
+  assert.equal(read(join(clientDir, 'public/security.txt')), securityTxt);
+  const workflow = read(join(repoDir, '.github/workflows/scorecard.yml'));
+  assert.match(workflow, /ossf\/scorecard-action@[0-9a-f]{40} # v2\.6\.0/);
+  assert.match(workflow, /publish_results: true/);
+  assert.match(workflow, /persist-credentials: false/);
+  assert.ok(!/uses: [^@\n]+@v\d/.test(workflow), 'all Scorecard workflow actions are SHA-pinned');
+});

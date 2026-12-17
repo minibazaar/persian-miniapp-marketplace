@@ -271,6 +271,81 @@ export function TrustPage() {
         <p><Link to={lp('/contact')}>{t('trust.appealCta')}</Link></p>
       </section>
 
+      <section className="section-block trust-package" id="security" aria-labelledby="trust-package-title">
+        <div className="section-heading">
+          <div>
+            <span className="section-kicker">{t('trust.packageKicker')}</span>
+            <h2 id="trust-package-title">{t('trust.packageTitle')}</h2>
+          </div>
+        </div>
+        <p>{t('trust.packageText')}</p>
+        <div className="trust-evidence-grid">
+          <article>
+            <h3>{t('trust.operatorTitle')}</h3>
+            <p>{t('trust.operatorText')}</p>
+            <p className="trust-evidence-links">
+              <Link to={lp('/privacy')}>{t('trust.privacyLink')}</Link>
+              {' · '}
+              <Link to={lp('/rules')}>{t('trust.rulesLink')}</Link>
+            </p>
+          </article>
+          <article>
+            <h3>{t('trust.microsoftTitle')}</h3>
+            <p>{t('trust.microsoftText')}</p>
+            <p className="trust-evidence-links">
+              <a href="https://apps.microsoft.com/detail/9N6Z2S5SLPS6" target="_blank" rel="noreferrer">
+                {t('trust.microsoftLink')}
+              </a>
+            </p>
+          </article>
+          <article>
+            <h3>{t('trust.stripeTitle')}</h3>
+            <p>{t('trust.stripeText')}</p>
+          </article>
+          <article>
+            <h3>{t('trust.engineeringTitle')}</h3>
+            <p>{t('trust.engineeringText')}</p>
+            <p className="trust-scorecard">
+              <a
+                href="https://scorecard.dev/viewer/?uri=github.com/minibazaar/persian-miniapp-marketplace"
+                target="_blank"
+                rel="noreferrer"
+              >
+                <img
+                  src="https://api.scorecard.dev/projects/github.com/minibazaar/persian-miniapp-marketplace/badge"
+                  alt={t('trust.openssfAlt')}
+                  width="180"
+                  height="20"
+                  loading="lazy"
+                />
+              </a>
+            </p>
+            <p className="trust-evidence-links">
+              <a
+                href="https://github.com/minibazaar/persian-miniapp-marketplace/actions"
+                target="_blank"
+                rel="noreferrer"
+              >
+                {t('trust.githubLink')}
+              </a>
+            </p>
+          </article>
+          <article>
+            <h3>{t('trust.auditTitle')}</h3>
+            <p>{t('trust.auditText')}</p>
+          </article>
+          <article>
+            <h3>{t('trust.reportTitle')}</h3>
+            <p>{t('trust.reportText')}</p>
+            <p className="trust-evidence-links">
+              <a href="mailto:founder@minibazaar.app">founder@minibazaar.app</a>
+              {' · '}
+              <a href="/.well-known/security.txt">{t('trust.securityTxtLink')}</a>
+            </p>
+          </article>
+        </div>
+      </section>
+
       <section className="section-block trust-promise" id="promise" aria-labelledby="trust-promise-title">
         <div className="section-heading">
           <div>

@@ -4249,6 +4249,14 @@ ${SECURITY_STEP_KEYS.map((key) => `<li>${esc(gt(locale, `security.step.${key}`))
 </ol>
 <p>${locale === 'fa' ? 'اپی که هر شش مرحله را بگذراند تیک سبز امنیتی می‌گیرد. نتیجه هر اپ را می‌توانید در صفحه بررسی امنیت همان اپ ببینید و هر نام کاربری مشکوکی را با ابزار بررسی کلاهبرداری چک کنید.' : locale === 'ar' ? 'يحصل التطبيق الذي يجتاز المراحل الستّ كلّها على العلامة الخضراء الأمنية. يمكنك مشاهدة نتيجة كل تطبيق في صفحة فحص أمانه، وفحص أي اسم مستخدم مشبوه بأداة فحص الاحتيال.' : 'An app that passes all six steps earns the security green check. You can see every app’s result on its own safety-check page and verify any suspicious username with the scam-check tool.'}</p>
 <p><a href="${prefix}/scam-check">${esc(c.runLiveCheck)}</a> · <a href="${prefix}/charts">${esc(c.charts)}</a> · <a href="${prefix}/guides/stay-safe">${esc(gt(locale, 'guides.safe.short'))}</a></p>
+<h2>${esc(gt(locale, 'trust.packageTitle'))}</h2>
+<p>${esc(gt(locale, 'trust.packageText'))}</p>
+<h3>${esc(gt(locale, 'trust.operatorTitle'))}</h3><p>${esc(gt(locale, 'trust.operatorText'))}</p>
+<h3>${esc(gt(locale, 'trust.microsoftTitle'))}</h3><p>${esc(gt(locale, 'trust.microsoftText'))} <a href="https://apps.microsoft.com/detail/9N6Z2S5SLPS6">${esc(gt(locale, 'trust.microsoftLink'))}</a></p>
+<h3>${esc(gt(locale, 'trust.stripeTitle'))}</h3><p>${esc(gt(locale, 'trust.stripeText'))}</p>
+<h3>${esc(gt(locale, 'trust.engineeringTitle'))}</h3><p>${esc(gt(locale, 'trust.engineeringText'))} <a href="https://scorecard.dev/viewer/?uri=github.com/minibazaar/persian-miniapp-marketplace">OpenSSF Scorecard</a> · <a href="https://github.com/minibazaar/persian-miniapp-marketplace/actions">${esc(gt(locale, 'trust.githubLink'))}</a></p>
+<h3>${esc(gt(locale, 'trust.auditTitle'))}</h3><p>${esc(gt(locale, 'trust.auditText'))}</p>
+<h3>${esc(gt(locale, 'trust.reportTitle'))}</h3><p>${esc(gt(locale, 'trust.reportText'))} <a href="/.well-known/security.txt">${esc(gt(locale, 'trust.securityTxtLink'))}</a></p>
 <h2>${esc(gt(locale, 'trust.valuesTitle'))}</h2>
 <p>${esc(gt(locale, 'trust.valuesText'))}</p>
 <ul>${[1,2,3,4].map((n) => `<li><strong>${esc(gt(locale, `trust.value${n}Title`))}</strong> — ${esc(gt(locale, `trust.value${n}Text`))}</li>`).join('\n')}</ul>

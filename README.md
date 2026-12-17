@@ -2,6 +2,8 @@
 
 # مینی‌بازار | MiniBazaar
 
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/minibazaar/persian-miniapp-marketplace/badge)](https://scorecard.dev/viewer/?uri=github.com/minibazaar/persian-miniapp-marketplace)
+
 **[minibazaar.app](https://minibazaar.app)** · [نسخه عربی](https://minibazaar.app/ar/)
 
 Powered by [Enzonic](https://enzonic.com) — persistent PostgreSQL for MiniBazaar.
