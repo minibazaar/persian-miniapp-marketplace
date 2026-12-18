@@ -44,6 +44,8 @@ function criticalCssPlugin(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
+  // NEXT_PUBLIC_ is the name set in Cloudflare Pages for Mixpanel.
+  envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
   plugins: [react(), criticalCssPlugin()],
   resolve: {
     // Preact compat replaces React at runtime (~120KB less JS to

@@ -19,6 +19,7 @@ import { getPrerenderData } from '../lib/prerender';
 import { formatNumber } from '../lib/format';
 import { matchesQuery } from '../lib/search';
 import { trackDiscovery } from '../lib/discovery';
+import { trackEvent } from '../lib/analytics';
 import { NotFoundPage } from './NotFound';
 import type { CategorySummary, MarketplaceApp } from '../types';
 
@@ -123,7 +124,11 @@ export function BrowsePage() {
   useEffect(() => setSearchInput(query), [query]);
   // TDR funnel: a real search (query in URL) starts a discovery session.
   useEffect(() => {
-    if (query.trim()) trackDiscovery({ eventType: 'discovery', source: 'search' }, locale);
+    if (query.trim()) {
+      trackDiscovery({ eventType: 'discovery', source: 'search' }, locale);
+      // Aggregate only: the search text itself is never sent.
+      trackEvent('search', { language: locale, category: slug });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
 

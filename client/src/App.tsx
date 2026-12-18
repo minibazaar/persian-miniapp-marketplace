@@ -6,6 +6,7 @@ import { Header } from './components/Header';
 import { LoadingState, WakingBanner } from './components/States';
 import { I18nProvider, useI18n } from './i18n';
 import { AuthProvider } from './lib/auth';
+import { pageViewProps, trackEvent } from './lib/analytics';
 import { loadFullCss } from './lib/loadFullCss';
 import {
   INDEX_ROBOTS,
@@ -97,6 +98,19 @@ function AppsAliasRedirect() {
  * immediately instead of waiting for the idle schedule, so the page
  * never paints unstyled/broken and then snaps into shape.
  */
+function PageViewTracking() {
+  const { pathname } = useLocation();
+  const { locale } = useI18n();
+  const lastRef = useRef('');
+  useEffect(() => {
+    if (lastRef.current === pathname) return;
+    lastRef.current = pathname;
+    const props = pageViewProps(pathname, locale);
+    if (props) trackEvent('page_view', props);
+  }, [pathname, locale]);
+  return null;
+}
+
 function FullCssOnNavigate() {
   const { pathname } = useLocation();
   useEffect(() => {
@@ -373,6 +387,7 @@ export default function App() {
         <ScrollRestoration />
         <RouteMeta />
         <FullCssOnNavigate />
+        <PageViewTracking />
         <SkipLink />
         <Header />
         <div id="main-content" tabIndex={-1}>

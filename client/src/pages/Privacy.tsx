@@ -1,8 +1,11 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { isAnalyticsOptedOut, setAnalyticsOptOut } from '../lib/analytics';
 import { useI18n } from '../i18n';
 
 export function PrivacyPage() {
   const { t, lp } = useI18n();
+  const [optedOut, setOptedOut] = useState(() => isAnalyticsOptedOut());
   return (
     <main className="container page-main rules-page">
       <div className="page-heading narrow">
@@ -20,6 +23,17 @@ export function PrivacyPage() {
         <section>
           <h2>{t('privacy.analyticsTitle')}</h2>
           <p>{t('privacy.analyticsText')}</p>
+          <label>
+            <input
+              type="checkbox"
+              checked={optedOut}
+              onChange={(event) => {
+                setAnalyticsOptOut(event.target.checked);
+                setOptedOut(event.target.checked);
+              }}
+            />{' '}
+            {t('privacy.analyticsOptOut')}
+          </label>
         </section>
 
         <section>

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { PayPalCheckout } from '../components/PayPalCheckout';
 import { PricingCards } from '../components/PricingCards';
@@ -18,6 +18,7 @@ import { useI18n } from '../i18n';
 import { formatEurLocale, formatNumber, formatStarsLocale, formatTonLocale } from '../lib/format';
 import { isTelegramMiniApp, openExternalCheckout, openTelegramInvoice } from '../lib/telegram';
 import { safeExternalUrl } from '../lib/safety';
+import { trackEvent } from '../lib/analytics';
 import type {
   CategorySummary,
   FastTrackOffer,
@@ -98,7 +99,13 @@ export function SubmitPage() {
       .catch(() => setPackages([]));
   }, []);
 
+  const submitStartedRef = useRef(false);
   function update(field: keyof SubmitPayload, value: string | boolean) {
+    if (!submitStartedRef.current) {
+      submitStartedRef.current = true;
+      // Aggregate only: no form values are ever sent.
+      trackEvent('submit_start', { language: locale });
+    }
     setForm((current) => ({ ...current, [field]: value }));
   }
 

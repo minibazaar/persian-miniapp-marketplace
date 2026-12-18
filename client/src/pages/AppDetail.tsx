@@ -18,6 +18,7 @@ import { byTrustScore, securityStatus, trustTier, verificationDate } from '../li
 import { nextReviewDate } from '../lib/trust-status';
 import { recordRecent } from '../lib/library';
 import { trackDiscovery } from '../lib/discovery';
+import { trackEvent } from '../lib/analytics';
 import { asksWalletConnect, resolveDataSafety, localizedDeveloperName, resolveDeveloper, resolvePricing, safeExternalUrl, securitySteps } from '../lib/safety';
 import { canonicalUrl, setPageMeta } from '../lib/page-meta';
 import { buildTelegramDeepLink, classifyIntroVideoUrl, websiteHost } from '../lib/app-profile';
@@ -165,6 +166,11 @@ export function AppDetailPage() {
       { eventType: 'product_view', productKind: 'mini-app', productSlug: app.slug },
       locale,
     );
+    trackEvent('app_view', {
+      language: locale,
+      app_slug: app.slug,
+      category: categorySlugByFa(app.category) ?? undefined,
+    });
     const section = document.querySelector('.security-section');
     if (!section || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
