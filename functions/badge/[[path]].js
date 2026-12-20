@@ -69,7 +69,7 @@ export async function onRequest(context) {
     return Response.redirect(new URL('/', request.url), 301);
   }
   const url = new URL(request.url);
-  const target = `https://minibazaar-server.onrender.com/api/badge/${path}${url.search}`;
+  const target = `https://minibazaar-server-production.up.railway.app/api/badge/${path}${url.search}`;
   const headers = sanitizedHeaders(request);
   const resp = await fetch(target, { method: request.method, headers, redirect: 'manual' });
   const out = new Headers(resp.headers);
