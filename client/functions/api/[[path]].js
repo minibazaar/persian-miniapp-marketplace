@@ -59,7 +59,7 @@ export async function onRequest(context) {
   const path = safePath(params);
   if (path === null) return new Response('Bad Request', { status: 400, headers: { 'cache-control': 'no-store' } });
   const url = new URL(request.url);
-  const target = `https://minibazaar-server.onrender.com/api/${path}${url.search}`;
+  const target = `https://minibazaar-server-production.up.railway.app/api/${path}${url.search}`;
   const headers = sanitizedHeaders(request, context.env);
   const init = { method: request.method, headers, redirect: 'manual' };
   if (!['GET', 'HEAD'].includes(request.method)) {

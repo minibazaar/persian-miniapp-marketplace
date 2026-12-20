@@ -1,4 +1,4 @@
-/api/* https://minibazaar-server.onrender.com/api/:splat 200
+/api/* https://minibazaar-server-production.up.railway.app/api/:splat 200
 # AI Tools section removed 13 Dec 2026 (separate site later; content
 # archived in ~/workspace/projects/ai-tools-site-seed): old URLs 301
 # to the homepage to preserve backlink equity.
