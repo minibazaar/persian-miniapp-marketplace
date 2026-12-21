@@ -3,15 +3,15 @@
     "preact": "^11.3.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-router-dom": "^7.9.5"
+    "react-router-dom": "^7.18.8"
   },
   "description": "MiniBazaar — Persian Telegram Mini App marketplace client",
   "devDependencies": {
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "typescript": "~7.0.2",
-    "vite": "^8.4.3"
+    "typescript": "~7.1.2",
+    "vite": "^8.4.4"
   },
   "name": "minibazaar-client",
   "private": true,
