@@ -1,10 +1,10 @@
 {
   "dependencies": {
-    "@sentry/node": "^11.26.0",
+    "@sentry/node": "^11.28.0",
     "express": "^5.1.0",
-    "mongodb": "^7.10.0",
+    "mongodb": "^7.10.1",
     "pg": "^8.23.1",
-    "stripe": "^23.3.0"
+    "stripe": "^23.4.0"
   },
   "description": "MiniBazaar API — Express + node:sqlite",
   "devDependencies": {
@@ -13,7 +13,7 @@
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "tsx": "^4.20.3",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "name": "minibazaar-server",
   "private": true,
